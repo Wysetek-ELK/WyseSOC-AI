@@ -75,8 +75,18 @@ class IndependentClaimVerifier:
         *,
         package: VerifiedIntelligencePackage,
         llm_response: Dict[str, Any],
+        valid_canonical_evidence_ids: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
-        valid_ev_ids: Set[str] = {e.evidence_id for e in package.normalized_evidence}
+        inc_id = str(package.incident_reference.get("incident_id") or "")
+        event_ev_ids: Set[str] = {e.evidence_id for e in package.normalized_evidence}
+        valid_ev_ids: Set[str] = set(event_ev_ids)
+        if valid_canonical_evidence_ids:
+            # Only admit canonical EV-* references scoped to this incident
+            inc_prefix = f"EV-{inc_id}-" if inc_id else "EV-"
+            for ceid in valid_canonical_evidence_ids:
+                s_ceid = str(ceid)
+                if not s_ceid.startswith("EV-") or s_ceid.startswith(inc_prefix):
+                    valid_ev_ids.add(s_ceid)
         valid_fact_ids: Set[str] = {f.fact_id for f in package.verified_technical_facts}
         valid_fact_types: Set[str] = {f.fact_type for f in package.verified_technical_facts}
 
@@ -118,8 +128,19 @@ class IndependentClaimVerifier:
             ev_refs = [str(x) for x in (cl.get("evidence_references") or cl.get("cited_evidence_ids") or cl.get("evidence_ids") or [])]
             fact_refs = [str(x) for x in (cl.get("fact_references") or [])]
 
-            # Ownership & reference existence check
-            bad_ev = [eid for eid in ev_refs if valid_ev_ids and eid not in valid_ev_ids]
+            # Ownership & reference existence check (accepts exact event IDs, supplied canonical EV-* IDs,
+            # or incident-scoped EV-{inc_id}-{event_id}-* referencing a real event_id of this incident)
+            def _is_valid_ev_ref(eid: str) -> bool:
+                if not valid_ev_ids or eid in valid_ev_ids:
+                    return True
+                if inc_id and eid.startswith(f"EV-{inc_id}-"):
+                    rest = eid[len(f"EV-{inc_id}-"):]
+                    ev_part = rest.split("-", 1)[0]
+                    if ev_part in event_ev_ids:
+                        return True
+                return False
+
+            bad_ev = [eid for eid in ev_refs if not _is_valid_ev_ref(eid)]
             bad_fact = [fid for fid in fact_refs if fid not in valid_fact_ids and fid not in valid_fact_types]
             if bad_ev:
                 entry = {
@@ -302,6 +323,7 @@ class VerdictGovernanceEngine:
         raw_llm_response_ref: str = "",
         requires_authorization_check: Optional[bool] = None,
         detection_objective_established: Optional[bool] = None,
+        valid_canonical_evidence_ids: Optional[Set[str]] = None,
     ) -> GovernanceAuditRecord:
         eval_id = evaluation_id or f"GOV-{uuid.uuid4().hex[:12]}"
         inc_id = str(package.incident_reference.get("incident_id") or "UNKNOWN")
@@ -416,7 +438,11 @@ class VerdictGovernanceEngine:
         # ------------------------------------------------------------------
         # 3. CLAIM VERIFICATION & ACTION SELECTION (ACCEPT / REPAIR / REPLACE)
         # ------------------------------------------------------------------
-        claim_check = IndependentClaimVerifier.verify(package=package, llm_response=resp)
+        claim_check = IndependentClaimVerifier.verify(
+            package=package,
+            llm_response=resp,
+            valid_canonical_evidence_ids=valid_canonical_evidence_ids,
+        )
         unsupported_list = list(claim_check["unsupported_claims"])
         contradicted_list = list(claim_check["contradicted_claims"])
         all_flaws = unsupported_list + contradicted_list

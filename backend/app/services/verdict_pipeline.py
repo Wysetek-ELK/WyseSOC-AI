@@ -1383,6 +1383,11 @@ async def run_shared_verdict_pipeline(
             elif final_auth_verdict == "FALSE_POSITIVE":
                 det_obj_est = False
 
+        canonical_ev_ids = {r.evidence_id for r in norm_result.records}
+        for item in (budgeted_payload.get("canonical_evidence") or []):
+            if isinstance(item, dict) and item.get("evidence_id"):
+                canonical_ev_ids.add(str(item["evidence_id"]))
+
         gov_audit = VerdictGovernanceEngine.govern(
             package=intel_package,
             llm_response={
@@ -1401,6 +1406,7 @@ async def run_shared_verdict_pipeline(
             raw_llm_response_ref=str(getattr(verdict_obj, "prompt_capture_id", None) or execution_id),
             requires_authorization_check=(False if det_obj_est is not None else None),
             detection_objective_established=det_obj_est,
+            valid_canonical_evidence_ids=canonical_ev_ids,
         )
         governance_audit_dict = gov_audit.model_dump(mode="json")
 

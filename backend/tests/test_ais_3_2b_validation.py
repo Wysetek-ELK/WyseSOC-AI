@@ -289,3 +289,99 @@ async def test_evaluate_run_gt1_historical_fallback_and_overview_api(client, db_
     assert "rule_contract_readiness" in ov
     assert "live_model_status" in ov
     assert ov["overall_acceptance_status"] == "NOT_MEASURED"
+
+
+def test_prisma_sase_subtype_vs_event_type_no_false_conflict():
+    """PANW Subtype='file' alongside eventType='PaloAltoPrismaSASE-THREAT-file' must not raise a false conflict."""
+    raw_events = [
+        {
+            "eventId": "8067495058999992391",
+            "eventType": "PaloAltoPrismaSASE-THREAT-file",
+            "receiveTime": 1793845402000,
+            "rawMessage": '<14>1 2026-11-05T02:23:22Z host fw - - - {"LogType":"THREAT","Subtype":"file","Action":"alert","FileName":"review.es.system.js"}',
+            "attribute": {
+                "Event Type": "PaloAltoPrismaSASE-THREAT-file",
+                "Event Parse Status": "1",
+                "Event Parser Name": "PaloAltoSASE",
+                "Source IP": "172.25.6.101",
+                "Destination IP": "13.35.36.32",
+            },
+        }
+    ]
+    pkg = IntelligencePackageBuilder.build_package(
+        incident_id="132596403",
+        incident_metadata={"incident_id": "132596403", "title": "Prisma SASE"},
+        raw_events=raw_events,
+        rule_id="Prisma_SASE_Suspicious_File_Threat_Detection_",
+        rule_name="Prisma SASE: Suspicious File Threat Detection",
+        rule_version="1",
+        rule_text='Expression: ( Event Type = PaloAltoPrismaSASE-THREAT-file AND Action = alert ) COUNT(*) >= 1 in any 5 minute time window',
+    )
+    assert pkg.input_conflicts == []
+    assert pkg.normalized_evidence[0].normalized_event_type == "PaloAltoPrismaSASE-THREAT-file"
+
+
+def test_governance_accepts_incident_scoped_canonical_ev_ids_and_rejects_cross_incident():
+    """VerdictGovernanceEngine must accept canonical EV-{inc}-{event}-{field} citations while still rejecting cross-incident/fake IDs."""
+    raw_events = [
+        {
+            "eventId": "6887129733009796747",
+            "eventType": "Crowdstrike-Falcon-EppDetectionSummaryEvent-suspicious-activity-block",
+            "receiveTime": 1793845402000,
+            "attribute": {
+                "Event Type": "Crowdstrike-Falcon-EppDetectionSummaryEvent-suspicious-activity-block",
+                "Event Parse Status": "1",
+                "Host Name": "PC-TSI-DC",
+            },
+        }
+    ]
+    pkg = IntelligencePackageBuilder.build_package(
+        incident_id="132474210",
+        incident_metadata={"incident_id": "132474210"},
+        raw_events=raw_events,
+        rule_id="PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        rule_name="Crowdstrike: Suspicious Activity",
+        rule_version="1",
+        rule_text="WHERE Event Type = Crowdstrike-Falcon-EppDetectionSummaryEvent-suspicious-activity-block HAVING COUNT(*) >= 1 in any 300 second time window",
+    )
+    valid_ids = {
+        "EV-132474210-6887129733009796747-process_name",
+        "EV-132474210-TOP-endpoint_hostname",
+    }
+    gov_ok = VerdictGovernanceEngine.govern(
+        package=pkg,
+        llm_response={
+            "proposed_verdict": "ANALYST_REVIEW",
+            "security_claims": [
+                {
+                    "claim_id": "CLM-1",
+                    "claim_type": "PROCESS_EXECUTION",
+                    "subject": "process.name",
+                    "value": "UltraViewer_Service.exe",
+                    "cited_evidence_ids": ["EV-132474210-6887129733009796747-process_name"],
+                }
+            ],
+        },
+        valid_canonical_evidence_ids=valid_ids,
+    )
+    assert gov_ok.unsupported_claims == []
+    assert gov_ok.governance_action.value == "ACCEPT"
+
+    gov_cross = VerdictGovernanceEngine.govern(
+        package=pkg,
+        llm_response={
+            "proposed_verdict": "ANALYST_REVIEW",
+            "security_claims": [
+                {
+                    "claim_id": "CLM-BAD",
+                    "claim_type": "PROCESS_EXECUTION",
+                    "subject": "process.name",
+                    "value": "evil.exe",
+                    "cited_evidence_ids": ["EV-999999999-6887129733009796747-process_name"],
+                }
+            ],
+        },
+        valid_canonical_evidence_ids=valid_ids,
+    )
+    assert len(gov_cross.unsupported_claims) == 1
+

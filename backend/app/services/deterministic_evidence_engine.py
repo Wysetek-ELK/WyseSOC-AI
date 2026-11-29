@@ -275,7 +275,12 @@ class DeterministicEvidenceNormalizer:
                 return val
 
             device_id = _get(("device", "devname", "reportingDevice", "incidentRptDevName", "hostname", "hostName"), "device_identity")
-            raw_ev_type = _get(("raw_event_type", "subtype", "logid_type", "eventType", "rawEventType"), "raw_event_type")
+            # Separate vendor raw subtype/logid from FortiSIEM Event Type column so hierarchical
+            # pairs (e.g. Prisma SASE Subtype='file' + eventType='PaloAltoPrismaSASE-THREAT-file')
+            # do not trigger false intra-event conflicts.
+            raw_ev_type = _get(("raw_event_type", "subtype", "logid_type", "rawEventType"), "raw_event_type")
+            if raw_ev_type is None:
+                raw_ev_type = _get(("eventType",), "raw_event_type")
             norm_ev_type = _get(("normalized_event_type", "fortisiem_event_type", "normalizedEventType"), "normalized_event_type")
 
             mapping_prov = "UNMAPPED_RAW_ONLY"

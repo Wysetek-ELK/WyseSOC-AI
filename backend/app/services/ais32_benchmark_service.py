@@ -586,6 +586,11 @@ class AIS32BenchmarkService:
                     elif val_res.final_verdict == "FALSE_POSITIVE":
                         det_obj_est = False
 
+                canonical_ev_ids = {r.evidence_id for r in composed["norm_result"].records}
+                for item in (composed["budgeted_payload"].get("canonical_evidence") or []):
+                    if isinstance(item, dict) and item.get("evidence_id"):
+                        canonical_ev_ids.add(str(item["evidence_id"]))
+
                 gov_audit = VerdictGovernanceEngine.govern(
                     package=intel_pkg,
                     llm_response={
@@ -600,6 +605,7 @@ class AIS32BenchmarkService:
                     raw_llm_response_ref=str(raw_env.get("vllm_response_id") or ""),
                     requires_authorization_check=(False if det_obj_est is not None else None),
                     detection_objective_established=det_obj_est,
+                    valid_canonical_evidence_ids=canonical_ev_ids,
                 )
                 gov_audit_dict = gov_audit.model_dump(mode="json")
                 db.add(
