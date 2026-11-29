@@ -1,12 +1,20 @@
 {
-  "generated_at": "2026-11-29T03:55:46.376179",
+  "generated_at": "2026-11-29T04:18:32.531920",
   "git_state": {
     "branch": "feature/phase3-compact-ui",
-    "base_commit": "49e254dceb8398f99b9b16cadfeef2ae00990e50",
-    "short_commit": "49e254d"
+    "base_commit": "82c06ab8b45f0fa91aed951dff1539e5f3f1f31a",
+    "short_commit": "82c06ab"
+  },
+  "github_sync": {
+    "upla_execution_id": "upla-20261129-035650-cb0fd0",
+    "status": "SYNCED_AND_VERIFIED",
+    "remote_verified_sha": "82c06ab8b45f0fa91aed951dff1539e5f3f1f31a",
+    "branch": "feature/phase3-compact-ui"
   },
   "server1_target": "172.26.41.240:/opt/wysesoc-ai",
-  "server1_deployment_status": "PENDING_UPLA_GATE_1_AND_GATE_2_APPROVAL",
+  "server1_deployment_status": "DEPLOYED_AND_VERIFIED",
+  "server1_deployed_sha": "82c06ab8b45f0fa91aed951dff1539e5f3f1f31a",
+  "server1_prev_sha": "eb78e6ffc034b0cfc3560de0509642efda5b9e59",
   "server1_live_health_check": {
     "reachable": true,
     "http_status": 200,
@@ -15,18 +23,18 @@
       "environment": "production",
       "test_environment": null,
       "version": "1.0.0",
-      "timestamp": 1795924547.3098135,
+      "timestamp": 1795925913.0790412,
       "components": {
         "database": {
           "status": "healthy",
           "database_type": "postgresql",
-          "latency_ms": 12.5,
+          "latency_ms": 1.49,
           "connected": true,
           "pool": {
             "pool_size": 20,
-            "checked_in": 1,
+            "checked_in": 0,
             "checked_out": 1,
-            "overflow": -18
+            "overflow": -19
           }
         },
         "redis_celery": {
@@ -54,9 +62,9 @@
         "system": {
           "server_name": "Verdictum Core",
           "logical_hostname": "verdictum-core-01",
-          "cpu_percent": 0.3,
-          "memory_percent": 11.3,
-          "memory_used_gb": 1.73,
+          "cpu_percent": 0.4,
+          "memory_percent": 8.6,
+          "memory_used_gb": 1.32,
           "memory_total_gb": 15.36,
           "disk_percent": 9.8
         }
@@ -65,5 +73,6 @@
   },
   "server2_constraints_honored": true,
   "server2_modified": false,
+  "migration_020_applied_on_server1": true,
   "migration_020_verified_on_sqlite": true
 }

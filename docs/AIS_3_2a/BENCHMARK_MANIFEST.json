@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T03:55:46.376179",
+  "generated_at": "2026-11-29T04:18:32.531920",
   "cohort_key": "AIS_2_6E_FROZEN_20",
   "status": "NOT_EXECUTED_WORKSTATION_BLOCKED_PENDING_GATE_1_AND_GATE_2",
   "blocker_reason": "Server 2 (Qwen/Qwen3-14B-AWQ at 13.204.214.64:8000/v1) allows ingress strictly from Server 1 (172.26.41.240), not from this workstation; Server 1 SSH deployment requires Gate 1 (GitHub) and Gate 2 (Deployment) UPLA human approvals, and Admin HTTP credentials are not stored in the repository.",
@@ -12,18 +12,18 @@
       "environment": "production",
       "test_environment": null,
       "version": "1.0.0",
-      "timestamp": 1795924547.3098135,
+      "timestamp": 1795925913.0790412,
       "components": {
         "database": {
           "status": "healthy",
           "database_type": "postgresql",
-          "latency_ms": 12.5,
+          "latency_ms": 1.49,
           "connected": true,
           "pool": {
             "pool_size": 20,
-            "checked_in": 1,
+            "checked_in": 0,
             "checked_out": 1,
-            "overflow": -18
+            "overflow": -19
           }
         },
         "redis_celery": {
@@ -51,9 +51,9 @@
         "system": {
           "server_name": "Verdictum Core",
           "logical_hostname": "verdictum-core-01",
-          "cpu_percent": 0.3,
-          "memory_percent": 11.3,
-          "memory_used_gb": 1.73,
+          "cpu_percent": 0.4,
+          "memory_percent": 8.6,
+          "memory_used_gb": 1.32,
           "memory_total_gb": 15.36,
           "disk_percent": 9.8
         }

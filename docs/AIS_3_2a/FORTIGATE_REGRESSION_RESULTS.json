@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T03:55:46.376179",
+  "generated_at": "2026-11-29T04:18:32.531920",
   "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
   "package_sha256": "f2957f198eabade8a5d4b1ab91587d51bd0533cdb90ec7223ce53ff33ca793e0",
   "deterministic_summary": {
@@ -32,7 +32,7 @@
   },
   "governance_if_llm_proposes_tp": {
     "incident_id": "INC-FGT-REG-1",
-    "evaluation_id": "GOV-16155b627d76",
+    "evaluation_id": "GOV-6fbfbfa8aa70",
     "raw_llm_verdict": "TRUE_POSITIVE",
     "raw_llm_response_reference": "",
     "governance_action": "REPLACE",
@@ -65,11 +65,11 @@
     "prompt_version": "",
     "validator_version": "3.2a.1",
     "governance_policy_version": "3.2a.1",
-    "created_at": "2026-11-29T03:55:47.127504"
+    "created_at": "2026-11-29T04:18:32.797293"
   },
   "governance_if_llm_proposes_fp": {
     "incident_id": "INC-FGT-REG-1",
-    "evaluation_id": "GOV-b6c17711a645",
+    "evaluation_id": "GOV-e9fa814a764c",
     "raw_llm_verdict": "FALSE_POSITIVE",
     "raw_llm_response_reference": "",
     "governance_action": "REPLACE",
@@ -102,6 +102,6 @@
     "prompt_version": "",
     "validator_version": "3.2a.1",
     "governance_policy_version": "3.2a.1",
-    "created_at": "2026-11-29T03:55:47.127572"
+    "created_at": "2026-11-29T04:18:32.797340"
   }
 }

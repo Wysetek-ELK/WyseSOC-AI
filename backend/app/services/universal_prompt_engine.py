@@ -402,6 +402,11 @@ class UniversalPromptEngine:
             rule_txt = str(
                 getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or ""
             ) if rule else ""
+            raw_rule_full = str(getattr(rule, "raw_rule_text", "") or "") if rule else ""
+            if rule_txt and raw_rule_full and "time window" not in rule_txt.lower():
+                win_m = re.search(r"in\s+any\s+\d+\s*(?:s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window", raw_rule_full, re.IGNORECASE)
+                if win_m:
+                    rule_txt = f"{rule_txt}\nTime window: {win_m.group(0)}"
             intel_pkg = IntelligencePackageBuilder.build_package(
                 incident_id=str(getattr(incident, "incident_id", "") or fortisiem_incident_id or "INC"),
                 incident_metadata=payload_dict,
@@ -519,7 +524,7 @@ class UniversalPromptEngine:
         # Step 0: compact canonical_evidence metadata
         TokenBudgetService._compact_canonical_evidence(work_payload)
 
-        for step_idx in range(6):
+        for step_idx in range(8):
             user_content = ModelTokenizerService.render_wire_user_message(work_payload, work_rule_spec)
             local_tok = ModelTokenizerService.count_wire_prompt_tokens(sys_prompt, user_content, model_name_cfg)
             if verify_remote_tokenize and base_url:
@@ -562,31 +567,93 @@ class UniversalPromptEngine:
                 excluded_reasons.append("Retained primary event[0] only")
                 continue
             if step_idx <= 2 and isinstance(work_payload.get("events"), list):
-                # Strip rawMessage / raw_log duplicates when canonical_evidence already carries attributes
+                # Compact rawMessage and strip duplicate verbose raw attributes when canonical_evidence carries normalized facts
                 for ev in work_payload["events"]:
-                    if isinstance(ev, dict) and "rawMessage" in ev and len(str(ev["rawMessage"])) > 160:
-                        ev["rawMessage"] = str(ev["rawMessage"])[:160] + "...[trimmed]"
-                excluded_reasons.append("Compacted long event rawMessage strings")
+                    if isinstance(ev, dict):
+                        if "rawMessage" in ev and len(str(ev["rawMessage"])) > 160:
+                            ev["rawMessage"] = str(ev["rawMessage"])[:160] + "...[trimmed]"
+                        if isinstance(ev.get("attributes"), dict) and len(ev["attributes"]) > 8:
+                            ev["attributes"] = {
+                                k: ev["attributes"][k]
+                                for k in list(ev["attributes"].keys())[:8]
+                            }
+                        if isinstance(ev.get("attribute"), dict) and len(ev["attribute"]) > 8:
+                            ev["attribute"] = {
+                                k: ev["attribute"][k]
+                                for k in list(ev["attribute"].keys())[:8]
+                            }
+                excluded_reasons.append("Compacted long event rawMessage and duplicate raw attributes")
                 continue
             if step_idx <= 3 and isinstance(work_payload.get("canonical_evidence"), list):
-                # Keep all critical mandatory fields + top non-raw_log records
+                # Keep all critical mandatory fields + deduplicated structured canonical records (drop verbose raw_log)
                 crit_fields = {f.lower() for f in contract.mandatory_evidence_fields}
-                kept = [
-                    r for r in work_payload["canonical_evidence"]
-                    if str(r.get("source_field") or "").lower() in crit_fields
-                    or str(r.get("source_field") or "").lower() not in ("security.raw_log", "security.raw_message")
-                ]
+                seen_fv = set()
+                kept = []
+                for r in work_payload["canonical_evidence"]:
+                    sf = str(r.get("source_field") or "").lower()
+                    ov = str(r.get("observed_value") or "")
+                    if sf not in crit_fields and sf in ("security.raw_log", "security.raw_message"):
+                        continue
+                    key = (sf, ov)
+                    if sf not in crit_fields and key in seen_fv:
+                        continue
+                    seen_fv.add(key)
+                    kept.append(r)
                 if len(kept) < len(work_payload["canonical_evidence"]):
                     work_payload["canonical_evidence"] = kept
-                    excluded_reasons.append("Excluded verbose raw_log canonical entries while retaining structured records")
+                    excluded_reasons.append("Deduplicated repeated canonical entries and excluded verbose raw_log duplicates")
                     continue
-            if step_idx <= 4 and isinstance(work_payload.get("canonical_evidence"), list) and len(work_payload["canonical_evidence"]) > 12:
+            if step_idx <= 4 and isinstance(work_payload.get("evidence_intelligence"), dict):
+                # Compact redundant enrichment lists while keeping critical summary & package intact
+                ei = work_payload["evidence_intelligence"]
+                if isinstance(ei.get("raw_summary"), dict) or len(json.dumps(ei, default=str)) > 400:
+                    work_payload["evidence_intelligence"] = {
+                        "total_records": ei.get("total_records"),
+                        "entity_count": ei.get("entity_count"),
+                        "compacted": True,
+                    }
+                    excluded_reasons.append("Compacted redundant evidence_intelligence summary")
+                    continue
+            if step_idx <= 5 and isinstance(work_payload.get("canonical_evidence"), list):
+                # Deduplicate even critical records with identical (source_field, observed_value),
+                # summarize repeated event.timestamp entries to earliest + latest, and cap non-critical
                 crit_fields = {f.lower() for f in contract.mandatory_evidence_fields}
-                crit_recs = [r for r in work_payload["canonical_evidence"] if str(r.get("source_field") or "").lower() in crit_fields]
-                non_crit = [r for r in work_payload["canonical_evidence"] if str(r.get("source_field") or "").lower() not in crit_fields]
-                max_non_crit = max(4, 18 - len(crit_recs))
-                work_payload["canonical_evidence"] = crit_recs + non_crit[:max_non_crit]
-                excluded_reasons.append("Trimmed excess non-critical canonical records to fit context ceiling")
+                seen_crit = set()
+                crit_recs = []
+                ts_recs = []
+                non_crit = []
+                for r in work_payload["canonical_evidence"]:
+                    sf = str(r.get("source_field") or "").lower()
+                    ov = str(r.get("observed_value") or "")
+                    if sf == "event.timestamp" and sf in crit_fields:
+                        ts_recs.append(r)
+                    elif sf in crit_fields:
+                        if (sf, ov) not in seen_crit:
+                            seen_crit.add((sf, ov))
+                            crit_recs.append(r)
+                    else:
+                        non_crit.append(r)
+                if len(ts_recs) > 2:
+                    iso_ts = [t for t in ts_recs if "T" in str(t.get("observed_value") or "")]
+                    pool_ts = iso_ts if len(iso_ts) >= 2 else ts_recs
+                    pool_ts_sorted = sorted(pool_ts, key=lambda x: str(x.get("observed_value") or ""))
+                    crit_recs.extend([pool_ts_sorted[0], pool_ts_sorted[-1]])
+                else:
+                    crit_recs.extend(ts_recs)
+                max_non_crit = max(4, 16 - len(crit_recs))
+                new_recs = crit_recs + non_crit[:max_non_crit]
+                if len(new_recs) < len(work_payload["canonical_evidence"]):
+                    work_payload["canonical_evidence"] = new_recs
+                    excluded_reasons.append("Deduplicated repeated critical values/timestamps and trimmed excess non-critical records")
+                    continue
+            if step_idx <= 6 and (work_payload.get("events") or (isinstance(work_rule_spec.get("predicate_evaluations"), list) and work_rule_spec["predicate_evaluations"])):
+                # Drop redundant raw events array if canonical_evidence still preserves all critical fields
+                if work_payload.get("events"):
+                    work_payload["events"] = []
+                    excluded_reasons.append("Dropped redundant events wrapper (critical facts preserved in canonical_evidence)")
+                if isinstance(work_rule_spec, dict) and work_rule_spec.get("predicate_evaluations"):
+                    work_rule_spec["predicate_evaluations"] = []
+                    excluded_reasons.append("Dropped verbose predicate_evaluations list while preserving pattern_logic")
                 continue
 
             overflow_error = (

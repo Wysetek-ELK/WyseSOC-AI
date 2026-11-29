@@ -174,10 +174,16 @@ class ExecutableRuleAST:
 
 def _parse_window_seconds(text: str) -> Optional[int]:
     m = re.search(
-        r"(?:Time\s*window|Window|Within)\s*[:=]?\s*(\d+)\s*(s|sec|seconds|m|min|minutes|h|hr|hours)?",
+        r"(?:Time\s*window|Window|Within)\s*[:=]?\s*(\d+)\s*(s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)?",
         text,
         re.IGNORECASE,
     )
+    if not m:
+        m = re.search(
+            r"(?:in\s+any\s+)?(\d+)\s*(s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window",
+            text,
+            re.IGNORECASE,
+        )
     if not m:
         return None
     val = int(m.group(1))
@@ -533,6 +539,18 @@ class RuleExpressionParser:
         )
 
 
+def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
+    """Resolves a canonical rule attribute against NormalizedEventEvidence or aliased raw_attributes."""
+    if hasattr(event, attr):
+        return getattr(event, attr, None)
+    if attr in event.raw_attributes:
+        return event.raw_attributes.get(attr)
+    for k, v in event.raw_attributes.items():
+        if canonicalize_rule_attribute(k) == attr:
+            return v
+    return None
+
+
 def _eval_predicate_3vl(
     node: BoolNode,
     event: NormalizedEventEvidence,
@@ -543,7 +561,7 @@ def _eval_predicate_3vl(
     op = node.operator or ""
     expected_vals = node.values
 
-    val = getattr(event, attr, None) if hasattr(event, attr) else event.raw_attributes.get(attr)
+    val = _resolve_event_attr(event, attr)
     # Check normalized_event_type vs raw compatibility
     if attr == "normalized_event_type" and val is None:
         if not raw_compatibility_mode:
@@ -763,13 +781,13 @@ class DeterministicRuleEngine:
         groups_map: Dict[Tuple[Tuple[str, Any], ...], List[NormalizedEventEvidence]] = {}
         gb_fields = ast.group_by or []
         for ev in target_pool:
-            g_tuple = tuple((f, getattr(ev, f, None) if hasattr(ev, f) else ev.raw_attributes.get(f)) for f in gb_fields)
+            g_tuple = tuple((f, _resolve_event_attr(ev, f)) for f in gb_fields)
             groups_map.setdefault(g_tuple, []).append(ev)
 
         # Also count observed destination groups across supplied events if target_pool empty
         all_groups_map: Dict[Tuple[Tuple[str, Any], ...], List[NormalizedEventEvidence]] = {}
         for ev in events:
-            g_tuple = tuple((f, getattr(ev, f, None) if hasattr(ev, f) else ev.raw_attributes.get(f)) for f in gb_fields)
+            g_tuple = tuple((f, _resolve_event_attr(ev, f)) for f in gb_fields)
             all_groups_map.setdefault(g_tuple, []).append(ev)
 
         # 3. Time-window & aggregation per group
@@ -780,19 +798,30 @@ class DeterministicRuleEngine:
 
         group_results: List[GroupCorrelationResult] = []
         any_group_satisfied = False
-        all_groups_impossible = True if groups_map else (len(events) == 0 or not potentially_qualifying)
+        all_groups_impossible = True
+        if not groups_map:
+            all_groups_impossible = (len(events) == 0 or not potentially_qualifying)
+
         max_possible_group_srcs = 0
         max_confirmed_group_srcs: Optional[int] = None
 
         for g_tuple, g_events in groups_map.items():
             g_dict = {k: v for k, v in g_tuple}
-            # Timestamps (prefer original_eventtime_ns, fallback device_timestamp_epoch_ns)
+            # Timestamps (prefer original_eventtime_ns, fallback device_timestamp_epoch_ns, then event_receive_timestamp_ms)
             ts_list = [
-                e.original_eventtime_ns if e.original_eventtime_ns is not None else e.device_timestamp_epoch_ns
+                (
+                    e.original_eventtime_ns
+                    if e.original_eventtime_ns is not None
+                    else (
+                        e.device_timestamp_epoch_ns
+                        if e.device_timestamp_epoch_ns is not None
+                        else (e.event_receive_timestamp_ms * 1_000_000 if e.event_receive_timestamp_ms is not None else None)
+                    )
+                )
                 for e in g_events
             ]
             valid_ts = [t for t in ts_list if t is not None]
-            span_ns = (max(valid_ts) - min(valid_ts)) if len(valid_ts) >= 2 else (0 if len(valid_ts) == 1 else None)
+            span_ns = (max(valid_ts) - min(valid_ts)) if len(valid_ts) >= 2 else (0 if len(g_events) == 1 else None)
 
             if window_ns is None:
                 in_win_status = ThreeValuedStatus.SATISFIED
@@ -807,7 +836,19 @@ class DeterministicRuleEngine:
                 # Sliding window max qualifying subset within window_ns
                 in_win_status = ThreeValuedStatus.SATISFIED
                 paired = sorted(
-                    [(e.original_eventtime_ns if e.original_eventtime_ns is not None else (e.device_timestamp_epoch_ns or 0), e) for e in g_events],
+                    [
+                        (
+                            e.original_eventtime_ns
+                            if e.original_eventtime_ns is not None
+                            else (
+                                e.device_timestamp_epoch_ns
+                                if e.device_timestamp_epoch_ns is not None
+                                else (e.event_receive_timestamp_ms * 1_000_000 if e.event_receive_timestamp_ms is not None else 0)
+                            ),
+                            e,
+                        )
+                        for e in g_events
+                    ],
                     key=lambda x: x[0],
                 )
                 best_sub: List[NormalizedEventEvidence] = []
@@ -855,20 +896,26 @@ class DeterministicRuleEngine:
                     if conf_check == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
                         any_group_satisfied = True
                         all_groups_impossible = False
+                    elif conf_check != ThreeValuedStatus.NOT_SATISFIED and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
+                        all_groups_impossible = False
                 else:
                     all_groups_impossible = False
             elif primary_agg:
                 if conf_count is not None:
                     agg_stat = _compare_numeric_agg(float(conf_count), primary_agg.operator, primary_agg.threshold)
-                    if agg_stat == ThreeValuedStatus.SATISFIED:
+                    if agg_stat == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
                         any_group_satisfied = True
+                        all_groups_impossible = False
+                    elif agg_stat != ThreeValuedStatus.NOT_SATISFIED and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
                         all_groups_impossible = False
                 else:
                     all_groups_impossible = False
             else:
-                if confirmed_qualifying:
+                if confirmed_qualifying and in_win_status == ThreeValuedStatus.SATISFIED:
                     agg_stat = ThreeValuedStatus.SATISFIED
                     any_group_satisfied = True
+                    all_groups_impossible = False
+                elif potentially_qualifying and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
                     all_groups_impossible = False
 
             group_results.append(

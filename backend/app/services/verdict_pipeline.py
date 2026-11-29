@@ -705,6 +705,11 @@ async def run_shared_verdict_pipeline(
         r_id_str = str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or getattr(incident, "event_type", None) or "UNKNOWN_RULE")
         r_hash_key = dynamic_contract.rule_definition_hash if dynamic_contract else canonical_sha256(r_text_src or r_id_str)
         ctx_ver = canonical_sha256(org_context)
+        comp_meta_hash = canonical_sha256({
+            "incidentCount": payload_dict.get("incidentCount"),
+            "first_seen_epoch": getattr(incident, "first_seen_epoch", None),
+            "last_seen_epoch": getattr(incident, "last_seen_epoch", None),
+        })
         cache_key = DeterministicCacheService.build_cache_key(
             incident_id=str(incident.incident_id),
             evidence_hash=canonical_sha256(raw_ev_list),
@@ -713,6 +718,11 @@ async def run_shared_verdict_pipeline(
             evaluator_version="3.2a.1",
             context_version=ctx_ver,
             governance_policy_version="3.2a.1",
+            contract_hash=dynamic_contract.contract_hash if dynamic_contract else "",
+            completeness_hash=comp_meta_hash,
+            package_schema_version="3.2a.1",
+            prompt_policy_hash=getattr(active_v, "compiled_digest", "") or "",
+            model_config_hash=str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "") or ""),
         )
         intel_package = DeterministicCacheService.get_package(cache_key)
         if intel_package is None:

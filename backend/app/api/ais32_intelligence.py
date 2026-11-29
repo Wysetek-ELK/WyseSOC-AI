@@ -58,11 +58,36 @@ async def get_ais32_overview(
     current_user: User = Depends(get_current_active_user),
 ):
     """Returns compact Agent Intelligence Studio Overview metrics without leaking protected holdout answers."""
+    import asyncio
+    from app.config import settings
+    from app.schemas.intelligence_package import SemanticSupportStatus
+    from app.services.ai_verdict_service import AIVerdictService
+    from app.services.deterministic_rule_engine import RuleExpressionParser
+
     rules = (await db.execute(select(Rule))).scalars().all()
     contracts = [await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r) for r in rules]
     mapped_count = sum(1 for c, _ in contracts if c.rule_archetype != "GENERIC_UNKNOWN")
     approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state == "APPROVED")
     provisional_count = len(contracts) - approved_count
+
+    exec_ast_count = 0
+    metadata_only_count = 0
+    empty_def_count = 0
+    for r in rules:
+        rtxt = str(getattr(r, "pattern_logic", "") or getattr(r, "raw_rule_text", "") or "").strip()
+        if not rtxt:
+            empty_def_count += 1
+        else:
+            ast = RuleExpressionParser.parse(str(r.rule_id), rtxt)
+            if ast.semantic_support == SemanticSupportStatus.SUPPORTED:
+                exec_ast_count += 1
+            else:
+                metadata_only_count += 1
+
+    try:
+        llm_online = await asyncio.wait_for(AIVerdictService.is_local_llm_available(), timeout=1.5)
+    except Exception:
+        llm_online = False
 
     protected = await AIS32BenchmarkService.verify_protected_cohorts_intact(db)
     latest_exec = (
@@ -76,6 +101,41 @@ async def get_ais32_overview(
         except Exception:
             latest_eval = None
 
+    latest_a = (
+        await db.execute(
+            select(IntelligenceExecutionRecord)
+            .where(
+                IntelligenceExecutionRecord.mode == "MODE_A",
+                IntelligenceExecutionRecord.gpu_provenance == "LIVE_SERVER2_VLLM",
+                IntelligenceExecutionRecord.execution_status == "COMPLETED",
+            )
+            .order_by(desc(IntelligenceExecutionRecord.created_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    latest_b = (
+        await db.execute(
+            select(IntelligenceExecutionRecord)
+            .where(
+                IntelligenceExecutionRecord.mode == "MODE_B",
+                IntelligenceExecutionRecord.gpu_provenance == "LIVE_SERVER2_VLLM",
+                IntelligenceExecutionRecord.execution_status == "COMPLETED",
+            )
+            .order_by(desc(IntelligenceExecutionRecord.created_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+    latest_three_way = None
+    if latest_a and latest_b:
+        try:
+            latest_three_way = await AIS32BenchmarkService.evaluate_three_way_runs(
+                db, run_key_a=latest_a.run_key, run_key_b=latest_b.run_key
+            )
+            latest_three_way["executed_at"] = latest_b.created_at.isoformat() if latest_b.created_at else None
+        except Exception:
+            latest_three_way = None
+
     return {
         "engine_version": RuleIntelligenceEngine.ENGINE_VERSION,
         "validator_version": ModularVerdictValidator.VALIDATOR_VERSION,
@@ -83,8 +143,26 @@ async def get_ais32_overview(
         "mapped_rules": mapped_count,
         "approved_contracts": approved_count,
         "provisional_contracts": provisional_count,
+        "rule_contract_readiness": {
+            "total": len(rules),
+            "executable_ast_supported": exec_ast_count,
+            "metadata_only_or_unsupported": metadata_only_count,
+            "empty_definition": empty_def_count,
+            "approved": approved_count,
+            "provisional": provisional_count,
+        },
+        "live_model_status": {
+            "online": llm_online,
+            "model_name": settings.LOCAL_LLM_MODEL_NAME,
+            "server_name": "Verdictum Cortex",
+        },
+        "benchmark_cohort": (latest_three_way or {}).get("cohort_key") or "AIS_2_6E_FROZEN_20",
+        "overall_acceptance_status": (
+            "EMPIRICALLY_MEASURED_PENDING_SIGN_OFF" if latest_three_way else "NOT_MEASURED"
+        ),
         "archetype_count": 11,
         "protected_cohorts": protected,
+        "latest_three_way_summary": latest_three_way,
         "latest_run_summary": {
             "run_key": latest_eval["run_key"],
             "cohort_key": latest_eval["cohort_key"],

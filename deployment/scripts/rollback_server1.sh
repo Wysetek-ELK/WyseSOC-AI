@@ -5,7 +5,13 @@
 # ==============================================================================
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/ai-verdict}"
+if [ -z "${APP_DIR:-}" ]; then
+  if [ -d "/opt/wysesoc-ai" ]; then
+    APP_DIR="/opt/wysesoc-ai"
+  else
+    APP_DIR="/opt/ai-verdict"
+  fi
+fi
 TARGET_SHA="${1:-}"
 APP_USER="${APP_USER:-aiverdict}"
 

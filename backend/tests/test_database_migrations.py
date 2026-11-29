@@ -9,9 +9,9 @@ from app.services.migration_service import (
 
 @pytest.mark.asyncio
 async def test_get_head_revision_matches_current():
-    """Verifies that the Alembic head revision matches the latest Phase 9 migration."""
+    """Verifies that the Alembic head revision matches the latest repository migration."""
     head = get_head_revision()
-    assert head == "008_soc_pilot"
+    assert head == "020_ais32a_hybrid_governance"
 
 
 @pytest.mark.asyncio

@@ -238,39 +238,66 @@ export function Ais32IntelligencePanel({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
               <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">Rule Coverage</span>
-                <strong className="font-mono text-sm text-cyan-300">
-                  {overview?.mapped_rules ?? 0} / {overview?.total_rules ?? 0}
+                <span className="text-[10px] text-slate-400 block">Live Model Status</span>
+                <strong className={`font-mono text-xs ${overview?.live_model_status?.online ? "text-emerald-300" : "text-amber-300"}`}>
+                  {overview?.live_model_status?.online ? "ONLINE" : "OFFLINE / UNVERIFIED"}
                 </strong>
-                <span className="text-[10px] text-slate-500 block">Archetypes mapped</span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">Canonical Archetypes</span>
-                <strong className="font-mono text-sm text-emerald-300">{overview?.archetype_count ?? 11}</strong>
-                <span className="text-[10px] text-slate-500 block">Modular validator profiles</span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">Rule Contracts</span>
-                <strong className="font-mono text-sm text-slate-100">
-                  {overview?.approved_contracts ?? 0} Appr / {overview?.provisional_contracts ?? 0} Prov
-                </strong>
-                <span className="text-[10px] text-slate-500 block">Versioned &amp; hashed</span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">Protected Holdouts</span>
-                <strong className="font-mono text-xs text-emerald-300 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> ISOLATED &amp; LOCKED
-                </strong>
-                <span className="text-[10px] text-slate-500 block">
-                  AIS 2.6e ({overview?.protected_cohorts?.AIS_2_6E_FROZEN_20?.item_count ?? 0}) &amp; 3.0 ({overview?.protected_cohorts?.AIS_3_0_INDEPENDENT_HOLDOUT_100?.item_count ?? 0})
+                <span className="text-[10px] text-slate-500 block truncate" title={overview?.live_model_status?.model_name}>
+                  {overview?.live_model_status?.model_name || "Qwen/Qwen3-14B-AWQ"}
                 </span>
               </div>
               <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">Autonomous Action</span>
-                <strong className="font-mono text-xs text-amber-300">DISABLED (Advisory)</strong>
-                <span className="text-[10px] text-slate-500 block">Human-in-the-loop gate</span>
+                <span className="text-[10px] text-slate-400 block">Rule Readiness</span>
+                <strong className="font-mono text-sm text-cyan-300">
+                  {overview?.rule_contract_readiness?.executable_ast_supported ?? overview?.mapped_rules ?? 0} / {overview?.total_rules ?? 0}
+                </strong>
+                <span className="text-[10px] text-slate-500 block">
+                  {overview?.approved_contracts ?? 0} Appr / {overview?.provisional_contracts ?? 0} Prov
+                </span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
+                <span className="text-[10px] text-slate-400 block">Benchmark Cohort</span>
+                <strong className="font-mono text-xs text-slate-100 truncate block">
+                  {overview?.benchmark_cohort || "AIS_2_6E_FROZEN_20"}
+                </strong>
+                <span className="text-[10px] text-slate-500 block">
+                  {overview?.latest_three_way_summary?.executed_at
+                    ? `Last live: ${String(overview.latest_three_way_summary.executed_at).slice(0, 10)}`
+                    : "Last live: Not measured"}
+                </span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
+                <span className="text-[10px] text-slate-400 block">3-Way Selective Acc</span>
+                <strong className="font-mono text-xs text-emerald-300 block">
+                  {overview?.latest_three_way_summary
+                    ? `A:${overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct ?? "N/A"}% B:${overview.latest_three_way_summary.mode_b_hybrid_llm?.conclusive_accuracy_pct ?? "N/A"}% C:${overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct ?? "N/A"}%`
+                    : "Not measured"}
+                </strong>
+                <span className="text-[10px] text-slate-500 block">
+                  {overview?.latest_three_way_summary
+                    ? `Cov:${overview.latest_three_way_summary.mode_c_governed_hybrid?.decision_coverage_pct ?? "N/A"}% Yield:${overview.latest_three_way_summary.mode_c_governed_hybrid?.end_to_end_correct_binary_rate_pct ?? "N/A"}%`
+                    : "Cov / Yield: Not measured"}
+                </span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
+                <span className="text-[10px] text-slate-400 block">Governance &amp; Holdouts</span>
+                <strong className="font-mono text-xs text-indigo-300 block">
+                  {overview?.latest_three_way_summary?.governance_effectiveness
+                    ? `Fix:${overview.latest_three_way_summary.governance_effectiveness.incorrect_verdicts_corrected ?? 0} Hold:${overview.latest_three_way_summary.governance_effectiveness.assessments_held ?? 0}`
+                    : "Gov: Not measured"}
+                </strong>
+                <span className="text-[10px] text-slate-500 block">
+                  AIS 2.6e ({overview?.protected_cohorts?.AIS_2_6E_FROZEN_20?.item_count ?? 0}) Locked
+                </span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
+                <span className="text-[10px] text-slate-400 block">Acceptance Status</span>
+                <strong className={`font-mono text-xs ${overview?.latest_three_way_summary ? "text-cyan-300" : "text-amber-300"}`}>
+                  {overview?.overall_acceptance_status || "Not measured"}
+                </strong>
+                <span className="text-[10px] text-slate-500 block">Advisory only (HITL)</span>
               </div>
             </div>
 

@@ -285,6 +285,17 @@ class DeterministicEvidenceNormalizer:
                 norm_ev_type = vmap[str(raw_ev_type)]
                 field_states["normalized_event_type"] = FieldValueState.VERIFIED
                 mapping_prov = "VERIFIED_EVENT_TYPE_TAXONOMY"
+            elif (
+                attrs.get("Event Type")
+                and (
+                    str(attrs.get("Event Parse Status") or "").strip() == "1"
+                    or bool(str(attrs.get("Event Parser Name") or "").strip())
+                )
+            ):
+                # FortiSIEM parser explicitly recorded a parsed Event Type (e.g. CrowdStrike/Prisma SASE)
+                norm_ev_type = str(attrs["Event Type"]).strip()
+                field_states["normalized_event_type"] = FieldValueState.VERIFIED
+                mapping_prov = "FORTISIEM_PARSED_EVENT_TYPE"
             else:
                 # Never invent a normalized FortiSIEM event type solely from a raw vendor event type
                 field_states["normalized_event_type"] = FieldValueState.UNVERIFIED

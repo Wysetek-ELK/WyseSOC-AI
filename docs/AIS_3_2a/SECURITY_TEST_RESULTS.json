@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T03:55:46.376179",
+  "generated_at": "2026-11-29T04:18:32.531920",
   "automated_security_and_rbac_checks": {
     "test_normalization_rejects_cross_incident_contamination": "PASS",
     "test_prompt_injection_and_tampered_package_hold": "PASS",

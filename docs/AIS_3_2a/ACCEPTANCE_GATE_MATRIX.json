@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T03:55:46.376179",
+  "generated_at": "2026-11-29T04:18:32.531920",
   "gates": [
     {
       "gate": "Phase A Architecture Audit & Baseline",
@@ -42,14 +42,19 @@
       "evidence": "frontend npm test + next build (32/32 routes)"
     },
     {
-      "gate": "Live Server 1 -> Server 2 GPU Benchmark (Mode A/B/C)",
-      "status": "NOT_VERIFIED",
-      "evidence": "BENCHMARK_MANIFEST.json (blocked on Server 1 SSH deployment Gate 1/2 & Admin credentials)"
+      "gate": "UPLA Gate 1 GitHub Sync (feature/phase3-compact-ui)",
+      "status": "PASS",
+      "evidence": "82c06ab8b45f0fa91aed951dff1539e5f3f1f31a (SYNCED_AND_VERIFIED)"
     },
     {
-      "gate": "Server 1 Deployment (/opt/wysesoc-ai)",
-      "status": "PENDING_APPROVAL",
-      "evidence": "DEPLOYMENT_EVIDENCE.json (awaiting UPLA Gate 1 & Gate 2)"
+      "gate": "UPLA Gate 2 Server 1 Deployment (/opt/wysesoc-ai)",
+      "status": "PASS",
+      "evidence": "DEPLOYMENT_EVIDENCE.json (DEPLOYED_AND_VERIFIED + http://172.26.41.240/api/health 200 OK)"
+    },
+    {
+      "gate": "Live Server 1 -> Server 2 GPU Benchmark (Mode A/B/C)",
+      "status": "NOT_VERIFIED",
+      "evidence": "BENCHMARK_MANIFEST.json (Admin HTTP credentials not stored in repo; Server 2 firewalled to Server 1)"
     }
   ]
 }

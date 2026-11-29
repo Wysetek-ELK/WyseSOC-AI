@@ -901,9 +901,46 @@ class AIS32BenchmarkService:
         cohort_key = rows[0].cohort_key
         cohort = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))).scalar_one()
         c_items = (
-            await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
+            await db.execute(
+                select(BenchmarkCohortItem)
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                .options(selectinload(BenchmarkCohortItem.incident).selectinload(Incident.ground_truth))
+            )
         ).scalars().all()
-        gt_by_fid = {it.fortisiem_incident_id: _normalize_gt_label(it.certified_verdict) for it in c_items}
+
+        inc_ids = [it.incident_db_id for it in c_items if it.incident_db_id]
+        locked_reviews: Dict[str, str] = {}
+        if inc_ids:
+            rev_rows = (
+                await db.execute(
+                    select(AnalystVerdictReview)
+                    .where(
+                        AnalystVerdictReview.incident_id.in_(inc_ids),
+                        AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                        AnalystVerdictReview.is_locked.is_(True),
+                    )
+                    .order_by(desc(AnalystVerdictReview.created_at))
+                )
+            ).scalars().all()
+            for rv in rev_rows:
+                if rv.incident_id not in locked_reviews:
+                    locked_reviews[rv.incident_id] = rv.analyst_verdict
+
+        gt_by_fid: Dict[str, str] = {}
+        gt_tier_by_fid: Dict[str, str] = {}
+        for it in c_items:
+            if it.certified_verdict:
+                gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.certified_verdict)
+                gt_tier_by_fid[it.fortisiem_incident_id] = str(it.certification_status or "GT3_CERTIFIED")
+            elif it.incident_db_id and it.incident_db_id in locked_reviews:
+                gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(locked_reviews[it.incident_db_id])
+                gt_tier_by_fid[it.fortisiem_incident_id] = "GT2_SINGLE_REVIEW"
+            elif it.incident and it.incident.ground_truth and it.incident.ground_truth.resolution:
+                gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.incident.ground_truth.resolution)
+                gt_tier_by_fid[it.fortisiem_incident_id] = "GT1_HISTORICAL_ONLY"
+            else:
+                gt_by_fid[it.fortisiem_incident_id] = "UNREVIEWED"
+                gt_tier_by_fid[it.fortisiem_incident_id] = "GT0_UNREVIEWED"
 
         joined: List[Dict[str, Any]] = []
         for r in rows:
@@ -913,6 +950,7 @@ class AIS32BenchmarkService:
                 "archetype": r.archetype,
                 "execution_status": r.execution_status,
                 "human_gt_verdict": gt_by_fid.get(r.fortisiem_incident_id, "UNREVIEWED"),
+                "gt_provenance_tier": gt_tier_by_fid.get(r.fortisiem_incident_id, "GT0_UNREVIEWED"),
                 "raw_llm_verdict": r.raw_llm_verdict,
                 "validated_verdict": r.validated_verdict,
                 "effective_operational_verdict": r.effective_operational_verdict,
@@ -923,10 +961,15 @@ class AIS32BenchmarkService:
                 "retry_count": r.retry_count,
                 "prompt_tokens": r.prompt_tokens,
                 "completion_tokens": r.completion_tokens,
+                "model_identifier": r.model_identifier,
+                "actual_model_returned": r.actual_model_returned,
+                "inference_request_id": r.inference_request_id,
+                "gpu_provenance": r.gpu_provenance,
                 "governance_action": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("governance_action"),
                 "publication_status": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("publication_status"),
                 "evidence_audit": r.evidence_audit_json,
                 "validator_detail": r.validator_detail_json,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
             })
 
         raw_m = cls.compute_full_metrics(joined, "raw_llm_verdict")
@@ -952,6 +995,7 @@ class AIS32BenchmarkService:
             "run_key": run_key,
             "cohort_key": cohort_key,
             "mode": rows[0].mode,
+            "gt_provenance_breakdown": dict(Counter(j["gt_provenance_tier"] for j in joined)),
             "raw_llm_metrics": raw_m,
             "validated_app_metrics": val_m,
             "effective_operational_metrics": eff_m,

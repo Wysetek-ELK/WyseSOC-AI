@@ -72,3 +72,16 @@ $env:BACKLOG_CWD = "C:\Users\amits\backlog-projects\SOC-AI-Agent"
 
 - Workspace `AGENTS.md` rules guide Antigravity agents and **cannot guarantee** capture of every external conversation or enforce every state transition automatically without CLI usage and native Backlog.md Definition of Done / UPLA hook enforcement.
 - Use native Backlog.md CLI commands (`backlog task create/edit/view`, `backlog doc create/update`, `backlog milestone`, `backlog decision`) rather than modifying Backlog.md internals.
+
+---
+
+## 4. Mandatory Permanent Architecture Maintenance Standard
+
+> Every Verdictum AI implementation phase must audit and maintain the canonical Current Verdictum AI Intelligence Architecture document (`docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`), update its architecture revision history, verify consistency with the actual implementation, and update the existing Kanban Board architecture document. No implementation phase may be marked complete without architecture documentation reconciliation and evidence that the Kanban Board document is accessible through the authorized application UI.
+
+Every future phase must document (either in `docs/architecture/ARCHITECTURE_CHANGELOG.md` and `CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`, or explicitly record `NO ARCHITECTURAL CHANGE — VERIFIED`):
+- Architecture before the change and after the change.
+- Affected components and new or modified data flows.
+- Security, database, caching, infrastructure, and deployment implications.
+- Verified implementation status, known limitations, and architecture diagram changes.
+- Run `python scripts/validate_architecture_docs.py` as part of release/CI verification.

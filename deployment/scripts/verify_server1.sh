@@ -4,7 +4,13 @@
 # ==============================================================================
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/ai-verdict}"
+if [ -z "${APP_DIR:-}" ]; then
+  if [ -d "/opt/wysesoc-ai" ]; then
+    APP_DIR="/opt/wysesoc-ai"
+  else
+    APP_DIR="/opt/ai-verdict"
+  fi
+fi
 BACKEND_URL="${BACKEND_URL:-http://127.0.0.1:8000}"
 FRONTEND_URL="${FRONTEND_URL:-http://127.0.0.1:3000}"
 

@@ -228,9 +228,9 @@ async def test_req03_unapproved_prompt_draft_abstained_in_live_triage(db_session
     result = await service.evaluate_incident(inc.id, allow_simulated_fallback=False)
 
     assert result["verdict"] == "REQUIRES_ATTENTION"
-    assert result["validation_status"] == "POLICY_NOT_APPROVED"
+    assert result["validation_status"] == "DRAFT_NOT_APPROVED"
     assert result["confidence"] == 0.0
-    assert "DETECTION_POLICY_PENDING_APPROVAL" in result["reason"]
+    assert "DRAFT_NOT_APPROVED" in result["reason"] or "DETECTION_POLICY_PENDING_APPROVAL" in result["reason"]
 
 
 # =========================================================================

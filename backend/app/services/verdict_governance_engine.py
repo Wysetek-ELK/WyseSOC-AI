@@ -400,9 +400,18 @@ class VerdictGovernanceEngine:
             elif detection_objective_established is False:
                 policy_verdict = GovernedClassification.FALSE_POSITIVE
                 reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")
-            else:
+            elif detection_objective_established is True:
                 policy_verdict = GovernedClassification.TRUE_POSITIVE
                 reason_codes.append("CORRELATION_AND_OBJECTIVE_ESTABLISHED")
+            else:
+                # Principle 15: Correlation rule firing alone proves detection validity, NOT maliciousness.
+                # Respect valid evidence-grounded LLM classification unless unsupported authorization is claimed.
+                if proposed_norm in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW"):
+                    policy_verdict = GovernedClassification(proposed_norm)
+                    reason_codes.append("CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED")
+                else:
+                    policy_verdict = GovernedClassification.ANALYST_REVIEW
+                    reason_codes.append("INVALID_PROPOSED_VERDICT_ESCALATED")
 
         # ------------------------------------------------------------------
         # 3. CLAIM VERIFICATION & ACTION SELECTION (ACCEPT / REPAIR / REPLACE)
