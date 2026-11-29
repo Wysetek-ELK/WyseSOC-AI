@@ -1,0 +1,9 @@
+{
+  "status": "PASS_LOCAL_TESTS",
+  "verified_by": [
+    "test_ais33_unseen_pilot_cohort_isolation_and_thresholds_api",
+    "test_ground_truth_isolation.py",
+    "test_phase1_security_controls.py"
+  ],
+  "production_cohort_audit": "NOT_VERIFIED"
+}

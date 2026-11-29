@@ -1,0 +1,20 @@
+{
+  "document_title": "Current Verdictum AI Intelligence Architecture",
+  "architecture_revision": "AIS 3.3",
+  "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "companion_documents": [
+    "docs/architecture/DEPLOYMENT_ARCHITECTURE.md",
+    "docs/architecture/DATABASE_AND_CACHE_ARCHITECTURE.md",
+    "docs/architecture/SECURITY_ARCHITECTURE.md",
+    "docs/architecture/ARCHITECTURE_CHANGELOG.md"
+  ],
+  "document_sha256": "c63d562448fc5c477962600905897c44c0860ca5f8d9261981e9e6556f886a97",
+  "source_git_branch": "feature/phase3-compact-ui",
+  "source_git_base_commit": "0c81b12817f490cae77402bfbbea1d44b656c013",
+  "last_verified_timestamp": "2026-11-29T13:53:00+05:30",
+  "kanban_document_id": "doc-9",
+  "kanban_card_id": "VAI-28",
+  "implementation_task_id": "VAI-30",
+  "implementation_phase": "AIS_3_3",
+  "permanent_standard_location": "AGENTS.md"
+}

@@ -1,0 +1,9 @@
+{
+  "ais_3_3_live": "NOT_VERIFIED",
+  "ais_3_2b_baseline": {
+    "MODE_A_incorrect_definitive": 1,
+    "MODE_B_incorrect_definitive": 0,
+    "MODE_C_incorrect_definitive": 0,
+    "MODE_B_false_positive_abstention": 1
+  }
+}

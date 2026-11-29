@@ -1,0 +1,26 @@
+{
+  "ais_3_3_live": "NOT_VERIFIED",
+  "ais_3_2b_reconciled": {
+    "MODE_A": {
+      "TP_correct": 0,
+      "FP_correct": 1,
+      "incorrect": 1,
+      "abstentions_binary": 8,
+      "inconclusive_gt": 10
+    },
+    "MODE_B": {
+      "TP_correct": 5,
+      "FP_correct": 0,
+      "incorrect": 0,
+      "abstentions_binary": 5,
+      "inconclusive_gt": 10
+    },
+    "MODE_C": {
+      "TP_correct": 5,
+      "FP_correct": 0,
+      "incorrect": 0,
+      "abstentions_binary": 5,
+      "inconclusive_gt": 10
+    }
+  }
+}

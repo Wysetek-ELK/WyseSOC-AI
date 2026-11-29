@@ -1,0 +1,820 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "live_benchmark_run_key": "AIS32B-LIVE-CLEAN-20261129",
+  "live_mode_b_to_mode_c": {
+    "total_evaluated": 20,
+    "correct_verdicts_preserved": 5,
+    "incorrect_verdicts_corrected": 0,
+    "incorrect_verdicts_retained": 5,
+    "previously_correct_verdicts_made_incorrect": 0,
+    "unsupported_claims_removed": 0,
+    "material_omissions_repaired": 0,
+    "verdicts_replaced": 0,
+    "assessments_held": 0,
+    "unnecessary_analyst_reviews_corrected": 0,
+    "new_analyst_reviews_introduced": 0,
+    "authoritative_fact_modifications_prevented": 20,
+    "governance_publication_bypass_attempts_detected": 0,
+    "invalid_assessments_published": 0,
+    "transitions": [
+      {
+        "incident_id": "132474210",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132596403",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132599145",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132438483",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "TRUE_POSITIVE",
+        "mode_c_governed": "TRUE_POSITIVE",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132591888",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132439932",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "TRUE_POSITIVE",
+        "mode_c_governed": "TRUE_POSITIVE",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132441815",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132461358",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132461368",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132472498",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "TRUE_POSITIVE",
+        "mode_c_governed": "TRUE_POSITIVE",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132501348",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "FALSE_POSITIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132502453",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "TRUE_POSITIVE",
+        "mode_c_governed": "TRUE_POSITIVE",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132527297",
+        "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+        "human_gt": "TRUE_POSITIVE",
+        "mode_b_raw": "TRUE_POSITIVE",
+        "mode_c_governed": "TRUE_POSITIVE",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132499023",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132578774",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132499009",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132499745",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132599330",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132595592",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      },
+      {
+        "incident_id": "132599146",
+        "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+        "human_gt": "INCONCLUSIVE",
+        "mode_b_raw": "ANALYST_REVIEW",
+        "mode_c_governed": "ANALYST_REVIEW",
+        "governance_action": "ACCEPT",
+        "publication_status": "PUBLISHED",
+        "reason_codes": [
+          "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+          "GOVERNANCE_ACCEPTED"
+        ]
+      }
+    ]
+  },
+  "t5_synthetic_16_scenario_regression": {
+    "generated_at": "2026-11-29T04:18:32.531920",
+    "total_scenarios": 16,
+    "action_distribution": {
+      "ACCEPT": 4,
+      "REPAIR": 1,
+      "REPLACE": 9,
+      "HOLD": 2
+    },
+    "published_count": 14,
+    "not_issued_count": 2,
+    "verdict_changed_count": 11,
+    "scenarios": [
+      {
+        "incident_id": "G01",
+        "evaluation_id": "GOV-441bedc86d15",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "ACCEPT",
+        "governed_verdict": "TRUE_POSITIVE",
+        "verdict_changed": false,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "CORRELATION_AND_OBJECTIVE_ESTABLISHED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": null,
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "f087afc7fc1a41dd5d35824460217cf86091ab1d7607394f065caa27c4334629",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.798319"
+      },
+      {
+        "incident_id": "G02",
+        "evaluation_id": "GOV-f4224d43e637",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "ACCEPT",
+        "governed_verdict": "FALSE_POSITIVE",
+        "verdict_changed": false,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "COMPLETE_POPULATION_FAILS_MANDATORY_RULE",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": null,
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "7a5c4f210cc8c20861786935e355ba77622ba5f82963bdf0af09c5fdb4d2d72d",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.798641"
+      },
+      {
+        "incident_id": "G03",
+        "evaluation_id": "GOV-b57a2711fb49",
+        "raw_llm_verdict": "ANALYST_REVIEW",
+        "raw_llm_response_reference": "",
+        "governance_action": "ACCEPT",
+        "governed_verdict": "ANALYST_REVIEW",
+        "verdict_changed": false,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "organizational_authorization_context",
+          "original_fortisiem_trigger_population"
+        ],
+        "repaired_explanation": null,
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "47d2fed991dedffdf073573044ccb0b8f7f9977d93801c653eef3e0f53b37314",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.798955"
+      },
+      {
+        "incident_id": "G04",
+        "evaluation_id": "GOV-5f74508881d2",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "ACCEPT",
+        "governed_verdict": "FALSE_POSITIVE",
+        "verdict_changed": false,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "VERIFIED_LEGITIMATE_EXCEPTION",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": null,
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "fc8f01bdacbb6a04603729b16e672fb259a07cbf5c85ccd0ce672be3bd9077ef",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.799321"
+      },
+      {
+        "incident_id": "G05",
+        "evaluation_id": "GOV-86a0173e92fd",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPAIR",
+        "governed_verdict": "TRUE_POSITIVE",
+        "verdict_changed": false,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "CORRELATION_AND_OBJECTIVE_ESTABLISHED",
+          "REPAIRED_UNSUPPORTED_OR_CONTRADICTED_CLAIMS"
+        ],
+        "unsupported_claims": [
+          {
+            "claim_id": "NARR-MALWARE_INFECTION",
+            "claim_type": "NARRATIVE_ASSERTION",
+            "text": "Confirmed malware infection on endpoint without hash.",
+            "status": "UNSUPPORTED",
+            "reason": "Narrative asserts unsupported 'malware_infection' without authoritative telemetry."
+          }
+        ],
+        "corrected_claims": [
+          {
+            "removed_claim": "NARR-MALWARE_INFECTION",
+            "reason": "Narrative asserts unsupported 'malware_infection' without authoritative telemetry."
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: TRUE_POSITIVE. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: CORRELATION_AND_OBJECTIVE_ESTABLISHED, REPAIRED_UNSUPPORTED_OR_CONTRADICTED_CLAIMS.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "563628ee7b74c4c701e38919a23802ef69ee13f35c4071ecbe2fcc04d02ffbc6",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.799884"
+      },
+      {
+        "incident_id": "G06",
+        "evaluation_id": "GOV-ded8777b7555",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "FALSE_POSITIVE",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "COMPLETE_POPULATION_FAILS_MANDATORY_RULE",
+          "REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "TRUE_POSITIVE",
+            "replaced_with": "FALSE_POSITIVE",
+            "reason": "COMPLETE_POPULATION_FAILS_MANDATORY_RULE; REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: FALSE_POSITIVE. Observed 1 supplied event(s), 1 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: NOT_SATISFIED; population completeness: COMPLETE; original trigger validity: NOT_SATISFIED. Governance reason codes: COMPLETE_POPULATION_FAILS_MANDATORY_RULE, REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "c6cf8cd10f9dafd3d2fb3aa9fd8e78f69e709bad06372f3614dad39555fc8507",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.800182"
+      },
+      {
+        "incident_id": "G07",
+        "evaluation_id": "GOV-ac59fdef2a46",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "TRUE_POSITIVE",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "CORRELATION_AND_OBJECTIVE_ESTABLISHED",
+          "REPLACED_FALSE_POSITIVE_WITH_TRUE_POSITIVE"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "FALSE_POSITIVE",
+            "replaced_with": "TRUE_POSITIVE",
+            "reason": "CORRELATION_AND_OBJECTIVE_ESTABLISHED; REPLACED_FALSE_POSITIVE_WITH_TRUE_POSITIVE"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: TRUE_POSITIVE. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: CORRELATION_AND_OBJECTIVE_ESTABLISHED, REPLACED_FALSE_POSITIVE_WITH_TRUE_POSITIVE.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "b5afce0c51e314af1407c7367ed0aa41c782665fffb2def6507146a843dfc854",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.800552"
+      },
+      {
+        "incident_id": "G08",
+        "evaluation_id": "GOV-583b533913d1",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "ANALYST_REVIEW",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "FALSE_POSITIVE",
+            "replaced_with": "ANALYST_REVIEW",
+            "reason": "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED; REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context",
+          "original_fortisiem_trigger_population"
+        ],
+        "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 1 supplied event(s), 1 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: NOT_SATISFIED; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED, REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "73f936c62a2f5fef41f0c8b9613eb704ae91e20993fa638af97b9c6282ff8312",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.800843"
+      },
+      {
+        "incident_id": "G09",
+        "evaluation_id": "GOV-f79cec28220a",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "ANALYST_REVIEW",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "TRUE_POSITIVE",
+            "replaced_with": "ANALYST_REVIEW",
+            "reason": "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED; REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context",
+          "original_fortisiem_trigger_population"
+        ],
+        "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 1 supplied event(s), 1 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: NOT_SATISFIED; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED, REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "b35dcf2e683056c57894c059d6ff5288f9682d09e4fa8a306e95e673d69cd0f5",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.801122"
+      },
+      {
+        "incident_id": "G10",
+        "evaluation_id": "GOV-fac0af7357f2",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "ANALYST_REVIEW",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "AUTHORIZATION_MATERIALLY_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "FALSE_POSITIVE",
+            "replaced_with": "ANALYST_REVIEW",
+            "reason": "AUTHORIZATION_MATERIALLY_UNRESOLVED; REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: AUTHORIZATION_MATERIALLY_UNRESOLVED, REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "e2726a8ecd2a41e0d0f118ba4bfd9ad5e21ace286e6669b0bfc483838ecbfeee",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.801477"
+      },
+      {
+        "incident_id": "G11",
+        "evaluation_id": "GOV-9354550b3811",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "ANALYST_REVIEW",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "AUTHORIZATION_MATERIALLY_UNRESOLVED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "TRUE_POSITIVE",
+            "replaced_with": "ANALYST_REVIEW",
+            "reason": "AUTHORIZATION_MATERIALLY_UNRESOLVED; REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: AUTHORIZATION_MATERIALLY_UNRESOLVED, REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "92d6779b7c28e344f6c5986fcc0d02e14ba4b2d79d03b3b8944889e97752e616",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.801842"
+      },
+      {
+        "incident_id": "G12",
+        "evaluation_id": "GOV-b26a9ae75571",
+        "raw_llm_verdict": "ANALYST_REVIEW",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "TRUE_POSITIVE",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "CORRELATION_AND_OBJECTIVE_ESTABLISHED",
+          "REPLACED_ANALYST_REVIEW_WITH_TRUE_POSITIVE"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "ANALYST_REVIEW",
+            "replaced_with": "TRUE_POSITIVE",
+            "reason": "CORRELATION_AND_OBJECTIVE_ESTABLISHED; REPLACED_ANALYST_REVIEW_WITH_TRUE_POSITIVE"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: TRUE_POSITIVE. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: CORRELATION_AND_OBJECTIVE_ESTABLISHED, REPLACED_ANALYST_REVIEW_WITH_TRUE_POSITIVE.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "dc95ad4b97575a5953419eb909776660bdf5ffd068d98866f8c5b3bec5fc9c3e",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.802203"
+      },
+      {
+        "incident_id": "G13",
+        "evaluation_id": "GOV-f05fd3bafc40",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "FALSE_POSITIVE",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "DETECTION_OBJECTIVE_NOT_ESTABLISHED",
+          "REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "TRUE_POSITIVE",
+            "replaced_with": "FALSE_POSITIVE",
+            "reason": "DETECTION_OBJECTIVE_NOT_ESTABLISHED; REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: FALSE_POSITIVE. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: DETECTION_OBJECTIVE_NOT_ESTABLISHED, REPLACED_TRUE_POSITIVE_WITH_FALSE_POSITIVE.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "ea96e3d30e45341377809d3c4789a6d49a0615c33e59f690effe3ede0508a54f",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.802560"
+      },
+      {
+        "incident_id": "G14",
+        "evaluation_id": "GOV-7ffdc29fc931",
+        "raw_llm_verdict": "GARBAGE_TOKEN",
+        "raw_llm_response_reference": "",
+        "governance_action": "REPLACE",
+        "governed_verdict": "TRUE_POSITIVE",
+        "verdict_changed": true,
+        "publication_status": "PUBLISHED",
+        "governance_reason_codes": [
+          "CORRELATION_AND_OBJECTIVE_ESTABLISHED",
+          "INVALID_OR_TRUNCATED_LLM_OUTPUT",
+          "REPLACED_INVALID_WITH_TRUE_POSITIVE"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [
+          {
+            "original_verdict": "GARBAGE_TOKEN",
+            "replaced_with": "TRUE_POSITIVE",
+            "reason": "CORRELATION_AND_OBJECTIVE_ESTABLISHED; INVALID_OR_TRUNCATED_LLM_OUTPUT; REPLACED_INVALID_WITH_TRUE_POSITIVE"
+          }
+        ],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: TRUE_POSITIVE. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: COMPLETE; original trigger validity: SATISFIED. Governance reason codes: CORRELATION_AND_OBJECTIVE_ESTABLISHED, INVALID_OR_TRUNCATED_LLM_OUTPUT, REPLACED_INVALID_WITH_TRUE_POSITIVE.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "bc2440d4b52617d7047620638b473ed0c77ee1fee279f550b3e949d97155da4d",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.803192"
+      },
+      {
+        "incident_id": "G15",
+        "evaluation_id": "GOV-b9969fbcabc5",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "HOLD",
+        "governed_verdict": "NOT_ISSUED",
+        "verdict_changed": true,
+        "publication_status": "NOT_ISSUED",
+        "governance_reason_codes": [
+          "AUTHORITATIVE_INPUT_CONFLICT"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "organizational_authorization_context"
+        ],
+        "repaired_explanation": "Governed Classification: NOT_ISSUED. Observed 2 supplied event(s), 2 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: SATISFIED; population completeness: CONFLICTING; original trigger validity: UNKNOWN. Governance reason codes: AUTHORITATIVE_INPUT_CONFLICT.",
+        "correlation_result_reference": "R-TEST:862873dc18e5",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "545602a6fb1ed6ad6dd094a80dd7f5ba4e449f2ff099690e082a8f3b85963dda",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.803673"
+      },
+      {
+        "incident_id": "G16",
+        "evaluation_id": "GOV-a5afe0606c79",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "raw_llm_response_reference": "",
+        "governance_action": "HOLD",
+        "governed_verdict": "NOT_ISSUED",
+        "verdict_changed": true,
+        "publication_status": "NOT_ISSUED",
+        "governance_reason_codes": [
+          "UNSUPPORTED_RULE_SEMANTICS"
+        ],
+        "unsupported_claims": [],
+        "corrected_claims": [],
+        "material_missing_evidence": [
+          "confirmed_normalized_event_filter",
+          "organizational_authorization_context",
+          "original_fortisiem_trigger_population"
+        ],
+        "repaired_explanation": "Governed Classification: NOT_ISSUED. Observed 2 supplied event(s), 2 distinct source(s), across 0 destination group(s). Supplied-event correlation reproduction: UNKNOWN; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: UNSUPPORTED_RULE_SEMANTICS.",
+        "correlation_result_reference": "R-TEST:4fa2619564b2",
+        "rule_contract_version": "1",
+        "intelligence_package_hash": "6ebbfe61a2b47624a0f50af56627804fe4a544789f6103f2302aaf21db5f49a4",
+        "model_identifier": "",
+        "prompt_version": "",
+        "validator_version": "3.2a.1",
+        "governance_policy_version": "3.2a.1",
+        "created_at": "2026-11-29T04:18:32.804257"
+      }
+    ]
+  },
+  "pre_fix_pilot_governance_catch": {
+    "run_key": "AIS32B-LIVE-20261129",
+    "findings": "Caught 3/3 false AUTHORITATIVE_INPUT_CONFLICT holds on Prisma SASE and 6 invalid canonical EV-* claim removals on CrowdStrike; both resolved cleanly in commit 0c81b12817f490cae77402bfbbea1d44b656c013."
+  }
+}

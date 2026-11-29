@@ -1,0 +1,8 @@
+{
+  "status": "BLOCKED_PENDING_UPLA_GATE_1_AND_GATE_2",
+  "target_host": "172.26.41.240",
+  "target_path": "/opt/wysesoc-ai",
+  "local_workspace_modified": true,
+  "remote_server1_mutated": false,
+  "remote_server2_modified": false
+}

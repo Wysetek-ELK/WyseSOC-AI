@@ -1,0 +1,35 @@
+{
+  "verified_at_utc": "2026-11-29T08:27:15Z",
+  "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+  "rule_semantic_support": "SUPPORTED",
+  "supplied_event_rule_reproduction": "NOT_SATISFIED",
+  "original_fortisiem_trigger_validity": "UNKNOWN",
+  "observed_distinct_sources": 3,
+  "required_threshold": 5,
+  "minimum_threshold_deficit": 2,
+  "deterministic_summary": {
+    "supplied_event_count": 3,
+    "observed_distinct_source_count": 3,
+    "distinct_sources": [
+      "10.1.1.10",
+      "10.1.1.11",
+      "10.1.1.12"
+    ],
+    "total_sent_bytes": 5723,
+    "total_received_bytes": 0,
+    "device_timestamp_duration_seconds": 2108,
+    "eventtime_difference_nanoseconds": 2107511516536,
+    "eventtime_duration_seconds": "2107.511516536",
+    "observed_destination_groups": 1,
+    "required_distinct_sources": 5,
+    "minimum_threshold_deficit": 2
+  },
+  "governed_verdict": "ANALYST_REVIEW",
+  "governance_action": "REPLACE",
+  "governance_reason_codes": [
+    "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+    "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+  ],
+  "package_sha256": "d9614803831f06daffaa3e9fbc2c7e61c46096c308ff534b8e7172a20e05206c",
+  "test_suite_result": "19/19 FortiGate & governance checks passed inside test_ais_3_2a_hybrid_governance.py"
+}

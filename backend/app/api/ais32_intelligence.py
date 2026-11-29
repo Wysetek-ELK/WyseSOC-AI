@@ -18,7 +18,12 @@ from app.models.ais32_intelligence import IntelligenceExecutionRecord, Organizat
 from app.models.audit import AuditLog
 from app.models.rule import Rule
 from app.models.user import User
-from app.services.ais32_benchmark_service import AIS32BenchmarkService, AIS_3_2_DEVELOPMENT_COHORT_ID
+from app.services.ais32_benchmark_service import (
+    AIS32BenchmarkService,
+    AIS33_PREREGISTERED_THRESHOLDS,
+    AIS_3_2_DEVELOPMENT_COHORT_ID,
+    AIS_3_3_PILOT_COHORT_ID,
+)
 from app.services.detection_archetype_registry import DetectionArchetypeRegistry
 from app.services.modular_verdict_validator import ModularVerdictValidator
 from app.services.organizational_context_service import OrganizationalContextService, SUPPORTED_CONTEXT_TYPES
@@ -52,6 +57,10 @@ class OrgContextDecisionRequest(BaseModel):
     reason: str = ""
 
 
+class OrgContextBulkImportRequest(BaseModel):
+    records: List[Dict[str, Any]] = Field(default_factory=list)
+
+
 @router.get("/overview")
 async def get_ais32_overview(
     db: AsyncSession = Depends(get_db),
@@ -60,9 +69,8 @@ async def get_ais32_overview(
     """Returns compact Agent Intelligence Studio Overview metrics without leaking protected holdout answers."""
     import asyncio
     from app.config import settings
-    from app.schemas.intelligence_package import SemanticSupportStatus
     from app.services.ai_verdict_service import AIVerdictService
-    from app.services.deterministic_rule_engine import RuleExpressionParser
+    from app.services.deterministic_rule_engine import classify_rule_support
 
     rules = (await db.execute(select(Rule))).scalars().all()
     contracts = [await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r) for r in rules]
@@ -73,16 +81,20 @@ async def get_ais32_overview(
     exec_ast_count = 0
     metadata_only_count = 0
     empty_def_count = 0
-    for r in rules:
-        rtxt = str(getattr(r, "pattern_logic", "") or getattr(r, "raw_rule_text", "") or "").strip()
-        if not rtxt:
+    classification_breakdown: Dict[str, int] = {}
+    for r, (c, rec) in zip(rules, contracts):
+        sup = classify_rule_support(
+            r,
+            contract_approval_state=(rec.approval_state if rec else c.approval_state.value),
+        )
+        cls_lbl = sup["classification"]
+        classification_breakdown[cls_lbl] = classification_breakdown.get(cls_lbl, 0) + 1
+        if sup["executable"]:
+            exec_ast_count += 1
+        elif cls_lbl == "MISSING":
             empty_def_count += 1
         else:
-            ast = RuleExpressionParser.parse(str(r.rule_id), rtxt)
-            if ast.semantic_support == SemanticSupportStatus.SUPPORTED:
-                exec_ast_count += 1
-            else:
-                metadata_only_count += 1
+            metadata_only_count += 1
 
     try:
         llm_online = await asyncio.wait_for(AIVerdictService.is_local_llm_available(), timeout=1.5)
@@ -150,6 +162,7 @@ async def get_ais32_overview(
             "empty_definition": empty_def_count,
             "approved": approved_count,
             "provisional": provisional_count,
+            "classification_breakdown": classification_breakdown,
         },
         "live_model_status": {
             "online": llm_online,
@@ -372,6 +385,45 @@ async def decide_org_context(
         raise HTTPException(status_code=403, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/org-context/import")
+async def bulk_import_org_context(
+    req: OrgContextBulkImportRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_analyst),
+):
+    return await OrganizationalContextService.import_context_records_bulk(
+        db,
+        records=req.records,
+        actor_username=current_user.username,
+        actor_customer=getattr(current_user, "customer", None),
+        is_admin=(current_user.role == "Administrator"),
+    )
+
+
+@router.post("/cohorts/ais33-pilot/ensure")
+async def ensure_ais33_pilot_cohort(
+    target_min: int = Query(20, ge=5, le=40),
+    target_max: int = Query(40, ge=10, le=60),
+    freeze: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return await AIS32BenchmarkService.build_ais33_pilot_cohort(
+        db,
+        cohort_key=AIS_3_3_PILOT_COHORT_ID,
+        target_min=target_min,
+        target_max=target_max,
+        freeze=freeze,
+    )
+
+
+@router.get("/acceptance-thresholds")
+async def get_ais33_acceptance_thresholds(
+    current_user: User = Depends(get_current_active_user),
+):
+    return AIS33_PREREGISTERED_THRESHOLDS
 
 
 @router.post("/cohorts/development/ensure")

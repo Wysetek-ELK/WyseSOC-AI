@@ -1,0 +1,8 @@
+{
+  "server2_endpoint": "http://13.204.214.64:8000/v1",
+  "server2_modified": false,
+  "server2_workstation_reachable": false,
+  "server1_health_proxy_status": "Qwen/Qwen3-14B-AWQ ONLINE via http://172.26.41.240/api/health",
+  "ais_3_3_live_run_executed": false,
+  "gpu_telemetry_verified": false
+}

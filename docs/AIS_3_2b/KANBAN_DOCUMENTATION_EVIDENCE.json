@@ -1,0 +1,13 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "kanban_url": "http://127.0.0.1:6420",
+  "store_path": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "architecture_document_id": "doc-9",
+  "architecture_document_sha256": "ae935c1604f2b8838f83b6208445117d86ea48457fdd9a2072e859e8ebe09267",
+  "tasks": {
+    "VAI-18": "Completed",
+    "VAI-28": "Completed",
+    "VAI-29": "Awaiting Approval"
+  },
+  "permanent_rule_in_agents_md": true
+}

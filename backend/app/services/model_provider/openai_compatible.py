@@ -280,6 +280,8 @@ class OpenAICompatibleProvider(BaseModelProvider):
     @staticmethod
     def build_system_instruction(prompt_text: str) -> str:
         """Constructs the exact wire system instruction matching analyze_incident."""
+        if "## SECTION 10: STRUCTURED OUTPUT REQUIREMENTS" in prompt_text:
+            return prompt_text
         if "SECTION 11:" in prompt_text:
             return (
                 f"{prompt_text}\n\n"

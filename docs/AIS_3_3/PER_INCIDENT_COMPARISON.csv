@@ -1,0 +1,2 @@
+cohort_key,fortisiem_incident_id,rule_id,gt_tier,gt_verdict,mode_a,mode_b,mode_c,status
+AIS_3_3_PILOT_COHORT,PENDING_SELECTION,PENDING,GT0_UNREVIEWED,NOT_VERIFIED,NOT_VERIFIED,NOT_VERIFIED,NOT_VERIFIED,AWAITING_HUMAN_GATES

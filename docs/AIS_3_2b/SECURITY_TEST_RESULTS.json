@@ -1,0 +1,18 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "previous_ais32a_checks": {
+    "generated_at": "2026-11-29T04:18:32.531920",
+    "automated_security_and_rbac_checks": {
+      "test_normalization_rejects_cross_incident_contamination": "PASS",
+      "test_prompt_injection_and_tampered_package_hold": "PASS",
+      "test_org_context_rejects_expired_and_cross_tenant": "PASS",
+      "test_deterministic_cache_key_binds_all_7_components": "PASS",
+      "test_three_way_benchmark_and_rbac_endpoints_401_403_200": "PASS",
+      "high_risk_ungrounded_claim_gate_blocked_in_g05": "PASS"
+    }
+  },
+  "executed_pytest_security_and_governance_cases": [],
+  "total_passed_in_security_gov_run": 0,
+  "upla_release_governance_id": "upla-20261129-055110-3f6240",
+  "upla_new_secret_or_blocking_findings": 0
+}

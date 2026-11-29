@@ -1,0 +1,842 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "local_sqlite_51_rules": [
+    {
+      "rule_id": "LEGACY_UNASSIGNED_EVENT",
+      "name": "Legacy Unassigned Platform Incident",
+      "event_type": "LEGACY_UNASSIGNED_EVENT",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 76
+    },
+    {
+      "rule_id": "PH_RULE_BETA_EXFIL",
+      "name": "Unauthorized Data Exfiltration from Beta Storage",
+      "event_type": "PH_RULE_BETA_EXFIL",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 84
+    },
+    {
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "name": "Crowdstrike: Suspicious Activity",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 343
+    },
+    {
+      "rule_id": "PH_RULE_DEBUG_FUNNEL",
+      "name": "Debug Funnel Rule",
+      "event_type": "ProcessExecution",
+      "ast_semantic_support": "EMPTY",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 0
+    },
+    {
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "name": "FortiGate: Config Change Detected",
+      "event_type": "PH_RULE_FGT_Config_Change",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 76
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "name": "Heavy TCP Host Scan",
+      "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 64
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "name": "Heavy TCP Host Scan On Fixed Port",
+      "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "ast_semantic_support": "EMPTY",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 0
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT",
+      "name": "Heavy TCP Host Scan On Fixed Port",
+      "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 110
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "name": "Website access policy violation: Same Source and Destination",
+      "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 122
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "name": "Permitted Traffic from MISP Malware IP List",
+      "event_type": "PH_Rule_MISP_MalwareIP_Inbound",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 91
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "name": "Traffic to MISP Malware IP List",
+      "event_type": "PH_Rule_MISP_MalwareIP_Outbound",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 80
+    },
+    {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "name": "Prisma SASE: Suspicious File Threat Detection",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 1003
+    },
+    {
+      "rule_id": "RULE-API-027",
+      "name": "Kong API Gateway: Excessive Inbound HTTP 401/403 Errors Indicating Automated Broken Object Level Authorization (BOLA) Fuzzing",
+      "event_type": "KONG_API_BOLA_FUZZING_ATTACK",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 133
+    },
+    {
+      "rule_id": "RULE-AUTH-002",
+      "name": "Microsoft Active Directory: Distributed Kerberos Pre-Authentication Brute Force Attack Targeting Privileged Domain Accounts",
+      "event_type": "WIN_KERBEROS_PREAUTH_BRUTE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 132
+    },
+    {
+      "rule_id": "RULE-AZURE-028",
+      "name": "Microsoft Entra ID: Global Administrator Role Granted to Unmanaged External Guest Account Without PIM Workflow Approval",
+      "event_type": "ENTRA_GLOBAL_ADMIN_ROGUE_GRANT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 137
+    },
+    {
+      "rule_id": "RULE-C2-018",
+      "name": "Outbound Network Anomaly: Periodic Periodic HTTP POST Beacons to Dynamic Cloudflare Worker with Encrypted Payload",
+      "event_type": "C2_HTTP_PERIODIC_BEACON_WORKER",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 134
+    },
+    {
+      "rule_id": "RULE-CERT-035",
+      "name": "Active Directory Certificate Services (ADCS): Golden Certificate Extraction via ESC1 Vulnerable Certificate Template Misconfiguration",
+      "event_type": "ADCS_ESC1_GOLDEN_CERT_EXPLOIT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-CLOUD-006",
+      "name": "AWS GuardDuty: Unauthorized IAM Access Key Secret Modification Combined with Unusual Multi-Region CloudTrail Activity",
+      "event_type": "AWS_IAM_UNUSUAL_API_ACTIVITY",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-COLL-017",
+      "name": "Mass File Archiving Activity: Suspicious PowerShell 7z CLI Execution Archiving Financial Share Documents to AppData",
+      "event_type": "PS_7Z_MASS_DOCUMENT_STAGING",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 133
+    },
+    {
+      "rule_id": "RULE-CRED-014",
+      "name": "Mimikatz LSASS Memory Dumping Pattern Observed via Unsigned Diagnostic Driver Loading Incident on Workstation",
+      "event_type": "EDR_LSASS_MEMORY_DUMP_ATTEMPT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-DATABASE-026",
+      "name": "Oracle Database Audit: Massive SELECT Query Extracting Over 500,000 Customer Credit Card Records Outside Business Hours",
+      "event_type": "DB_ORACLE_MASS_RECORD_EXTRACT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 139
+    },
+    {
+      "rule_id": "RULE-DEF-015",
+      "name": "Windows Defender Security Center Tampering: Real-Time Protection Disabled via Unauthorized Group Policy Registry Modification",
+      "event_type": "WIN_DEFENDER_TAMPER_PROTECT_OFF",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 136
+    },
+    {
+      "rule_id": "RULE-DISC-016",
+      "name": "Adversary Reconnaissance: Automated Active Directory BloodHound LDAP Query Storm from Non-Administrative Laptop",
+      "event_type": "AD_BLOODHOUND_LDAP_ENUMERATION",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 136
+    },
+    {
+      "rule_id": "RULE-DLP-024",
+      "name": "Symantec Data Loss Prevention: Bulk Confidential Source Code Upload to Personal Cloud Storage Bucket Over HTTPS",
+      "event_type": "DLP_SOURCE_CODE_EXFIL_CLOUD",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 132
+    },
+    {
+      "rule_id": "RULE-DNS-022",
+      "name": "Infoblox DNS Firewall: Internal Workstation Querying Domain Generated Algorithm (DGA) FQDNs at Anomalous High Rate",
+      "event_type": "INFOBLOX_DGA_QUERY_ANOMALY",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 131
+    },
+    {
+      "rule_id": "RULE-EDR-003",
+      "name": "CrowdStrike Falcon: Suspicious Base64 Encoded PowerShell Command Execution with Memory Code Injection and Cobalt Strike Beacon Artifacts",
+      "event_type": "CS_POWERSHELL_OBFUSCATED_BEACON",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 136
+    },
+    {
+      "rule_id": "RULE-ENDPOINT-029",
+      "name": "macOS Jamf Pro Security: XProtect Alert for Backdoor.Mac.Eleanor Execution Inside Hidden User Directory",
+      "event_type": "MACOS_XPROTECT_BACKDOOR_ALERT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 139
+    },
+    {
+      "rule_id": "RULE-EXFIL-005",
+      "name": "Palo Alto Networks NGFW: High-Entropy Outbound DNS Tunneling Session Detected Towards Dynamic Dynamic-DNS Provider Infrastructure",
+      "event_type": "PAN_DNS_TUNNELING_EXFIL",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 130
+    },
+    {
+      "rule_id": "RULE-FILE-033",
+      "name": "Carbon Black App Control: Execution of Unapproved Executable Blocked in User Temporary Directory on Financial Workstation",
+      "event_type": "CB_UNAPPROVED_EXE_USER_TEMP",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 133
+    },
+    {
+      "rule_id": "RULE-HOST-008",
+      "name": "SentinelOne Endpoint Protection: Ransomware Canary Decoy File Renamed and Volume Shadow Copy Deletion Command Detected",
+      "event_type": "S1_VSSADMIN_SHADOW_DELETE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 131
+    },
+    {
+      "rule_id": "RULE-IDPS-009",
+      "name": "Cisco Firepower Threat Defense: Inbound Exploit Attempt Triggering Known OpenSSL Remote Buffer Overflow Vulnerability Signature",
+      "event_type": "CISCO_FTD_BUFFER_OVERFLOW",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 131
+    },
+    {
+      "rule_id": "RULE-IMPACT-019",
+      "name": "Storage Area Network Warning: Rapid Encryption Entropy Spike Detected on Corporate NAS Volume via SMB Protocol",
+      "event_type": "NAS_SMB_RAPID_ENCRYPTION_SPIKE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 138
+    },
+    {
+      "rule_id": "RULE-IOT-031",
+      "name": "Nozomi Networks OT Guardian: Modbus TCP Function Code Write Command Issued to SCADA Programmable Logic Controller",
+      "event_type": "SCADA_MODBUS_UNAUTHORIZED_WRITE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 136
+    },
+    {
+      "rule_id": "RULE-K8S-021",
+      "name": "Kubernetes Audit Log: Privileged Pod Creation with HostPID and HostNetwork Access on Production EKS Node Group",
+      "event_type": "K8S_PRIVILEGED_POD_HOST_ESCAPE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-LAT-011",
+      "name": "Microsoft Defender for Endpoint: Suspicious PsExec Lateral Movement Invocation with Pass-the-Hash Credentials on Server Farm",
+      "event_type": "MDE_PSEXEC_LATERAL_PASS_HASH",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 133
+    },
+    {
+      "rule_id": "RULE-MAIL-007",
+      "name": "Proofpoint Targeted Attack Protection: High-Risk Phishing Email Containing Macro-Enabled Excel Attachment Targeting Financial Officers",
+      "event_type": "PFPT_PHISHING_MALICIOUS_MACRO",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-NET-001",
+      "name": "FortiGate Firewall: High Volume Distributed Inbound TCP Port Scan Detected Across Internal DMZ Web Subnets",
+      "event_type": "FGT_PORT_SCAN_DISTRIBUTED",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 130
+    },
+    {
+      "rule_id": "RULE-PERS-013",
+      "name": "Windows Event Log 7045: Rogue Windows Service Created with Unquoted Path and Interactive Command Execution Parameters",
+      "event_type": "WIN_ROGUE_SERVICE_PERSISTENCE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-PRIV-012",
+      "name": "Linux Auditd Syscall Monitor: Unauthorized SUID Binary Privilege Escalation via Sudo Caching Bypass on Production Database Server",
+      "event_type": "LINUX_SUDO_SUID_PRIV_ESCALATION",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 137
+    },
+    {
+      "rule_id": "RULE-PROXY-023",
+      "name": "Zscaler Internet Access: Outbound Traffic Directly to Known Tor Exit Node Without Corporate Proxy Authorization",
+      "event_type": "ZSCALER_TOR_EXIT_NODE_DIRECT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 135
+    },
+    {
+      "rule_id": "RULE-READY-001",
+      "name": "Okta Identity Engine: Privileged Credential Stuffing Attack Against Administrator Accounts [READY FOR APPROVAL]",
+      "event_type": "PH_RULE_READY_AUTH_STUFFING",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 142
+    },
+    {
+      "rule_id": "RULE-ROUTER-030",
+      "name": "Cisco IOS Core Switch: Unauthorized Configuration Modification via Unencrypted Telnet Session from Remote Subnet",
+      "event_type": "CISCO_IOS_CONFIG_CHANGE_TELNET",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 138
+    },
+    {
+      "rule_id": "RULE-SSO-025",
+      "name": "Okta Identity Engine: Multi-Factor Authentication Fatigue Spamming Followed by Successful Push Acceptance from New Device",
+      "event_type": "OKTA_MFA_FATIGUE_PUSH_ACCEPT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 133
+    },
+    {
+      "rule_id": "RULE-SUPPLY-020",
+      "name": "CI/CD Pipeline Security: Unauthorized Modification of GitHub Actions Runner Workflow Script with Secret Exfiltration Step",
+      "event_type": "CICD_GITHUB_RUNNER_TAMPERING",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 136
+    },
+    {
+      "rule_id": "RULE-SUSP-036",
+      "name": "Palo Alto Networks Threat Prevention: Suspicious High-Frequency ICMP Ping Tunneling Protocol Smuggling Channel [SUSPENDED]",
+      "event_type": "PAN_ICMP_TUNNELING_SMUGGLING",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 134
+    },
+    {
+      "rule_id": "RULE-VOIP-034",
+      "name": "Cisco Unified Communications Manager: SIP Toll Fraud Pattern with Over 200 International Calls Initiated in 15 Minutes",
+      "event_type": "CUCM_SIP_TOLL_FRAUD_SURGE",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 131
+    },
+    {
+      "rule_id": "RULE-VPN-010",
+      "name": "Pulse Secure Connect: Impossible Travel Geolocation Alert with Simultaneous Active VPN Sessions from Brazil and Singapore",
+      "event_type": "VPN_IMPOSSIBLE_TRAVEL_ANOMALY",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 134
+    },
+    {
+      "rule_id": "RULE-WAF-004",
+      "name": "F5 BIG-IP Advanced WAF: Remote Code Execution Exploit Payload via Malicious JNDI Lookup Attempt Directed at Core Banking API",
+      "event_type": "F5_LOG4J_JNDI_EXPLOIT_ATTEMPT",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 134
+    },
+    {
+      "rule_id": "RULE-ZEEK-032",
+      "name": "Zeek Network Security Monitor: Long-Duration TLS Session with Suspicious Certificate Subject Mismatching SNI Host",
+      "event_type": "ZEEK_TLS_SNI_CERT_MISMATCH",
+      "ast_semantic_support": "SUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 132
+    },
+    {
+      "rule_id": "TENANT_B_ISOLATED_EVENT",
+      "name": "Tenant B Sensitive Incident",
+      "event_type": "TENANT_B_ISOLATED_EVENT",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 68
+    },
+    {
+      "rule_id": "TEST_IMMUTABILITY",
+      "name": "Immutability Verification Alert",
+      "event_type": "TEST_IMMUTABILITY",
+      "ast_semantic_support": "UNSUPPORTED",
+      "unsupported_operators": [],
+      "parse_errors": [],
+      "raw_len": 66
+    }
+  ],
+  "server1_pg_47_rules": [
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "name": "Website access policy violation: Same Source and Destination",
+      "incident_count": 12558,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 190
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "name": "Heavy TCP Host Scan On Fixed Port",
+      "incident_count": 126,
+      "classification": "SUPPORTED",
+      "unsupported_operators": [],
+      "raw_len": 131
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "name": "Website access policy violation: Same Source and Multiple Categories",
+      "incident_count": 126,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 194
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "name": "Website access policy violation: Multiple Sources and Same Destination",
+      "incident_count": 93,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 190
+    },
+    {
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "name": "FortiGate: Config Change Detected",
+      "incident_count": 70,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 157
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+      "incident_count": 42,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 73
+    },
+    {
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "name": "Large Outbound Transfer",
+      "incident_count": 18,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 26
+    },
+    {
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "name": "Large Outbound Transfer To Outside My Country",
+      "incident_count": 18,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 26
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "name": "Excessive End User DNS Queries",
+      "incident_count": 17,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 21
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "name": "Sudden Increase In DNS Requests From A Specific Host",
+      "incident_count": 17,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 155
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "name": "Heavy TCP Host Scan",
+      "incident_count": 13,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 21
+    },
+    {
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "name": "Outbound insecure protocol traffic from non guest network detected",
+      "incident_count": 12,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 13
+    },
+    {
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "name": "Crowdstrike: Suspicious Activity",
+      "incident_count": 10,
+      "classification": "SUPPORTED",
+      "unsupported_operators": [],
+      "raw_len": 343
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "name": "Excessive Denied Connections From An External Country",
+      "incident_count": 10,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 21
+    },
+    {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "name": "Prisma SASE: Suspicious File Threat Detection",
+      "incident_count": 10,
+      "classification": "SUPPORTED",
+      "unsupported_operators": [],
+      "raw_len": 1003
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DENY_SRC",
+      "name": "Excessive Denied Connections From Same Src",
+      "incident_count": 7,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 21
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "name": "Heavy TCP Port Scan: Single Destination",
+      "incident_count": 6,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 21
+    },
+    {
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "name": "Successful VPN Logon From Outside My Country",
+      "incident_count": 6,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 162
+    },
+    {
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "name": "End User DNS Queries to Unauthorized DNS Servers",
+      "incident_count": 5,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 20
+    },
+    {
+      "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+      "name": "High Severity Outbound Denied IPS Exploit",
+      "incident_count": 5,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 128
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "name": "Sudden Decrease in Reported Events From A Host",
+      "incident_count": 5,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 70
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+      "name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+      "incident_count": 4,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 79
+    },
+    {
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "name": "Traffic to bogon networks",
+      "incident_count": 4,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 125
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "name": "Permitted Traffic from MISP Malware IP List",
+      "incident_count": 3,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 145
+    },
+    {
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "name": "No logs from a device",
+      "incident_count": 2,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 31
+    },
+    {
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "name": "No logs from any device via Collector/Worker",
+      "incident_count": 2,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 139
+    },
+    {
+      "rule_id": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+      "name": "Account Locked: FortiSIEM",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 19
+    },
+    {
+      "rule_id": "PH_RULE_IPS_SQL_INJECTION",
+      "name": "Code Injection Attack detected by NIPS",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 110
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_SERVER",
+      "name": "Multiple Logon Failures: Server",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 19
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+      "name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 62
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_SUCCESSFUL_LOGON",
+      "name": "Sudden Increase in Successful Logons To A Host",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 34
+    },
+    {
+      "rule_id": "PH_RULE_ACCELOPS_COLLECTOR_DELAY",
+      "name": "System Collector Event Delayed",
+      "incident_count": 1,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 63
+    },
+    {
+      "rule_id": "PH_RULE_BRUTEFORCE_LOGON_SUCCESS",
+      "name": "Brute Force Host Login Success",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 139
+    },
+    {
+      "rule_id": "PH_RULE_RANSOMWARE_DETECTED",
+      "name": "Excessive file changes on a host: Potential Ransomware",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 32
+    },
+    {
+      "rule_id": "PH_RULE_FSM_AGENT_OP_ERROR",
+      "name": "FortiSOC Linux/Windows Collector Operational Error",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 65
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_2_NET_DEV",
+      "name": "Multiple Login Failures: Net Device",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 19
+    },
+    {
+      "rule_id": "No_logs_from_a_device_testing",
+      "name": "No logs from a device testing",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 31
+    },
+    {
+      "rule_id": "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "name": "Permitted Traffic from MISP Malware IP ListTest",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 172
+    },
+    {
+      "rule_id": "PH_RULE_NON_RESPONSIVE_SERVER",
+      "name": "Server Down: No Ping Response",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 128
+    },
+    {
+      "rule_id": "PH_RULE_USER_MON_SUDDEN_LOGIN_DISTRIBUTION_CHANGE",
+      "name": "Sudden Windows User Login Pattern Change",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 19
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "name": "Traffic to MISP Malware IP List",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 134
+    },
+    {
+      "rule_id": "PH_RULE_DPAPI_Domain_Master_Key_Backup_Attempt",
+      "name": "Windows: DPAPI Domain Master Key Backup Attempt",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 170
+    },
+    {
+      "rule_id": "PH_RULE_WIN_GROUP_CHANGED",
+      "name": "Windows Groups Changed",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 116
+    },
+    {
+      "rule_id": "PH_RULE_Locked_Workstation",
+      "name": "Windows: Locked Workstation",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 124
+    },
+    {
+      "rule_id": "PH_RULE_WIN_SEC_LOG_SVC_SHUTDOWN_NO_RESTART",
+      "name": "Windows Logging Service Shutdown Without Restart",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 19
+    },
+    {
+      "rule_id": "PH_RULE_Uncommon_Outbound_Kerberos_Connection_Security",
+      "name": "Windows: Uncommon Outbound Kerberos Connection - Security",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 188
+    },
+    {
+      "rule_id": "PH_RULE_Windows_Update_Error",
+      "name": "Windows: Windows Update Error",
+      "incident_count": 0,
+      "classification": "METADATA_ONLY_STUB",
+      "unsupported_operators": [],
+      "raw_len": 128
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "backlog_store": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "canonical_doc_id": "doc-9",
+  "canonical_doc_sha256": "c63d562448fc5c477962600905897c44c0860ca5f8d9261981e9e6556f886a97",
+  "tracked_tasks": [
+    "VAI-28",
+    "VAI-29",
+    "VAI-30"
+  ],
+  "vai30_status": "Awaiting Approval"
+}

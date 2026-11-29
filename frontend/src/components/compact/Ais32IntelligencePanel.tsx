@@ -272,12 +272,12 @@ export function Ais32IntelligencePanel({
                 <span className="text-[10px] text-slate-400 block">3-Way Selective Acc</span>
                 <strong className="font-mono text-xs text-emerald-300 block">
                   {overview?.latest_three_way_summary
-                    ? `A:${overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct ?? "N/A"}% B:${overview.latest_three_way_summary.mode_b_hybrid_llm?.conclusive_accuracy_pct ?? "N/A"}% C:${overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct ?? "N/A"}%`
+                    ? `A:${overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_a_standalone?.denominator_labels?.selective_binary_accuracy ?? "N/A"}) C:${overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.selective_binary_accuracy ?? "N/A"})`
                     : "Not measured"}
                 </strong>
                 <span className="text-[10px] text-slate-500 block">
                   {overview?.latest_three_way_summary
-                    ? `Cov:${overview.latest_three_way_summary.mode_c_governed_hybrid?.decision_coverage_pct ?? "N/A"}% Yield:${overview.latest_three_way_summary.mode_c_governed_hybrid?.end_to_end_correct_binary_rate_pct ?? "N/A"}%`
+                    ? `Full Cov:${overview.latest_three_way_summary.mode_c_governed_hybrid?.full_cohort_decision_coverage_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.decision_coverage_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.full_cohort_decision_coverage ?? "N/A"}) • Yield:${overview.latest_three_way_summary.mode_c_governed_hybrid?.full_cohort_correct_binary_yield_pct ?? "N/A"}%`
                     : "Cov / Yield: Not measured"}
                 </span>
               </div>
@@ -481,7 +481,7 @@ export function Ais32IntelligencePanel({
           {ais33Plan && (
             <div className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <strong className="text-cyan-300">AIS 3.3 Fresh Holdout Target:</strong> Min N={ais33Plan.recommended_minimum_total} untouched incidents (min {ais33Plan.recommended_min_tp_incidents} TPs), dual-reviewer GT-3 certified, strict SHA-256 &amp; ID isolation.
+                <strong className="text-cyan-300">AIS 3.3 Fresh Holdout Target:</strong> Independent pilot {ais33Plan.pilot_target_min ?? 20}–{ais33Plan.pilot_target_max ?? 40} previously unseen incidents (scale certification: N&ge;{ais33Plan.recommended_minimum_total}, min {ais33Plan.recommended_min_tp_incidents} TPs), blind human certified, strict SHA-256 &amp; ID isolation.
               </div>
               <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300">
                 {ais33Plan.status}

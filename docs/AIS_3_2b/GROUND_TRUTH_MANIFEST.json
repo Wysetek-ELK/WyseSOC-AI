@@ -1,0 +1,51 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "cohort_key": "AIS_2_6E_FROZEN_20",
+  "server1_progress": {
+    "cohort_key": "AIS_2_6E_FROZEN_20",
+    "total": 20,
+    "priority_total": 5,
+    "priority_certified": 0,
+    "priority_single_reviewed": 5,
+    "remaining_total": 15,
+    "remaining_certified": 0,
+    "gt0_unreviewed": 0,
+    "gt1_historical_only": 0,
+    "in_progress": 0,
+    "gt2_single_review": 20,
+    "conflict_pending_adjudication": 0,
+    "gt3_certified": 0,
+    "certified_inconclusive": 0,
+    "exposure_risk_count": 20,
+    "verified_no_exposure_count": 0,
+    "historical_masked_count": 0,
+    "confirmed_exposure_count": 20,
+    "exposure_uncertain_count": 0,
+    "benchmark_eligible_count": 0,
+    "benchmark_executed_count": 0,
+    "benchmark_completed_count": 0,
+    "quarantined_count": 20,
+    "my_locked_reviews": 20,
+    "my_draft_reviews": 0,
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "ready_for_priority_benchmark": false,
+    "ready_for_full_benchmark": false,
+    "provisional_gt2_benchmark_ready": false
+  },
+  "gt_provenance_breakdown_scored": {
+    "GT2_SINGLE_REVIEW": 20
+  },
+  "label_distribution": {
+    "TRUE_POSITIVE": 9,
+    "FALSE_POSITIVE": 1,
+    "INCONCLUSIVE": 10
+  },
+  "local_dev_db_fallback_tier": "GT1_HISTORICAL_ONLY",
+  "duplication_and_clustering_caveat": "High concentration of UltraViewer_Service.exe (9 of 10 CrowdStrike) and repeated hosts (e.g. DESKTOP-E0G2R49, 172.25.14.157) represents correlated clustered sampling rather than an i.i.d. random population.",
+  "gt_leakage_audit": {
+    "leaks_detected_mode_a": 0,
+    "leaks_detected_mode_b": 0,
+    "verified": true
+  }
+}

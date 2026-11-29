@@ -1,0 +1,37 @@
+{
+  "checkpoint_id": "AIS_3_3_HUMAN_VALIDATION_REQUIRED",
+  "generated_at_utc": "2026-11-29T08:27:15Z",
+  "status": "AWAITING_HUMAN_VALIDATION_AND_UPLA_GATES",
+  "required_human_steps": [
+    {
+      "step": 1,
+      "action": "UPLA Gate 1 (GitHub Sync) & Gate 2 (Server 1 Deploy)",
+      "detail": "Approve committing/pushing AIS 3.3 changes on branch feature/phase3-compact-ui (Gate 1) and deploying to Server 1 172.26.41.240:/opt/wysesoc-ai (Gate 2)."
+    },
+    {
+      "step": 2,
+      "action": "Export / Sync Authoritative FortiSIEM Rule Definitions (44 Metadata Stubs)",
+      "detail": "Upload FortiSIEM XML export via POST /api/fortisiem/import-rules-bundle or trigger authenticated sync_all_rules_from_siem with FortiSIEM read credentials."
+    },
+    {
+      "step": 3,
+      "action": "Human Review & Approval of Production Rule Contracts (47 Rules)",
+      "detail": "Review and approve rule contracts via Agent Intelligence Studio -> Rule Contract Inspector."
+    },
+    {
+      "step": 4,
+      "action": "Populate & Approve Production Organizational Context Records",
+      "detail": "Import/create verified allowlists/policies/threat context via /api/ais32/org-context/import or UI and approve them."
+    },
+    {
+      "step": 5,
+      "action": "Freeze Unseen Pilot Cohort (20-40 Incidents) & Complete Blind Human Certification (GT-2/GT-3)",
+      "detail": "Invoke POST /api/ais32/cohorts/ais33-pilot/ensure and have two independent analysts review/certify on /human-review-queue."
+    },
+    {
+      "step": 6,
+      "action": "Sign Off Preregistered Acceptance Thresholds & Execute Live Mode A/B/C on Qwen3-14B-AWQ",
+      "detail": "Review GET /api/ais32/acceptance-thresholds, authorize live Server 1 -> Server 2 benchmark run, and regenerate final live AIS 3.3 evidence."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "phase": "AIS_3_3",
+  "mode": "INTERIM_EVIDENCE_PACKAGE",
+  "generated_at_utc": "2026-11-29T08:27:15Z",
+  "git_base_commit": "0c81b12817f490cae77402bfbbea1d44b656c013",
+  "git_branch": "feature/phase3-compact-ui",
+  "local_sqlite_rules": 51,
+  "local_sqlite_incidents": 23,
+  "live_server1_health_snapshot": "healthy (http://172.26.41.240/api/health)",
+  "live_server2_modified": false,
+  "overall_status": "LOCAL_ENGINEERING_VERIFIED_AWAITING_HUMAN_VALIDATION_AND_UPLA_GATES"
+}

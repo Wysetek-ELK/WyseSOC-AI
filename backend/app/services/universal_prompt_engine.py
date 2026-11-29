@@ -350,12 +350,17 @@ class UniversalPromptEngine:
         fortisiem_incident_id: Optional[str] = None,
         max_context_tokens: int = 8192,
         max_completion_tokens: int = 1024,
+        target_input_budget: Optional[int] = None,
         verify_remote_tokenize: bool = False,
         timeout_seconds: float = 15.0,
+        prebuilt_intel_package: Optional[Any] = None,
+        rag_block: str = "",
     ) -> Dict[str, Any]:
         """
         Builds the canonical budgeted prompt for MODE_A (neutral baseline) or MODE_B (universal rule-aware),
         using identical evidence preparation and deterministic token auditing.
+        Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
+        and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
         norm_result, payload_dict, raw_events = cls.prepare_canonical_incident(
             incident=incident,
@@ -399,26 +404,29 @@ class UniversalPromptEngine:
             prompt_version_tag = f"AIS32A_HYBRID_{PROMPT_ENGINE_VERSION}"
             from app.services.intelligence_package_builder import IntelligencePackageBuilder
 
-            rule_txt = str(
-                getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or ""
-            ) if rule else ""
-            raw_rule_full = str(getattr(rule, "raw_rule_text", "") or "") if rule else ""
-            if rule_txt and raw_rule_full and "time window" not in rule_txt.lower():
-                win_m = re.search(r"in\s+any\s+\d+\s*(?:s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window", raw_rule_full, re.IGNORECASE)
-                if win_m:
-                    rule_txt = f"{rule_txt}\nTime window: {win_m.group(0)}"
-            intel_pkg = IntelligencePackageBuilder.build_package(
-                incident_id=str(getattr(incident, "incident_id", "") or fortisiem_incident_id or "INC"),
-                incident_metadata=payload_dict,
-                raw_events=raw_events,
-                rule_id=contract.fortisiem_rule_id,
-                rule_name=contract.rule_name,
-                rule_version=str(contract.contract_version),
-                rule_text=rule_txt,
-                rule_definition_hash=contract.rule_definition_hash,
-                dynamic_contract=contract,
-                organizational_context=org_context,
-            )
+            if prebuilt_intel_package is not None:
+                intel_pkg = prebuilt_intel_package
+            else:
+                rule_txt = str(
+                    getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or ""
+                ) if rule else ""
+                raw_rule_full = str(getattr(rule, "raw_rule_text", "") or "") if rule else ""
+                if rule_txt and raw_rule_full and "time window" not in rule_txt.lower():
+                    win_m = re.search(r"in\s+any\s+\d+\s*(?:s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window", raw_rule_full, re.IGNORECASE)
+                    if win_m:
+                        rule_txt = f"{rule_txt}\nTime window: {win_m.group(0)}"
+                intel_pkg = IntelligencePackageBuilder.build_package(
+                    incident_id=str(getattr(incident, "incident_id", "") or fortisiem_incident_id or "INC"),
+                    incident_metadata=payload_dict,
+                    raw_events=raw_events,
+                    rule_id=contract.fortisiem_rule_id,
+                    rule_name=contract.rule_name,
+                    rule_version=str(contract.contract_version),
+                    rule_text=rule_txt,
+                    rule_definition_hash=contract.rule_definition_hash,
+                    dynamic_contract=contract,
+                    organizational_context=org_context,
+                )
 
             arch_def = DetectionArchetypeRegistry.get_archetype_definition(
                 DetectionArchetypeRegistry.classify_rule(
@@ -432,6 +440,21 @@ class UniversalPromptEngine:
                 for f in intel_pkg.verified_technical_facts[:12]
             ]
             corr_exec = intel_pkg.correlation_execution
+            matched_ctx_records = intel_pkg.verified_organizational_context.get("matched_records") or []
+            org_lines = [
+                f"- Context Status: {intel_pkg.verified_organizational_context.get('context_status', 'UNKNOWN')} | Authorizes Activity: {intel_pkg.verified_organizational_context.get('authorizes_activity', False)}"
+            ]
+            for mrec in matched_ctx_records[:6]:
+                if isinstance(mrec, dict):
+                    org_lines.append(
+                        f"- [{mrec.get('context_type')}] {mrec.get('context_value')} (grants_auth={mrec.get('grants_authorization')}, in_scope={mrec.get('in_scope', True)}, reason={mrec.get('match_reason')})"
+                    )
+            sec_intel_lines = [
+                f"- Threat Intel Matches: {len(intel_pkg.verified_security_intelligence.get('verified_current_threat_intel', []))}"
+            ]
+            if rag_block and rag_block.strip():
+                sec_intel_lines.append(rag_block.strip())
+
             sections: List[str] = [
                 UNIVERSAL_BASE_POLICY_V32,
                 "",
@@ -453,10 +476,10 @@ class UniversalPromptEngine:
                 f"- Qualifying Count Bounds: observed_distinct={corr_exec.qualifying_bounds.observed_distinct_source_count}, max_possible={corr_exec.qualifying_bounds.maximum_possible_qualifying_sources}, required={corr_exec.qualifying_bounds.required_threshold}",
                 "",
                 "## SECTION 5: VERIFIED ORGANIZATIONAL CONTEXT",
-                f"- Context Status: {intel_pkg.verified_organizational_context.get('context_status', 'UNKNOWN')} | Authorizes Activity: {intel_pkg.verified_organizational_context.get('authorizes_activity', False)}",
+                *org_lines,
                 "",
                 "## SECTION 6: AVAILABLE SECURITY INTELLIGENCE",
-                f"- Threat Intel Matches: {len(intel_pkg.verified_security_intelligence.get('verified_current_threat_intel', []))}",
+                *sec_intel_lines,
                 "",
                 "## SECTION 7: MATERIAL UNKNOWNS & LIMITATIONS",
                 *(["- " + u for u in intel_pkg.material_unknowns] if intel_pkg.material_unknowns else ["- None reported."]),
@@ -507,8 +530,12 @@ class UniversalPromptEngine:
                 "predicate_evaluations": rule_interp.get("predicate_evaluations") or [],
             }
 
-        # Live context budget within 8192 ceiling
-        target_input_budget = max(512, int(max_context_tokens) - int(max_completion_tokens))
+        # Live context budget within 8192 ceiling (or caller-clamped target_input_budget)
+        computed_input_ceiling = max(512, int(max_context_tokens) - int(max_completion_tokens))
+        if target_input_budget is not None and int(target_input_budget) > 0:
+            target_input_budget = min(computed_input_ceiling, int(target_input_budget))
+        else:
+            target_input_budget = computed_input_ceiling
         model_name_cfg = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
         base_url = str(getattr(settings, "LOCAL_LLM_BASE_URL", "") or "").rstrip("/")
 
@@ -524,7 +551,7 @@ class UniversalPromptEngine:
         # Step 0: compact canonical_evidence metadata
         TokenBudgetService._compact_canonical_evidence(work_payload)
 
-        for step_idx in range(8):
+        for step_idx in range(11):
             user_content = ModelTokenizerService.render_wire_user_message(work_payload, work_rule_spec)
             local_tok = ModelTokenizerService.count_wire_prompt_tokens(sys_prompt, user_content, model_name_cfg)
             if verify_remote_tokenize and base_url:
@@ -547,8 +574,13 @@ class UniversalPromptEngine:
                 }
             wire_token_audit = {
                 **tok_audit,
+                "max_context_tokens": int(max_context_tokens),
+                "target_input_budget": target_input_budget,
+                "available_prompt_budget": target_input_budget,
                 "max_input_allowed": target_input_budget,
                 "reserved_completion_tokens": max_completion_tokens,
+                "total_prompt_tokens": tok_audit["token_count"],
+                "context_overflow_detected": bool(tok_audit["token_count"] > target_input_budget),
                 "rebudget_iterations": rebudget_iterations,
             }
             if tok_audit["token_count"] <= target_input_budget:
@@ -655,6 +687,58 @@ class UniversalPromptEngine:
                     work_rule_spec["predicate_evaluations"] = []
                     excluded_reasons.append("Dropped verbose predicate_evaluations list while preserving pattern_logic")
                 continue
+            if step_idx <= 7 and isinstance(work_payload.get("canonical_evidence"), list):
+                crit_fields = {f.lower() for f in contract.mandatory_evidence_fields}
+                crit_only = [
+                    r for r in work_payload["canonical_evidence"]
+                    if str(r.get("source_field") or "").lower() in crit_fields
+                ]
+                changed_tight = False
+                if len(crit_only) < len(work_payload["canonical_evidence"]) and crit_only:
+                    work_payload["canonical_evidence"] = crit_only
+                    excluded_reasons.append("Retained mandatory critical evidence fields only under tight context budget")
+                    changed_tight = True
+                if isinstance(work_rule_spec, dict) and len(str(work_rule_spec.get("description") or "")) > 160:
+                    work_rule_spec["description"] = str(work_rule_spec["description"])[:160]
+                    changed_tight = True
+                if work_payload.get("rule_pattern"):
+                    work_payload["rule_pattern"] = ""
+                    excluded_reasons.append("Removed duplicate rule_pattern from incident payload under tight budget")
+                    changed_tight = True
+                if changed_tight:
+                    continue
+            if step_idx <= 8:
+                changed_s8 = False
+                if isinstance(work_rule_spec, dict) and len(str(work_rule_spec.get("pattern_logic") or "")) > 320:
+                    work_rule_spec["pattern_logic"] = str(work_rule_spec["pattern_logic"])[:320] + "...[trimmed]"
+                    changed_s8 = True
+                if isinstance(work_payload.get("canonical_evidence"), list) and len(work_payload["canonical_evidence"]) > 8:
+                    work_payload["canonical_evidence"] = work_payload["canonical_evidence"][:8]
+                    excluded_reasons.append("Capped canonical_evidence at 8 prioritized records under ultra-tight context budget")
+                    changed_s8 = True
+                if work_payload.get("description") or work_payload.get("detail"):
+                    work_payload["description"] = str(work_payload.get("description") or "")[:120]
+                    work_payload["detail"] = str(work_payload.get("detail") or "")[:120]
+                    changed_s8 = True
+                if changed_s8:
+                    continue
+            if step_idx <= 9:
+                changed_s9 = False
+                if isinstance(work_rule_spec, dict) and (work_rule_spec.get("description") or work_rule_spec.get("aggregation_logic")):
+                    work_rule_spec["description"] = ""
+                    work_rule_spec["aggregation_logic"] = ""
+                    changed_s9 = True
+                if isinstance(work_payload.get("canonical_evidence"), list):
+                    for rec in work_payload["canonical_evidence"]:
+                        if isinstance(rec, dict) and len(str(rec.get("observed_value") or "")) > 96:
+                            rec["observed_value"] = str(rec["observed_value"])[:96] + "..."
+                            changed_s9 = True
+                if isinstance(work_payload.get("canonical_evidence"), list) and len(work_payload["canonical_evidence"]) > 5:
+                    work_payload["canonical_evidence"] = work_payload["canonical_evidence"][:5]
+                    excluded_reasons.append("Capped canonical_evidence at 5 core records under 4K context ceiling")
+                    changed_s9 = True
+                if changed_s9:
+                    continue
 
             overflow_error = (
                 f"CONTEXT_WINDOW_EXCEEDED: Wire prompt ({tok_audit['token_count']} tokens) "
@@ -696,12 +780,22 @@ class UniversalPromptEngine:
         if mode_u not in ("A", "MODE_A", "NEUTRAL"):
             intel_pkg_out = intel_pkg
 
+        canonical_request_sha256 = _sha256_obj({
+            "model": model_name_cfg,
+            "temperature": 0.0,
+            "top_p": 1.0,
+            "max_tokens": int(max_completion_tokens),
+            "system": sys_prompt,
+            "user": user_content,
+        })
+
         return {
             "mode": mode_u,
             "prompt_version": prompt_version_tag,
             "policy_hash": _sha256_obj(sys_prompt),
             "contract_hash": contract.contract_hash,
             "wire_prompt_sha256": _sha256_obj(sys_prompt + "\n" + user_content),
+            "canonical_request_sha256": canonical_request_sha256,
             "sys_prompt": sys_prompt,
             "user_content": user_content,
             "budgeted_payload": work_payload,

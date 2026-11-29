@@ -1,0 +1,63 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "upla_execution_id": "upla-20261129-055110-3f6240",
+  "status": "COMPLETED_FULL_WORKFLOW",
+  "github_repo": "https://github.com/Wysetek-ELK/WyseSOC-AI.git",
+  "branch": "feature/phase3-compact-ui",
+  "deployed_sha": "0c81b12817f490cae77402bfbbea1d44b656c013",
+  "previous_sha": "4f8822169839c7a0700ecafa5f34d408c838ed8b",
+  "server1_deploy_dir": "/opt/wysesoc-ai",
+  "server1_health": {
+    "status": "healthy",
+    "environment": "production",
+    "test_environment": null,
+    "version": "1.0.0",
+    "timestamp": 1795935061.2669647,
+    "components": {
+      "database": {
+        "status": "healthy",
+        "database_type": "postgresql",
+        "latency_ms": 2.43,
+        "connected": true,
+        "pool": {
+          "pool_size": 20,
+          "checked_in": 2,
+          "checked_out": 1,
+          "overflow": -17
+        }
+      },
+      "redis_celery": {
+        "status": "healthy",
+        "reachable": true,
+        "broker_url_redacted": "redis://127.0.0.1:6379/0",
+        "live_triage_queue_depth": 0
+      },
+      "local_llm": {
+        "status": "healthy",
+        "reachable": true,
+        "endpoint_configured": true,
+        "base_url_redacted": "http://<configured>:8000/v1",
+        "model_name": "Qwen/Qwen3-14B-AWQ",
+        "server_name": "Verdictum Cortex",
+        "logical_hostname": "verdictum-cortex-01",
+        "configured_provider": "OPENAI_COMPATIBLE",
+        "endpoint_provenance": "LIVE_PROVIDER",
+        "current_s2_health": "ONLINE",
+        "gpu_telemetry_verified": false,
+        "circuit_breaker_state": "CLOSED",
+        "active_concurrent_slots": 0,
+        "max_concurrent_slots": 4
+      },
+      "system": {
+        "server_name": "Verdictum Core",
+        "logical_hostname": "verdictum-core-01",
+        "cpu_percent": 0.6,
+        "memory_percent": 43.3,
+        "memory_used_gb": 6.66,
+        "memory_total_gb": 15.36,
+        "disk_percent": 9.8
+      }
+    }
+  },
+  "server2_untouched": true
+}

@@ -1,0 +1,22 @@
+{
+  "ais_3_2b_server1_approved_count": 0,
+  "ais_3_3_capabilities": {
+    "scope_fields_enforced": [
+      "allowed_hosts",
+      "allowed_users",
+      "allowed_rules",
+      "allowed_ips",
+      "requires_change_ticket"
+    ],
+    "temporal_validity": "incident_timestamp passed in both verdict_pipeline and ais32_benchmark_service",
+    "extended_d2_categories": [
+      "PROHIBITED_SOFTWARE",
+      "SECURITY_POLICY",
+      "TRUSTED_INTEGRATION",
+      "THREAT_CONTEXT"
+    ],
+    "bulk_import_endpoint": "POST /api/ais32/org-context/import",
+    "cache_invalidation": "context_version_hash"
+  },
+  "ais_3_3_live_server1_count": "BLOCKED_PENDING_HUMAN_ONBOARDING"
+}

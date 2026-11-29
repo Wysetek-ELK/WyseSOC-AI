@@ -1,0 +1,15 @@
+{
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "status": "NOT_VERIFIED_AWAITING_LIVE_SELECTION",
+  "target_size_min": 20,
+  "target_size_max": 40,
+  "isolation_rules": [
+    "Exclude AIS_2_6E_FROZEN_20",
+    "Exclude AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "Exclude AIS_3_2_DEVELOPMENT",
+    "Exclude LearningRecord",
+    "Exclude ActualLLMPromptCapture",
+    "Deduplicate raw SHA-256"
+  ],
+  "api_endpoint": "POST /api/ais32/cohorts/ais33-pilot/ensure"
+}

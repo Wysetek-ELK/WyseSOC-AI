@@ -175,9 +175,15 @@ class FortiSIEMRuleSyncResponse(BaseModel):
     synced_rules_count: int
     new_rules_count: int
     updated_rules_count: int
+    definitions_retrieved: int = 0
     total_local_rules: int
     synced_rules: List[Dict[str, Any]] = Field(default_factory=list)
     message: str
+
+
+class FortiSIEMRuleBundleImportRequest(BaseModel):
+    bundle_text: str = Field(..., description="Exported FortiSIEM XML (<Rules><Rule>...</Rule></Rules>) or JSON array")
+    format_type: str = Field("XML", pattern="^(XML|JSON)$")
 
 
 class FortiSIEMRulePullRequest(BaseModel):

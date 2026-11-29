@@ -1,0 +1,1271 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "server1_postgresql_total": 47,
+  "server1_contracts": [
+    {
+      "rule_db_id": "dbb62620-dec6-4895-8132-b0cf6e6516eb",
+      "fortisiem_rule_id": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+      "rule_name": "Account Locked: FortiSIEM",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ACCOUNT_LOCKOUT_SYSTEM-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "489386edf438c93692e383c00eeedc12495b60b9e75ef93e7a07fe5208001f38",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "5e18581c-52e0-409e-9796-ea8b8de00888",
+      "fortisiem_rule_id": "PH_RULE_BRUTEFORCE_LOGON_SUCCESS",
+      "rule_name": "Brute Force Host Login Success",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_BRUTEFORCE_LOGON_SUCCESS-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "a3a595de517b6144c6c501ff67c1d33c3c5dd998c635e1143a58b6313d0e3d43",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "471761f8-40b9-46d6-9bdf-c3aaaa7fbadc",
+      "fortisiem_rule_id": "PH_RULE_IPS_SQL_INJECTION",
+      "rule_name": "Code Injection Attack detected by NIPS",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "IPS_IDS",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_IPS_SQL_INJECTION-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "7e0a3d6eca12dc3157c1cea817197ac6d3119d92e5bacef98c4a69cb11b3a893",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "0974a66e-ede2-4a6a-821b-6283a99c8aa4",
+      "fortisiem_rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "rule_name": "Crowdstrike: Suspicious Activity",
+      "source_vendor": "CrowdStrike",
+      "rule_archetype": "ENDPOINT_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_CS_SUSPICIOUS_ACTIVITY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "process.command_line",
+        "endpoint.hostname",
+        "user.name",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVER_CLASSIFICATION",
+        "APPROVED_ADMIN_TOOL",
+        "APPROVED_SOFTWARE",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "79aaf109f2f0661b46b19a291c16498c060270bcfaa2a0d1c5ce60606c1e5f52",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "059523f9-2a53-4b7f-94c6-04d840f82a65",
+      "fortisiem_rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "rule_name": "End User DNS Queries to Unauthorized DNS Servers",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "DNS_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_UNAUTH_DNS_QUERY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "SERVER_CLASSIFICATION",
+        "INTERNAL_IP_RANGE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "NETWORK_ZONE",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "2377ce289a98f4aedf9b22bc9be3c94c4bcd9b0000a683f08057d1b5b554ae64",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "de93a7c3-ad22-4b9b-90cb-a842459fa443",
+      "fortisiem_rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "rule_name": "Excessive Denied Connections From An External Country",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_EXCESS_DENY_EXT_COUNTRY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "5eedb23790f2b513825a4e92d47d5d1795a8695a423d8330d31b5dae7b19d9c2",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "bd3780f6-b0ba-46a8-b1e8-5a7d8b0519ce",
+      "fortisiem_rule_id": "PH_RULE_EXCESS_DENY_SRC",
+      "rule_name": "Excessive Denied Connections From Same Src",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_EXCESS_DENY_SRC-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "41ae116cad33ea98f9bca5455b13663fcd645336c03f135207a3402d30ca4920",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "148dbeff-7640-46dd-acb6-62b466356234",
+      "fortisiem_rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "rule_name": "Excessive End User DNS Queries",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "DNS_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_EXCESS_DNS_QUERY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "SERVER_CLASSIFICATION",
+        "INTERNAL_IP_RANGE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "NETWORK_ZONE",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "b0b2b1f6c4b24e492664980107bf2dac6582658d9b46bca79c7c42bf2333fbbf",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "dd79ff49-ab81-417f-a062-68e7989cdbbc",
+      "fortisiem_rule_id": "PH_RULE_RANSOMWARE_DETECTED",
+      "rule_name": "Excessive file changes on a host: Potential Ransomware",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_RANSOMWARE_DETECTED-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "7c331552dd9ddba899b67eda752685fa42f53ed8d9a0940472ebb8199be280d0",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "2ab8850e-80f8-4f2e-8c09-539c70011f40",
+      "fortisiem_rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "source_vendor": "FortiGate",
+      "rule_archetype": "CONFIGURATION_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_FGT_Config_Change-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "APPROVED_CONFIG_CHANGE",
+        "MAINTENANCE_WINDOW",
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "fe86a0cffcd0eb4ac232bd4abfab6ebd2badda99db14f3168944b91518b0a281",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "e8d74e9a-e3e6-477e-8c00-5b34086b59b5",
+      "fortisiem_rule_id": "PH_RULE_FSM_AGENT_OP_ERROR",
+      "rule_name": "FortiSOC Linux/Windows Collector Operational Error",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_FSM_AGENT_OP_ERROR-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "0b593bfb64a1b07c3c2282d4e2bbe9b6373b7fd9c27d894145edf2fc1c03fb57",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "9839fa49-40ac-4676-abcc-4c5581ae9e09",
+      "fortisiem_rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "rule_name": "Heavy TCP Host Scan",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "NETWORK_RECONNAISSANCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "INTERNAL_IP_RANGE",
+        "ASSET_INVENTORY",
+        "NETWORK_ZONE",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "89e7f0976bdfc5a55e91870b530aa48b0b8842ea369e5baa7e97ac80ce0088d8",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "40498741-ee6b-4a71-9101-0d6d3f77154c",
+      "fortisiem_rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "NETWORK_RECONNAISSANCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "INTERNAL_IP_RANGE",
+        "ASSET_INVENTORY",
+        "NETWORK_ZONE",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "9ff9033a4b20545b4ff373fc8c003357cef3f867e0065ca28306d9aa2e19edc4",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "a7ad44f5-9af5-46af-96c6-60406af6ab15",
+      "fortisiem_rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "rule_name": "Heavy TCP Port Scan: Single Destination",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "NETWORK_RECONNAISSANCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_PORT_SCAN-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "INTERNAL_IP_RANGE",
+        "ASSET_INVENTORY",
+        "NETWORK_ZONE",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "379e062b8d0feffed41270d20c524fad9f0a4e76d8f6b9c72865337456ab3d59",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "e20f1dbe-831b-4949-a1e0-a93fe5e86cfd",
+      "fortisiem_rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+      "rule_name": "High Severity Outbound Denied IPS Exploit",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "IPS_IDS",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "88248110231eb31ba73adba9d3e870ab18eed98538eccad2500319784191de74",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "fb721f80-045c-40b3-b3bc-5e9f2bfe402a",
+      "fortisiem_rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "rule_name": "Large Outbound Transfer",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "DATA_TRANSFER",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_LARGE_OUTBOUND_XFER-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_DATA_TRANSFER",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "705beaede8b27997d71a7b161cd5958267d55a8c99207fc8dfe93f7d8a8a3a94",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "8f8338be-7606-4cc3-8598-a9ad8453647e",
+      "fortisiem_rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "rule_name": "Large Outbound Transfer To Outside My Country",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "DATA_TRANSFER",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "AUTHORIZED_DATA_TRANSFER",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "529a232f5ba159ab7d9a3d5f7ff689f5fa631751dfe7220ab4e33cd7ca9342dd",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "b479ecd5-52ae-4fdb-a14d-24580cc24d3b",
+      "fortisiem_rule_id": "PH_RULE_EXCESS_FAILED_LOGON_2_NET_DEV",
+      "rule_name": "Multiple Login Failures: Net Device",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_EXCESS_FAILED_LOGON_2_NET_DEV-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "19d1d91010c08611157a525e1cef1da931593187809b09a6b09a7a66ac4a859e",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "e8ca58f9-d558-42da-bd55-bd632588453c",
+      "fortisiem_rule_id": "PH_RULE_EXCESS_FAILED_LOGON_SERVER",
+      "rule_name": "Multiple Logon Failures: Server",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_EXCESS_FAILED_LOGON_SERVER-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "17a8891ae53d4c15cdc99bbde1fbb0fde3c61eb34edaee251f8d68f2b9f8ef3f",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "946ae75a-5093-4429-95be-6ec2ad613723",
+      "fortisiem_rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "rule_name": "No logs from a device",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "OPERATIONAL_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_NO_LOGS_FROM_DEVICE-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "DEVICE_OWNERSHIP",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "6c70e5fbccd35cffa28b555f0fea84165262312ffad1f0749c7e78e422128d36",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "8421c91e-5b32-4f2a-9735-b595b51fd01a",
+      "fortisiem_rule_id": "No_logs_from_a_device_testing",
+      "rule_name": "No logs from a device testing",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "OPERATIONAL_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-No_logs_from_a_device_testing-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "DEVICE_OWNERSHIP",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "91e161711b635e17b1f5836a5c73ee4c7b539f7ae555e12e7bb9ed7d22252c3f",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "feb974a6-97fc-4946-8895-a0aa83568976",
+      "fortisiem_rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "rule_name": "No logs from any device via Collector/Worker",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "OPERATIONAL_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_NO_LOGS_VIA_AO-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "DEVICE_OWNERSHIP",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "efe07e7dc67092b94a5d986e73de656b3ef04103f4fd2b19bb6bb8c6d4de508f",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "d6bdabf9-4cab-4625-bd67-f81e9b685c46",
+      "fortisiem_rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "rule_name": "Outbound insecure protocol traffic from non guest network detected",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_CLEARTEXT_PWD_OUTBOUND-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "1a65b58abc77f4da504415c0486d7570ff4ee5d543d6929a74e861f6721f705c",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "73fcfc63-2961-496a-bb73-0802dfcd57bf",
+      "fortisiem_rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "rule_name": "Permitted Traffic from MISP Malware IP List",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "THREAT_INTELLIGENCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_Rule_MISP_MalwareIP_Inbound-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "2387fda19ec373e75524e0af874f7ae8c415d740a7c6da392354ab0ca3a48296",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "3aec4328-53e7-4dc6-9282-884ec225fb87",
+      "fortisiem_rule_id": "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "rule_name": "Permitted Traffic from MISP Malware IP ListTest",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "THREAT_INTELLIGENCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "0844a7b430569205a41c9d9cabb2f14c9ddef87f35eb2a94faa54ddc11f3a9f2",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "14481ebd-4e8c-421e-8579-b6ee7995b746",
+      "fortisiem_rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "source_vendor": "Prisma SASE",
+      "rule_archetype": "ENDPOINT_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-Prisma_SASE_Suspicious_File_Threat_Detection_-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "file.hash_sha256",
+        "endpoint.hostname"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVER_CLASSIFICATION",
+        "APPROVED_ADMIN_TOOL",
+        "APPROVED_SOFTWARE",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "f95112f4b71e045fe8d849e17a343e97ba01e8ddec5877950beb51d551e1563b",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "e37b77eb-0da2-44ed-b2b8-c6ab8db31b8a",
+      "fortisiem_rule_id": "PH_RULE_NON_RESPONSIVE_SERVER",
+      "rule_name": "Server Down: No Ping Response",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_NON_RESPONSIVE_SERVER-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "feb699ff0e53bdff2b036c5803ad58b1546bb7f8f51bccc47bd5afb551315ac3",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "bad47adc-9ed3-47d1-8c07-a07186c1b4e6",
+      "fortisiem_rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "rule_name": "Successful VPN Logon From Outside My Country",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "dcec0ce4d3ee54d46915db593f40fe3ea4a367b3f727cbb017027be75bd54020",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "7c1db6d0-a2d7-4f8e-ba28-5ea56f8a8a04",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "rule_name": "Sudden Decrease in Reported Events From A Host",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "OPERATIONAL_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_DECREASING_EPS-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "DEVICE_OWNERSHIP",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "a234b00dc3898acdf88c7a80d409982a8eafc6126e7f84aa3b4c6413e0ba85df",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "c1b9990a-7100-461c-82d2-940b285ee930",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "rule_name": "Sudden Increase In DNS Requests From A Specific Host",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "DNS_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_DNS_DEST-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "SERVER_CLASSIFICATION",
+        "INTERNAL_IP_RANGE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "NETWORK_ZONE",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "fa64b5f67bf5a97c48c29bbb280a802990a3e7b258d6f4810253290564da9d72",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "92fdfdc9-6cf9-4c53-93cb-dfecaa1e9f2c",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+      "rule_name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "5630be41b95c22ec2d0f08579a2ed246dbdbff674c1a4f91023d9eb79cad1a4c",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "57ddcf1c-ca79-4398-8aaf-e9fb18017cde",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "0903581528a972ea6441f64438e4f4fc4d3e09225301d1165b404be1b4fbaa51",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "f8b3ef62-e7f6-4dc6-bd73-980f43b6d827",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+      "rule_name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "a28038d1976d928291a2504cfd934ea5dc51b2d03f321d799efe79c6d03aba9e",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "d05ec024-5e18-43fe-b61a-94829940cd87",
+      "fortisiem_rule_id": "PH_RULE_ANOMALY_SUCCESSFUL_LOGON",
+      "rule_name": "Sudden Increase in Successful Logons To A Host",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ANOMALY_SUCCESSFUL_LOGON-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "d6e7d21ed0e7488e4f88993d38eac1437494758316bef53be4f0358a39d0f075",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "e4753b27-f50f-4a2e-ae6d-383f0779b7ce",
+      "fortisiem_rule_id": "PH_RULE_USER_MON_SUDDEN_LOGIN_DISTRIBUTION_CHANGE",
+      "rule_name": "Sudden Windows User Login Pattern Change",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_USER_MON_SUDDEN_LOGIN_DISTRIBUTION_CHANGE-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "d3396d1d6c450ebcb55dd11d94d5324e2cc30e98a063f06045fa4ad9d923846e",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "d10da0dd-34c7-40ef-99f6-973b0a730c89",
+      "fortisiem_rule_id": "PH_RULE_ACCELOPS_COLLECTOR_DELAY",
+      "rule_name": "System Collector Event Delayed",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "OPERATIONAL_MONITORING",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_ACCELOPS_COLLECTOR_DELAY-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "DEVICE_OWNERSHIP",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "d58f4b97149738768b8298282aa5182d0c5cc1853d51ba203de9d2d832bc24a1",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "792cae7d-0b7e-49a8-a211-2ab3adb9433e",
+      "fortisiem_rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "rule_name": "Traffic to bogon networks",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_BOGON_TRAFFIC-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "b75958088e088a3f1e2f2cc8ee94490e24313014a00dabf7086a0e2b688b04b1",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "d9eae951-1e54-4bb3-bbfc-5ae8ac5672b7",
+      "fortisiem_rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "rule_name": "Traffic to MISP Malware IP List",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "THREAT_INTELLIGENCE",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_Rule_MISP_MalwareIP_Outbound-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "f553a14f4420bbea8d3a7153c2a456b6013abc8d913ebfd80fd0ac06db543751",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "d6adbcd4-661b-4fe0-8247-8cbfd0402e62",
+      "fortisiem_rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Multiple Sources and Same Destination",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": "FIREWALL_SECURITY",
+      "contract_id": "DRC-PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "2b63e7c46e493391cc39bc482868bc541d9a52136ed1611a38e63abdfa299996",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "7bd13e89-0828-48e6-8cf5-f3cbf12d438c",
+      "fortisiem_rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Same Source and Destination",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": "FIREWALL_SECURITY",
+      "contract_id": "DRC-PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "f59cdf5293a4efe6998ce1b01d1b082c9945a3010003955fde386805e3cdad5f",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "79e6a957-0013-44f9-b46c-6488b89a7f74",
+      "fortisiem_rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "rule_name": "Website access policy violation: Same Source and Multiple Categories",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "FIREWALL_SECURITY",
+      "secondary_archetype": "FIREWALL_SECURITY",
+      "contract_id": "DRC-PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "CUSTOMER_EXCEPTION",
+        "MAINTENANCE_WINDOW"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "23e433539ce32985c986d8f01dea9d2d4f0616261dbfe5bed6a0b200010c62a9",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "8dedbfc5-658f-4699-a285-508f8ab955d1",
+      "fortisiem_rule_id": "PH_RULE_DPAPI_Domain_Master_Key_Backup_Attempt",
+      "rule_name": "Windows: DPAPI Domain Master Key Backup Attempt",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "AUTHENTICATION_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_DPAPI_Domain_Master_Key_Backup_Attempt-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "approved_organizational_context_types": [
+        "IDENTITY_INFO",
+        "SERVICE_ACCOUNT",
+        "INTERNAL_IP_RANGE",
+        "NETWORK_ZONE",
+        "APPROVED_EXTERNAL_DESTINATION",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "1ca980d77f749849d9a659a8d206553ef192fd3b217b84dbaa6fc2c8339f41f4",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "b5004254-bfd3-48b2-b047-c6eaedc356c1",
+      "fortisiem_rule_id": "PH_RULE_WIN_GROUP_CHANGED",
+      "rule_name": "Windows Groups Changed",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_WIN_GROUP_CHANGED-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "191c7c8ce3b4bed58d5b68b32647e45aec6ead8a7fc304e9ca13b0191c3aedef",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "6163620c-18c8-4664-b143-7da54bad7d9d",
+      "fortisiem_rule_id": "PH_RULE_Locked_Workstation",
+      "rule_name": "Windows: Locked Workstation",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_Locked_Workstation-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "1dad6379a11454336d3b80bd909cc2ec4a6c400a24747c9f005472bd941fc4c1",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "c18c154b-153b-43b8-839f-437e0c14cd95",
+      "fortisiem_rule_id": "PH_RULE_WIN_SEC_LOG_SVC_SHUTDOWN_NO_RESTART",
+      "rule_name": "Windows Logging Service Shutdown Without Restart",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "ENDPOINT_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_WIN_SEC_LOG_SVC_SHUTDOWN_NO_RESTART-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "endpoint.hostname",
+        "user.name",
+        "process.command_line",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVER_CLASSIFICATION",
+        "APPROVED_ADMIN_TOOL",
+        "APPROVED_SOFTWARE",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "d975ad2c65a428c1f0ea45d0e36fa52f0e25d4d921185054d41d6f5fc43559ec",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "155710ed-0e03-4e6b-b63c-ceccb1bb3272",
+      "fortisiem_rule_id": "PH_RULE_Uncommon_Outbound_Kerberos_Connection_Security",
+      "rule_name": "Windows: Uncommon Outbound Kerberos Connection - Security",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "ENDPOINT_SECURITY",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_Uncommon_Outbound_Kerberos_Connection_Security-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "user.name",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "CRITICAL_ASSET",
+        "SERVER_CLASSIFICATION",
+        "APPROVED_ADMIN_TOOL",
+        "APPROVED_SOFTWARE",
+        "SERVICE_ACCOUNT",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": true,
+      "contract_hash": "e924adcb4f44e11329906eaa8b7b8845194356c1ad17e55b23fe0dfbf41ca5c8",
+      "persisted": false
+    },
+    {
+      "rule_db_id": "bb54699f-245b-4737-b102-a81ce7f53d7a",
+      "fortisiem_rule_id": "PH_RULE_Windows_Update_Error",
+      "rule_name": "Windows: Windows Update Error",
+      "source_vendor": "FortiSIEM",
+      "rule_archetype": "GENERIC_UNKNOWN",
+      "secondary_archetype": null,
+      "contract_id": "DRC-PH_RULE_Windows_Update_Error-V1",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "approved_organizational_context_types": [
+        "ASSET_INVENTORY",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION"
+      ],
+      "is_supported_rule": false,
+      "contract_hash": "a3db8e322ef0e6f0c60153765eecaa31451c1c2098fc867f84faf94ad53bf6ec",
+      "persisted": false
+    }
+  ],
+  "local_sqlite_total": 51
+}

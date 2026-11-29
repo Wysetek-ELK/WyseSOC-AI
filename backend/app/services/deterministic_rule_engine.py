@@ -219,6 +219,27 @@ def _split_top_level_commas(s: str) -> List[str]:
     return parts
 
 
+_BARE_PREDICATE_EXPR_RE = re.compile(
+    r"\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S",
+    re.IGNORECASE,
+)
+
+_EXECUTABLE_SYNTAX_RE = re.compile(
+    r"(?:^\s*IF\s*[:=]?\s*\S|^\s*WHERE\s*[:=]?\s*\S|\b(?:COUNT|SUM|MIN|MAX|AVG)\s*\(|\bExpression\s*:\s*\S|\bIF\s+(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS|REGEXP|MATCHES|RANGE|>=|<=|>|<))|\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def has_executable_rule_syntax(rule_text: str) -> bool:
+    """Authoritative check distinguishing real SIEM rule expressions from metadata-only stubs."""
+    text = str(rule_text or "").strip()
+    if not text:
+        return False
+    if "DefinitionStatus: INCOMPLETE" in text and "Expression:" not in text and not re.search(r"^\s*IF\b", text, re.IGNORECASE | re.MULTILINE):
+        return False
+    return bool(_EXECUTABLE_SYNTAX_RE.search(text))
+
+
 class RuleExpressionParser:
     """Safe recursive-descent parser for FortiSIEM IF / WHERE / GROUP BY / Time window rules."""
 
@@ -292,10 +313,16 @@ class RuleExpressionParser:
 
         # Extract IF condition block or Expression: block
         if_match = re.search(
-            r"\bIF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
+            r"(?:^|\n)\s*IF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
             text,
             re.IGNORECASE | re.DOTALL,
         )
+        if not if_match:
+            if_match = re.search(
+                r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
+                text,
+                re.IGNORECASE | re.DOTALL,
+            )
         if if_match:
             if_body = if_match.group(1).strip()
         elif "Expression:" in text:
@@ -329,6 +356,17 @@ class RuleExpressionParser:
                 if_body = agg_re.sub("", if_body)
                 if_body = re.sub(r"^\s*(?:AND|OR)\s+|\s+(?:AND|OR)\s*$", "", if_body, flags=re.IGNORECASE).strip()
                 if_body = re.sub(r"\b(?:AND|OR)\s+(?:AND|OR)\b", "AND", if_body, flags=re.IGNORECASE).strip()
+        elif (
+            "DefinitionStatus: INCOMPLETE" not in text
+            and not re.match(r"^\s*SELECT\b", text, re.IGNORECASE)
+            and _BARE_PREDICATE_EXPR_RE.search(text)
+        ):
+            if_body = re.sub(
+                r"\b(?:WHERE|GROUP\s+BY|GroupBy|Time\s*window|Window)\b.*$",
+                "",
+                text,
+                flags=re.IGNORECASE | re.DOTALL,
+            ).strip()
         else:
             if_body = ""
 
@@ -1009,3 +1047,88 @@ class DeterministicRuleEngine:
             time_window_seconds=ast.time_window_seconds,
             deterministic_summary=det_summary,
         )
+
+
+def classify_rule_support(
+    rule: Any,
+    *,
+    contract_approval_state: Optional[str] = None,
+    semantic_tests_passed: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """
+    Canonical AIS 3.3 single-source-of-truth rule support classifier.
+    Eliminates API vs inventory discrepancies and distinguishes retrieval, parsing,
+    semantic validation, execution readiness, and operational approval.
+    """
+    if rule is None:
+        return {
+            "rule_id": None,
+            "classification": "MISSING",
+            "original_definition_retrieved": False,
+            "successfully_parsed": False,
+            "semantically_validated": False,
+            "executable": False,
+            "approved_for_operational_use": False,
+            "unsupported_operators": ["MISSING_RULE_RECORD"],
+            "parse_errors": ["MISSING_RULE_RECORD"],
+        }
+
+    rid = str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or "")
+    status_str = str(getattr(rule, "status", "ACTIVE") or "ACTIVE").upper().strip()
+    pattern_logic = str(getattr(rule, "pattern_logic", "") or "").strip()
+    raw_rule_text = str(getattr(rule, "raw_rule_text", "") or "").strip()
+    meta = getattr(rule, "parsed_metadata", None) or {}
+    if not isinstance(meta, dict):
+        meta = {}
+
+    is_synthetic = rid.upper().startswith(("RULE-", "TEST_", "SYNTHETIC_"))
+    has_exec_text = has_executable_rule_syntax(pattern_logic) or has_executable_rule_syntax(raw_rule_text)
+    rtxt = pattern_logic if has_executable_rule_syntax(pattern_logic) else (raw_rule_text if has_executable_rule_syntax(raw_rule_text) else (pattern_logic or raw_rule_text))
+
+    is_stub = (
+        not has_exec_text
+        and (
+            "DefinitionStatus: INCOMPLETE" in raw_rule_text
+            or meta.get("definition_status") == "INCOMPLETE"
+            or meta.get("source") == "AUTO_SYNCED_FROM_INCIDENT"
+            or (bool(raw_rule_text) and not pattern_logic)
+        )
+    )
+
+    ast = RuleExpressionParser.parse(rid, rtxt) if rtxt else ExecutableRuleAST(rule_id=rid, parse_errors=["EMPTY_RULE_DEFINITION"])
+    parsed_ok = bool(has_exec_text and not ast.parse_errors and (ast.if_root is not None or ast.where_aggs))
+    has_unsupported_ops = bool(ast.unsupported_operators)
+    executable = bool(parsed_ok and ast.semantic_support == SemanticSupportStatus.SUPPORTED)
+    retrieved = bool(has_exec_text or (meta.get("source") in ("AUTHORITATIVE_XML_IMPORT", "FORTISIEM_LIVE_RULE_API") and meta.get("definition_status") == "VERIFIED"))
+    approved = str(contract_approval_state or "").upper() == "APPROVED"
+
+    if is_synthetic:
+        classification = "SYNTHETIC_TEST"
+    elif status_str in ("INACTIVE", "DISABLED", "ARCHIVED", "LEGACY") and not has_exec_text:
+        classification = "LEGACY"
+    elif not rtxt:
+        classification = "MISSING"
+    elif is_stub:
+        classification = "METADATA_ONLY"
+    elif retrieved and executable:
+        classification = "COMPLETE_AND_EXECUTABLE"
+    elif retrieved and has_unsupported_ops and (ast.if_root is not None or ast.where_aggs):
+        classification = "COMPLETE_PARTIALLY_SUPPORTED"
+    elif retrieved and (has_unsupported_ops or ast.parse_errors):
+        classification = "COMPLETE_UNSUPPORTED"
+    elif has_exec_text and executable:
+        classification = "COMPLETE_AND_EXECUTABLE"
+    else:
+        classification = "INCOMPLETE_DEFINITION"
+
+    return {
+        "rule_id": rid,
+        "classification": classification,
+        "original_definition_retrieved": retrieved,
+        "successfully_parsed": parsed_ok,
+        "semantically_validated": bool(semantic_tests_passed) if semantic_tests_passed is not None else executable,
+        "executable": executable,
+        "approved_for_operational_use": approved,
+        "unsupported_operators": list(ast.unsupported_operators),
+        "parse_errors": list(ast.parse_errors),
+    }

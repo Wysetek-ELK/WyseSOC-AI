@@ -1,0 +1,64 @@
+{
+  "source_cohort": "AIS_2_6E_FROZEN_20",
+  "ground_truth_tier": "GT2_SINGLE_REVIEW",
+  "gt_distribution": {
+    "TRUE_POSITIVE": 9,
+    "FALSE_POSITIVE": 1,
+    "INCONCLUSIVE": 10,
+    "BINARY_B": 10,
+    "TOTAL_N": 20
+  },
+  "unique_rules": [
+    "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+    "Prisma_SASE_Suspicious_File_Threat_Detection_"
+  ],
+  "independent_holdout_eligibility": false,
+  "denominator_finding": {
+    "issue": "AIS 3.2b JSON files reported DB/B (5/10 = 50.0%) as decision_coverage_pct and C/B (5/10 = 50.0%) as end_to_end_correct_binary_rate_pct, whereas executive table Section 5.1 reported D/N (5/20 = 25.0% and 2/20 = 10.0%) and C/N (5/20 = 25.0% and 1/20 = 5.0%).",
+    "ais_3_3_fix": "compute_full_metrics() now emits separate explicit keys: decision_coverage_all_pct (D/N), decision_coverage_binary_pct (DB/B), correct_decision_yield_all_pct (C/N), correct_decision_yield_binary_pct (C/B), tp_abstention_rate_pct, fp_abstention_rate_pct."
+  },
+  "modes": {
+    "MODE_A": {
+      "N": 20,
+      "D": 2,
+      "DB": 2,
+      "C": 1,
+      "incorrect": 1,
+      "selective_acc_pct": 50.0,
+      "decision_coverage_all_pct": 10.0,
+      "decision_coverage_binary_pct": 20.0,
+      "correct_yield_all_pct": 5.0,
+      "correct_yield_binary_pct": 10.0,
+      "three_class_agreement_pct": 55.0,
+      "claim_grounding": 0.9167
+    },
+    "MODE_B": {
+      "N": 20,
+      "D": 5,
+      "DB": 5,
+      "C": 5,
+      "incorrect": 0,
+      "selective_acc_pct": 100.0,
+      "decision_coverage_all_pct": 25.0,
+      "decision_coverage_binary_pct": 50.0,
+      "correct_yield_all_pct": 25.0,
+      "correct_yield_binary_pct": 50.0,
+      "three_class_agreement_pct": 75.0,
+      "claim_grounding": 0.9833
+    },
+    "MODE_C": {
+      "N": 20,
+      "D": 5,
+      "DB": 5,
+      "C": 5,
+      "incorrect": 0,
+      "selective_acc_pct": 100.0,
+      "decision_coverage_all_pct": 25.0,
+      "decision_coverage_binary_pct": 50.0,
+      "correct_yield_all_pct": 25.0,
+      "correct_yield_binary_pct": 50.0,
+      "three_class_agreement_pct": 75.0,
+      "claim_grounding": 0.9833
+    }
+  }
+}

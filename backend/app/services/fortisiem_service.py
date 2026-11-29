@@ -104,10 +104,12 @@ class FortiSIEMService:
             pass
         return []
 
-    async def sync_all_rules_from_siem(self) -> Dict[str, Any]:
+    async def sync_all_rules_from_siem(self, fetch_definitions: bool = True) -> Dict[str, Any]:
         """
         Discovers and synchronizes all active detection rules from FortiSIEM Supervisor
         and registers them into the local Rule and RulePrompt repositories.
+        Preserves existing authoritative rule definitions and attempts read-only
+        retrieval of complete rule definitions from FortiSIEM rule APIs when configured.
         """
         # 1. Fetch current local rules into memory
         rules_res = await self.db.execute(select(Rule))
@@ -279,7 +281,14 @@ class FortiSIEMService:
                 # If existing pattern_logic contains incident runtime counters (e.g. incidentCount), clean it
                 if existing.pattern_logic and ('"incidentCount"' in existing.pattern_logic or 'sentBytes64' in existing.pattern_logic and existing.pattern_logic.strip().startswith('{')):
                     existing.pattern_logic = ""
-                existing.parsed_metadata = metadata
+                prev_meta = dict(existing.parsed_metadata or {})
+                from app.services.deterministic_rule_engine import has_executable_rule_syntax
+                if has_executable_rule_syntax(existing.pattern_logic or ""):
+                    prev_meta["definition_status"] = "VERIFIED"
+                    prev_meta["synced_at"] = utc_now().isoformat()
+                    existing.parsed_metadata = prev_meta
+                else:
+                    existing.parsed_metadata = metadata
                 existing.updated_at = utc_now()
                 updated_count += 1
                 synced_rules_summary.append({
@@ -292,6 +301,30 @@ class FortiSIEMService:
 
         await self.db.commit()
 
+        # Attempt read-only authoritative definition retrieval for incomplete rules when FortiSIEM is configured
+        definitions_retrieved = 0
+        if fetch_definitions and settings.FORTISIEM_HOST and settings.FORTISIEM_HOST.strip():
+            from app.services.deterministic_rule_engine import has_executable_rule_syntax
+            all_rules_now = (await self.db.execute(select(Rule))).scalars().all()
+            for r_obj in all_rules_now:
+                if has_executable_rule_syntax(r_obj.pattern_logic or ""):
+                    continue
+                try:
+                    fetched = await self.fetch_rule_from_siem(r_obj.rule_id, r_obj.name)
+                    if fetched and has_executable_rule_syntax(fetched.get("pattern_logic") or ""):
+                        r_obj.pattern_logic = fetched["pattern_logic"]
+                        r_obj.raw_rule_text = fetched["raw_rule_text"]
+                        r_meta = dict(r_obj.parsed_metadata or {})
+                        r_meta.update(fetched.get("metadata") or {})
+                        r_meta["definition_status"] = "VERIFIED"
+                        r_obj.parsed_metadata = r_meta
+                        r_obj.updated_at = utc_now()
+                        definitions_retrieved += 1
+                except Exception:
+                    continue
+            if definitions_retrieved > 0:
+                await self.db.commit()
+
         # Total rules count
         total_q = await self.db.execute(select(Rule))
         total_rules = len(total_q.scalars().all())
@@ -301,9 +334,10 @@ class FortiSIEMService:
             "synced_rules_count": len(unique_rules_map),
             "new_rules_count": new_count,
             "updated_rules_count": updated_count,
+            "definitions_retrieved": definitions_retrieved,
             "total_local_rules": total_rules,
             "synced_rules": synced_rules_summary[:30],
-            "message": f"Successfully synchronized {len(unique_rules_map)} detection rules from FortiSIEM ({new_count} newly cached, {updated_count} refreshed). Total local rules: {total_rules}."
+            "message": f"Successfully synchronized {len(unique_rules_map)} detection rules from FortiSIEM ({new_count} newly cached, {updated_count} refreshed, {definitions_retrieved} full definitions retrieved). Total local rules: {total_rules}."
         }
 
     def _parse_json_rule(
@@ -393,32 +427,96 @@ class FortiSIEMService:
         fallback_id: str,
         fallback_name: str,
     ) -> Optional[Dict[str, Any]]:
-        """Parses an XML response or authoritative rule definition from FortiSIEM into normalized Rule attributes."""
+        """
+        Parses an XML response or authoritative FortiSIEM rule export (both simplified <rule><condition>
+        and native FortiSIEM Supervisor <Rule><PatternClause><SubPattern> schemas) into normalized Rule attributes.
+        Preserves the complete original XML and computes a SHA-256 definition hash.
+        """
         if not xml_text or not xml_text.strip():
             return None
         try:
+            import hashlib
             import xml.etree.ElementTree as ET
-            root = ET.fromstring(xml_text.strip())
-            name = (root.findtext("name") or root.findtext("ruleName") or root.attrib.get("name") or fallback_name or fallback_id).strip()
-            rule_id = (root.findtext("ruleId") or root.findtext("id") or root.findtext("eventType") or root.attrib.get("id") or fallback_id).strip()
-            desc = (root.findtext("description") or root.findtext("ruleDescription") or "").strip()
-            raw_sev = (root.findtext("severity") or root.findtext("eventSeverityCat") or "MEDIUM").upper()
-            if "CRIT" in raw_sev:
+
+            raw_xml = xml_text.strip()
+            root = ET.fromstring(raw_xml)
+            inc_def = root.find("IncidentDef")
+            name = (
+                root.findtext("Name")
+                or root.findtext("name")
+                or root.findtext("ruleName")
+                or root.attrib.get("name")
+                or fallback_name
+                or fallback_id
+            ).strip()
+            rule_id = (
+                (inc_def.attrib.get("eventType") if inc_def is not None else None)
+                or root.findtext("ruleId")
+                or root.findtext("eventType")
+                or root.findtext("id")
+                or root.attrib.get("id")
+                or fallback_id
+            ).strip()
+            desc = (
+                root.findtext("Description")
+                or root.findtext("description")
+                or root.findtext("ruleDescription")
+                or ""
+            ).strip()
+            raw_sev = (
+                (inc_def.attrib.get("severity") if inc_def is not None else None)
+                or root.findtext("Severity")
+                or root.findtext("severity")
+                or root.findtext("eventSeverityCat")
+                or "MEDIUM"
+            ).upper()
+            if "CRIT" in raw_sev or raw_sev in ("9", "10"):
                 severity = "CRITICAL"
-            elif "HIGH" in raw_sev:
+            elif "HIGH" in raw_sev or raw_sev in ("7", "8"):
                 severity = "HIGH"
-            elif "LOW" in raw_sev or "INFO" in raw_sev:
+            elif "LOW" in raw_sev or "INFO" in raw_sev or raw_sev in ("1", "2", "3"):
                 severity = "LOW"
             else:
                 severity = "MEDIUM"
 
             category = root.findtext("category") or root.findtext("phIncidentCategory") or "Security"
             sub_cat = root.findtext("subCategory") or root.findtext("phSubIncidentCategory") or "Discovery"
-            data_src = root.findtext("dataSource") or "FortiSIEM"
+            data_src = root.findtext("dataSource") or root.findtext("DataSource") or "FortiSIEM"
+            active_flag = root.attrib.get("active") or root.findtext("Active") or root.findtext("status") or "ACTIVE"
 
-            # Parse condition element if present
+            # 1. Native FortiSIEM <PatternClause><SubPattern> extraction
+            pattern_clause = root.find("PatternClause")
             cond_elem = root.find("condition")
-            if cond_elem is not None:
+            if pattern_clause is not None:
+                win_val = pattern_clause.attrib.get("window") or pattern_clause.findtext("Window") or ""
+                sub_parts: List[str] = []
+                group_fields: List[str] = []
+                agg_exprs: List[str] = []
+                for sub in pattern_clause.findall("SubPattern"):
+                    single_c = (sub.findtext("SingleEvtConstr") or "").strip()
+                    group_c = (sub.findtext("GroupEvtConstr") or "").strip()
+                    gb_attr = (sub.findtext("GroupByAttr") or "").strip()
+                    if single_c:
+                        sub_parts.append(single_c)
+                    if group_c:
+                        agg_exprs.append(group_c)
+                    if gb_attr:
+                        group_fields.extend([g.strip() for g in gb_attr.split(",") if g.strip()])
+                pat_lines: List[str] = []
+                if sub_parts:
+                    pat_lines.append("IF\n" + "\nAND ".join(f"({sp})" if len(sub_parts) > 1 else sp for sp in sub_parts))
+                if agg_exprs:
+                    pat_lines.append("WHERE\n" + " AND ".join(agg_exprs))
+                if group_fields:
+                    pat_lines.append("GROUP BY\n" + ", ".join(dict.fromkeys(group_fields)))
+                if win_val:
+                    pat_lines.append(f"Time window: {win_val}s" if str(win_val).isdigit() else f"Time window: {win_val}")
+                if not pat_lines:
+                    global_c = (pattern_clause.findtext("GlobalConstr") or "").strip()
+                    if global_c:
+                        pat_lines.append(f"Expression: {global_c}")
+                pattern = "\n".join(pat_lines).strip()
+            elif cond_elem is not None:
                 window = cond_elem.findtext("window") or ""
                 group_by = cond_elem.findtext("groupBy") or ""
                 expression = cond_elem.findtext("expression") or cond_elem.text or ""
@@ -433,6 +531,7 @@ class FortiSIEMService:
             else:
                 pattern = root.findtext("pattern") or root.findtext("expression") or root.findtext("condition") or ""
 
+            def_hash = hashlib.sha256(raw_xml.encode("utf-8")).hexdigest()
             return {
                 "rule_id": rule_id,
                 "name": name,
@@ -442,9 +541,11 @@ class FortiSIEMService:
                 "sub_category": sub_cat,
                 "data_source": data_src,
                 "pattern_logic": pattern,
-                "raw_rule_text": xml_text.strip(),
+                "raw_rule_text": raw_xml,
                 "metadata": {
                     "source": "AUTHORITATIVE_XML_IMPORT",
+                    "rule_definition_hash": def_hash,
+                    "activation_status": str(active_flag),
                     "attackTechnique": root.findtext("attackTechnique") or root.findtext("mitreTechnique"),
                     "attackTactic": root.findtext("attackTactic") or root.findtext("mitreTactic"),
                     "customer": root.findtext("customer"),
@@ -453,6 +554,52 @@ class FortiSIEMService:
             }
         except Exception:
             return None
+
+    async def import_authoritative_rule_bundle(
+        self,
+        bundle_text: str,
+        format_type: str = "XML",
+    ) -> Dict[str, Any]:
+        """Imports a multi-rule FortiSIEM XML (<Rules><Rule>...</Rule></Rules>) or JSON array export."""
+        raw = str(bundle_text or "").strip()
+        if not raw:
+            raise ValueError("Empty rule bundle provided.")
+        imported: List[Dict[str, Any]] = []
+        errors: List[str] = []
+
+        if format_type.upper() == "XML" or raw.startswith("<"):
+            import xml.etree.ElementTree as ET
+            root = ET.fromstring(raw)
+            rule_elems = root.findall(".//Rule") or root.findall(".//rule")
+            if not rule_elems and root.tag.lower() == "rule":
+                rule_elems = [root]
+            for idx, elem in enumerate(rule_elems, start=1):
+                elem_xml = ET.tostring(elem, encoding="unicode")
+                parsed_preview = self._parse_xml_rule(elem_xml, f"RULE_{idx}", f"Rule {idx}")
+                rid = (parsed_preview or {}).get("rule_id") or elem.attrib.get("id") or f"RULE_{idx}"
+                try:
+                    res = await self.import_authoritative_rule_definition(rid, elem_xml, format_type="XML")
+                    imported.append(res)
+                except Exception as exc:
+                    errors.append(f"{rid}: {exc}")
+        else:
+            payload = json.loads(raw)
+            items = payload if isinstance(payload, list) else payload.get("rules") or payload.get("items") or [payload]
+            for idx, item in enumerate(items, start=1):
+                rid = str(item.get("ruleId") or item.get("eventType") or item.get("id") or f"RULE_{idx}")
+                try:
+                    res = await self.import_authoritative_rule_definition(rid, json.dumps(item), format_type="JSON")
+                    imported.append(res)
+                except Exception as exc:
+                    errors.append(f"{rid}: {exc}")
+
+        return {
+            "success": len(errors) == 0,
+            "imported_count": len(imported),
+            "error_count": len(errors),
+            "imported": imported,
+            "errors": errors,
+        }
 
     async def import_authoritative_rule_definition(
         self,

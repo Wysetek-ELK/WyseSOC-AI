@@ -53,6 +53,84 @@ SUPPORTED_CONTEXT_TYPES = (
     "DEVICE_OWNERSHIP",
 )
 
+EXTENDED_CONTEXT_TYPES = (
+    "PROHIBITED_SOFTWARE",
+    "SECURITY_POLICY",
+    "TRUSTED_INTEGRATION",
+    "THREAT_CONTEXT",
+)
+
+ALL_SUPPORTED_CONTEXT_TYPES = SUPPORTED_CONTEXT_TYPES + EXTENDED_CONTEXT_TYPES
+
+_AUTH_ELIGIBLE_CONTEXT_TYPES = frozenset({
+    "AUTHORIZED_SCANNER",
+    "SECURITY_ASSESSMENT_SYSTEM",
+    "APPROVED_ADMIN_TOOL",
+    "APPROVED_SOFTWARE",
+    "TRUSTED_INTEGRATION",
+    "CUSTOMER_EXCEPTION",
+    "MAINTENANCE_WINDOW",
+    "APPROVED_CONFIG_CHANGE",
+    "APPROVED_EXTERNAL_DESTINATION",
+    "AUTHORIZED_DATA_TRANSFER",
+})
+
+
+def _match_process_name(observed_proc: str, pattern: str) -> bool:
+    obs_l = observed_proc.strip().lower()
+    pat_l = pattern.strip().lower()
+    if not obs_l or not pat_l:
+        return False
+    if obs_l == pat_l:
+        return True
+    obs_base = obs_l.replace("\\", "/").rsplit("/", 1)[-1]
+    pat_base = pat_l.replace("\\", "/").rsplit("/", 1)[-1]
+    return obs_base == pat_base
+
+
+def _match_domain(observed_domain: str, pattern: str) -> bool:
+    obs_l = observed_domain.strip().lower().rstrip(".")
+    pat_l = pattern.strip().lower().lstrip("*.").rstrip(".")
+    if not obs_l or not pat_l:
+        return False
+    return obs_l == pat_l or obs_l.endswith("." + pat_l)
+
+
+def _match_host(observed_host: str, pattern: str) -> bool:
+    obs_l = observed_host.strip().lower()
+    pat_l = pattern.strip().lower()
+    if not obs_l or not pat_l:
+        return False
+    if obs_l == pat_l:
+        return True
+    return obs_l.split(".", 1)[0] == pat_l.split(".", 1)[0] if "." in obs_l else False
+
+
+def _scope_allows_incident(
+    meta: Optional[Dict[str, Any]],
+    *,
+    hosts: List[str],
+    users: List[str],
+    ips: List[str],
+    rule_id: str,
+) -> Tuple[bool, Optional[str]]:
+    """Enforces optional host/user/rule/IP scope restrictions in metadata_json (never blanket whitelists)."""
+    if not isinstance(meta, dict) or not meta:
+        return True, None
+    allowed_hosts = [str(x).strip().lower() for x in (meta.get("allowed_hosts") or []) if str(x).strip()]
+    if allowed_hosts and not any(_match_host(h, ah) for h in hosts for ah in allowed_hosts):
+        return False, "Observed host outside allowed_hosts scope"
+    allowed_users = [str(x).strip().lower() for x in (meta.get("allowed_users") or []) if str(x).strip()]
+    if allowed_users and not any(u in allowed_users for u in users):
+        return False, "Observed user outside allowed_users scope"
+    allowed_rules = [str(x).strip().lower() for x in (meta.get("allowed_rules") or []) if str(x).strip()]
+    if allowed_rules and rule_id not in allowed_rules:
+        return False, f"Rule '{rule_id}' outside allowed_rules scope"
+    allowed_ips = [str(x).strip() for x in (meta.get("allowed_ips") or []) if str(x).strip()]
+    if allowed_ips and not any(_ip_matches_pattern(ip, aip) for ip in ips for aip in allowed_ips):
+        return False, "Observed IP outside allowed_ips scope"
+    return True, None
+
 
 def _compute_dedup_hash(customer: str, context_type: str, context_value: str, match_pattern: str) -> str:
     norm = f"{customer.strip().lower()}|{context_type.strip().upper()}|{context_value.strip().lower()}|{match_pattern.strip().lower()}"
@@ -118,7 +196,7 @@ class OrganizationalContextService:
         auto_approve: bool = False,
     ) -> OrganizationalContextRecord:
         ctype = str(context_type or "").upper().strip()
-        if ctype not in SUPPORTED_CONTEXT_TYPES:
+        if ctype not in ALL_SUPPORTED_CONTEXT_TYPES:
             raise ValueError(f"Unsupported organizational context_type '{context_type}'.")
         cval = str(context_value or "").strip()
         if not cval:
@@ -317,21 +395,20 @@ class OrganizationalContextService:
                 continue
 
             pat = (rec.match_pattern or rec.context_value or "").strip()
-            val_l = rec.context_value.strip().lower()
             pat_l = pat.lower()
 
             hit_reason = None
             if any(_ip_matches_pattern(ip, pat) for ip in ips):
                 hit_reason = f"IP match ({pat})"
-            elif any(d == pat_l or d.endswith("." + pat_l) or pat_l in d for d in domains if pat_l):
+            elif any(_match_domain(d, pat) for d in domains if pat_l):
                 hit_reason = f"Domain match ({pat})"
-            elif any(h == pat_l or pat_l in h for h in hosts if pat_l):
+            elif any(_match_host(h, pat) for h in hosts if pat_l):
                 hit_reason = f"Host match ({pat})"
             elif any(u == pat_l for u in users if pat_l):
                 hit_reason = f"Identity/service account match ({pat})"
-            elif any(p == pat_l or pat_l in p for p in processes if pat_l):
-                hit_reason = f"Approved software/tool match ({pat})"
-            elif rec.context_type in ("MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION", "APPROVED_CONFIG_CHANGE"):
+            elif any(_match_process_name(p, pat) for p in processes if pat_l):
+                hit_reason = f"Software/tool match ({pat})"
+            elif rec.context_type in ("MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION", "APPROVED_CONFIG_CHANGE", "SECURITY_POLICY"):
                 meta_rule = str((rec.metadata_json or {}).get("rule_id") or "").strip().lower()
                 if meta_rule and rule_id and meta_rule == rule_id:
                     hit_reason = f"Active {rec.context_type} for rule {rule_id}"
@@ -339,18 +416,18 @@ class OrganizationalContextService:
                     hit_reason = f"Active {rec.context_type}"
 
             if hit_reason:
-                # INTERNAL_IP_RANGE, ASSET_INVENTORY, CRITICAL_ASSET, NETWORK_ZONE provide enrichment,
-                # NOT automatic benign authorization!
-                grants_auth = rec.context_type in (
-                    "AUTHORIZED_SCANNER",
-                    "SECURITY_ASSESSMENT_SYSTEM",
-                    "APPROVED_ADMIN_TOOL",
-                    "APPROVED_SOFTWARE",
-                    "CUSTOMER_EXCEPTION",
-                    "MAINTENANCE_WINDOW",
-                    "APPROVED_CONFIG_CHANGE",
-                    "APPROVED_EXTERNAL_DESTINATION",
-                    "AUTHORIZED_DATA_TRANSFER",
+                rec_meta = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+                in_scope, scope_msg = _scope_allows_incident(
+                    rec_meta, hosts=hosts, users=users, ips=ips, rule_id=rule_id
+                )
+                # INTERNAL_IP_RANGE, ASSET_INVENTORY, CRITICAL_ASSET, NETWORK_ZONE, PROHIBITED_SOFTWARE,
+                # THREAT_CONTEXT, and SECURITY_POLICY provide enrichment, NOT automatic benign authorization!
+                # Also, scoped records outside scope or requiring a change ticket do not blindly authorize.
+                requires_ticket = bool(rec_meta.get("requires_change_ticket"))
+                grants_auth = (
+                    rec.context_type in _AUTH_ELIGIBLE_CONTEXT_TYPES
+                    and in_scope
+                    and not requires_ticket
                 )
                 if grants_auth:
                     authorizes_activity = True
@@ -364,16 +441,35 @@ class OrganizationalContextService:
                         "verification_status": rec.verification_status,
                         "approval_status": rec.approval_status,
                         "record_version": rec.record_version,
+                        "in_scope": in_scope,
+                        "scope_limitation": scope_msg or ("Requires verified change ticket" if requires_ticket else None),
                         "grants_authorization": grants_auth,
                         "match_reason": hit_reason,
                         "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
                     }
                 )
 
+        ctx_version_hash = hashlib.sha256(
+            json.dumps(
+                [
+                    {
+                        "id": r.id,
+                        "v": r.record_version,
+                        "st": r.approval_status,
+                        "vu": r.valid_until.isoformat() if r.valid_until else None,
+                    }
+                    for r in rows
+                ],
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()
+
         if not matched:
             return {
                 "tenant": tenant,
                 "context_status": "UNKNOWN",
+                "context_version_hash": ctx_version_hash,
+                "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
                 "matched_records": [],
                 "authorizes_activity": False,
                 "summary": f"No verified organizational context matched for tenant '{tenant}'; authorization context is UNKNOWN.",
@@ -382,7 +478,63 @@ class OrganizationalContextService:
         return {
             "tenant": tenant,
             "context_status": "VERIFIED_MATCH",
+            "context_version_hash": ctx_version_hash,
+            "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
             "matched_records": matched,
             "authorizes_activity": authorizes_activity,
             "summary": f"Matched {len(matched)} verified organizational context record(s) for tenant '{tenant}'.",
+        }
+
+    @classmethod
+    async def import_context_records_bulk(
+        cls,
+        db: AsyncSession,
+        *,
+        records: List[Dict[str, Any]],
+        actor_username: str,
+        actor_customer: Optional[str] = None,
+        is_admin: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Bulk-imports organizational context records from verified CSV/JSON template rows.
+        Records start PENDING unless auto_approve=True is requested by an Administrator.
+        """
+        created = 0
+        skipped = 0
+        errors: List[str] = []
+        created_ids: List[str] = []
+        for idx, row in enumerate(records, start=1):
+            cust = str(row.get("customer") or actor_customer or "DEFAULT").strip() or "DEFAULT"
+            if not is_admin and actor_customer and actor_customer != "DEFAULT" and cust != actor_customer:
+                errors.append(f"Row {idx}: cross-tenant import denied for '{cust}'")
+                continue
+            auto_app = bool(row.get("auto_approve")) and is_admin
+            try:
+                rec = await cls.create_context_record(
+                    db,
+                    customer=cust,
+                    context_type=str(row.get("context_type") or row.get("category") or ""),
+                    context_value=str(row.get("context_value") or row.get("subject") or ""),
+                    match_pattern=str(row.get("match_pattern") or row.get("scope") or row.get("context_value") or ""),
+                    description=str(row.get("description") or row.get("verified_fact") or ""),
+                    source_system=str(row.get("source_system") or row.get("source") or "IMPORT_TEMPLATE"),
+                    valid_from=row.get("valid_from"),
+                    valid_until=row.get("valid_until"),
+                    metadata_json=dict(row.get("metadata_json") or {}),
+                    created_by=actor_username,
+                    auto_approve=auto_app,
+                )
+                created += 1
+                created_ids.append(rec.id)
+            except ValueError as ve:
+                if "Duplicate" in str(ve):
+                    skipped += 1
+                else:
+                    errors.append(f"Row {idx}: {ve}")
+        return {
+            "created_count": created,
+            "skipped_duplicates": skipped,
+            "error_count": len(errors),
+            "created_ids": created_ids,
+            "errors": errors,
         }

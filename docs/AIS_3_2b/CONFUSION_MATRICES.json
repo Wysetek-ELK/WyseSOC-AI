@@ -1,0 +1,102 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "run_key": "AIS32B-LIVE-CLEAN-20261129",
+  "mode_a_raw_3x3": {
+    "TRUE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 1,
+      "ANALYST_REVIEW_OR_ABSTAIN": 8
+    },
+    "FALSE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 1,
+      "ANALYST_REVIEW_OR_ABSTAIN": 0
+    },
+    "INCONCLUSIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 10
+    }
+  },
+  "mode_a_operational_3x3": {
+    "TRUE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 9
+    },
+    "FALSE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 1
+    },
+    "INCONCLUSIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 10
+    }
+  },
+  "mode_b_raw_3x3": {
+    "TRUE_POSITIVE": {
+      "TRUE_POSITIVE": 5,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 4
+    },
+    "FALSE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 1
+    },
+    "INCONCLUSIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 10
+    }
+  },
+  "mode_c_governed_3x3": {
+    "TRUE_POSITIVE": {
+      "TRUE_POSITIVE": 5,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 4
+    },
+    "FALSE_POSITIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 1
+    },
+    "INCONCLUSIVE": {
+      "TRUE_POSITIVE": 0,
+      "FALSE_POSITIVE": 0,
+      "ANALYST_REVIEW_OR_ABSTAIN": 10
+    }
+  },
+  "binary_2x2_summaries": {
+    "mode_a_raw": {
+      "tp": 0,
+      "tn": 1,
+      "fp": 0,
+      "fn": 1,
+      "abstentions": 8
+    },
+    "mode_a_operational": {
+      "tp": 0,
+      "tn": 0,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": 10
+    },
+    "mode_b_hybrid": {
+      "tp": 5,
+      "tn": 0,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": 5
+    },
+    "mode_c_governed": {
+      "tp": 5,
+      "tn": 0,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": 5
+    }
+  }
+}

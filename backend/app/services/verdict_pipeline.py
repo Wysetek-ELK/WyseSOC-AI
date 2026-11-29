@@ -14,7 +14,9 @@ Historical PolicySimulationService to enforce identical safeguards:
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from datetime import datetime, timezone
 import logging
+import re
 import uuid
 import json
 
@@ -671,11 +673,17 @@ async def run_shared_verdict_pipeline(
             dynamic_contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(
                 db, rule, prompt_version=active_v, canonical_records=norm_result.records, incident_payload=payload_dict
             )
+            inc_ts = None
+            fs_epoch = getattr(incident, "first_seen_epoch", None)
+            if isinstance(fs_epoch, (int, float)) and fs_epoch > 0:
+                sec = fs_epoch / 1000.0 if fs_epoch > 1e12 else float(fs_epoch)
+                inc_ts = datetime.fromtimestamp(sec, tz=timezone.utc).replace(tzinfo=None)
             org_context = await OrganizationalContextService.resolve_relevant_context(
                 db,
                 customer=getattr(incident, "customer", "DEFAULT"),
                 allowed_context_types=dynamic_contract.approved_organizational_context_types,
                 observed_entities=UniversalPromptEngine.extract_observed_entities(norm_result, rule),
+                incident_timestamp=inc_ts,
             )
             payload_dict["organizational_context"] = org_context
             payload_dict["rule_contract_summary"] = {
@@ -697,16 +705,39 @@ async def run_shared_verdict_pipeline(
         from app.services.universal_prompt_engine import UniversalPromptEngine
         from app.schemas.intelligence_package import canonical_sha256
 
-        raw_ev_list, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(incident)
+        _, canonical_pkg_payload, raw_ev_list = UniversalPromptEngine.prepare_canonical_incident(
+            incident=incident,
+            rule=rule,
+        )
+        if dynamic_contract is not None:
+            prioritized_pkg_recs, _ = UniversalPromptEngine.prioritize_evidence_records(
+                list(canonical_pkg_payload.get("canonical_evidence") or []),
+                dynamic_contract,
+            )
+            canonical_pkg_payload["canonical_evidence"] = prioritized_pkg_recs
         r_text_src = (
             (getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or "")
             if rule else ""
         )
-        r_id_str = str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or getattr(incident, "event_type", None) or "UNKNOWN_RULE")
+        raw_rule_full = str(getattr(rule, "raw_rule_text", "") or "") if rule else ""
+        if r_text_src and raw_rule_full and "time window" not in r_text_src.lower():
+            win_m = re.search(r"in\s+any\s+\d+\s*(?:s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window", raw_rule_full, re.IGNORECASE)
+            if win_m:
+                r_text_src = f"{r_text_src}\nTime window: {win_m.group(0)}"
+        r_id_str = (
+            dynamic_contract.fortisiem_rule_id
+            if dynamic_contract is not None
+            else str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or getattr(incident, "event_type", None) or "UNKNOWN_RULE")
+        )
+        r_name_str = (
+            dynamic_contract.rule_name
+            if dynamic_contract is not None
+            else str(getattr(rule, "name", None) or incident.title or r_id_str)
+        )
         r_hash_key = dynamic_contract.rule_definition_hash if dynamic_contract else canonical_sha256(r_text_src or r_id_str)
         ctx_ver = canonical_sha256(org_context)
         comp_meta_hash = canonical_sha256({
-            "incidentCount": payload_dict.get("incidentCount"),
+            "incidentCount": canonical_pkg_payload.get("incidentCount"),
             "first_seen_epoch": getattr(incident, "first_seen_epoch", None),
             "last_seen_epoch": getattr(incident, "last_seen_epoch", None),
         })
@@ -727,11 +758,11 @@ async def run_shared_verdict_pipeline(
         intel_package = DeterministicCacheService.get_package(cache_key)
         if intel_package is None:
             intel_package = IntelligencePackageBuilder.build_package(
-                incident_id=str(incident.incident_id),
-                incident_metadata=payload_dict,
+                incident_id=str(getattr(incident, "incident_id", "") or "INC"),
+                incident_metadata=canonical_pkg_payload,
                 raw_events=raw_ev_list,
                 rule_id=r_id_str,
-                rule_name=str(getattr(rule, "name", None) or incident.title or r_id_str),
+                rule_name=r_name_str,
                 rule_version=str(dynamic_contract.contract_version if dynamic_contract else 1),
                 rule_text=r_text_src,
                 rule_definition_hash=r_hash_key,
@@ -959,119 +990,225 @@ async def run_shared_verdict_pipeline(
         ),
     )
 
-    from app.services.evidence_intelligence_service import EvidenceIntelligenceEngine, RuleDefinitionBuilder
+    canonical_request_sha256: Optional[str] = None
+    canonical_prompt_engine: str = "PolicyCompilerService"
 
-    payload_dict["evidence_intelligence"] = EvidenceIntelligenceEngine.enrich_incident_evidence(
-        payload_dict, norm_result.records
-    )
-    rule_spec = RuleDefinitionBuilder.build_complete_rule_spec(
-        rule_obj=rule,
-        canonical_records=norm_result.records,
-        incident_payload=payload_dict,
-    )
-    from app.services.model_provider.openai_compatible import OpenAICompatibleProvider
+    if dynamic_contract is not None and intel_package is not None:
+        from app.services.universal_prompt_engine import UniversalPromptEngine
 
-    op_prompt_base = compiled_policy.compiled_system_prompt
-    if rag_result.formatted_rag_block:
-        op_prompt_base = f"{op_prompt_base}\n\n{rag_result.formatted_rag_block}"
-    op_wire_sys = OpenAICompatibleProvider.build_system_instruction(op_prompt_base)
-
-    rule_overhead_tokens = TokenBudgetService.estimate_tokens(rule_spec, model_name=active_model)
-    budgeted = TokenBudgetService.budget_prompt(
-        compiled_policy=compiled_policy,
-        incident_payload=payload_dict,
-        rag_block=rag_result.formatted_rag_block,
-        max_context_tokens=effective_max_ctx,
-        max_completion_tokens=reserved_comp_tokens,
-        reserved_overhead_tokens=rule_overhead_tokens,
-        model_name=active_model,
-        target_input_budget=target_input,
-        wire_system_prompt=op_wire_sys,
-        wire_rule_spec=rule_spec,
-    )
-
-    if not budgeted.can_proceed_to_inference:
-        verdict_data = {
-            "incident_id": incident.incident_id,
-            "proposed_verdict": None,
-            "verdict": "REQUIRES_ATTENTION",
-            "confidence": 0.0,
-            "raw_model_confidence": 0.0,
-            "reason": budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
-            "supporting_evidence": [],
-            "missing_evidence": ["Reduced telemetry size (exceeds model context limit)"],
-            "analyst_questions": ["Please inspect raw incident logs directly in SIEM."],
-            "latency_ms": 0,
-            "model_identifier": "TOKEN_BUDGET_GUARD",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0,
-            "estimated_prompt_tokens": budgeted.breakdown.total_prompt_tokens,
-            "is_simulated": (chosen_provider_type == "SIMULATED"),
-            "execution_provenance": "PREFLIGHT_ABSTENTION",
-            "configured_provider": chosen_provider_type,
-            "test_environment": classify_execution_provenance(model_identifier="PREFLIGHT_ABSTENTION")["test_environment"],
-            "validation_status": "CONTEXT_WINDOW_EXCEEDED",
-            "validation_reason_codes": ["TOKEN_BUDGET_GUARD", "CONTEXT_WINDOW_EXCEEDED"],
-            "is_decisive_accepted": False,
-            "proposal_validation_outcome": "CONTEXT_BUDGET_EXCEEDED",
-            "final_disposition": "SAFE_ANALYST_ESCALATION",
-            "abstention_reason": budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
-            "evidence_completeness": preflight.evidence_completeness,
-            "grounding_ratio": 0.0,
-            "canonical_evidence_count": norm_result.total_evidence_count,
-            "contract_id": contract.contract_id,
-            "contract_version": contract.version_number,
-            "validator_version": IndependentVerdictValidator.VALIDATOR_VERSION,
-            "compiler_version": compiled_policy.compiler_version,
-            "compilation_digest": compiled_policy.compilation_digest,
-            "policy_sections_count": len(compiled_policy.sections),
-            "calibration_status": "NOT_CALIBRATED",
-            "is_calibrated": False,
-            "reevaluation_eligible": True,
-            "deferral_reason": "CONTEXT_WINDOW_EXCEEDED",
-            "reevaluation_attempts": prev_attempts + 1,
-            "rule_id": getattr(rule, "id", None) or getattr(rule, "rule_id", None) or getattr(incident, "rule_id", None),
-            "rule_name": rule.name if rule else incident.title,
-            "policy_status": getattr(active_v, "status", "APPROVED") if active_v else "UNCONFIGURED",
-            "severity": incident.severity,
-            "evaluated_at": utc_now().isoformat(),
-            "evaluated_by_user": username,
-            **pkg_early_fields,
-            **_governance_fields(certification),
-        }
-        await _record_intercept(verdict_data, budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED")
-        return VerdictPipelineResult(
-            verdict_data=verdict_data,
-            early_exit=True,
-            early_exit_kind="CONTEXT_OVERFLOW",
-            norm_result=norm_result,
-            contract=contract,
-            compiled_policy=compiled_policy,
-            certification=certification,
-            prompt_tokens=budgeted.breakdown.total_prompt_tokens,
-            completion_tokens=0,
-            total_tokens=budgeted.breakdown.total_prompt_tokens,
-            token_usage_source="ESTIMATED",
-            provider_type_used=chosen_provider_type,
-            is_abstained=True,
-            effective_verdict="REQUIRES_ATTENTION",
-            escalation_reason=budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
-            evidence_trace={
-                "stage": "TOKEN_BUDGET_GUARD",
-                "token_budget_breakdown": budgeted.breakdown.model_dump(),
+        composed = await UniversalPromptEngine.compose_prompt(
+            mode="MODE_B",
+            incident=incident,
+            rule=rule,
+            contract=dynamic_contract,
+            org_context=org_context,
+            max_context_tokens=effective_max_ctx,
+            max_completion_tokens=reserved_comp_tokens,
+            target_input_budget=target_input,
+            verify_remote_tokenize=False,
+            prebuilt_intel_package=intel_package,
+            rag_block=rag_result.formatted_rag_block or "",
+        )
+        canonical_prompt_engine = "UniversalPromptEngine"
+        canonical_request_sha256 = composed.get("canonical_request_sha256")
+        if composed.get("overflow_error"):
+            est_tok = int((composed.get("wire_token_audit") or {}).get("token_count") or 0)
+            verdict_data = {
+                "incident_id": incident.incident_id,
+                "proposed_verdict": None,
+                "verdict": "REQUIRES_ATTENTION",
+                "confidence": 0.0,
+                "raw_model_confidence": 0.0,
+                "reason": composed["overflow_error"],
+                "supporting_evidence": [],
+                "missing_evidence": ["Reduced telemetry size (exceeds model context limit)"],
+                "analyst_questions": ["Please inspect raw incident logs directly in SIEM."],
+                "latency_ms": 0,
+                "model_identifier": "TOKEN_BUDGET_GUARD",
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "estimated_prompt_tokens": est_tok,
+                "is_simulated": (chosen_provider_type == "SIMULATED"),
+                "execution_provenance": "PREFLIGHT_ABSTENTION",
+                "configured_provider": chosen_provider_type,
+                "test_environment": classify_execution_provenance(model_identifier="PREFLIGHT_ABSTENTION")["test_environment"],
+                "validation_status": "CONTEXT_WINDOW_EXCEEDED",
+                "validation_reason_codes": ["TOKEN_BUDGET_GUARD", "CONTEXT_WINDOW_EXCEEDED"],
+                "is_decisive_accepted": False,
+                "proposal_validation_outcome": "CONTEXT_BUDGET_EXCEEDED",
+                "final_disposition": "SAFE_ANALYST_ESCALATION",
+                "abstention_reason": composed["overflow_error"],
+                "evidence_completeness": preflight.evidence_completeness,
+                "grounding_ratio": 0.0,
+                "canonical_evidence_count": norm_result.total_evidence_count,
+                "contract_id": contract.contract_id,
+                "contract_version": contract.version_number,
+                "validator_version": IndependentVerdictValidator.VALIDATOR_VERSION,
+                "compiler_version": compiled_policy.compiler_version,
                 "compilation_digest": compiled_policy.compilation_digest,
-            },
-            prompt_capture_id=verdict_data.get("prompt_capture_id"),
-            prompt_execution_id=execution_id,
-            prompt_sha256=verdict_data.get("prompt_sha256"),
-            prompt_integrity_status="UNVERIFIED",
+                "policy_sections_count": len(compiled_policy.sections),
+                "calibration_status": "NOT_CALIBRATED",
+                "is_calibrated": False,
+                "reevaluation_eligible": True,
+                "deferral_reason": "CONTEXT_WINDOW_EXCEEDED",
+                "reevaluation_attempts": prev_attempts + 1,
+                "rule_id": getattr(rule, "id", None) or getattr(rule, "rule_id", None) or getattr(incident, "rule_id", None),
+                "rule_name": rule.name if rule else incident.title,
+                "policy_status": getattr(active_v, "status", "APPROVED") if active_v else "UNCONFIGURED",
+                "severity": incident.severity,
+                "evaluated_at": utc_now().isoformat(),
+                "evaluated_by_user": username,
+                **pkg_early_fields,
+                **_governance_fields(certification),
+            }
+            await _record_intercept(verdict_data, composed["overflow_error"])
+            return VerdictPipelineResult(
+                verdict_data=verdict_data,
+                early_exit=True,
+                early_exit_kind="CONTEXT_OVERFLOW",
+                norm_result=norm_result,
+                contract=contract,
+                compiled_policy=compiled_policy,
+                certification=certification,
+                prompt_tokens=est_tok,
+                completion_tokens=0,
+                total_tokens=est_tok,
+                token_usage_source="ESTIMATED",
+                provider_type_used=chosen_provider_type,
+                is_abstained=True,
+                effective_verdict="REQUIRES_ATTENTION",
+                escalation_reason=composed["overflow_error"],
+                evidence_trace={
+                    "stage": "TOKEN_BUDGET_GUARD",
+                    "wire_token_audit": composed.get("wire_token_audit"),
+                    "canonical_request_sha256": canonical_request_sha256,
+                },
+                prompt_capture_id=verdict_data.get("prompt_capture_id"),
+                prompt_execution_id=execution_id,
+                prompt_sha256=verdict_data.get("prompt_sha256"),
+                prompt_integrity_status="UNVERIFIED",
+            )
+
+        prompt_text = composed["sys_prompt"]
+        budgeted_payload = composed["budgeted_payload"]
+        rule_spec = composed["rule_spec"]
+        token_budget_breakdown = composed.get("wire_token_audit") or {}
+    else:
+        from app.services.evidence_intelligence_service import EvidenceIntelligenceEngine, RuleDefinitionBuilder
+        from app.services.model_provider.openai_compatible import OpenAICompatibleProvider
+
+        payload_dict["evidence_intelligence"] = EvidenceIntelligenceEngine.enrich_incident_evidence(
+            payload_dict, norm_result.records
+        )
+        rule_spec = RuleDefinitionBuilder.build_complete_rule_spec(
+            rule_obj=rule,
+            canonical_records=norm_result.records,
+            incident_payload=payload_dict,
         )
 
-    prompt_text = budgeted.budgeted_system_prompt
-    if budgeted.budgeted_rag_block:
-        prompt_text += f"\n\n{budgeted.budgeted_rag_block}"
-    budgeted_payload = budgeted.budgeted_incident_payload
+        op_prompt_base = compiled_policy.compiled_system_prompt
+        if rag_result.formatted_rag_block:
+            op_prompt_base = f"{op_prompt_base}\n\n{rag_result.formatted_rag_block}"
+        op_wire_sys = OpenAICompatibleProvider.build_system_instruction(op_prompt_base)
+
+        rule_overhead_tokens = TokenBudgetService.estimate_tokens(rule_spec, model_name=active_model)
+        budgeted = TokenBudgetService.budget_prompt(
+            compiled_policy=compiled_policy,
+            incident_payload=payload_dict,
+            rag_block=rag_result.formatted_rag_block,
+            max_context_tokens=effective_max_ctx,
+            max_completion_tokens=reserved_comp_tokens,
+            reserved_overhead_tokens=rule_overhead_tokens,
+            model_name=active_model,
+            target_input_budget=target_input,
+            wire_system_prompt=op_wire_sys,
+            wire_rule_spec=rule_spec,
+        )
+
+        if not budgeted.can_proceed_to_inference:
+            verdict_data = {
+                "incident_id": incident.incident_id,
+                "proposed_verdict": None,
+                "verdict": "REQUIRES_ATTENTION",
+                "confidence": 0.0,
+                "raw_model_confidence": 0.0,
+                "reason": budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
+                "supporting_evidence": [],
+                "missing_evidence": ["Reduced telemetry size (exceeds model context limit)"],
+                "analyst_questions": ["Please inspect raw incident logs directly in SIEM."],
+                "latency_ms": 0,
+                "model_identifier": "TOKEN_BUDGET_GUARD",
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "estimated_prompt_tokens": budgeted.breakdown.total_prompt_tokens,
+                "is_simulated": (chosen_provider_type == "SIMULATED"),
+                "execution_provenance": "PREFLIGHT_ABSTENTION",
+                "configured_provider": chosen_provider_type,
+                "test_environment": classify_execution_provenance(model_identifier="PREFLIGHT_ABSTENTION")["test_environment"],
+                "validation_status": "CONTEXT_WINDOW_EXCEEDED",
+                "validation_reason_codes": ["TOKEN_BUDGET_GUARD", "CONTEXT_WINDOW_EXCEEDED"],
+                "is_decisive_accepted": False,
+                "proposal_validation_outcome": "CONTEXT_BUDGET_EXCEEDED",
+                "final_disposition": "SAFE_ANALYST_ESCALATION",
+                "abstention_reason": budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
+                "evidence_completeness": preflight.evidence_completeness,
+                "grounding_ratio": 0.0,
+                "canonical_evidence_count": norm_result.total_evidence_count,
+                "contract_id": contract.contract_id,
+                "contract_version": contract.version_number,
+                "validator_version": IndependentVerdictValidator.VALIDATOR_VERSION,
+                "compiler_version": compiled_policy.compiler_version,
+                "compilation_digest": compiled_policy.compilation_digest,
+                "policy_sections_count": len(compiled_policy.sections),
+                "calibration_status": "NOT_CALIBRATED",
+                "is_calibrated": False,
+                "reevaluation_eligible": True,
+                "deferral_reason": "CONTEXT_WINDOW_EXCEEDED",
+                "reevaluation_attempts": prev_attempts + 1,
+                "rule_id": getattr(rule, "id", None) or getattr(rule, "rule_id", None) or getattr(incident, "rule_id", None),
+                "rule_name": rule.name if rule else incident.title,
+                "policy_status": getattr(active_v, "status", "APPROVED") if active_v else "UNCONFIGURED",
+                "severity": incident.severity,
+                "evaluated_at": utc_now().isoformat(),
+                "evaluated_by_user": username,
+                **pkg_early_fields,
+                **_governance_fields(certification),
+            }
+            await _record_intercept(verdict_data, budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED")
+            return VerdictPipelineResult(
+                verdict_data=verdict_data,
+                early_exit=True,
+                early_exit_kind="CONTEXT_OVERFLOW",
+                norm_result=norm_result,
+                contract=contract,
+                compiled_policy=compiled_policy,
+                certification=certification,
+                prompt_tokens=budgeted.breakdown.total_prompt_tokens,
+                completion_tokens=0,
+                total_tokens=budgeted.breakdown.total_prompt_tokens,
+                token_usage_source="ESTIMATED",
+                provider_type_used=chosen_provider_type,
+                is_abstained=True,
+                effective_verdict="REQUIRES_ATTENTION",
+                escalation_reason=budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED",
+                evidence_trace={
+                    "stage": "TOKEN_BUDGET_GUARD",
+                    "token_budget_breakdown": budgeted.breakdown.model_dump(),
+                    "compilation_digest": compiled_policy.compilation_digest,
+                },
+                prompt_capture_id=verdict_data.get("prompt_capture_id"),
+                prompt_execution_id=execution_id,
+                prompt_sha256=verdict_data.get("prompt_sha256"),
+                prompt_integrity_status="UNVERIFIED",
+            )
+
+        prompt_text = budgeted.budgeted_system_prompt
+        if budgeted.budgeted_rag_block:
+            prompt_text += f"\n\n{budgeted.budgeted_rag_block}"
+        budgeted_payload = budgeted.budgeted_incident_payload
+        token_budget_breakdown = budgeted.breakdown.model_dump()
 
     # Synchronize any newly created compacted/deduplicated canonical records into norm_result
     # so that independent claim grounding can verify model citations without reference errors
@@ -1156,15 +1293,8 @@ async def run_shared_verdict_pipeline(
         normalization_result=norm_result,
     )
 
-    # Use ModularVerdictValidator for rule-aware FortiSIEM archetypes while preserving exact legacy CrowdStrike/Prisma behavior
-    rule_ident_l = str(getattr(rule, "rule_id", "") or "").lower() if rule else ""
-    is_legacy_cs_or_prisma = (
-        "cs_suspicious" in rule_ident_l
-        or "crowdstrike" in rule_ident_l
-        or "prisma" in rule_ident_l
-        or "suspicious_file" in rule_ident_l
-    )
-    if dynamic_contract is not None and not is_legacy_cs_or_prisma:
+    # Use ModularVerdictValidator uniformly whenever DynamicRuleContract is active (matches AIS32BenchmarkService)
+    if dynamic_contract is not None:
         from app.services.modular_verdict_validator import ModularVerdictValidator
         val_res = ModularVerdictValidator.validate(
             incident_id=incident.incident_id,
@@ -1177,7 +1307,7 @@ async def run_shared_verdict_pipeline(
             dynamic_contract=dynamic_contract,
             org_context=org_context,
             model_output=raw_verdict_dict,
-            allow_provisional_contracts=(is_simulation or actual_provider_type == "SIMULATED" or allow_mock or (active_v and active_v.status == "APPROVED")),
+            allow_provisional_contracts=(is_simulation or actual_provider_type == "SIMULATED" or allow_mock or (active_v and active_v.status == "APPROVED") or (dynamic_contract.approval_state.value == "APPROVED")),
         )
     else:
         val_res = IndependentVerdictValidator.validate_verdict(
@@ -1568,7 +1698,9 @@ async def run_shared_verdict_pipeline(
         "rag_retrieval_status": rag_result.retrieval_status,
         "retrieved_precedents_count": len(rag_result.precedents),
         "retrieved_precedents": [p.model_dump() for p in rag_result.precedents],
-        "token_budget_breakdown": budgeted.breakdown.model_dump(),
+        "token_budget_breakdown": token_budget_breakdown,
+        "canonical_prompt_engine": canonical_prompt_engine,
+        "canonical_request_sha256": canonical_request_sha256,
         "replay_signature": val_res.replay_signature,
         "rule_id": getattr(rule, "id", None) or getattr(rule, "rule_id", None) or getattr(incident, "rule_id", None),
         "rule_name": rule.name if rule else incident.title,
@@ -1613,6 +1745,8 @@ async def run_shared_verdict_pipeline(
         "model_identifier": verdict_obj.model_identifier,
         "prompt_capture_id": getattr(verdict_obj, "prompt_capture_id", None),
         "prompt_sha256": getattr(verdict_obj, "prompt_request_sha256", None),
+        "canonical_prompt_engine": canonical_prompt_engine,
+        "canonical_request_sha256": canonical_request_sha256,
     }
 
     # Record operational learning profile metrics (LIVE executions only; never pollute counters with simulations)

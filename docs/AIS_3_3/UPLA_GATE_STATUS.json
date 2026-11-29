@@ -1,0 +1,6 @@
+{
+  "mode": "FULL_WORKFLOW",
+  "gate_1_github_sync": "AWAITING_HUMAN_APPROVAL",
+  "gate_2_remote_deploy": "AWAITING_HUMAN_APPROVAL",
+  "remote_mutations_performed": false
+}

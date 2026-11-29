@@ -1,0 +1,7 @@
+{
+  "phase": "AIS_3_3",
+  "status": "NOT_VERIFIED",
+  "target_cohort": "AIS_3_3_PILOT_COHORT",
+  "target_model": "Qwen/Qwen3-14B-AWQ",
+  "baseline_ais32b_run_key": "AIS32B-LIVE-CLEAN-20261129"
+}

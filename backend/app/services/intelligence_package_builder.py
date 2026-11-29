@@ -33,7 +33,7 @@ from app.services.deterministic_evidence_engine import (
     DeterministicMathEngine,
     EvidenceCompletenessEngine,
 )
-from app.services.deterministic_rule_engine import DeterministicRuleEngine
+from app.services.deterministic_rule_engine import DeterministicRuleEngine, has_executable_rule_syntax
 from app.services.historical_ground_truth_validator import HistoricalGroundTruthValidator
 
 PACKAGE_SCHEMA_VERSION = "3.2a.1"
@@ -111,10 +111,7 @@ class IntelligencePackageBuilder:
         )
 
         # 4. Deterministic Rule Execution (only if rule_text has executable IF/WHERE/Expression)
-        has_executable_logic = bool(
-            rule_text
-            and re.search(r"\b(?:IF|WHERE|COUNT|SUM|MIN|MAX|AVG|Expression\s*:)\b", rule_text, re.IGNORECASE)
-        )
+        has_executable_logic = has_executable_rule_syntax(rule_text)
         approval_state = (
             dynamic_contract.approval_state.value
             if dynamic_contract is not None

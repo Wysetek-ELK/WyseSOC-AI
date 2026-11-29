@@ -1,0 +1,9 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "backend_13_core_suites": "90 passed in 45.54s (commit 0c81b12817f490cae77402bfbbea1d44b656c013)",
+  "backend_security_gov_6_suites_verbose": "38 passed in 28.02s",
+  "server1_remote_smoke_3_suites": "PASSED via UPLA remote-deploy",
+  "frontend_node_suites": "19/19 suites passed (npm test)",
+  "frontend_nextjs_build": "32/32 routes built cleanly (Next.js 16.4.5)",
+  "architecture_validator": "OK (sha256=ae935c1604f2b883...)"
+}

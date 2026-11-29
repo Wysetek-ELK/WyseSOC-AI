@@ -1,0 +1,5 @@
+{
+  "local_sqlite_validated": 51,
+  "parse_errors_on_51_rules": 0,
+  "verified_by": "test_real_db_51_rules_parse_cleanly"
+}

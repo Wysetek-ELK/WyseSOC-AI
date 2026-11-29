@@ -1,0 +1,5 @@
+{
+  "context_limit": 8192,
+  "compaction_levels": 10,
+  "max_prompt_budget_test": "test_context_window_8k_16k.py 10/10 PASS (4K/8K/16K)"
+}

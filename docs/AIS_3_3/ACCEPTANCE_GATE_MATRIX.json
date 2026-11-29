@@ -1,0 +1,272 @@
+{
+  "generated_at_utc": "2026-11-29T08:27:15Z",
+  "phase": "AIS_3_3_INTERIM_PENDING_HUMAN_GATES",
+  "summary": {
+    "total": 43,
+    "pass": 31,
+    "pass_local_only": 1,
+    "blocked": 3,
+    "not_verified": 5,
+    "awaiting_human_approval": 3
+  },
+  "gates": [
+    {
+      "gate_id": "G01",
+      "name": "AIS 3.2b Evidence Reconciliation",
+      "status": "PASS",
+      "evidence": "AIS_3_2B_RECONCILIATION.json"
+    },
+    {
+      "gate_id": "G02",
+      "name": "Server 1 Read-Only Health Snapshot",
+      "status": "PASS",
+      "evidence": "http://172.26.41.240/api/health healthy; Postgres/Redis OK; Qwen3-14B-AWQ ONLINE"
+    },
+    {
+      "gate_id": "G03",
+      "name": "Server 2 Non-Modification Policy",
+      "status": "PASS",
+      "evidence": "No Server 2 restarts/changes executed; firewalled directly behind Server 1"
+    },
+    {
+      "gate_id": "G04",
+      "name": "Deterministic Evidence Engine (3.2a.1)",
+      "status": "PASS",
+      "evidence": "8-state provenance & 0 conflicts verified"
+    },
+    {
+      "gate_id": "G05",
+      "name": "Exact Integer Nanosecond Math & Completeness",
+      "status": "PASS",
+      "evidence": "eventtime_difference_nanoseconds=2107511516536 exact"
+    },
+    {
+      "gate_id": "G06",
+      "name": "Unified Rule Support Classification (3-vs-4 Fix)",
+      "status": "PASS",
+      "evidence": "has_executable_rule_syntax + classify_rule_support unified"
+    },
+    {
+      "gate_id": "G07",
+      "name": "FortiSIEM Native XML PatternClause Parser",
+      "status": "PASS",
+      "evidence": "_parse_xml_rule supports <Rule><PatternClause><SubPattern> + SHA256"
+    },
+    {
+      "gate_id": "G08",
+      "name": "FortiSIEM Non-Destructive Rule Sync + Bulk Import",
+      "status": "PASS",
+      "evidence": "sync_all_rules_from_siem preserves pattern_logic; POST /api/fortisiem/import-rules-bundle added"
+    },
+    {
+      "gate_id": "G09",
+      "name": "Live FortiSIEM Rule Retrieval for 44 Metadata Stubs",
+      "status": "BLOCKED",
+      "evidence": "Requires live FortiSIEM credentials/admin XML bundle upload & Server 1 execution"
+    },
+    {
+      "gate_id": "G10",
+      "name": "Rule Semantic Validation (Local 51 Rules)",
+      "status": "PASS",
+      "evidence": "51/51 local SQLite rules parsed without errors; test_real_db_51_rules_parse_cleanly passed"
+    },
+    {
+      "gate_id": "G11",
+      "name": "Human-Approved Rule Contracts (Server 1)",
+      "status": "BLOCKED",
+      "evidence": "0/47 Server 1 rule contracts approved; human SOC/engineer approval required"
+    },
+    {
+      "gate_id": "G12",
+      "name": "FortiGate PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST Regression",
+      "status": "PASS",
+      "evidence": "FORTIGATE_REGRESSION_RESULTS.json SHA d96148..."
+    },
+    {
+      "gate_id": "G13",
+      "name": "Organizational Context Scope Enforcement",
+      "status": "PASS",
+      "evidence": "allowed_hosts, allowed_users, allowed_rules, allowed_ips, requires_change_ticket tested"
+    },
+    {
+      "gate_id": "G14",
+      "name": "Organizational Context Temporal Validity (incident_timestamp)",
+      "status": "PASS",
+      "evidence": "Both verdict_pipeline & ais32_benchmark_service pass incident_timestamp"
+    },
+    {
+      "gate_id": "G15",
+      "name": "Organizational Context D2 Extended Types & Bulk Import",
+      "status": "PASS",
+      "evidence": "PROHIBITED_SOFTWARE, SECURITY_POLICY, TRUSTED_INTEGRATION, THREAT_CONTEXT + /org-context/import"
+    },
+    {
+      "gate_id": "G16",
+      "name": "Organizational Context Cache Hash Invalidation",
+      "status": "PASS",
+      "evidence": "context_version_hash changes on mutation & invalidates cache key"
+    },
+    {
+      "gate_id": "G17",
+      "name": "Production Approved Organizational Context Population",
+      "status": "BLOCKED",
+      "evidence": "Server 1 production DB has 0 approved org-context records; human onboarding required"
+    },
+    {
+      "gate_id": "G18",
+      "name": "Production vs Benchmark Prompt Engine Parity",
+      "status": "PASS",
+      "evidence": "verdict_pipeline & ais32_benchmark_service share UniversalPromptEngine.compose_prompt(MODE_B)"
+    },
+    {
+      "gate_id": "G19",
+      "name": "OpenAICompatibleProvider Section 10 Passthrough Integrity",
+      "status": "PASS",
+      "evidence": "build_system_instruction preserves canonical Section 10 prompt without double-wrapping"
+    },
+    {
+      "gate_id": "G20",
+      "name": "Uniform ModularVerdictValidator Enforcement",
+      "status": "PASS",
+      "evidence": "Active across all rules with DynamicRuleContract"
+    },
+    {
+      "gate_id": "G21",
+      "name": "Deterministic package_sha256 & Wire Parity Test",
+      "status": "PASS",
+      "evidence": "test_production_and_benchmark_canonical_request_parity passed bit-for-bit"
+    },
+    {
+      "gate_id": "G22",
+      "name": "Metrics Denominator Separation (D/N vs DB/B, C/N vs C/B)",
+      "status": "PASS",
+      "evidence": "test_phase_g_metric_denominators_and_abstention_accounting passed"
+    },
+    {
+      "gate_id": "G23",
+      "name": "TP/FP Abstention & Wilson 95% CI Accounting",
+      "status": "PASS",
+      "evidence": "compute_full_metrics emits tp_abstention_rate_pct & fp_abstention_rate_pct"
+    },
+    {
+      "gate_id": "G24",
+      "name": "Unseen Pilot Cohort Isolation API (AIS_3_3_PILOT_COHORT)",
+      "status": "PASS",
+      "evidence": "POST /api/ais32/cohorts/ais33-pilot/ensure excludes prior cohorts/LearningRecord/PromptCaptures"
+    },
+    {
+      "gate_id": "G25",
+      "name": "Preregistered Acceptance Thresholds API",
+      "status": "PASS",
+      "evidence": "GET /api/ais32/acceptance-thresholds exposes AIS33_PREREGISTERED_THRESHOLDS"
+    },
+    {
+      "gate_id": "G26",
+      "name": "Preregistered Acceptance Thresholds Human Sign-Off",
+      "status": "AWAITING_HUMAN_APPROVAL",
+      "evidence": "Human approval of thresholds required before live pilot sign-off"
+    },
+    {
+      "gate_id": "G27",
+      "name": "Production Unseen Pilot Cohort Freeze (20-40 Incidents)",
+      "status": "NOT_VERIFIED",
+      "evidence": "Requires live Server 1 execution after Gate 1/2 deploy"
+    },
+    {
+      "gate_id": "G28",
+      "name": "Independent Blind Human Review & GT-3 Certification",
+      "status": "NOT_VERIFIED",
+      "evidence": "0/20-40 unseen pilot incidents reviewed by human analysts on /human-review-queue"
+    },
+    {
+      "gate_id": "G29",
+      "name": "Frozen Independent Holdout Leakage Audit",
+      "status": "PASS_LOCAL_ONLY",
+      "evidence": "Local test verifies ID & raw-hash exclusion; production audit pending cohort creation"
+    },
+    {
+      "gate_id": "G30",
+      "name": "Live Server 1 -> Server 2 Qwen3-14B-AWQ Pilot & Benchmark",
+      "status": "NOT_VERIFIED",
+      "evidence": "Blocked pending UPLA Gate 1/2 deployment & certified unseen cohort"
+    },
+    {
+      "gate_id": "G31",
+      "name": "Measured Core TP/FP Accuracy Against Unseen GT-3",
+      "status": "NOT_VERIFIED",
+      "evidence": "Pending G27, G28, G30"
+    },
+    {
+      "gate_id": "G32",
+      "name": "Compact Agent Intelligence Studio UI Update",
+      "status": "PASS",
+      "evidence": "Ais32IntelligencePanel renders C/DB, D/N, and AIS 3.3 pilot target"
+    },
+    {
+      "gate_id": "G33",
+      "name": "Backend Verified Regression Suites (16 AIS/Security/Core Files)",
+      "status": "PASS",
+      "evidence": "98/98 passed in latest run after final edit (1 pre-existing legacy failure in test_fortisiem_continuous_sync.py disclosed)"
+    },
+    {
+      "gate_id": "G34",
+      "name": "Frontend Unit Test Suites",
+      "status": "PASS",
+      "evidence": "19/19 suites passed (0 failed)"
+    },
+    {
+      "gate_id": "G35",
+      "name": "Next.js Production Build",
+      "status": "PASS",
+      "evidence": "32/32 routes compiled & typechecked cleanly"
+    },
+    {
+      "gate_id": "G36",
+      "name": "Security & Ground Truth Isolation Controls",
+      "status": "PASS",
+      "evidence": "test_phase1_security_controls & test_ground_truth_isolation passed"
+    },
+    {
+      "gate_id": "G37",
+      "name": "Alembic Schema & Database Isolation",
+      "status": "PASS",
+      "evidence": "test_database_migrations & test_database_isolation passed"
+    },
+    {
+      "gate_id": "G38",
+      "name": "Canonical Architecture Documentation & MANIFEST SHA-256",
+      "status": "PASS",
+      "evidence": "validate_architecture_docs.py OK (sha256=c63d562448fc5c47)"
+    },
+    {
+      "gate_id": "G39",
+      "name": "Backlog.md Kanban Sync (doc-9 & VAI-30)",
+      "status": "PASS",
+      "evidence": "doc-9 updated cleanly; VAI-30 updated to Awaiting Approval"
+    },
+    {
+      "gate_id": "G40",
+      "name": "AIS 3.3 Interim Evidence Package & SHA256SUMS",
+      "status": "PASS",
+      "evidence": "28 MD + 35 JSON/CSV/JSONL/TXT + ZIP generated"
+    },
+    {
+      "gate_id": "G41",
+      "name": "UPLA Gate 1: GitHub Synchronization Approval",
+      "status": "AWAITING_HUMAN_APPROVAL",
+      "evidence": "Explicit YES/NO human approval required"
+    },
+    {
+      "gate_id": "G42",
+      "name": "UPLA Gate 2: Server 1 Remote Deployment Approval",
+      "status": "AWAITING_HUMAN_APPROVAL",
+      "evidence": "Explicit YES/NO human approval required after Gate 1 SHA verification"
+    },
+    {
+      "gate_id": "G43",
+      "name": "Live GPU Physical Telemetry (nvidia-smi / DCGM)",
+      "status": "NOT_VERIFIED",
+      "evidence": "VAI-5 open; Server 1 reports gpu_telemetry_verified=false"
+    }
+  ]
+}

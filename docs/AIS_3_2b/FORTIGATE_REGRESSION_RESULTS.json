@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-29T04:18:32.531920",
+  "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+  "package_sha256": "f2957f198eabade8a5d4b1ab91587d51bd0533cdb90ec7223ce53ff33ca793e0",
+  "deterministic_summary": {
+    "supplied_event_count": 3,
+    "observed_distinct_source_count": 3,
+    "distinct_sources": [
+      "10.1.1.10",
+      "10.1.1.11",
+      "10.1.1.12"
+    ],
+    "total_sent_bytes": 5723,
+    "total_received_bytes": 0,
+    "min_sent_bytes": 1723,
+    "max_sent_bytes": 2000,
+    "avg_sent_bytes": 1907.6666666666667,
+    "device_timestamp_duration_seconds": 2108,
+    "eventtime_difference_nanoseconds": 2107511516536,
+    "eventtime_duration_seconds": "2107.511516536",
+    "observed_destination_groups": 1,
+    "maximum_possible_qualifying_sources": 3,
+    "confirmed_qualifying_source_count": null,
+    "required_distinct_sources": 5,
+    "minimum_threshold_deficit": 2,
+    "raw_branch_a_compatibility": "SATISFIED",
+    "raw_branch_b_compatibility": "NOT_SATISFIED",
+    "confirmed_normalized_event_filter": "UNKNOWN",
+    "supplied_event_rule_reproduction": "NOT_SATISFIED",
+    "original_population_completeness": "UNKNOWN",
+    "original_fortisiem_trigger_validity": "UNKNOWN"
+  },
+  "governance_if_llm_proposes_tp": {
+    "incident_id": "INC-FGT-REG-1",
+    "evaluation_id": "GOV-6fbfbfa8aa70",
+    "raw_llm_verdict": "TRUE_POSITIVE",
+    "raw_llm_response_reference": "",
+    "governance_action": "REPLACE",
+    "governed_verdict": "ANALYST_REVIEW",
+    "verdict_changed": true,
+    "publication_status": "PUBLISHED",
+    "governance_reason_codes": [
+      "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+      "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+    ],
+    "unsupported_claims": [],
+    "corrected_claims": [
+      {
+        "original_verdict": "TRUE_POSITIVE",
+        "replaced_with": "ANALYST_REVIEW",
+        "reason": "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED; REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+      }
+    ],
+    "material_missing_evidence": [
+      "confirmed_normalized_event_filter",
+      "normalized_fortisiem_event_type",
+      "organizational_authorization_context",
+      "original_fortisiem_trigger_population"
+    ],
+    "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 3 supplied event(s), 3 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: NOT_SATISFIED; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED, REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW.",
+    "correlation_result_reference": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST:45de580f8282",
+    "rule_contract_version": "1",
+    "intelligence_package_hash": "f2957f198eabade8a5d4b1ab91587d51bd0533cdb90ec7223ce53ff33ca793e0",
+    "model_identifier": "",
+    "prompt_version": "",
+    "validator_version": "3.2a.1",
+    "governance_policy_version": "3.2a.1",
+    "created_at": "2026-11-29T04:18:32.797293"
+  },
+  "governance_if_llm_proposes_fp": {
+    "incident_id": "INC-FGT-REG-1",
+    "evaluation_id": "GOV-e9fa814a764c",
+    "raw_llm_verdict": "FALSE_POSITIVE",
+    "raw_llm_response_reference": "",
+    "governance_action": "REPLACE",
+    "governed_verdict": "ANALYST_REVIEW",
+    "verdict_changed": true,
+    "publication_status": "PUBLISHED",
+    "governance_reason_codes": [
+      "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+      "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+    ],
+    "unsupported_claims": [],
+    "corrected_claims": [
+      {
+        "original_verdict": "FALSE_POSITIVE",
+        "replaced_with": "ANALYST_REVIEW",
+        "reason": "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED; REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+      }
+    ],
+    "material_missing_evidence": [
+      "confirmed_normalized_event_filter",
+      "normalized_fortisiem_event_type",
+      "organizational_authorization_context",
+      "original_fortisiem_trigger_population"
+    ],
+    "repaired_explanation": "Governed Classification: ANALYST_REVIEW. Observed 3 supplied event(s), 3 distinct source(s), across 1 destination group(s). Supplied-event correlation reproduction: NOT_SATISFIED; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED, REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW.",
+    "correlation_result_reference": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST:45de580f8282",
+    "rule_contract_version": "1",
+    "intelligence_package_hash": "f2957f198eabade8a5d4b1ab91587d51bd0533cdb90ec7223ce53ff33ca793e0",
+    "model_identifier": "",
+    "prompt_version": "",
+    "validator_version": "3.2a.1",
+    "governance_policy_version": "3.2a.1",
+    "created_at": "2026-11-29T04:18:32.797340"
+  },
+  "ais32b_server1_observation": {
+    "rule_present_in_server1_pg": true,
+    "server1_incident_count": 93,
+    "server1_raw_rule_text_type": "METADATA_ONLY_STUB (191 chars, no XML/Expression AST)",
+    "local_pytest_3vl_regression": "19/19 checks passed"
+  }
+}

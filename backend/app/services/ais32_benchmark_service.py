@@ -19,6 +19,7 @@ import math
 import statistics
 import uuid
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from sqlalchemy import desc, or_, select
@@ -44,8 +45,28 @@ from app.services.verdict_trustworthiness_engine import VerdictTrustworthinessEn
 from app.utils.datetime_utils import utc_now
 
 AIS_3_2_DEVELOPMENT_COHORT_ID = "AIS_3_2_DEVELOPMENT"
+AIS_3_3_PILOT_COHORT_ID = "AIS_3_3_PILOT_COHORT"
 AIS_3_3_FUTURE_COHORT_ID = "AIS_3_3_INDEPENDENT_HOLDOUT"
 PROTECTED_COHORTS = (FROZEN_AIS_2_6E_COHORT_ID, AIS_3_0_HOLDOUT_COHORT_ID)
+
+AIS33_PREREGISTERED_THRESHOLDS: Dict[str, Any] = {
+    "status": "PROPOSED_PENDING_OWNER_APPROVAL",
+    "pilot_cohort_target_min": 20,
+    "pilot_cohort_target_max": 40,
+    "metrics": {
+        "live_inference_completion_pct": {"min": 100.0},
+        "selective_binary_accuracy_pct": {"min": 90.0},
+        "binary_label_decision_coverage_pct": {"min": 70.0},
+        "binary_label_correct_decision_yield_pct": {"min": 63.0},
+        "tp_recall_all_tps_pct": {"min": 80.0},
+        "fp_recall_all_fps_pct": {"min": 80.0},
+        "material_unsupported_definitive_claims": {"max": 0},
+        "critical_governance_induced_errors": {"max": 0},
+        "ground_truth_leakage": {"max": 0},
+        "unauthorized_evidence_access": {"max": 0},
+        "production_benchmark_parity": {"required": "VERIFIED"},
+    },
+}
 
 
 def _sha256_canonical(obj: Any) -> str:
@@ -385,12 +406,18 @@ class AIS32BenchmarkService:
             norm_tmp, _, _ = UniversalPromptEngine.prepare_canonical_incident(
                 incident=inc, rule=rule, fortisiem_incident_id=it.fortisiem_incident_id
             )
+            inc_ts = None
+            fs_ep = getattr(inc, "first_seen_epoch", None)
+            if isinstance(fs_ep, (int, float)) and fs_ep > 0:
+                sec = fs_ep / 1000.0 if fs_ep > 1e12 else float(fs_ep)
+                inc_ts = datetime.fromtimestamp(sec, tz=timezone.utc).replace(tzinfo=None)
             org_ctx = (
                 await OrganizationalContextService.resolve_relevant_context(
                     db,
                     customer=inc.customer or it.customer or "DEFAULT",
                     allowed_context_types=dyn_contract.approved_organizational_context_types,
                     observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
+                    incident_timestamp=inc_ts,
                 )
                 if mode_u == "MODE_B"
                 else {"context_status": "DISABLED_IN_MODE_A", "matched_records": [], "authorizes_activity": False}
@@ -428,7 +455,10 @@ class AIS32BenchmarkService:
                     execution_status="CONTEXT_OVERFLOW",
                     validator_status="CONTEXT_WINDOW_EXCEEDED",
                     validator_module="TokenBudgetGuard",
-                    token_audit_json=composed["wire_token_audit"],
+                    token_audit_json={
+                    **(composed.get("wire_token_audit") or {}),
+                    "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                },
                     evidence_audit_json=composed["evidence_audit"],
                     org_context_json=org_ctx,
                     wire_system_prompt=composed["sys_prompt"],
@@ -516,7 +546,10 @@ class AIS32BenchmarkService:
                     latency_ms=total_latency,
                     validator_status="PROVIDER_FAILURE",
                     validator_module="InferenceTransport",
-                    token_audit_json=composed["wire_token_audit"],
+                    token_audit_json={
+                    **(composed.get("wire_token_audit") or {}),
+                    "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                },
                     evidence_audit_json=composed["evidence_audit"],
                     org_context_json=org_ctx,
                     validator_detail_json={"error": raw_env.get("error_message")},
@@ -674,7 +707,10 @@ class AIS32BenchmarkService:
                 grounding_ratio=float(val_res.grounding_ratio),
                 trust_score=trust_res.trust_score,
                 semantic_dimensions_json=val_res.semantic_evaluation or {},
-                token_audit_json=composed["wire_token_audit"],
+                token_audit_json={
+                    **(composed.get("wire_token_audit") or {}),
+                    "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                },
                 evidence_audit_json=composed["evidence_audit"],
                 org_context_json=org_ctx,
                 validator_detail_json={
@@ -720,6 +756,7 @@ class AIS32BenchmarkService:
 
         # Confusion counts on binary GT vs 3-class GT
         tp = fp = tn = fn = abst = 0
+        tp_abst = fp_abst = inc_esc = inc_def = 0
         three_class_agree = 0
         inc_gt_n = 0
         inc_agree = 0
@@ -767,13 +804,22 @@ class AIS32BenchmarkService:
                 inc_gt_n += 1
                 if pred == "ANALYST_REVIEW":
                     inc_agree += 1
+                    inc_esc += 1
                     three_class_agree += 1
+                elif pred == "HOLD":
+                    inc_esc += 1
+                else:
+                    inc_def += 1
                 continue
             if gt not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
                 continue
 
             if is_inc_pred:
                 abst += 1
+                if gt == "TRUE_POSITIVE":
+                    tp_abst += 1
+                else:
+                    fp_abst += 1
             elif gt == "TRUE_POSITIVE" and pred == "TRUE_POSITIVE":
                 tp += 1
                 three_class_agree += 1
@@ -789,6 +835,7 @@ class AIS32BenchmarkService:
         all_gt_tp = sum(1 for r in rows if r.get("human_gt_verdict") == "TRUE_POSITIVE")
         all_gt_fp = sum(1 for r in rows if r.get("human_gt_verdict") == "FALSE_POSITIVE")
         conclusive = tp + fp + tn + fn
+        definitive_all = pred_tp_count + pred_fp_count
         correct_bin = tp + tn
 
         tp_precision = _pct(tp, tp + fp)
@@ -855,7 +902,28 @@ class AIS32BenchmarkService:
             "fp": fp,
             "fn": fn,
             "abstentions": abst,
+            "tp_abstentions": tp_abst,
+            "fp_abstentions": fp_abst,
+            "inconclusive_escalated": inc_esc,
+            "inconclusive_definitive_verdicts": inc_def,
             "conclusive_decisions": conclusive,
+            "definitive_verdicts_all": definitive_all,
+            "correct_binary_decisions": correct_bin,
+            "full_cohort_decision_coverage_pct": _pct(definitive_all, total),
+            "binary_label_decision_coverage_pct": _pct(conclusive, bin_gt_n),
+            "selective_binary_accuracy_pct": _pct(correct_bin, conclusive),
+            "full_cohort_correct_binary_yield_pct": _pct(correct_bin, total),
+            "binary_label_correct_decision_yield_pct": _pct(correct_bin, bin_gt_n),
+            "denominator_labels": {
+                "full_cohort_decision_coverage": f"{definitive_all}/{total}",
+                "binary_label_decision_coverage": f"{conclusive}/{bin_gt_n}",
+                "selective_binary_accuracy": f"{correct_bin}/{conclusive}",
+                "full_cohort_correct_binary_yield": f"{correct_bin}/{total}",
+                "binary_label_correct_decision_yield": f"{correct_bin}/{bin_gt_n}",
+                "tp_recall_all_tps": f"{tp}/{all_gt_tp}",
+                "fp_recall_all_fps": f"{tn}/{all_gt_fp}",
+                "analyst_review_rate": f"{pred_review_count}/{total}",
+            },
             "decision_coverage_pct": _pct(conclusive, bin_gt_n),
             "conclusive_accuracy_pct": _pct(correct_bin, conclusive),
             "conclusive_accuracy_ci95": _wilson_pct(correct_bin, conclusive),
@@ -1148,23 +1216,189 @@ class AIS32BenchmarkService:
 
         return {
             "cohort_key": AIS_3_3_FUTURE_COHORT_ID,
-            "status": "ISOLATION_PLAN_PREPARED_NOT_EVALUATED",
+            "pilot_cohort_key": AIS_3_3_PILOT_COHORT_ID,
+            "pilot_target_min": 20,
+            "pilot_target_max": 40,
+            "status": "PILOT_COHORT_PREPARATION_READY",
             "recommended_minimum_total": recommended_total,
             "recommended_min_tp_incidents": n_tp_min,
             "recommended_min_fp_incidents": recommended_total - n_tp_min,
             "n_overall_for_ci_halfwidth": n_overall,
+            "preregistered_thresholds": AIS33_PREREGISTERED_THRESHOLDS,
             "statistical_rationale": (
-                f"N=100 at ~18% TP prevalence yields only 18 TPs (95% Wilson CI width >20% on recall). "
-                f"To bound TP recall >=95% and overall accuracy >=90% within +/-{desired_ci_half_width*100:.1f}% "
-                f"with dual-reviewer GT-3 certification, >= {recommended_total} untouched incidents "
-                f"(including >= {n_tp_min} TPs across all 11 archetypes) is required."
+                f"Initial AIS 3.3 pilot targets 20-40 previously unseen incidents to verify end-to-end "
+                f"intelligence capability prior to broad scale certification (N>={recommended_total}, "
+                f">={n_tp_min} TPs for +-{desired_ci_half_width*100:.1f}% Wilson CI)."
             ),
             "contamination_guards": [
                 f"Exclude all {FROZEN_AIS_2_6E_COHORT_ID} IDs & raw evidence hashes",
                 f"Exclude all {AIS_3_0_HOLDOUT_COHORT_ID} IDs & raw evidence hashes",
                 f"Exclude all {AIS_3_2_DEVELOPMENT_COHORT_ID} IDs & raw evidence hashes",
                 "Exclude all LearningRecord & PromptCapture-exposed incidents",
-                "Require dual independent blind human review (GT-3) before evaluation",
-                "Freeze AIS 3.2 candidate policy & validator versions prior to AIS 3.3 execution",
+                "Deduplicate exact raw evidence SHA-256 and campaign near-duplicates",
+                "Require independent blind human review before unblinding AI predictions",
+                "Freeze AIS 3.3 policy, context, and validator versions prior to execution",
             ],
+        }
+
+    @classmethod
+    async def build_ais33_pilot_cohort(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_3_3_PILOT_COHORT_ID,
+        target_min: int = 20,
+        target_max: int = 40,
+        freeze: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Phase H: Constructs and freezes a fresh 20-40 incident unseen independent pilot cohort
+        excluding all prior cohorts, LearningRecord, PromptCapture exposures, raw evidence SHA-256
+        duplicates, and same-campaign near-duplicates while diversifying across rules/archetypes.
+        """
+        from app.models.actual_prompt_capture import ActualLLMPromptCapture
+
+        existing = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if existing and existing.is_frozen:
+            existing_items = (
+                await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == existing.id))
+            ).scalars().all()
+            return {
+                "cohort_key": cohort_key,
+                "already_exists": True,
+                "is_frozen": True,
+                "selected_count": len(existing_items),
+                "unique_rules": len({it.rule_id for it in existing_items if it.rule_id}),
+                "manifest_sha256": _sha256_canonical(sorted(it.fortisiem_incident_id for it in existing_items)),
+            }
+
+        excluded_fids: Set[str] = set()
+        excluded_db_ids: Set[str] = set()
+        excluded_hashes: Set[str] = set()
+        prior_keys = (FROZEN_AIS_2_6E_COHORT_ID, AIS_3_0_HOLDOUT_COHORT_ID, AIS_3_2_DEVELOPMENT_COHORT_ID)
+        for pkey in prior_keys:
+            p_coh = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == pkey))).scalar_one_or_none()
+            if p_coh:
+                p_items = (
+                    await db.execute(
+                        select(BenchmarkCohortItem)
+                        .where(BenchmarkCohortItem.cohort_id == p_coh.id)
+                        .options(selectinload(BenchmarkCohortItem.incident).selectinload(Incident.events))
+                    )
+                ).scalars().all()
+                for pit in p_items:
+                    if pit.fortisiem_incident_id:
+                        excluded_fids.add(str(pit.fortisiem_incident_id))
+                    if pit.incident_db_id:
+                        excluded_db_ids.add(str(pit.incident_db_id))
+                    if pit.incident:
+                        ev, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(pit.incident)
+                        excluded_hashes.add(_sha256_canonical(ev))
+
+        for lr_id in (await db.execute(select(LearningRecord.incident_id))).scalars().all():
+            if lr_id:
+                excluded_db_ids.add(str(lr_id))
+        for cap_fid in (await db.execute(select(ActualLLMPromptCapture.incident_id))).scalars().all():
+            if cap_fid:
+                excluded_fids.add(str(cap_fid))
+
+        candidates = (
+            await db.execute(
+                select(Incident)
+                .options(selectinload(Incident.events), selectinload(Incident.rule))
+                .order_by(desc(Incident.first_seen_epoch))
+                .limit(600)
+            )
+        ).scalars().all()
+
+        seen_hashes: Set[str] = set(excluded_hashes)
+        seen_clusters: Set[Tuple[str, str, str, int]] = set()
+        by_rule: Dict[str, List[Tuple[Incident, str]]] = defaultdict(list)
+
+        for inc in candidates:
+            fid = str(inc.incident_id or "")
+            if not fid or fid in excluded_fids or str(inc.id) in excluded_db_ids:
+                continue
+            if getattr(inc, "ai_verdict", None):
+                continue
+            ev, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(inc)
+            if not ev:
+                continue
+            ev_hash = _sha256_canonical(ev)
+            if ev_hash in seen_hashes:
+                continue
+            r_key = str(getattr(inc.rule, "rule_id", None) or inc.event_type or "UNKNOWN")
+            src = str(inc.source_ip or "")
+            host = str(inc.reporting_device or "")
+            bucket = int((inc.first_seen_epoch or 0) // 3600000)
+            cluster_key = (r_key, src, host, bucket)
+            if cluster_key in seen_clusters:
+                continue
+            seen_hashes.add(ev_hash)
+            seen_clusters.add(cluster_key)
+            by_rule[r_key].append((inc, ev_hash))
+
+        # Round-robin across rules for archetype/rule diversity
+        selected: List[Tuple[Incident, str]] = []
+        rule_queues = [list(v) for v in by_rule.values()]
+        while len(selected) < target_max and any(rule_queues):
+            for q in rule_queues:
+                if q and len(selected) < target_max:
+                    selected.append(q.pop(0))
+
+        cohort = existing or BenchmarkCohort(
+            cohort_key=cohort_key,
+            name="AIS 3.3 Independent Unseen Pilot Cohort",
+            description="Frozen 20-40 previously unseen FortiSIEM incidents isolated from prior cohorts and LearningRecord.",
+            version="3.3",
+            is_frozen=bool(freeze and len(selected) >= target_min),
+            required_reviewers=2,
+            excluded_from_learning=True,
+        )
+        if not existing:
+            db.add(cohort)
+            await db.flush()
+
+        for rank, (inc, ev_hash) in enumerate(selected, start=1):
+            r_obj = inc.rule
+            rid_str = str(getattr(r_obj, "rule_id", None) or inc.event_type or "UNKNOWN")
+            r_txt_hash = _sha256_canonical(str(getattr(r_obj, "pattern_logic", "") or getattr(r_obj, "raw_rule_text", "") or rid_str))
+            db.add(
+                BenchmarkCohortItem(
+                    cohort_id=cohort.id,
+                    incident_db_id=inc.id,
+                    fortisiem_incident_id=str(inc.incident_id),
+                    rule_id=rid_str,
+                    rule_name=str(getattr(r_obj, "name", None) or inc.title or rid_str),
+                    customer=str(inc.customer or "DEFAULT"),
+                    is_priority=(rank <= 5),
+                    priority_rank=rank,
+                    raw_evidence_sha256=ev_hash,
+                    rule_definition_sha256=r_txt_hash,
+                    eligibility_status="ELIGIBLE",
+                    certification_status="GT0_UNREVIEWED",
+                    exposure_risk_flag=False,
+                    exposure_risk_reason="Verified unseen against AIS_2_6E_FROZEN_20, AIS_3_0_INDEPENDENT_HOLDOUT_100, AIS_3_2_DEVELOPMENT, LearningRecord, and ActualLLMPromptCapture.",
+                )
+            )
+        await db.commit()
+
+        return {
+            "cohort_key": cohort_key,
+            "already_exists": False,
+            "is_frozen": cohort.is_frozen,
+            "selected_count": len(selected),
+            "target_min": target_min,
+            "target_max": target_max,
+            "unique_rules": len({str(getattr(i.rule, "rule_id", None) or i.event_type) for i, _ in selected}),
+            "exposure_audit": {
+                "excluded_prior_cohort_fids": len(excluded_fids),
+                "excluded_learning_or_db_ids": len(excluded_db_ids),
+                "excluded_raw_hashes": len(excluded_hashes),
+            },
+            "manifest_sha256": _sha256_canonical(
+                [{"fid": str(i.incident_id), "ev_hash": h} for i, h in selected]
+            ),
         }

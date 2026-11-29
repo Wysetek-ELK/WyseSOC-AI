@@ -1,0 +1,271 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "run_key": "AIS32B-LIVE-CLEAN-20261129",
+  "total": 20,
+  "transition_counts": {
+    "TRUE_POSITIVE -> TRUE_POSITIVE (ACCEPT)": 5,
+    "REQUIRES_ATTENTION -> ANALYST_REVIEW (ACCEPT)": 15
+  },
+  "transitions": [
+    {
+      "incident_id": "132474210",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132596403",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132599145",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132438483",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "TRUE_POSITIVE",
+      "mode_c_governed": "TRUE_POSITIVE",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132591888",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132439932",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "TRUE_POSITIVE",
+      "mode_c_governed": "TRUE_POSITIVE",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132441815",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132461358",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132461368",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132472498",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "TRUE_POSITIVE",
+      "mode_c_governed": "TRUE_POSITIVE",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132501348",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "FALSE_POSITIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132502453",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "TRUE_POSITIVE",
+      "mode_c_governed": "TRUE_POSITIVE",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132527297",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "human_gt": "TRUE_POSITIVE",
+      "mode_b_raw": "TRUE_POSITIVE",
+      "mode_c_governed": "TRUE_POSITIVE",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132499023",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132578774",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132499009",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132499745",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132599330",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132595592",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    },
+    {
+      "incident_id": "132599146",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "human_gt": "INCONCLUSIVE",
+      "mode_b_raw": "ANALYST_REVIEW",
+      "mode_c_governed": "ANALYST_REVIEW",
+      "governance_action": "ACCEPT",
+      "publication_status": "PUBLISHED",
+      "reason_codes": [
+        "CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED",
+        "GOVERNANCE_ACCEPTED"
+      ]
+    }
+  ]
+}

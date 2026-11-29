@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "mode_a": {
+    "total_prompt_tokens": 108485,
+    "total_completion_tokens": 13521,
+    "avg_input_tokens": 5424.2,
+    "avg_output_tokens": 676.0,
+    "retry_rate_pct": 0.0
+  },
+  "mode_b": {
+    "total_prompt_tokens": 117717,
+    "total_completion_tokens": 18269,
+    "avg_input_tokens": 5885.9,
+    "avg_output_tokens": 913.5,
+    "retry_rate_pct": 0.0
+  },
+  "context_overflow_count": 0,
+  "max_prompt_tokens_observed_mode_a": 7061,
+  "max_prompt_tokens_observed_mode_b": 7142,
+  "max_completion_tokens_observed_mode_a": 727,
+  "max_completion_tokens_observed_mode_b": 969,
+  "remote_vllm_tokenize_enabled": true
+}

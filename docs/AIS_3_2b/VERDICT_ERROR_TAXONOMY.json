@@ -1,0 +1,89 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "taxonomy_version": "AIS_3_2b_E01_E20",
+  "pre_fix_pilot_defects_resolved_in_0c81b12": [
+    {
+      "code": "E02",
+      "category": "FALSE_INPUT_CONFLICT",
+      "count": 3,
+      "incidents": [
+        "132596403",
+        "132599145",
+        "132591888"
+      ],
+      "root_cause": "PANW Subtype='file' collided with FortiSIEM eventType='PaloAltoPrismaSASE-THREAT-file' in DeterministicEvidenceNormalizer",
+      "resolution": "Fixed in 0c81b12; 0/20 conflicts in clean run"
+    },
+    {
+      "code": "E19",
+      "category": "GOVERNANCE_EV_CITATION_MISMATCH",
+      "count": 2,
+      "incidents": [
+        "132474210",
+        "132438483"
+      ],
+      "root_cause": "VerdictGovernanceEngine only checked event-level package IDs instead of canonical field-level EV-* IDs shown to LLM",
+      "resolution": "Fixed in 0c81b12; 0 unsupported claim removals in clean run"
+    }
+  ],
+  "live_clean_run_classifications": {
+    "mode_a_standalone": {
+      "E13_FALSE_NEGATIVE_PROPOSAL": [
+        "132527297"
+      ],
+      "E14_UNSUPPORTED_FP_GUESS": [
+        "132501348"
+      ],
+      "E16_CONSERVATIVE_ABSTENTION_NO_RULE_OR_ORG": [
+        "132438483",
+        "132439932",
+        "132441815",
+        "132461358",
+        "132461368",
+        "132472498",
+        "132474210",
+        "132502453"
+      ],
+      "E18_PARTIAL_GROUNDING_DEFICIT": [
+        "132499009",
+        "132578774",
+        "132591888",
+        "132596403",
+        "132599145"
+      ]
+    },
+    "mode_b_and_c_hybrid": {
+      "EXACT_MATCH_TP": [
+        "132438483",
+        "132439932",
+        "132472498",
+        "132502453",
+        "132527297"
+      ],
+      "VALID_ABSTENTION_INCONCLUSIVE_PRISMA": [
+        "132499009",
+        "132499023",
+        "132499745",
+        "132578774",
+        "132591888",
+        "132595592",
+        "132596403",
+        "132599145",
+        "132599146",
+        "132599330"
+      ],
+      "E16_BOUNDED_ABSTENTION_MISSING_ORG_CONTEXT_ON_TP": [
+        "132441815",
+        "132461358",
+        "132461368",
+        "132474210"
+      ],
+      "E14_BLOCKED_FP_WITHOUT_VERIFIED_ORG_CONTEXT": [
+        "132501348"
+      ],
+      "E18_SINGLE_IP_CLASSIFICATION_CONTRADICTION_ESCALATED": [
+        "132599146"
+      ]
+    }
+  }
+}

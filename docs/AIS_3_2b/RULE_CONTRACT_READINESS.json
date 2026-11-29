@@ -1,0 +1,24 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "server1_overview_readiness": {
+    "total": 47,
+    "executable_ast_supported": 4,
+    "metadata_only_or_unsupported": 43,
+    "empty_definition": 0,
+    "approved": 0,
+    "provisional": 47
+  },
+  "server1_org_context_records_total": 0,
+  "local_sqlite_breakdown": {
+    "SUPPORTED": 39,
+    "PARTIAL": 0,
+    "UNSUPPORTED": 10,
+    "EMPTY": 2
+  },
+  "server1_ast_breakdown": {
+    "SUPPORTED": 3,
+    "PARTIAL": 0,
+    "METADATA_ONLY_STUB": 44,
+    "EMPTY": 0
+  }
+}

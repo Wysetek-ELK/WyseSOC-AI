@@ -1,0 +1,179 @@
+{
+  "generated_at_utc": "2026-11-29T06:56:01Z",
+  "summary": {
+    "pass": 22,
+    "fail": 3,
+    "not_verified": 2,
+    "conditional_pass": 1
+  },
+  "gates": [
+    {
+      "gate_id": "G01",
+      "name": "Runtime Architecture & Bypass Audit",
+      "status": "PASS",
+      "evidence": "01_EXISTING_ARCHITECTURE_AND_RUNTIME_TRUTH_AUDIT.md"
+    },
+    {
+      "gate_id": "G02",
+      "name": "Server 1 Authorized Auth & Live Connectivity",
+      "status": "PASS",
+      "evidence": "02_AUTHENTICATED_SERVER1_READINESS_REPORT.md"
+    },
+    {
+      "gate_id": "G03",
+      "name": "Deterministic Evidence Normalization & Conflict Separation",
+      "status": "PASS",
+      "evidence": "Subtype vs eventType fixed in 0c81b12; 0/20 conflicts"
+    },
+    {
+      "gate_id": "G04",
+      "name": "Exact Integer Nanosecond Math & Completeness States",
+      "status": "PASS",
+      "evidence": "test_ais_3_2a_hybrid_governance.py"
+    },
+    {
+      "gate_id": "G05",
+      "name": "Universal 3VL Correlation Execution Engine",
+      "status": "PASS",
+      "evidence": "20/20 SATISFIED on cohort; 19/19 FortiGate"
+    },
+    {
+      "gate_id": "G06",
+      "name": "FortiGate PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "status": "PASS",
+      "evidence": "Local 19/19 passed + Server 1 93-inc stub cataloged"
+    },
+    {
+      "gate_id": "G07",
+      "name": "Immutable SHA-256 VerifiedIntelligencePackage",
+      "status": "PASS",
+      "evidence": "20/20 packages sealed"
+    },
+    {
+      "gate_id": "G08",
+      "name": "12-Factor Cache Binding & Invalidation",
+      "status": "PASS",
+      "evidence": "test_deterministic_cache_binds_all_phase_f_dimensions"
+    },
+    {
+      "gate_id": "G09",
+      "name": "Independent Verdict Governance & Principle 15",
+      "status": "PASS",
+      "evidence": "16/16 T5 + Principle 15 + EV-* claim fix"
+    },
+    {
+      "gate_id": "G10",
+      "name": "51 Local + 47 Server 1 Rule Inventory Reconciliation",
+      "status": "PASS",
+      "evidence": "39/51 local SUPPORTED; 3/47 Server 1 SUPPORTED"
+    },
+    {
+      "gate_id": "G11",
+      "name": "Context Budget <= 8192 & Zero Overflow Compaction",
+      "status": "PASS",
+      "evidence": "0/40 overflows; max 7,142 prompt tokens"
+    },
+    {
+      "gate_id": "G12",
+      "name": "Zero Ground Truth Leakage Audit",
+      "status": "PASS",
+      "evidence": "0 leaks across all Mode A/B prompts + pytest"
+    },
+    {
+      "gate_id": "G13",
+      "name": "VAI-18 Test & Migration Alignment",
+      "status": "PASS",
+      "evidence": "90/90 pytest across 13 suites"
+    },
+    {
+      "gate_id": "G14",
+      "name": "Security, RBAC & Prompt Injection Controls",
+      "status": "PASS",
+      "evidence": "38/38 security/gov/migration tests + UPLA release"
+    },
+    {
+      "gate_id": "G15",
+      "name": "5-Incident Live GPU Pilot Verification",
+      "status": "PASS",
+      "evidence": "AIS32B-LIVE-CLEAN-20261129 5/5 Mode A & 5/5 Mode B/C"
+    },
+    {
+      "gate_id": "G16",
+      "name": "20-Incident Live GPU Paired 3-Way Execution",
+      "status": "PASS",
+      "evidence": "20/20 Mode A, B, C completed on Qwen/Qwen3-14B-AWQ"
+    },
+    {
+      "gate_id": "G17",
+      "name": "Selective Accuracy & Yield Improvement (Mode B/C vs Mode A)",
+      "status": "PASS",
+      "evidence": "Mode B/C 100% conclusive (5/5) & 50% yield vs Mode A 50% (1/2) & 10% (1/10)"
+    },
+    {
+      "gate_id": "G18",
+      "name": "Zero False Negatives & Zero Invalid Published Verdicts",
+      "status": "PASS",
+      "evidence": "Mode B/C FNR 0.0%; invalid_assessments_published=0"
+    },
+    {
+      "gate_id": "G19",
+      "name": "Server 2 Read-Only Non-Disturbance Mandate",
+      "status": "PASS",
+      "evidence": "Server 2 never restarted, modified, or tuned"
+    },
+    {
+      "gate_id": "G20",
+      "name": "Studio UI Dynamic Readiness & Honest Metrics",
+      "status": "PASS",
+      "evidence": "overview=EMPIRICALLY_MEASURED_PENDING_SIGN_OFF; 32/32 pages"
+    },
+    {
+      "gate_id": "G21",
+      "name": "Deployment Scripts Path Alignment (/opt/wysesoc-ai)",
+      "status": "PASS",
+      "evidence": "rollback_server1.sh & verify_server1.sh updated & deployed"
+    },
+    {
+      "gate_id": "G22",
+      "name": "Canonical Living Architecture Doc & Kanban Sync",
+      "status": "PASS",
+      "evidence": "doc-9 + VAI-28 + VAI-29 + validate_architecture_docs.py OK"
+    },
+    {
+      "gate_id": "G23",
+      "name": "Human Approval of Production Rule Contracts",
+      "status": "FAIL",
+      "evidence": "0/47 Server 1 rule contracts approved (47 PROVISIONAL)"
+    },
+    {
+      "gate_id": "G24",
+      "name": "Authoritative SIEM XML Rule Coverage (>= 80% AST)",
+      "status": "FAIL",
+      "evidence": "Only 3/47 (6.4%) Server 1 rules have full executable ASTs; 44 are metadata stubs"
+    },
+    {
+      "gate_id": "G25",
+      "name": "Verified Organizational Context Population",
+      "status": "FAIL",
+      "evidence": "0 org-context records on Server 1 (blocked FP clearance on 132501348)"
+    },
+    {
+      "gate_id": "G26",
+      "name": "Dual-Reviewer GT-3 & Unseen Holdout (AIS 3.3 N>=240)",
+      "status": "NOT_VERIFIED",
+      "evidence": "Cohort is GT2_SINGLE_REVIEW (0 GT-3, quarantined exposure)"
+    },
+    {
+      "gate_id": "G27",
+      "name": "Server 2 Hardware GPU Telemetry (NVML/DCGM) & mTLS",
+      "status": "NOT_VERIFIED",
+      "evidence": "vllm_prometheus metrics verified; gpu_telemetry_verified=false (VAI-5)"
+    },
+    {
+      "gate_id": "G28",
+      "name": "Overall Verdict: Controlled SOC Operational Acceptance",
+      "status": "CONDITIONAL_PASS",
+      "evidence": "Approved for HITL advisory with Analyst Review; BLOCKED from autonomous auto-closure"
+    }
+  ]
+}

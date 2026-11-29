@@ -21,6 +21,7 @@ from app.schemas.fortisiem import (
     FortiSIEMTestConnectionRequest,
     FortiSIEMTestConnectionResponse,
     FortiSIEMRuleSyncResponse,
+    FortiSIEMRuleBundleImportRequest,
     FortiSIEMRulePullRequest,
     FortiSIEMRulePullResponse,
     FortiSIEMSyncResolutionsResponse,
@@ -359,6 +360,20 @@ async def pull_fortisiem_rule(
         force_refresh=req.force_refresh,
     )
     return FortiSIEMRulePullResponse(**result)
+
+
+@router.post("/import-rules-bundle", response_model=Dict[str, Any])
+async def import_fortisiem_rule_bundle(
+    req: FortiSIEMRuleBundleImportRequest,
+    current_user: User = Depends(require_role(["Administrator"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: imports an authoritative multi-rule FortiSIEM XML or JSON export bundle."""
+    service = FortiSIEMService(db)
+    try:
+        return await service.import_authoritative_rule_bundle(req.bundle_text, format_type=req.format_type)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Rule bundle import failed: {exc}")
 
 
 @router.post("/sync-resolutions", response_model=FortiSIEMSyncResolutionsResponse)
