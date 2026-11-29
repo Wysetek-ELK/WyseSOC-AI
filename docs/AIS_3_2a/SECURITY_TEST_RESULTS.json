@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "automated_security_and_rbac_checks": {
+    "test_normalization_rejects_cross_incident_contamination": "PASS",
+    "test_prompt_injection_and_tampered_package_hold": "PASS",
+    "test_org_context_rejects_expired_and_cross_tenant": "PASS",
+    "test_deterministic_cache_key_binds_all_7_components": "PASS",
+    "test_three_way_benchmark_and_rbac_endpoints_401_403_200": "PASS",
+    "high_risk_ungrounded_claim_gate_blocked_in_g05": "PASS"
+  }
+}

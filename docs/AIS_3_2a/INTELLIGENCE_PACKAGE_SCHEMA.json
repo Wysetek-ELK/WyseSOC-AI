@@ -1,0 +1,896 @@
+{
+  "$defs": {
+    "CorrelationExecutionResult": {
+      "properties": {
+        "evaluator_version": {
+          "default": "3.2a.1",
+          "title": "Evaluator Version",
+          "type": "string"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "rule_version": {
+          "default": "1",
+          "title": "Rule Version",
+          "type": "string"
+        },
+        "rule_definition_hash": {
+          "default": "",
+          "title": "Rule Definition Hash",
+          "type": "string"
+        },
+        "rule_semantic_support": {
+          "$ref": "#/$defs/SemanticSupportStatus",
+          "default": "SUPPORTED"
+        },
+        "contract_approval_status": {
+          "default": "PROVISIONAL",
+          "title": "Contract Approval Status",
+          "type": "string"
+        },
+        "unsupported_operators": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unsupported Operators",
+          "type": "array"
+        },
+        "branch_evaluations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ThreeValuedStatus"
+          },
+          "title": "Branch Evaluations",
+          "type": "object"
+        },
+        "raw_compatibility_evaluations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ThreeValuedStatus"
+          },
+          "title": "Raw Compatibility Evaluations",
+          "type": "object"
+        },
+        "confirmed_normalized_event_filter": {
+          "$ref": "#/$defs/ThreeValuedStatus",
+          "default": "UNKNOWN"
+        },
+        "supplied_event_rule_reproduction": {
+          "$ref": "#/$defs/ThreeValuedStatus",
+          "default": "UNKNOWN"
+        },
+        "original_fortisiem_trigger_validity": {
+          "$ref": "#/$defs/ThreeValuedStatus",
+          "default": "UNKNOWN"
+        },
+        "detection_objective_assessment": {
+          "default": "UNRESOLVED",
+          "title": "Detection Objective Assessment",
+          "type": "string"
+        },
+        "evidence_population_completeness": {
+          "$ref": "#/$defs/PopulationStatus",
+          "default": "UNKNOWN"
+        },
+        "qualifying_bounds": {
+          "$ref": "#/$defs/QualifyingCountBounds"
+        },
+        "observed_destination_groups": {
+          "default": 0,
+          "title": "Observed Destination Groups",
+          "type": "integer"
+        },
+        "group_results": {
+          "items": {
+            "$ref": "#/$defs/GroupCorrelationResult"
+          },
+          "title": "Group Results",
+          "type": "array"
+        },
+        "aggregation_results": {
+          "additionalProperties": true,
+          "title": "Aggregation Results",
+          "type": "object"
+        },
+        "time_window_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Window Seconds"
+        },
+        "deterministic_summary": {
+          "additionalProperties": true,
+          "title": "Deterministic Summary",
+          "type": "object"
+        }
+      },
+      "required": [
+        "rule_id"
+      ],
+      "title": "CorrelationExecutionResult",
+      "type": "object"
+    },
+    "FieldValueState": {
+      "enum": [
+        "MISSING",
+        "EXPLICIT_NULL",
+        "EMPTY",
+        "ZERO",
+        "INVALID",
+        "UNVERIFIED",
+        "CONFLICTING",
+        "VERIFIED"
+      ],
+      "title": "FieldValueState",
+      "type": "string"
+    },
+    "GroupCorrelationResult": {
+      "properties": {
+        "group_key": {
+          "additionalProperties": true,
+          "title": "Group Key",
+          "type": "object"
+        },
+        "event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Event Ids",
+          "type": "array"
+        },
+        "event_count": {
+          "default": 0,
+          "title": "Event Count",
+          "type": "integer"
+        },
+        "distinct_source_count": {
+          "default": 0,
+          "title": "Distinct Source Count",
+          "type": "integer"
+        },
+        "maximum_possible_qualifying_sources": {
+          "default": 0,
+          "title": "Maximum Possible Qualifying Sources",
+          "type": "integer"
+        },
+        "confirmed_qualifying_source_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmed Qualifying Source Count"
+        },
+        "window_span_ns": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Span Ns"
+        },
+        "within_time_window": {
+          "$ref": "#/$defs/ThreeValuedStatus",
+          "default": "UNKNOWN"
+        },
+        "aggregate_satisfied": {
+          "$ref": "#/$defs/ThreeValuedStatus",
+          "default": "UNKNOWN"
+        }
+      },
+      "title": "GroupCorrelationResult",
+      "type": "object"
+    },
+    "NormalizedEventEvidence": {
+      "properties": {
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "incident_id": {
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "raw_event_ref": {
+          "title": "Raw Event Ref",
+          "type": "string"
+        },
+        "raw_event_hash": {
+          "title": "Raw Event Hash",
+          "type": "string"
+        },
+        "source_system": {
+          "default": "FortiSIEM",
+          "title": "Source System",
+          "type": "string"
+        },
+        "device_identity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Identity"
+        },
+        "raw_event_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Event Type"
+        },
+        "normalized_event_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized Event Type"
+        },
+        "normalization_mapping_provenance": {
+          "default": "UNMAPPED_RAW_ONLY",
+          "title": "Normalization Mapping Provenance",
+          "type": "string"
+        },
+        "source_ip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ip"
+        },
+        "destination_ip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Ip"
+        },
+        "source_port": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Port"
+        },
+        "destination_port": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Port"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Protocol"
+        },
+        "destination_country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Country"
+        },
+        "destination_hostname": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Hostname"
+        },
+        "website_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Website Category"
+        },
+        "website_category_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Website Category Id"
+        },
+        "firewall_action": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Firewall Action"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
+        },
+        "firewall_policy_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Firewall Policy Id"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "bytes_sent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bytes Sent"
+        },
+        "bytes_received": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bytes Received"
+        },
+        "device_timestamp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Timestamp"
+        },
+        "device_timestamp_epoch_ns": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Timestamp Epoch Ns"
+        },
+        "original_eventtime_ns": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Eventtime Ns"
+        },
+        "event_receive_timestamp_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Receive Timestamp Ms"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timezone"
+        },
+        "parsing_status": {
+          "default": "PARSED_OK",
+          "title": "Parsing Status",
+          "type": "string"
+        },
+        "field_availability": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldValueState"
+          },
+          "title": "Field Availability",
+          "type": "object"
+        },
+        "evidence_provenance": {
+          "default": "SOURCE_RECORDED",
+          "title": "Evidence Provenance",
+          "type": "string"
+        },
+        "evidence_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Limitations",
+          "type": "array"
+        },
+        "raw_attributes": {
+          "additionalProperties": true,
+          "title": "Raw Attributes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "incident_id",
+        "raw_event_ref",
+        "raw_event_hash"
+      ],
+      "title": "NormalizedEventEvidence",
+      "type": "object"
+    },
+    "PopulationCompletenessResult": {
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/PopulationStatus",
+          "default": "UNKNOWN"
+        },
+        "supplied_raw_event_count": {
+          "default": 0,
+          "title": "Supplied Raw Event Count",
+          "type": "integer"
+        },
+        "retrieved_investigation_event_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved Investigation Event Count"
+        },
+        "original_triggering_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Triggering Count"
+        },
+        "pagination_complete": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pagination Complete"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "missing_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Missing Pages",
+          "type": "array"
+        },
+        "retrieval_errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Retrieval Errors",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "provenance_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provenance Notes",
+          "type": "array"
+        }
+      },
+      "title": "PopulationCompletenessResult",
+      "type": "object"
+    },
+    "PopulationStatus": {
+      "enum": [
+        "COMPLETE",
+        "INCOMPLETE",
+        "UNKNOWN",
+        "CONFLICTING"
+      ],
+      "title": "PopulationStatus",
+      "type": "string"
+    },
+    "QualifyingCountBounds": {
+      "properties": {
+        "observed_event_count": {
+          "default": 0,
+          "title": "Observed Event Count",
+          "type": "integer"
+        },
+        "observed_distinct_source_count": {
+          "default": 0,
+          "title": "Observed Distinct Source Count",
+          "type": "integer"
+        },
+        "confirmed_qualifying_event_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmed Qualifying Event Count"
+        },
+        "confirmed_qualifying_source_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmed Qualifying Source Count"
+        },
+        "potentially_qualifying_event_count": {
+          "default": 0,
+          "title": "Potentially Qualifying Event Count",
+          "type": "integer"
+        },
+        "minimum_possible_qualifying_sources": {
+          "default": 0,
+          "title": "Minimum Possible Qualifying Sources",
+          "type": "integer"
+        },
+        "maximum_possible_qualifying_sources": {
+          "default": 0,
+          "title": "Maximum Possible Qualifying Sources",
+          "type": "integer"
+        },
+        "required_threshold": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required Threshold"
+        },
+        "threshold_operator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Operator"
+        },
+        "minimum_threshold_deficit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum Threshold Deficit"
+        }
+      },
+      "title": "QualifyingCountBounds",
+      "type": "object"
+    },
+    "SemanticSupportStatus": {
+      "enum": [
+        "SUPPORTED",
+        "PARTIAL",
+        "UNSUPPORTED"
+      ],
+      "title": "SemanticSupportStatus",
+      "type": "string"
+    },
+    "ThreeValuedStatus": {
+      "enum": [
+        "SATISFIED",
+        "NOT_SATISFIED",
+        "UNKNOWN"
+      ],
+      "title": "ThreeValuedStatus",
+      "type": "string"
+    },
+    "VerifiedTechnicalFact": {
+      "properties": {
+        "fact_id": {
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "fact_type": {
+          "title": "Fact Type",
+          "type": "string"
+        },
+        "fact_value": {
+          "title": "Fact Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "evidence_references": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence References",
+          "type": "array"
+        },
+        "derivation_method": {
+          "title": "Derivation Method",
+          "type": "string"
+        },
+        "verification_status": {
+          "default": "VERIFIED",
+          "title": "Verification Status",
+          "type": "string"
+        },
+        "parser_version": {
+          "default": "3.2a.1",
+          "title": "Parser Version",
+          "type": "string"
+        },
+        "rule_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Version"
+        }
+      },
+      "required": [
+        "fact_id",
+        "fact_type",
+        "fact_value",
+        "derivation_method"
+      ],
+      "title": "VerifiedTechnicalFact",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "3.2a.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "incident_reference": {
+      "additionalProperties": true,
+      "title": "Incident Reference",
+      "type": "object"
+    },
+    "rule_reference": {
+      "additionalProperties": true,
+      "title": "Rule Reference",
+      "type": "object"
+    },
+    "evidence_manifest": {
+      "additionalProperties": true,
+      "title": "Evidence Manifest",
+      "type": "object"
+    },
+    "normalized_evidence": {
+      "items": {
+        "$ref": "#/$defs/NormalizedEventEvidence"
+      },
+      "title": "Normalized Evidence",
+      "type": "array"
+    },
+    "verified_technical_facts": {
+      "items": {
+        "$ref": "#/$defs/VerifiedTechnicalFact"
+      },
+      "title": "Verified Technical Facts",
+      "type": "array"
+    },
+    "correlation_execution": {
+      "$ref": "#/$defs/CorrelationExecutionResult"
+    },
+    "population_completeness": {
+      "$ref": "#/$defs/PopulationCompletenessResult"
+    },
+    "verified_organizational_context": {
+      "additionalProperties": true,
+      "title": "Verified Organizational Context",
+      "type": "object"
+    },
+    "verified_security_intelligence": {
+      "additionalProperties": true,
+      "title": "Verified Security Intelligence",
+      "type": "object"
+    },
+    "material_unknowns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Material Unknowns",
+      "type": "array"
+    },
+    "input_conflicts": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Input Conflicts",
+      "type": "array"
+    },
+    "unsupported_semantics": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unsupported Semantics",
+      "type": "array"
+    },
+    "package_integrity": {
+      "additionalProperties": true,
+      "title": "Package Integrity",
+      "type": "object"
+    }
+  },
+  "required": [
+    "correlation_execution"
+  ],
+  "title": "VerifiedIntelligencePackage",
+  "type": "object"
+}

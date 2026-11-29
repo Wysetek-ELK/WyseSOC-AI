@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "live_gpu_status": "NOT_VERIFIED_PENDING_SERVER1_DEPLOY",
+  "t5_regression_governance_effectiveness": {
+    "total_evaluated": 16,
+    "accept_count": 4,
+    "repair_count": 1,
+    "replace_count": 9,
+    "hold_count": 2,
+    "published_count": 14,
+    "blocked_not_issued_count": 2,
+    "invalid_assessments_published": 0
+  }
+}

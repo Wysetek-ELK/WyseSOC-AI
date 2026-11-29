@@ -689,6 +689,84 @@ async def run_shared_verdict_pipeline(
         semantics, snap = None, None
         contract = EvidenceContractService.get_contract_for_rule(None, active_v)
 
+    # 3b. AIS 3.2a Verified Intelligence Package & Deterministic Correlation Execution
+    intel_package = None
+    try:
+        from app.services.deterministic_cache import DeterministicCacheService
+        from app.services.intelligence_package_builder import IntelligencePackageBuilder
+        from app.services.universal_prompt_engine import UniversalPromptEngine
+        from app.schemas.intelligence_package import canonical_sha256
+
+        raw_ev_list, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(incident)
+        r_text_src = (
+            (getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or "")
+            if rule else ""
+        )
+        r_id_str = str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or getattr(incident, "event_type", None) or "UNKNOWN_RULE")
+        r_hash_key = dynamic_contract.rule_definition_hash if dynamic_contract else canonical_sha256(r_text_src or r_id_str)
+        ctx_ver = canonical_sha256(org_context)
+        cache_key = DeterministicCacheService.build_cache_key(
+            incident_id=str(incident.incident_id),
+            evidence_hash=canonical_sha256(raw_ev_list),
+            rule_definition_hash=r_hash_key,
+            normalization_version="3.2a.1",
+            evaluator_version="3.2a.1",
+            context_version=ctx_ver,
+            governance_policy_version="3.2a.1",
+        )
+        intel_package = DeterministicCacheService.get_package(cache_key)
+        if intel_package is None:
+            intel_package = IntelligencePackageBuilder.build_package(
+                incident_id=str(incident.incident_id),
+                incident_metadata=payload_dict,
+                raw_events=raw_ev_list,
+                rule_id=r_id_str,
+                rule_name=str(getattr(rule, "name", None) or incident.title or r_id_str),
+                rule_version=str(dynamic_contract.contract_version if dynamic_contract else 1),
+                rule_text=r_text_src,
+                rule_definition_hash=r_hash_key,
+                dynamic_contract=dynamic_contract,
+                organizational_context=org_context,
+            )
+            DeterministicCacheService.set_package(cache_key, intel_package)
+        payload_dict["deterministic_facts_summary"] = {
+            f.fact_type: f.fact_value
+            for f in intel_package.verified_technical_facts
+            if f.fact_value is not None
+        }
+        payload_dict["correlation_execution"] = {
+            "rule_semantic_support": intel_package.correlation_execution.rule_semantic_support.value,
+            "supplied_event_rule_reproduction": intel_package.correlation_execution.supplied_event_rule_reproduction.value,
+            "original_fortisiem_trigger_validity": intel_package.correlation_execution.original_fortisiem_trigger_validity.value,
+            **intel_package.correlation_execution.deterministic_summary,
+        }
+        payload_dict["population_completeness"] = {
+            "status": intel_package.population_completeness.status.value,
+            "supplied_raw_event_count": intel_package.population_completeness.supplied_raw_event_count,
+            "original_triggering_count": intel_package.population_completeness.original_triggering_count,
+        }
+        payload_dict["material_unknowns"] = list(intel_package.material_unknowns)
+    except Exception as pkg_exc:
+        logger.warning("IntelligencePackageBuilder skipped non-fatally: %s", pkg_exc)
+        intel_package = None
+
+    pkg_early_fields: Dict[str, Any] = (
+        {
+            "governed_verdict": "ANALYST_REVIEW",
+            "governance_action": "ACCEPT",
+            "verdict_changed": False,
+            "publication_status": "PUBLISHED",
+            "governance_reason_codes": [],
+            "material_missing_evidence": list(intel_package.material_unknowns),
+            "intelligence_package_hash": intel_package.package_integrity.get("authoritative_facts_sha256"),
+            "correlation_execution": intel_package.correlation_execution.model_dump(mode="json"),
+            "population_completeness": intel_package.population_completeness.model_dump(mode="json"),
+            "verified_technical_facts": [f.model_dump(mode="json") for f in intel_package.verified_technical_facts],
+        }
+        if intel_package is not None
+        else {}
+    )
+
     # Determine explicit provider early so preflight simulation allowance matches mode
     if is_simulation:
         chosen_provider_type = str(model_provider_type or "SIMULATED").upper().strip()
@@ -760,6 +838,7 @@ async def run_shared_verdict_pipeline(
             "severity": incident.severity,
             "evaluated_at": utc_now().isoformat(),
             "evaluated_by_user": username,
+            **pkg_early_fields,
             **_governance_fields(certification),
         }
         await _record_intercept(verdict_data, preflight.reason)
@@ -948,6 +1027,7 @@ async def run_shared_verdict_pipeline(
             "severity": incident.severity,
             "evaluated_at": utc_now().isoformat(),
             "evaluated_by_user": username,
+            **pkg_early_fields,
             **_governance_fields(certification),
         }
         await _record_intercept(verdict_data, budgeted.abstention_reason or "CONTEXT_WINDOW_EXCEEDED")
@@ -1273,6 +1353,72 @@ async def run_shared_verdict_pipeline(
     # AIS 3.2: Keep automated incident closure & remediation strictly disabled
     gov_meta["auto_incident_closure_allowed"] = False
     gov_meta["external_writeback_allowed"] = False
+    # AIS 3.2a: Independent Application-Level Verdict Governance
+    governance_audit_dict: Optional[Dict[str, Any]] = None
+    if intel_package is not None:
+        from app.services.verdict_governance_engine import VerdictGovernanceEngine
+        from app.schemas.intelligence_package import GovernanceAction, GovernedClassification, SemanticSupportStatus
+
+        is_exec_supported = (
+            intel_package.correlation_execution.rule_semantic_support == SemanticSupportStatus.SUPPORTED
+        )
+        # Preserve validator/trust hard rejections for partial metadata-only rules
+        validator_rejected = (final_auth_verdict == "REQUIRES_ATTENTION")
+        det_obj_est: Optional[bool] = None
+        if not is_exec_supported:
+            if validator_rejected:
+                det_obj_est = None  # Materially unresolved -> ANALYST_REVIEW
+            elif final_auth_verdict == "TRUE_POSITIVE":
+                det_obj_est = True
+            elif final_auth_verdict == "FALSE_POSITIVE":
+                det_obj_est = False
+
+        gov_audit = VerdictGovernanceEngine.govern(
+            package=intel_package,
+            llm_response={
+                **raw_verdict_dict,
+                "proposed_verdict": val_res.proposed_verdict,
+                "verdict_justification": verdict_obj.reason,
+            },
+            evaluation_id=execution_id,
+            model_identifier=str(verdict_obj.model_identifier or ""),
+            prompt_version=str(compiled_policy.compiler_version or "v3.2a.1"),
+            enforce_approved_contract=bool(
+                enforce_autonomous
+                and not is_simulation
+                and actual_provider_type != "SIMULATED"
+            ),
+            raw_llm_response_ref=str(getattr(verdict_obj, "prompt_capture_id", None) or execution_id),
+            requires_authorization_check=(False if det_obj_est is not None else None),
+            detection_objective_established=det_obj_est,
+        )
+        governance_audit_dict = gov_audit.model_dump(mode="json")
+
+        if gov_audit.governance_action == GovernanceAction.HOLD:
+            final_auth_verdict = "REQUIRES_ATTENTION"
+            final_is_decisive = False
+            final_validation_status = "HELD_NOT_ISSUED"
+            final_disposition = "HELD_NOT_ISSUED"
+            final_confidence_display = 0.0
+            for rc in gov_audit.governance_reason_codes:
+                if rc not in final_reason_codes:
+                    final_reason_codes.append(rc)
+        elif is_exec_supported:
+            if gov_audit.governed_verdict == GovernedClassification.TRUE_POSITIVE:
+                final_auth_verdict = "TRUE_POSITIVE"
+                final_is_decisive = True
+            elif gov_audit.governed_verdict == GovernedClassification.FALSE_POSITIVE:
+                final_auth_verdict = "FALSE_POSITIVE"
+                final_is_decisive = True
+            else:
+                final_auth_verdict = "REQUIRES_ATTENTION"
+                final_is_decisive = False
+
+            if gov_audit.governance_action == GovernanceAction.REPLACE:
+                final_disposition = "GOVERNANCE_REPLACED_VERDICT"
+            elif gov_audit.governance_action == GovernanceAction.REPAIR:
+                final_disposition = "GOVERNANCE_REPAIRED_EXPLANATION"
+
     trust_reconciliation = VerdictTrustworthinessEngine.reconcile_verdict_layers(
         raw_llm_verdict=val_res.proposed_verdict,
         validated_verdict=final_auth_verdict,
@@ -1284,12 +1430,44 @@ async def run_shared_verdict_pipeline(
         "incident_id": incident.incident_id,
         "proposed_verdict": val_res.proposed_verdict,
         "verdict": final_auth_verdict,
+        "governed_verdict": (
+            governance_audit_dict["governed_verdict"]
+            if governance_audit_dict
+            else ("ANALYST_REVIEW" if final_auth_verdict == "REQUIRES_ATTENTION" else final_auth_verdict)
+        ),
+        "governance_action": governance_audit_dict["governance_action"] if governance_audit_dict else "ACCEPT",
+        "verdict_changed": governance_audit_dict["verdict_changed"] if governance_audit_dict else False,
+        "publication_status": governance_audit_dict["publication_status"] if governance_audit_dict else "PUBLISHED",
+        "governance_reason_codes": governance_audit_dict["governance_reason_codes"] if governance_audit_dict else [],
+        "corrected_claims": governance_audit_dict["corrected_claims"] if governance_audit_dict else [],
+        "material_missing_evidence": governance_audit_dict["material_missing_evidence"] if governance_audit_dict else [],
+        "intelligence_package_hash": governance_audit_dict["intelligence_package_hash"] if governance_audit_dict else None,
+        "correlation_execution": (
+            intel_package.correlation_execution.model_dump(mode="json")
+            if intel_package is not None
+            else None
+        ),
+        "population_completeness": (
+            intel_package.population_completeness.model_dump(mode="json")
+            if intel_package is not None
+            else None
+        ),
+        "verified_technical_facts": (
+            [f.model_dump(mode="json") for f in intel_package.verified_technical_facts]
+            if intel_package is not None
+            else []
+        ),
+        "governance_audit": governance_audit_dict,
         "confidence": final_confidence_display,
         "raw_model_confidence": verdict_obj.confidence,
         "reason": (
-            verdict_obj.reason
-            if final_is_decisive
-            else f"{final_action_directive} [Validation: {'; '.join(final_reason_codes)}]. Model rationale: {verdict_obj.reason}"
+            governance_audit_dict["repaired_explanation"]
+            if governance_audit_dict and governance_audit_dict.get("repaired_explanation")
+            else (
+                verdict_obj.reason
+                if final_is_decisive
+                else f"{final_action_directive} [Validation: {'; '.join(final_reason_codes)}]. Model rationale: {verdict_obj.reason}"
+            )
         ),
         "supporting_evidence": verdict_obj.supporting_evidence,
         "supporting_claims": [

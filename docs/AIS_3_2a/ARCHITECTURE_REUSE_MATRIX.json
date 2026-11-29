@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "items": [
+    {
+      "existing_component": "backend/app/services/evidence_normalization_service.py",
+      "current_capability": "Canonical key-value & IP/host field extraction",
+      "runtime_usage": "Active via verdict_pipeline.py",
+      "required_action": "REUSE",
+      "ais32a_role": "KV log parser reused inside DeterministicEvidenceNormalizer"
+    },
+    {
+      "existing_component": "backend/app/services/rule_intelligence_engine.py",
+      "current_capability": "DynamicRuleContract & 11-archetype classification",
+      "runtime_usage": "Active via verdict_pipeline.py & /api/ais32",
+      "required_action": "EXTEND",
+      "ais32a_role": "Supplies archetype & contract metadata into VerifiedIntelligencePackage"
+    },
+    {
+      "existing_component": "backend/app/services/organizational_context_service.py",
+      "current_capability": "Tenant-isolated, expiry-checked 17 org context types",
+      "runtime_usage": "Active via verdict_pipeline.py & /api/ais32/org-context",
+      "required_action": "REUSE",
+      "ais32a_role": "Provides verified org authorization state; unverified/expired -> UNKNOWN"
+    },
+    {
+      "existing_component": "backend/app/services/universal_prompt_engine.py",
+      "current_capability": "Mode A vs Mode B dual prompt construction",
+      "runtime_usage": "Active in benchmark & prompt composition",
+      "required_action": "EXTEND",
+      "ais32a_role": "Upgraded to v3.2a.1 consuming VerifiedIntelligencePackage"
+    },
+    {
+      "existing_component": "backend/app/services/modular_verdict_validator.py & verdict_trustworthiness_engine.py",
+      "current_capability": "Archetype validation & uncalibrated cap <= 6/10",
+      "runtime_usage": "Active in verdict_pipeline.py",
+      "required_action": "REUSE",
+      "ais32a_role": "Upstream grounding/validator inputs fed alongside deterministic package"
+    },
+    {
+      "existing_component": "backend/app/services/verdict_pipeline.py",
+      "current_capability": "Shared live/dry-run/worker/simulation pipeline",
+      "runtime_usage": "Primary single execution path",
+      "required_action": "EXTEND",
+      "ais32a_role": "Wired IntelligencePackageBuilder, DeterministicCacheService, VerdictGovernanceEngine"
+    },
+    {
+      "existing_component": "backend/app/services/ais32_benchmark_service.py",
+      "current_capability": "Mode A/B matched cohort runner & metrics",
+      "runtime_usage": "Active via /api/ais32/runs",
+      "required_action": "EXTEND",
+      "ais32a_role": "Added Mode C governed metrics, Governance Effectiveness, Three-Way evaluation"
+    },
+    {
+      "existing_component": "New AIS 3.2a deterministic & governance services",
+      "current_capability": "Exact ns math, 3VL AST correlation, immutable SHA-256 package, ACCEPT/REPAIR/REPLACE/HOLD",
+      "runtime_usage": "Active in verdict_pipeline.py & ais32_benchmark_service.py",
+      "required_action": "EXTEND",
+      "ais32a_role": "DeterministicEvidenceEngine, DeterministicRuleEngine, IntelligencePackageBuilder, VerdictGovernanceEngine, DeterministicCacheService"
+    }
+  ]
+}

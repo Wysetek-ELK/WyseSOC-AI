@@ -156,3 +156,43 @@ class IntelligenceExecutionRecord(Base):
     raw_response_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
+
+
+class GovernanceDecisionRecord(Base):
+    """
+    AIS 3.2a — Immutable Governance Audit Record separating raw LLM proposal,
+    deterministic correlation/intelligence package, and governed publication outcome.
+    """
+
+    __tablename__ = "ais32a_governance_decisions"
+    __table_args__ = (
+        UniqueConstraint("evaluation_id", name="uq_ais32a_gov_eval_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    incident_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    evaluation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    raw_llm_verdict: Mapped[str] = mapped_column(String(32), default="INVALID", nullable=False)
+    raw_llm_response_reference: Mapped[str] = mapped_column(String(128), default="", nullable=False)
+    governance_action: Mapped[str] = mapped_column(String(16), index=True, nullable=False)  # ACCEPT | REPAIR | REPLACE | HOLD
+    governed_verdict: Mapped[str] = mapped_column(String(32), index=True, nullable=False)  # TRUE_POSITIVE | FALSE_POSITIVE | ANALYST_REVIEW | NOT_ISSUED
+    verdict_changed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    publication_status: Mapped[str] = mapped_column(String(24), default="PUBLISHED", index=True, nullable=False)  # PUBLISHED | NOT_ISSUED
+
+    governance_reason_codes: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    unsupported_claims: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    corrected_claims: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    material_missing_evidence: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    repaired_explanation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    correlation_result_reference: Mapped[str] = mapped_column(String(128), default="", nullable=False)
+    rule_contract_version: Mapped[str] = mapped_column(String(32), default="1", nullable=False)
+    intelligence_package_hash: Mapped[str] = mapped_column(String(64), index=True, default="", nullable=False)
+    intelligence_package_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+    model_identifier: Mapped[str] = mapped_column(String(128), default="", nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    validator_version: Mapped[str] = mapped_column(String(32), default="3.2a.1", nullable=False)
+    governance_policy_version: Mapped[str] = mapped_column(String(32), default="3.2a.1", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True, nullable=False)
+

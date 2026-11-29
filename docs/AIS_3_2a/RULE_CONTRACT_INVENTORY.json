@@ -1,0 +1,779 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "total_contracts": 51,
+  "contracts": [
+    {
+      "contract_id": "DRC-PH_RULE_CS_SUSPICIOUS_ACTIVITY-V1",
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "rule_name": "Crowdstrike: Suspicious Activity",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "f2b310b785b2b58045884f721c0d8e2925af554fbb48df810ff80e00e46cde8f",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "process.command_line",
+        "endpoint.hostname",
+        "user.name",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-Prisma_SASE_Suspicious_File_Threat_Detection_-V1",
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "31697a1ba06b58a87813a3c7e076279ffe5c94480f84d4a7c54cd450f5b5b0d3",
+      "mandatory_evidence_fields": [
+        "file.hash_sha256",
+        "endpoint.hostname"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT-V1",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "352aaed0b6c8ea164052aa9e802fa6575733b8cd2a93f1d045c1cb1a78d67bac",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_DEBUG_FUNNEL-V1",
+      "rule_id": "PH_RULE_DEBUG_FUNNEL",
+      "rule_name": "Debug Funnel Rule",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "ed89edcce8b99d0afb9f366a18b947d15cc540937685911d72c180642e411bc7",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN-V1",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "rule_name": "Heavy TCP Host Scan",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "cef3d563509053b3339d55e2debaf39a114a897571d98fbf304ef17a6426d21d",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST-V1",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Same Source and Destination",
+      "archetype": "FIREWALL_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "b031a25233dda6d376a522b934637d438ed83255c8e13014975032822f80b05f",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_Rule_MISP_MalwareIP_Inbound-V1",
+      "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "rule_name": "Permitted Traffic from MISP Malware IP List",
+      "archetype": "THREAT_INTELLIGENCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "a72e217dd8f6b7ddb7dd7c271454374c299eac7ae00c6acf7e55cd74e873ead2",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_FGT_Config_Change-V1",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "archetype": "CONFIGURATION_MONITORING",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "21a627c4ca1d8082d5ba1e87839f5ebfdc870ccdb52371ea399b92b436695b4a",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_Rule_MISP_MalwareIP_Outbound-V1",
+      "rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "rule_name": "Traffic to MISP Malware IP List",
+      "archetype": "THREAT_INTELLIGENCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "00b35fba48b16ae5b7e5db2d6fb0799d9768b876f7ea9b1357970cb5eb9f57a3",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-NET-001-V1",
+      "rule_id": "RULE-NET-001",
+      "rule_name": "FortiGate Firewall: High Volume Distributed Inbound TCP Port Scan Detected Across Internal DMZ Web Subnets",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "56db8f1dfbd6d2e1cb700b2c92182dfff7ac70909434220caf08375277b71dce",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-AUTH-002-V1",
+      "rule_id": "RULE-AUTH-002",
+      "rule_name": "Microsoft Active Directory: Distributed Kerberos Pre-Authentication Brute Force Attack Targeting Privileged Domain Accounts",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "ba1a7f79975521deb38badf2214081c61096b6375a96bc28b7cfd6c8a797e53e",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-EDR-003-V1",
+      "rule_id": "RULE-EDR-003",
+      "rule_name": "CrowdStrike Falcon: Suspicious Base64 Encoded PowerShell Command Execution with Memory Code Injection and Cobalt Strike Beacon Artifacts",
+      "archetype": "FIREWALL_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "531fdb5437623afbe18dc69adc911749d9f2812befc9b2616474942148e1e06f",
+      "mandatory_evidence_fields": [
+        "network.destination_ip",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-WAF-004-V1",
+      "rule_id": "RULE-WAF-004",
+      "rule_name": "F5 BIG-IP Advanced WAF: Remote Code Execution Exploit Payload via Malicious JNDI Lookup Attempt Directed at Core Banking API",
+      "archetype": "IPS_IDS",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "587b44167615e12ce6475872fe9a6558537ce9fc396eda08c81f51ba719c3cda",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-EXFIL-005-V1",
+      "rule_id": "RULE-EXFIL-005",
+      "rule_name": "Palo Alto Networks NGFW: High-Entropy Outbound DNS Tunneling Session Detected Towards Dynamic Dynamic-DNS Provider Infrastructure",
+      "archetype": "DATA_TRANSFER",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "524198763190f3c7587652b49348199d585d582877c81403d3a289a820319b5c",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-CLOUD-006-V1",
+      "rule_id": "RULE-CLOUD-006",
+      "rule_name": "AWS GuardDuty: Unauthorized IAM Access Key Secret Modification Combined with Unusual Multi-Region CloudTrail Activity",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "f5e6d2a0ea79a94de408fab94abb108536c83ece0785446ed9ec912d89695cd1",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-MAIL-007-V1",
+      "rule_id": "RULE-MAIL-007",
+      "rule_name": "Proofpoint Targeted Attack Protection: High-Risk Phishing Email Containing Macro-Enabled Excel Attachment Targeting Financial Officers",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "14ff1abc4b31f67ed5a074cef628c32329e59a362127e6a9d202eb837fbc9567",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-HOST-008-V1",
+      "rule_id": "RULE-HOST-008",
+      "rule_name": "SentinelOne Endpoint Protection: Ransomware Canary Decoy File Renamed and Volume Shadow Copy Deletion Command Detected",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "73c09a0dde9534b92ce5319972b608361e8c86dbc9d7d4b3e60673997fe0fc52",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-IDPS-009-V1",
+      "rule_id": "RULE-IDPS-009",
+      "rule_name": "Cisco Firepower Threat Defense: Inbound Exploit Attempt Triggering Known OpenSSL Remote Buffer Overflow Vulnerability Signature",
+      "archetype": "IPS_IDS",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "69bfb46323c397bf62d9883626d1dee26396b1ee9a3473d73f7ff67b1773d862",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-VPN-010-V1",
+      "rule_id": "RULE-VPN-010",
+      "rule_name": "Pulse Secure Connect: Impossible Travel Geolocation Alert with Simultaneous Active VPN Sessions from Brazil and Singapore",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "91a7da84e046b63322f4e2fc2afa1217b4ce9234d348fc271baafd86001babec",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-LAT-011-V1",
+      "rule_id": "RULE-LAT-011",
+      "rule_name": "Microsoft Defender for Endpoint: Suspicious PsExec Lateral Movement Invocation with Pass-the-Hash Credentials on Server Farm",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "5906e8155a38263dbdb07fd433570ade6f798685fc530baa527845f35aa72004",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "user.name",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-PRIV-012-V1",
+      "rule_id": "RULE-PRIV-012",
+      "rule_name": "Linux Auditd Syscall Monitor: Unauthorized SUID Binary Privilege Escalation via Sudo Caching Bypass on Production Database Server",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "44adf9a75052816678b7e41ca0583b426c318d77c2226922e15b3c283dd2c9bb",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-PERS-013-V1",
+      "rule_id": "RULE-PERS-013",
+      "rule_name": "Windows Event Log 7045: Rogue Windows Service Created with Unquoted Path and Interactive Command Execution Parameters",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "a82891dadd135050f36599d3330d669dfe2a52fb9825e413e57558e7ac6246cb",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-CRED-014-V1",
+      "rule_id": "RULE-CRED-014",
+      "rule_name": "Mimikatz LSASS Memory Dumping Pattern Observed via Unsigned Diagnostic Driver Loading Incident on Workstation",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "4420ee7585d06aff7fde48bb9d6b567ab3a0907a673bf8b6415d9aff89e7966c",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "user.name",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-DEF-015-V1",
+      "rule_id": "RULE-DEF-015",
+      "rule_name": "Windows Defender Security Center Tampering: Real-Time Protection Disabled via Unauthorized Group Policy Registry Modification",
+      "archetype": "FIREWALL_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "ed9b7daf079370be5eb17b565c1b97546d25b305584ca0350b8ef8a5fe673a93",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-DISC-016-V1",
+      "rule_id": "RULE-DISC-016",
+      "rule_name": "Adversary Reconnaissance: Automated Active Directory BloodHound LDAP Query Storm from Non-Administrative Laptop",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "8164e68393a6b4436589c64eb5baf5762180ebd0992773bae33199d1a8d528e2",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-COLL-017-V1",
+      "rule_id": "RULE-COLL-017",
+      "rule_name": "Mass File Archiving Activity: Suspicious PowerShell 7z CLI Execution Archiving Financial Share Documents to AppData",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "117792e03fb0b8d4be6405260349fb0c13ec9c9746e634be16ab89e2368fa4a1",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "process.command_line",
+        "endpoint.hostname",
+        "user.name",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-C2-018-V1",
+      "rule_id": "RULE-C2-018",
+      "rule_name": "Outbound Network Anomaly: Periodic Periodic HTTP POST Beacons to Dynamic Cloudflare Worker with Encrypted Payload",
+      "archetype": "FIREWALL_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "9962ec985623bcf56dba26b2c18bb470cdd4d2be2e3a6efcfd34ab79bc197964",
+      "mandatory_evidence_fields": [
+        "network.destination_ip",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-IMPACT-019-V1",
+      "rule_id": "RULE-IMPACT-019",
+      "rule_name": "Storage Area Network Warning: Rapid Encryption Entropy Spike Detected on Corporate NAS Volume via SMB Protocol",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "1b9e1f536d5a00135f2c895ee7232de59aaf71d8158440d00b9ba220fd539947",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-SUPPLY-020-V1",
+      "rule_id": "RULE-SUPPLY-020",
+      "rule_name": "CI/CD Pipeline Security: Unauthorized Modification of GitHub Actions Runner Workflow Script with Secret Exfiltration Step",
+      "archetype": "DATA_TRANSFER",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "4b907fd98521d607e205525ce98587b3bac306727a55a44a8e7c880cbf659e30",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-K8S-021-V1",
+      "rule_id": "RULE-K8S-021",
+      "rule_name": "Kubernetes Audit Log: Privileged Pod Creation with HostPID and HostNetwork Access on Production EKS Node Group",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "b7ea8dcd05b6105e1104688719121bf58a07d11bc05f5c4a43b6934a4e7df366",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-DNS-022-V1",
+      "rule_id": "RULE-DNS-022",
+      "rule_name": "Infoblox DNS Firewall: Internal Workstation Querying Domain Generated Algorithm (DGA) FQDNs at Anomalous High Rate",
+      "archetype": "DNS_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "80d220183bd7e27d30201dfde2030680cb28d7477ac8f8c2ec4436656fbf8520",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-PROXY-023-V1",
+      "rule_id": "RULE-PROXY-023",
+      "rule_name": "Zscaler Internet Access: Outbound Traffic Directly to Known Tor Exit Node Without Corporate Proxy Authorization",
+      "archetype": "THREAT_INTELLIGENCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "180623048aef50c9b68c007408ce3fbb247ab094f08dede73687ca9d7fc1f618",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "network.source_ip",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-DLP-024-V1",
+      "rule_id": "RULE-DLP-024",
+      "rule_name": "Symantec Data Loss Prevention: Bulk Confidential Source Code Upload to Personal Cloud Storage Bucket Over HTTPS",
+      "archetype": "DATA_TRANSFER",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "6764fa2a40174ddd141ebb4dff6542db1dcd4022d4a11432f43ead461847a5b6",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-SSO-025-V1",
+      "rule_id": "RULE-SSO-025",
+      "rule_name": "Okta Identity Engine: Multi-Factor Authentication Fatigue Spamming Followed by Successful Push Acceptance from New Device",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "1def5f2def7c9c2f193a2453660a32a58e118b6b4a21aa158f22e129cb5e40c6",
+      "mandatory_evidence_fields": [
+        "user.name",
+        "endpoint.hostname",
+        "network.source_ip"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-DATABASE-026-V1",
+      "rule_id": "RULE-DATABASE-026",
+      "rule_name": "Oracle Database Audit: Massive SELECT Query Extracting Over 500,000 Customer Credit Card Records Outside Business Hours",
+      "archetype": "DATA_TRANSFER",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "57dcb41eb0a84acf0a4189b631d8f8d4322276fa9ad9ac1d179620003550e184",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-API-027-V1",
+      "rule_id": "RULE-API-027",
+      "rule_name": "Kong API Gateway: Excessive Inbound HTTP 401/403 Errors Indicating Automated Broken Object Level Authorization (BOLA) Fuzzing",
+      "archetype": "IPS_IDS",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "f65b2086247accc5337b834911aa232d633d1ecfcc31ede6244b9b5d9a456bcf",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "http.url",
+        "http.method",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-AZURE-028-V1",
+      "rule_id": "RULE-AZURE-028",
+      "rule_name": "Microsoft Entra ID: Global Administrator Role Granted to Unmanaged External Guest Account Without PIM Workflow Approval",
+      "archetype": "CONFIGURATION_MONITORING",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "6c0609d873d8cebe46416a917167ed816a0f9b9aed8f680e29b20d8005546d74",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-ENDPOINT-029-V1",
+      "rule_id": "RULE-ENDPOINT-029",
+      "rule_name": "macOS Jamf Pro Security: XProtect Alert for Backdoor.Mac.Eleanor Execution Inside Hidden User Directory",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "1de4044292455555acd6ddeb0960efc8b554783db753d0a5d78345edd65e7405",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-ROUTER-030-V1",
+      "rule_id": "RULE-ROUTER-030",
+      "rule_name": "Cisco IOS Core Switch: Unauthorized Configuration Modification via Unencrypted Telnet Session from Remote Subnet",
+      "archetype": "CONFIGURATION_MONITORING",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "826022888f7e9b1ee4252ff2edb4fca6b6ba7b9c3e159cf3956d9209e85443b6",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-IOT-031-V1",
+      "rule_id": "RULE-IOT-031",
+      "rule_name": "Nozomi Networks OT Guardian: Modbus TCP Function Code Write Command Issued to SCADA Programmable Logic Controller",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "2631576a9afccac017061f0a9c545af1db522623b8143b38369590cacdd59757",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-ZEEK-032-V1",
+      "rule_id": "RULE-ZEEK-032",
+      "rule_name": "Zeek Network Security Monitor: Long-Duration TLS Session with Suspicious Certificate Subject Mismatching SNI Host",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "88d2fa0b94b8d3499ac5398e288b1902ee08ebd11f2606498624baed3f64c005",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-FILE-033-V1",
+      "rule_id": "RULE-FILE-033",
+      "rule_name": "Carbon Black App Control: Execution of Unapproved Executable Blocked in User Temporary Directory on Financial Workstation",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "820e2fbb6067006a550dd3af85a95b89dd6ec42891d481b997bf20db26ebba68",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-VOIP-034-V1",
+      "rule_id": "RULE-VOIP-034",
+      "rule_name": "Cisco Unified Communications Manager: SIP Toll Fraud Pattern with Over 200 International Calls Initiated in 15 Minutes",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "1e192f9ff3d7d158382d6314a338734461b33a9be81f8dd9840b3db38526e395",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-CERT-035-V1",
+      "rule_id": "RULE-CERT-035",
+      "rule_name": "Active Directory Certificate Services (ADCS): Golden Certificate Extraction via ESC1 Vulnerable Certificate Template Misconfiguration",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "812cd0c3cb8ba4397e08ba33e102e738d56db436f7fbd1bf50dd2636cdd8541c",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-SUSP-036-V1",
+      "rule_id": "RULE-SUSP-036",
+      "rule_name": "Palo Alto Networks Threat Prevention: Suspicious High-Frequency ICMP Ping Tunneling Protocol Smuggling Channel [SUSPENDED]",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "ee8363ba1246f8857708b3360d079fa81566da37ee20fc99cd4a0e5e2b37dff2",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-RULE-READY-001-V1",
+      "rule_id": "RULE-READY-001",
+      "rule_name": "Okta Identity Engine: Privileged Credential Stuffing Attack Against Administrator Accounts [READY FOR APPROVAL]",
+      "archetype": "ENDPOINT_SECURITY",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "5c060cbd0cda343e10fef3bac8ce2b5eaa5f93e37b8f1f030f8ea63e4aab3c8c",
+      "mandatory_evidence_fields": [
+        "process.name",
+        "user.name",
+        "endpoint.hostname",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-TEST_IMMUTABILITY-V1",
+      "rule_id": "TEST_IMMUTABILITY",
+      "rule_name": "Immutability Verification Alert",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "d056cdddde1eb3549a6033dd75b99e7900b5af3a1b4e7b1be286bf3e98019bc5",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-TENANT_B_ISOLATED_EVENT-V1",
+      "rule_id": "TENANT_B_ISOLATED_EVENT",
+      "rule_name": "Tenant B Sensitive Incident",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "054dedc8574cb5549b20d66cbf57bcae11b705f4581568e390fdf44de2dccc3a",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_BETA_EXFIL-V1",
+      "rule_id": "PH_RULE_BETA_EXFIL",
+      "rule_name": "Unauthorized Data Exfiltration from Beta Storage",
+      "archetype": "DATA_TRANSFER",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "b0cf28466fe35bd57247a4f2a64e5a66e635e400304d91368840ae8bac29ef92",
+      "mandatory_evidence_fields": [
+        "network.source_ip",
+        "network.destination_ip",
+        "network.direction",
+        "network.bytes_out",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-LEGACY_UNASSIGNED_EVENT-V1",
+      "rule_id": "LEGACY_UNASSIGNED_EVENT",
+      "rule_name": "Legacy Unassigned Platform Incident",
+      "archetype": "GENERIC_UNKNOWN",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "00b93aef63411b2181b195f15e96a5c52401d84056c31dfec7a4e34c2e475844",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp"
+      ],
+      "conditional_evidence_fields": []
+    },
+    {
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT-V1",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "contract_version": 1,
+      "approval_state": "PROVISIONAL",
+      "rule_definition_hash": "b7968bbea34358d98614f156d023a83013a67b031cb7e8470f2973488407524b",
+      "mandatory_evidence_fields": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "conditional_evidence_fields": []
+    }
+  ]
+}

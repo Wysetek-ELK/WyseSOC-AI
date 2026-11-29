@@ -688,6 +688,51 @@ export default function AITriageWorkbenchDetailPage({
             </div>
           )}
 
+          {/* AIS 3.2a Hybrid Governance & Deterministic Correlation Summary */}
+          {(aiVerdict.governance_action || aiVerdict.publication_status || aiVerdict.correlation_execution) && (
+            <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <div className="flex flex-wrap items-center gap-2">
+                {aiVerdict.publication_status === "NOT_ISSUED" || aiVerdict.governance_action === "HOLD" ? (
+                  <span className="px-2 py-0.5 rounded border bg-rose-950/80 border-rose-700 text-rose-300 font-bold">
+                    GOVERNANCE HOLD — ASSESSMENT NOT_ISSUED
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded border bg-cyan-950/70 border-cyan-800 text-cyan-300 font-bold">
+                    Governed: {aiVerdict.governed_verdict || aiVerdict.verdict} ({aiVerdict.governance_action || "ACCEPT"})
+                  </span>
+                )}
+                {aiVerdict.verdict_changed && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300 text-[10px]">
+                    Verdict Governed/Changed
+                  </span>
+                )}
+                {aiVerdict.correlation_execution?.rule_reproduction_status && (
+                  <span className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-300 text-[10px]">
+                    Rule Reproduction: {aiVerdict.correlation_execution.rule_reproduction_status}
+                  </span>
+                )}
+              </div>
+              {aiVerdict.intelligence_package_hash && (
+                <span className="text-[10px] text-slate-400" title={aiVerdict.intelligence_package_hash}>
+                  Pkg SHA: {aiVerdict.intelligence_package_hash.slice(0, 12)}...
+                </span>
+              )}
+            </div>
+          )}
+
+          {aiVerdict.material_missing_evidence && aiVerdict.material_missing_evidence.length > 0 && (
+            <div className="rounded-lg border border-amber-800/70 bg-amber-950/30 p-2.5 text-xs text-amber-200">
+              <strong className="text-[11px] uppercase tracking-wider block text-amber-300 font-mono">
+                Material Missing Evidence ({aiVerdict.material_missing_evidence.length}):
+              </strong>
+              <ul className="list-disc pl-4 mt-1 text-[11px] space-y-0.5 font-sans">
+                {aiVerdict.material_missing_evidence.map((m: string, idx: number) => (
+                  <li key={idx}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Reason & Analytical Justification */}
           <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 space-y-1">
             <div className="text-[10px] font-mono uppercase text-slate-400 tracking-wider flex items-center gap-1.5">
@@ -701,10 +746,33 @@ export default function AITriageWorkbenchDetailPage({
 
           {/* Advanced Technical Diagnostics & Evidence Validation (Collapsible on demand) */}
           <AdvancedDetailsPanel
-            title={`Technical Diagnostics & Evidence Validation (${(aiVerdict.validation_reason_codes?.length || 0) + (aiVerdict.unsupported_claims?.length || 0) + (aiVerdict.missing_evidence?.length || 0)} indicators)`}
-            defaultOpen={aiVerdict.verdict === "REQUIRES_ATTENTION"}
+            title={`Technical Diagnostics & Evidence Validation (${(aiVerdict.validation_reason_codes?.length || 0) + (aiVerdict.unsupported_claims?.length || 0) + (aiVerdict.missing_evidence?.length || 0) + (aiVerdict.governance_reason_codes?.length || 0)} indicators)`}
+            defaultOpen={aiVerdict.verdict === "REQUIRES_ATTENTION" || aiVerdict.publication_status === "NOT_ISSUED"}
           >
             <div className="space-y-3 pt-1">
+              {/* AIS 3.2a Deterministic Package & Governance Audit Summary */}
+              {(aiVerdict.governance_action || aiVerdict.population_completeness || aiVerdict.correlation_execution) && (
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-[11px] font-mono space-y-1.5">
+                  <div className="text-[10px] uppercase text-cyan-300 font-bold">
+                    AIS 3.2a Deterministic Evidence & Governance Audit
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-300">
+                    <div>Action: <span className="text-white">{aiVerdict.governance_action || "N/A"}</span></div>
+                    <div>Published: <span className="text-white">{aiVerdict.publication_status || "PUBLISHED"}</span></div>
+                    <div>Population: <span className="text-white">{aiVerdict.population_completeness?.overall_population_completeness || "UNKNOWN"}</span></div>
+                    <div>Finish: <span className="text-white">{aiVerdict.finish_reason || "N/A"}</span></div>
+                  </div>
+                  {aiVerdict.governance_reason_codes && aiVerdict.governance_reason_codes.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {aiVerdict.governance_reason_codes.map((code: string, idx: number) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-amber-300">
+                          {code}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {/* Validation Reason Codes */}
               {aiVerdict.validation_reason_codes && aiVerdict.validation_reason_codes.length > 0 && (
                 <div className="space-y-1">

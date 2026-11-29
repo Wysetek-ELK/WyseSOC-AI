@@ -1,0 +1,77 @@
+{
+  "phase": "AIS_3_2a",
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "overall_local_implementation_and_tests": "PASS",
+  "overall_live_gpu_and_deployment": "PENDING_UPLA_GATE_1_AND_GATE_2",
+  "git_state": {
+    "branch": "feature/phase3-compact-ui",
+    "base_commit": "49e254dceb8398f99b9b16cadfeef2ae00990e50",
+    "short_commit": "49e254d"
+  },
+  "backend_pytest_summary": "85 passed, 0 failed across 10 suites",
+  "frontend_test_and_build": "PASS (all Node suites passed; Next.js 16.4.5 32/32 pages built)",
+  "rule_inventory": {
+    "total": 51,
+    "EXECUTABLE_SUPPORTED": 49,
+    "EMPTY_RULE_TEXT": 2
+  },
+  "fortigate_regression_pass": true,
+  "t5_16_scenario_regression_pass": true,
+  "server1_live_health": {
+    "reachable": true,
+    "http_status": 200,
+    "payload": {
+      "status": "healthy",
+      "environment": "production",
+      "test_environment": null,
+      "version": "1.0.0",
+      "timestamp": 1795924547.3098135,
+      "components": {
+        "database": {
+          "status": "healthy",
+          "database_type": "postgresql",
+          "latency_ms": 12.5,
+          "connected": true,
+          "pool": {
+            "pool_size": 20,
+            "checked_in": 1,
+            "checked_out": 1,
+            "overflow": -18
+          }
+        },
+        "redis_celery": {
+          "status": "healthy",
+          "reachable": true,
+          "broker_url_redacted": "redis://127.0.0.1:6379/0",
+          "live_triage_queue_depth": 0
+        },
+        "local_llm": {
+          "status": "healthy",
+          "reachable": true,
+          "endpoint_configured": true,
+          "base_url_redacted": "http://<configured>:8000/v1",
+          "model_name": "Qwen/Qwen3-14B-AWQ",
+          "server_name": "Verdictum Cortex",
+          "logical_hostname": "verdictum-cortex-01",
+          "configured_provider": "OPENAI_COMPATIBLE",
+          "endpoint_provenance": "LIVE_PROVIDER",
+          "current_s2_health": "ONLINE",
+          "gpu_telemetry_verified": false,
+          "circuit_breaker_state": "CLOSED",
+          "active_concurrent_slots": 0,
+          "max_concurrent_slots": 4
+        },
+        "system": {
+          "server_name": "Verdictum Core",
+          "logical_hostname": "verdictum-core-01",
+          "cpu_percent": 0.3,
+          "memory_percent": 11.3,
+          "memory_used_gb": 1.73,
+          "memory_total_gb": 15.36,
+          "disk_percent": 9.8
+        }
+      }
+    }
+  },
+  "server2_modified": false
+}

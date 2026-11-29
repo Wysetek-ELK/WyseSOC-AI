@@ -1,0 +1,765 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "total_rules_in_db": 51,
+  "support_counts": {
+    "EXECUTABLE_SUPPORTED": 49,
+    "EMPTY_RULE_TEXT": 2
+  },
+  "archetype_counts": {
+    "ENDPOINT_SECURITY": 8,
+    "NETWORK_RECONNAISSANCE": 5,
+    "GENERIC_UNKNOWN": 16,
+    "FIREWALL_SECURITY": 4,
+    "THREAT_INTELLIGENCE": 3,
+    "CONFIGURATION_MONITORING": 3,
+    "AUTHENTICATION_SECURITY": 3,
+    "IPS_IDS": 3,
+    "DATA_TRANSFER": 5,
+    "DNS_SECURITY": 1
+  },
+  "fortigate_many_src_rule_present_in_local_db": false,
+  "rules": [
+    {
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "name": "Crowdstrike: Suspicious Activity",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "destination_hostname",
+        "attack_tactic",
+        "attack_technique",
+        "command",
+        "subtype"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "name": "Prisma SASE: Suspicious File Threat Detection",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_user",
+        "source_ip",
+        "file_name",
+        "application_name",
+        "application_category"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT",
+      "name": "Heavy TCP Host Scan On Fixed Port",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "destination_port"
+      ],
+      "time_window_seconds": 300,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_DEBUG_FUNNEL",
+      "name": "Debug Funnel Rule",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EMPTY_RULE_TEXT",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": [
+        "EMPTY_RULE_DEFINITION"
+      ]
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "name": "Heavy TCP Host Scan",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "name": "Website access policy violation: Same Source and Destination",
+      "archetype": "FIREWALL_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "name": "Permitted Traffic from MISP Malware IP List",
+      "archetype": "THREAT_INTELLIGENCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "name": "FortiGate: Config Change Detected",
+      "archetype": "CONFIGURATION_MONITORING",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "name": "Traffic to MISP Malware IP List",
+      "archetype": "THREAT_INTELLIGENCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-NET-001",
+      "name": "FortiGate Firewall: High Volume Distributed Inbound TCP Port Scan Detected Across Internal DMZ Web Subnets",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-AUTH-002",
+      "name": "Microsoft Active Directory: Distributed Kerberos Pre-Authentication Brute Force Attack Targeting Privileged Domain Accounts",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-EDR-003",
+      "name": "CrowdStrike Falcon: Suspicious Base64 Encoded PowerShell Command Execution with Memory Code Injection and Cobalt Strike Beacon Artifacts",
+      "archetype": "FIREWALL_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-WAF-004",
+      "name": "F5 BIG-IP Advanced WAF: Remote Code Execution Exploit Payload via Malicious JNDI Lookup Attempt Directed at Core Banking API",
+      "archetype": "IPS_IDS",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-EXFIL-005",
+      "name": "Palo Alto Networks NGFW: High-Entropy Outbound DNS Tunneling Session Detected Towards Dynamic Dynamic-DNS Provider Infrastructure",
+      "archetype": "DATA_TRANSFER",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-CLOUD-006",
+      "name": "AWS GuardDuty: Unauthorized IAM Access Key Secret Modification Combined with Unusual Multi-Region CloudTrail Activity",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-MAIL-007",
+      "name": "Proofpoint Targeted Attack Protection: High-Risk Phishing Email Containing Macro-Enabled Excel Attachment Targeting Financial Officers",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-HOST-008",
+      "name": "SentinelOne Endpoint Protection: Ransomware Canary Decoy File Renamed and Volume Shadow Copy Deletion Command Detected",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-IDPS-009",
+      "name": "Cisco Firepower Threat Defense: Inbound Exploit Attempt Triggering Known OpenSSL Remote Buffer Overflow Vulnerability Signature",
+      "archetype": "IPS_IDS",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-VPN-010",
+      "name": "Pulse Secure Connect: Impossible Travel Geolocation Alert with Simultaneous Active VPN Sessions from Brazil and Singapore",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-LAT-011",
+      "name": "Microsoft Defender for Endpoint: Suspicious PsExec Lateral Movement Invocation with Pass-the-Hash Credentials on Server Farm",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-PRIV-012",
+      "name": "Linux Auditd Syscall Monitor: Unauthorized SUID Binary Privilege Escalation via Sudo Caching Bypass on Production Database Server",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-PERS-013",
+      "name": "Windows Event Log 7045: Rogue Windows Service Created with Unquoted Path and Interactive Command Execution Parameters",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-CRED-014",
+      "name": "Mimikatz LSASS Memory Dumping Pattern Observed via Unsigned Diagnostic Driver Loading Incident on Workstation",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-DEF-015",
+      "name": "Windows Defender Security Center Tampering: Real-Time Protection Disabled via Unauthorized Group Policy Registry Modification",
+      "archetype": "FIREWALL_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-DISC-016",
+      "name": "Adversary Reconnaissance: Automated Active Directory BloodHound LDAP Query Storm from Non-Administrative Laptop",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-COLL-017",
+      "name": "Mass File Archiving Activity: Suspicious PowerShell 7z CLI Execution Archiving Financial Share Documents to AppData",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-C2-018",
+      "name": "Outbound Network Anomaly: Periodic Periodic HTTP POST Beacons to Dynamic Cloudflare Worker with Encrypted Payload",
+      "archetype": "FIREWALL_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-IMPACT-019",
+      "name": "Storage Area Network Warning: Rapid Encryption Entropy Spike Detected on Corporate NAS Volume via SMB Protocol",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-SUPPLY-020",
+      "name": "CI/CD Pipeline Security: Unauthorized Modification of GitHub Actions Runner Workflow Script with Secret Exfiltration Step",
+      "archetype": "DATA_TRANSFER",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-K8S-021",
+      "name": "Kubernetes Audit Log: Privileged Pod Creation with HostPID and HostNetwork Access on Production EKS Node Group",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-DNS-022",
+      "name": "Infoblox DNS Firewall: Internal Workstation Querying Domain Generated Algorithm (DGA) FQDNs at Anomalous High Rate",
+      "archetype": "DNS_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-PROXY-023",
+      "name": "Zscaler Internet Access: Outbound Traffic Directly to Known Tor Exit Node Without Corporate Proxy Authorization",
+      "archetype": "THREAT_INTELLIGENCE",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-DLP-024",
+      "name": "Symantec Data Loss Prevention: Bulk Confidential Source Code Upload to Personal Cloud Storage Bucket Over HTTPS",
+      "archetype": "DATA_TRANSFER",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-SSO-025",
+      "name": "Okta Identity Engine: Multi-Factor Authentication Fatigue Spamming Followed by Successful Push Acceptance from New Device",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-DATABASE-026",
+      "name": "Oracle Database Audit: Massive SELECT Query Extracting Over 500,000 Customer Credit Card Records Outside Business Hours",
+      "archetype": "DATA_TRANSFER",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-API-027",
+      "name": "Kong API Gateway: Excessive Inbound HTTP 401/403 Errors Indicating Automated Broken Object Level Authorization (BOLA) Fuzzing",
+      "archetype": "IPS_IDS",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-AZURE-028",
+      "name": "Microsoft Entra ID: Global Administrator Role Granted to Unmanaged External Guest Account Without PIM Workflow Approval",
+      "archetype": "CONFIGURATION_MONITORING",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-ENDPOINT-029",
+      "name": "macOS Jamf Pro Security: XProtect Alert for Backdoor.Mac.Eleanor Execution Inside Hidden User Directory",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-ROUTER-030",
+      "name": "Cisco IOS Core Switch: Unauthorized Configuration Modification via Unencrypted Telnet Session from Remote Subnet",
+      "archetype": "CONFIGURATION_MONITORING",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-IOT-031",
+      "name": "Nozomi Networks OT Guardian: Modbus TCP Function Code Write Command Issued to SCADA Programmable Logic Controller",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-ZEEK-032",
+      "name": "Zeek Network Security Monitor: Long-Duration TLS Session with Suspicious Certificate Subject Mismatching SNI Host",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-FILE-033",
+      "name": "Carbon Black App Control: Execution of Unapproved Executable Blocked in User Temporary Directory on Financial Workstation",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-VOIP-034",
+      "name": "Cisco Unified Communications Manager: SIP Toll Fraud Pattern with Over 200 International Calls Initiated in 15 Minutes",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-CERT-035",
+      "name": "Active Directory Certificate Services (ADCS): Golden Certificate Extraction via ESC1 Vulnerable Certificate Template Misconfiguration",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-SUSP-036",
+      "name": "Palo Alto Networks Threat Prevention: Suspicious High-Frequency ICMP Ping Tunneling Protocol Smuggling Channel [SUSPENDED]",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 1,
+      "group_by": [
+        "source_ip",
+        "target_host"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "RULE-READY-001",
+      "name": "Okta Identity Engine: Privileged Credential Stuffing Attack Against Administrator Accounts [READY FOR APPROVAL]",
+      "archetype": "ENDPOINT_SECURITY",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": true,
+      "where_aggregations": 0,
+      "group_by": [
+        "source_ip",
+        "targetuser"
+      ],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "TEST_IMMUTABILITY",
+      "name": "Immutability Verification Alert",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "TENANT_B_ISOLATED_EVENT",
+      "name": "Tenant B Sensitive Incident",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_BETA_EXFIL",
+      "name": "Unauthorized Data Exfiltration from Beta Storage",
+      "archetype": "DATA_TRANSFER",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "LEGACY_UNASSIGNED_EVENT",
+      "name": "Legacy Unassigned Platform Incident",
+      "archetype": "GENERIC_UNKNOWN",
+      "support_status": "EXECUTABLE_SUPPORTED",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": []
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "name": "Heavy TCP Host Scan On Fixed Port",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "support_status": "EMPTY_RULE_TEXT",
+      "has_pattern_logic": false,
+      "where_aggregations": 0,
+      "group_by": [],
+      "time_window_seconds": null,
+      "unsupported_operators": [],
+      "parse_errors": [
+        "EMPTY_RULE_DEFINITION"
+      ]
+    }
+  ]
+}

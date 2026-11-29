@@ -58,6 +58,18 @@ export interface IncidentAiVerdictResponse {
   trust_score?: number | null;
   historical_trust_score?: number | null;
   trust_cap_applied?: boolean;
+  governed_verdict?: "TRUE_POSITIVE" | "FALSE_POSITIVE" | "ANALYST_REVIEW" | "NOT_ISSUED" | string | null;
+  governance_action?: "ACCEPT" | "REPAIR" | "REPLACE" | "HOLD" | string | null;
+  verdict_changed?: boolean;
+  publication_status?: "PUBLISHED" | "NOT_ISSUED" | string | null;
+  governance_reason_codes?: string[];
+  material_missing_evidence?: string[];
+  intelligence_package_hash?: string | null;
+  finish_reason?: string | null;
+  correlation_execution?: Record<string, any> | null;
+  population_completeness?: Record<string, any> | null;
+  verified_technical_facts?: Record<string, any> | null;
+  governance_audit?: Record<string, any> | null;
   trust_cap_reason?: string | null;
   trust_status?: string;
   evidence_completeness?: number;
@@ -720,6 +732,13 @@ export interface AIAssuranceSummary {
   trust_score?: number | null;
   historical_trust_score?: number | null;
   trust_cap_applied?: boolean;
+  governed_verdict?: "TRUE_POSITIVE" | "FALSE_POSITIVE" | "ANALYST_REVIEW" | "NOT_ISSUED" | string | null;
+  governance_action?: "ACCEPT" | "REPAIR" | "REPLACE" | "HOLD" | string | null;
+  verdict_changed?: boolean;
+  publication_status?: "PUBLISHED" | "NOT_ISSUED" | string | null;
+  governance_reason_codes?: string[];
+  material_missing_evidence?: string[];
+  intelligence_package_hash?: string | null;
   is_calibrated: boolean;
   calibration_status: string;
   historical_sample_count: number;
@@ -3910,6 +3929,18 @@ export interface VerdictTrustAssessmentResult {
   trust_score?: number | null;
   historical_trust_score?: number | null;
   trust_cap_applied?: boolean;
+  governed_verdict?: "TRUE_POSITIVE" | "FALSE_POSITIVE" | "ANALYST_REVIEW" | "NOT_ISSUED" | string | null;
+  governance_action?: "ACCEPT" | "REPAIR" | "REPLACE" | "HOLD" | string | null;
+  verdict_changed?: boolean;
+  publication_status?: "PUBLISHED" | "NOT_ISSUED" | string | null;
+  governance_reason_codes?: string[];
+  material_missing_evidence?: string[];
+  intelligence_package_hash?: string | null;
+  finish_reason?: string | null;
+  correlation_execution?: Record<string, any> | null;
+  population_completeness?: Record<string, any> | null;
+  verified_technical_facts?: Record<string, any> | null;
+  governance_audit?: Record<string, any> | null;
   trust_cap_reason?: string | null;
   raw_trust_score: number;
   evidence_sufficiency_score: number;
@@ -4758,6 +4789,17 @@ export const ais32Api = {
   async evaluateRun(runKey: string, mode?: string): Promise<Record<string, any>> {
     const qs = mode ? `?mode=${encodeURIComponent(mode)}` : "";
     const res = await fetchWithAuth(`${API_BASE}/ais32/runs/${encodeURIComponent(runKey)}/evaluate${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async evaluateThreeWay(runKeyModeA: string, runKeyModeB?: string): Promise<Record<string, any>> {
+    const qs = runKeyModeB ? `?run_key_mode_b=${encodeURIComponent(runKeyModeB)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/runs/${encodeURIComponent(runKeyModeA)}/three-way-evaluate${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async listGovernanceDecisions(limit = 50): Promise<{ total: number; items: Array<Record<string, any>> }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/governance/decisions?limit=${limit}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },

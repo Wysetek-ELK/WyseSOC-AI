@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "gates": [
+    {
+      "gate": "Phase A Architecture Audit & Baseline",
+      "status": "PASS",
+      "evidence": "01_EXISTING_ARCHITECTURE_AND_RUNTIME_AUDIT.md"
+    },
+    {
+      "gate": "Phase B Deterministic Normalization, Exact ns Math & Completeness",
+      "status": "PASS",
+      "evidence": "deterministic_evidence_engine.py + pytest"
+    },
+    {
+      "gate": "Phase C Universal 3VL Rule Execution & 51-Rule Parse",
+      "status": "PASS",
+      "evidence": "RULE_SUPPORT_MATRIX.json (49/49 non-empty rules parsed cleanly, 0 errors)"
+    },
+    {
+      "gate": "Phase D FortiGate PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST Regression",
+      "status": "PASS",
+      "evidence": "FORTIGATE_REGRESSION_RESULTS.json (19/19 exact)"
+    },
+    {
+      "gate": "Phase E Immutable VerifiedIntelligencePackage & Cache Invalidation",
+      "status": "PASS",
+      "evidence": "INTELLIGENCE_PACKAGE_SCHEMA.json + pytest"
+    },
+    {
+      "gate": "Phase F Independent Verdict Governance (T5 16/16 Scenarios)",
+      "status": "PASS",
+      "evidence": "T5_GOVERNANCE_RESULTS.json (ACCEPT:4, REPAIR:1, REPLACE:9, HOLD:2)"
+    },
+    {
+      "gate": "Phase I DB Migration 020 + RBAC + Pipeline Integration",
+      "status": "PASS",
+      "evidence": "test_ais_3_2a_hybrid_governance.py (85/85 pytest passed across 10 suites)"
+    },
+    {
+      "gate": "Phase J Minimal UI Integration + Next.js Build",
+      "status": "PASS",
+      "evidence": "frontend npm test + next build (32/32 routes)"
+    },
+    {
+      "gate": "Live Server 1 -> Server 2 GPU Benchmark (Mode A/B/C)",
+      "status": "NOT_VERIFIED",
+      "evidence": "BENCHMARK_MANIFEST.json (blocked on Server 1 SSH deployment Gate 1/2 & Admin credentials)"
+    },
+    {
+      "gate": "Server 1 Deployment (/opt/wysesoc-ai)",
+      "status": "PENDING_APPROVAL",
+      "evidence": "DEPLOYMENT_EVIDENCE.json (awaiting UPLA Gate 1 & Gate 2)"
+    }
+  ]
+}

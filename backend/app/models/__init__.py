@@ -46,6 +46,7 @@ from app.models.ais32_intelligence import (
     RuleContractRecord,
     OrganizationalContextRecord,
     IntelligenceExecutionRecord,
+    GovernanceDecisionRecord,
 )
 from app.models.chat import SentinelConversation, SentinelMessage
 

@@ -352,6 +352,60 @@ async def evaluate_ais32_run(
         raise HTTPException(status_code=404, detail=str(ve))
 
 
+@router.get("/runs/{run_key}/three-way-evaluate")
+async def evaluate_ais32a_three_way(
+    run_key: str,
+    run_key_b: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        return await AIS32BenchmarkService.evaluate_three_way_runs(db, run_key_a=run_key, run_key_b=run_key_b)
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+
+@router.get("/governance/decisions")
+async def list_governance_decisions(
+    incident_id: Optional[str] = Query(None),
+    action: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_analyst),
+):
+    from app.models.ais32_intelligence import GovernanceDecisionRecord
+
+    stmt = select(GovernanceDecisionRecord).order_by(desc(GovernanceDecisionRecord.created_at)).limit(limit)
+    if incident_id:
+        stmt = stmt.where(GovernanceDecisionRecord.incident_id == incident_id.strip())
+    if action:
+        stmt = stmt.where(GovernanceDecisionRecord.governance_action == action.upper().strip())
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "total": len(rows),
+        "items": [
+            {
+                "id": r.id,
+                "incident_id": r.incident_id,
+                "evaluation_id": r.evaluation_id,
+                "raw_llm_verdict": r.raw_llm_verdict,
+                "governance_action": r.governance_action,
+                "governed_verdict": r.governed_verdict,
+                "verdict_changed": r.verdict_changed,
+                "publication_status": r.publication_status,
+                "governance_reason_codes": r.governance_reason_codes,
+                "unsupported_claims": r.unsupported_claims,
+                "corrected_claims": r.corrected_claims,
+                "material_missing_evidence": r.material_missing_evidence,
+                "intelligence_package_hash": r.intelligence_package_hash,
+                "model_identifier": r.model_identifier,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
 @router.get("/ais33-readiness")
 async def get_ais33_readiness(
     current_user: User = Depends(get_current_active_user),

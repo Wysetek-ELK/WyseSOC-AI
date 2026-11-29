@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "cohort_key": "AIS_2_6E_FROZEN_20",
+  "status": "NOT_EXECUTED_WORKSTATION_BLOCKED_PENDING_GATE_1_AND_GATE_2",
+  "blocker_reason": "Server 2 (Qwen/Qwen3-14B-AWQ at 13.204.214.64:8000/v1) allows ingress strictly from Server 1 (172.26.41.240), not from this workstation; Server 1 SSH deployment requires Gate 1 (GitHub) and Gate 2 (Deployment) UPLA human approvals, and Admin HTTP credentials are not stored in the repository.",
+  "local_deterministic_and_e2e_verified": true,
+  "server1_live_health_snapshot": {
+    "reachable": true,
+    "http_status": 200,
+    "payload": {
+      "status": "healthy",
+      "environment": "production",
+      "test_environment": null,
+      "version": "1.0.0",
+      "timestamp": 1795924547.3098135,
+      "components": {
+        "database": {
+          "status": "healthy",
+          "database_type": "postgresql",
+          "latency_ms": 12.5,
+          "connected": true,
+          "pool": {
+            "pool_size": 20,
+            "checked_in": 1,
+            "checked_out": 1,
+            "overflow": -18
+          }
+        },
+        "redis_celery": {
+          "status": "healthy",
+          "reachable": true,
+          "broker_url_redacted": "redis://127.0.0.1:6379/0",
+          "live_triage_queue_depth": 0
+        },
+        "local_llm": {
+          "status": "healthy",
+          "reachable": true,
+          "endpoint_configured": true,
+          "base_url_redacted": "http://<configured>:8000/v1",
+          "model_name": "Qwen/Qwen3-14B-AWQ",
+          "server_name": "Verdictum Cortex",
+          "logical_hostname": "verdictum-cortex-01",
+          "configured_provider": "OPENAI_COMPATIBLE",
+          "endpoint_provenance": "LIVE_PROVIDER",
+          "current_s2_health": "ONLINE",
+          "gpu_telemetry_verified": false,
+          "circuit_breaker_state": "CLOSED",
+          "active_concurrent_slots": 0,
+          "max_concurrent_slots": 4
+        },
+        "system": {
+          "server_name": "Verdictum Core",
+          "logical_hostname": "verdictum-core-01",
+          "cpu_percent": 0.3,
+          "memory_percent": 11.3,
+          "memory_used_gb": 1.73,
+          "memory_total_gb": 15.36,
+          "disk_percent": 9.8
+        }
+      }
+    }
+  },
+  "zero_fabricated_gpu_results": true
+}

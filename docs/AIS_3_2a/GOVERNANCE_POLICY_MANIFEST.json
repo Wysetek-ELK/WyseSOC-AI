@@ -1,0 +1,32 @@
+{
+  "schema_version": "3.2a.1",
+  "governance_policy_version": "3.2a.1",
+  "validator_version": "3.2a.1",
+  "actions": [
+    "ACCEPT",
+    "REPAIR",
+    "REPLACE",
+    "HOLD"
+  ],
+  "published_verdicts": [
+    "TRUE_POSITIVE",
+    "FALSE_POSITIVE",
+    "ANALYST_REVIEW"
+  ],
+  "held_publication_status": "NOT_ISSUED",
+  "hold_classification": "NOT_ISSUED",
+  "high_risk_claim_gates": [
+    "malware_infection",
+    "endpoint_compromise",
+    "successful_exploitation",
+    "successful_application_communication",
+    "credential_theft",
+    "data_exfiltration",
+    "command_and_control",
+    "organizational_authorization",
+    "deliberate_user_behavior",
+    "policy_circumvention",
+    "malicious_reputation",
+    "clean_reputation"
+  ]
+}

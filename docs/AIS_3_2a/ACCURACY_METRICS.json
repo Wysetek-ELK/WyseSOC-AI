@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-29T03:55:46.376179",
+  "live_gpu_benchmark_status": "NOT_VERIFIED_PENDING_SERVER1_DEPLOY_AND_ADMIN_AUTH",
+  "offline_mocked_pipeline_and_benchmark_tests": {
+    "test_three_way_benchmark_and_rbac_endpoints": "PASS (synthetic 2-incident fixture)",
+    "fortigate_regression": "PASS (all 19 math/correlation values exact)",
+    "t5_governance_16_scenarios": "PASS (16/16 actions & publication controls exact)"
+  },
+  "mode_a_standalone": null,
+  "mode_b_hybrid_llm": null,
+  "mode_c_governed_hybrid": null
+}

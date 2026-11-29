@@ -1,0 +1,691 @@
+"""
+AIS 3.2a — Deterministic Evidence Normalization, Provenance, Mathematics & Completeness Engine.
+
+Guarantees:
+- Preserves original raw events unchanged with SHA-256 content hashes.
+- Distinguishes MISSING, EXPLICIT_NULL, EMPTY, ZERO, INVALID, UNVERIFIED, CONFLICTING, VERIFIED.
+- Never treats missing numeric values as zero.
+- Never invents normalized FortiSIEM event types from raw vendor event types without an explicit verified map.
+- Uses exact integer arithmetic for nanosecond timestamps (no floating-point precision loss).
+- Separates supplied, retrieved, original-triggering, and independently verified complete populations.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone, timedelta
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from app.schemas.intelligence_package import (
+    FieldValueState,
+    NormalizedEventEvidence,
+    PopulationCompletenessResult,
+    PopulationStatus,
+    VerifiedTechnicalFact,
+    canonical_sha256,
+)
+from app.services.evidence_normalization_service import parse_key_value_string
+from app.services.model_payload_allowlist import FORBIDDEN_GROUND_TRUTH_KEYS
+
+ENGINE_VERSION = "3.2a.1"
+
+_TZ_OFFSET_RE = re.compile(r"^([+-])(\d{2}):?(\d{2})$")
+
+
+def _parse_tz_offset(tz_str: Optional[str]) -> Optional[timezone]:
+    if not tz_str:
+        return None
+    s = str(tz_str).strip()
+    if s.upper() in ("Z", "UTC", "GMT"):
+        return timezone.utc
+    m = _TZ_OFFSET_RE.match(s)
+    if not m:
+        return None
+    sign = 1 if m.group(1) == "+" else -1
+    hours = int(m.group(2))
+    minutes = int(m.group(3))
+    if hours > 23 or minutes > 59:
+        return None
+    return timezone(timedelta(seconds=sign * (hours * 3600 + minutes * 60)))
+
+
+def _parse_device_timestamp_ns(
+    date_val: Any,
+    time_val: Any,
+    tz_val: Any,
+    combined_ts: Any = None,
+) -> Tuple[Optional[str], Optional[int], Optional[str], Optional[str]]:
+    """
+    Parses device date/time/timezone or combined ISO timestamp into exact integer nanoseconds.
+    Returns (formatted_iso_or_raw, epoch_ns, tz_str, error_msg).
+    """
+    tz_str = str(tz_val).strip() if tz_val not in (None, "") else None
+    tz_obj = _parse_tz_offset(tz_str) if tz_str else None
+
+    if combined_ts not in (None, ""):
+        raw_s = str(combined_ts).strip()
+        try:
+            iso_s = raw_s.replace("Z", "+00:00")
+            dt = datetime.fromisoformat(iso_s)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=tz_obj or timezone.utc)
+            epoch_s = int(dt.timestamp())
+            ns = epoch_s * 1_000_000_000 + dt.microsecond * 1_000
+            return raw_s, ns, tz_str or (dt.tzinfo.tzname(dt) if dt.tzinfo else None), None
+        except Exception as exc:
+            return raw_s, None, tz_str, f"Invalid combined device timestamp '{raw_s}': {exc}"
+
+    if date_val in (None, "") and time_val in (None, ""):
+        return None, None, tz_str, None
+
+    if date_val in (None, "") or time_val in (None, ""):
+        return f"{date_val or ''} {time_val or ''}".strip(), None, tz_str, "Incomplete device date/time pair"
+
+    d_str = str(date_val).strip()
+    t_str = str(time_val).strip()
+    raw_combined = f"{d_str}T{t_str}{tz_str or ''}"
+    try:
+        # Handle fractional seconds if present
+        if "." in t_str:
+            base_t, frac_t = t_str.split(".", 1)
+            frac_digits = "".join(ch for ch in frac_t if ch.isdigit())[:9].ljust(9, "0")
+            extra_ns = int(frac_digits)
+        else:
+            base_t = t_str
+            extra_ns = 0
+        dt = datetime.strptime(f"{d_str} {base_t}", "%Y-%m-%d %H:%M:%S")
+        if tz_str and tz_obj is None:
+            return raw_combined, None, tz_str, f"Invalid timezone offset '{tz_str}'"
+        dt = dt.replace(tzinfo=tz_obj or timezone.utc)
+        # Exact integer seconds from Unix epoch (avoid float timestamp() rounding)
+        epoch_dt = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        delta = dt.astimezone(timezone.utc) - epoch_dt
+        total_sec = delta.days * 86400 + delta.seconds
+        ns = total_sec * 1_000_000_000 + extra_ns
+        return raw_combined, ns, tz_str, None
+    except Exception as exc:
+        return raw_combined, None, tz_str, f"Invalid device date/time '{raw_combined}': {exc}"
+
+
+def _extract_attr_state(
+    sources: List[Dict[str, Any]],
+    candidate_keys: Tuple[str, ...],
+    *,
+    kind: str = "str",
+) -> Tuple[Any, FieldValueState, Optional[str]]:
+    """
+    Extracts attribute across candidate raw dictionaries & keys while distinguishing
+    MISSING, EXPLICIT_NULL, EMPTY, ZERO, INVALID, CONFLICTING, and VERIFIED.
+    """
+    present_raw: List[Tuple[str, Any]] = []
+    saw_explicit_null = False
+    saw_empty = False
+
+    lowered_maps: List[Dict[str, Tuple[str, Any]]] = []
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        lm: Dict[str, Tuple[str, Any]] = {}
+        for k, v in src.items():
+            kl = str(k).strip().lower()
+            if kl in FORBIDDEN_GROUND_TRUTH_KEYS:
+                continue
+            lm[kl] = (str(k), v)
+        lowered_maps.append(lm)
+
+    for ck in candidate_keys:
+        ck_l = ck.lower()
+        for lm in lowered_maps:
+            if ck_l in lm:
+                orig_k, val = lm[ck_l]
+                if val is None:
+                    saw_explicit_null = True
+                elif isinstance(val, str) and val.strip() == "":
+                    saw_empty = True
+                else:
+                    present_raw.append((orig_k, val))
+
+    if not present_raw:
+        if saw_explicit_null:
+            return None, FieldValueState.EXPLICIT_NULL, None
+        if saw_empty:
+            return None, FieldValueState.EMPTY, None
+        return None, FieldValueState.MISSING, None
+
+    parsed_vals: List[Any] = []
+    for _, rv in present_raw:
+        if kind == "int":
+            try:
+                if isinstance(rv, bool):
+                    return None, FieldValueState.INVALID, f"Boolean not valid int: {rv}"
+                s = str(rv).strip()
+                iv = int(s)
+                parsed_vals.append(iv)
+            except (ValueError, TypeError):
+                return None, FieldValueState.INVALID, f"Invalid integer value '{rv}'"
+        else:
+            parsed_vals.append(str(rv).strip())
+
+    distinct = list(dict.fromkeys(parsed_vals))
+    if len(distinct) > 1:
+        return distinct[0], FieldValueState.CONFLICTING, f"Conflicting values observed: {distinct}"
+
+    val = distinct[0]
+    if kind == "int" and val == 0:
+        return 0, FieldValueState.ZERO, None
+    return val, FieldValueState.VERIFIED, None
+
+
+def _parse_eventtime_ns(raw_val: Any) -> Tuple[Optional[int], FieldValueState, Optional[str]]:
+    if raw_val is None:
+        return None, FieldValueState.EXPLICIT_NULL, None
+    if isinstance(raw_val, str) and raw_val.strip() == "":
+        return None, FieldValueState.EMPTY, None
+    if isinstance(raw_val, bool):
+        return None, FieldValueState.INVALID, "Boolean is not a valid nanosecond eventtime"
+    try:
+        s = str(raw_val).strip()
+        iv = int(s)
+        if iv < 0:
+            return None, FieldValueState.INVALID, f"Negative timestamp '{iv}'"
+        # Heuristic safety check: if epoch seconds (10 digits), ms (13 digits), us (16 digits), ns (19 digits)
+        if iv == 0:
+            return 0, FieldValueState.ZERO, None
+        if iv < 10_000_000_000:
+            return iv * 1_000_000_000, FieldValueState.VERIFIED, None
+        if iv < 10_000_000_000_000:
+            return iv * 1_000_000, FieldValueState.VERIFIED, None
+        if iv < 10_000_000_000_000_000:
+            return iv * 1_000, FieldValueState.VERIFIED, None
+        return iv, FieldValueState.VERIFIED, None
+    except (ValueError, TypeError):
+        return None, FieldValueState.INVALID, f"Malformed integer timestamp '{raw_val}'"
+
+
+def format_ns_as_decimal_seconds(diff_ns: int) -> str:
+    """Exact integer nanosecond difference formatted as seconds without float rounding."""
+    sign = "-" if diff_ns < 0 else ""
+    abs_ns = abs(int(diff_ns))
+    secs = abs_ns // 1_000_000_000
+    rem = abs_ns % 1_000_000_000
+    return f"{sign}{secs}.{rem:09d}"
+
+
+class DeterministicEvidenceNormalizer:
+    """
+    Produces canonical NormalizedEventEvidence records preserving original raw events unchanged
+    and tracking explicit field availability states without inventing normalized event types.
+    """
+
+    @classmethod
+    def normalize_events(
+        cls,
+        *,
+        incident_id: str,
+        raw_events: List[Dict[str, Any]],
+        verified_event_type_map: Optional[Dict[str, str]] = None,
+        source_system: str = "FortiSIEM",
+    ) -> Tuple[List[NormalizedEventEvidence], List[str], List[str]]:
+        """
+        Normalizes a list of raw event dicts into NormalizedEventEvidence items.
+        Returns (normalized_events, input_conflicts, material_unknowns).
+        """
+        vmap = verified_event_type_map or {}
+        normalized: List[NormalizedEventEvidence] = []
+        conflicts: List[str] = []
+        unknowns: Set[str] = set()
+
+        for idx, raw_evt in enumerate(raw_events, start=1):
+            if not isinstance(raw_evt, dict):
+                continue
+
+            # Cross-incident isolation check
+            evt_inc_id = raw_evt.get("incident_id") or raw_evt.get("incidentId")
+            if evt_inc_id is not None and str(evt_inc_id).strip() and str(evt_inc_id).strip() != str(incident_id).strip():
+                conflicts.append(
+                    f"CROSS_INCIDENT_EVIDENCE_REJECTED: Event {idx} belongs to incident '{evt_inc_id}', expected '{incident_id}'."
+                )
+                continue
+
+            ev_id = str(raw_evt.get("evidence_id") or raw_evt.get("eventId") or raw_evt.get("event_id") or f"E{idx}")
+            raw_hash = canonical_sha256(raw_evt)
+
+            attrs = dict(raw_evt.get("attribute") or raw_evt.get("attributes") or {})
+            raw_msg = str(
+                raw_evt.get("rawMessage")
+                or raw_evt.get("raw_log")
+                or raw_evt.get("rawEventLog")
+                or attrs.get("rawMessage")
+                or attrs.get("raw_log")
+                or ""
+            )
+            kv_parsed = parse_key_value_string(raw_msg) if raw_msg else {}
+            sources = [raw_evt, attrs, kv_parsed]
+
+            field_states: Dict[str, FieldValueState] = {}
+            limitations: List[str] = []
+
+            def _get(keys: Tuple[str, ...], fname: str, kind: str = "str") -> Any:
+                val, st, note = _extract_attr_state(sources, keys, kind=kind)
+                field_states[fname] = st
+                if st == FieldValueState.CONFLICTING and note:
+                    conflicts.append(f"Event {ev_id} field '{fname}': {note}")
+                elif st == FieldValueState.INVALID and note:
+                    limitations.append(f"Event {ev_id} field '{fname}': {note}")
+                return val
+
+            device_id = _get(("device", "devname", "reportingDevice", "incidentRptDevName", "hostname", "hostName"), "device_identity")
+            raw_ev_type = _get(("raw_event_type", "subtype", "logid_type", "eventType", "rawEventType"), "raw_event_type")
+            norm_ev_type = _get(("normalized_event_type", "fortisiem_event_type", "normalizedEventType"), "normalized_event_type")
+
+            mapping_prov = "UNMAPPED_RAW_ONLY"
+            if norm_ev_type is not None:
+                mapping_prov = "EXPLICIT_VERIFIED_MAPPING"
+            elif raw_ev_type and str(raw_ev_type) in vmap:
+                norm_ev_type = vmap[str(raw_ev_type)]
+                field_states["normalized_event_type"] = FieldValueState.VERIFIED
+                mapping_prov = "VERIFIED_EVENT_TYPE_TAXONOMY"
+            else:
+                # Never invent a normalized FortiSIEM event type solely from a raw vendor event type
+                field_states["normalized_event_type"] = FieldValueState.UNVERIFIED
+                unknowns.add("normalized_fortisiem_event_type")
+                limitations.append(
+                    f"Raw event type '{raw_ev_type}' has no verified normalized FortiSIEM event-type mapping."
+                )
+
+            src_ip = _get(("source_ip", "srcip", "srcIpAddr", "src", "sourceIp"), "source_ip")
+            dst_ip = _get(("destination_ip", "dstip", "destIpAddr", "dst", "destIp", "destinationIp"), "destination_ip")
+            src_port = _get(("source_port", "srcport", "srcIpPort", "srcPort"), "source_port", kind="int")
+            dst_port = _get(("destination_port", "dstport", "destIpPort", "destPort"), "destination_port", kind="int")
+            proto = _get(("protocol", "proto", "ipProtocol"), "protocol")
+            dst_country = _get(("destination_country", "dstcountry", "destCountry", "country"), "destination_country")
+            dst_host = _get(("destination_hostname", "hostname", "destName", "destDomain", "domain"), "destination_hostname")
+            web_cat = _get(("website_category", "webCategory", "catdesc", "category_name"), "website_category")
+            web_cat_id = _get(("website_category_id", "cat", "webCategoryId"), "website_category_id")
+            fw_action = _get(("action", "firewall_action", "firewallAction"), "firewall_action")
+            direction = _get(("direction", "trafficDirection"), "direction")
+            policy_id = _get(("firewall_policy_id", "policyid", "policyId"), "firewall_policy_id")
+            profile = _get(("profile", "utmprofile", "securityProfile"), "profile")
+            bytes_sent = _get(("bytes_sent", "sent_bytes", "sentbyte", "sentBytes64", "sentBytes"), "bytes_sent", kind="int")
+            bytes_recv = _get(("bytes_received", "received_bytes", "rcvdbyte", "recvBytes64", "rcvdBytes"), "bytes_received", kind="int")
+
+            # Timestamps
+            tz_val = _get(("timezone", "tz"), "timezone")
+            date_val = raw_evt.get("date") or attrs.get("date") or kv_parsed.get("date")
+            time_val = raw_evt.get("device_time") or raw_evt.get("time") or attrs.get("device_time") or attrs.get("time") or kv_parsed.get("time")
+            combined_dev_ts = raw_evt.get("device_timestamp") or attrs.get("device_timestamp")
+            dev_ts_str, dev_ts_ns, resolved_tz, dev_ts_err = _parse_device_timestamp_ns(
+                date_val, time_val, tz_val, combined_ts=combined_dev_ts
+            )
+            if dev_ts_err:
+                field_states["device_timestamp"] = FieldValueState.INVALID
+                limitations.append(dev_ts_err)
+            elif dev_ts_ns is not None:
+                field_states["device_timestamp"] = FieldValueState.VERIFIED
+            else:
+                field_states["device_timestamp"] = FieldValueState.MISSING
+
+            raw_et = None
+            has_et = False
+            for et_k in ("eventtime", "eventTime", "eventTimeNano"):
+                for src_d in (raw_evt, attrs, kv_parsed):
+                    if et_k in src_d:
+                        raw_et = src_d.get(et_k)
+                        has_et = True
+                        break
+                if has_et:
+                    break
+            if not has_et:
+                et_ns, et_state, et_err = None, FieldValueState.MISSING, None
+            else:
+                et_ns, et_state, et_err = _parse_eventtime_ns(raw_et)
+            field_states["original_eventtime"] = et_state
+            if et_err:
+                limitations.append(f"Event {ev_id} eventtime error: {et_err}")
+
+            rx_raw = raw_evt.get("event_receive_time") or raw_evt.get("receiveTime") or attrs.get("receiveTime")
+            if rx_raw in (None, ""):
+                rx_ms = None
+                field_states["event_receive_timestamp"] = (
+                    FieldValueState.EXPLICIT_NULL if "receiveTime" in raw_evt or "event_receive_time" in raw_evt else FieldValueState.MISSING
+                )
+            else:
+                try:
+                    rx_ms = int(str(rx_raw).strip())
+                    field_states["event_receive_timestamp"] = FieldValueState.VERIFIED
+                except (ValueError, TypeError):
+                    rx_ms = None
+                    field_states["event_receive_timestamp"] = FieldValueState.INVALID
+                    limitations.append(f"Event {ev_id} invalid event_receive_timestamp '{rx_raw}'")
+
+            if any(st in (FieldValueState.INVALID, FieldValueState.CONFLICTING) for st in field_states.values()):
+                p_status = "PARTIAL_WITH_ERRORS"
+            elif dev_ts_ns is None and et_ns is None:
+                p_status = "PARTIAL"
+            else:
+                p_status = "PARSED_OK"
+
+            normalized.append(
+                NormalizedEventEvidence(
+                    evidence_id=ev_id,
+                    incident_id=str(incident_id),
+                    raw_event_ref=f"raw:{incident_id}:{ev_id}",
+                    raw_event_hash=raw_hash,
+                    source_system=source_system,
+                    device_identity=device_id,
+                    raw_event_type=raw_ev_type,
+                    normalized_event_type=norm_ev_type,
+                    normalization_mapping_provenance=mapping_prov,
+                    source_ip=src_ip,
+                    destination_ip=dst_ip,
+                    source_port=src_port,
+                    destination_port=dst_port,
+                    protocol=proto,
+                    destination_country=dst_country,
+                    destination_hostname=dst_host,
+                    website_category=web_cat,
+                    website_category_id=web_cat_id,
+                    firewall_action=fw_action,
+                    direction=direction,
+                    firewall_policy_id=policy_id,
+                    profile=profile,
+                    bytes_sent=bytes_sent,
+                    bytes_received=bytes_recv,
+                    device_timestamp=dev_ts_str,
+                    device_timestamp_epoch_ns=dev_ts_ns,
+                    original_eventtime_ns=et_ns,
+                    event_receive_timestamp_ms=rx_ms,
+                    timezone=resolved_tz or tz_val,
+                    parsing_status=p_status,
+                    field_availability=field_states,
+                    evidence_provenance="SOURCE_RECORDED",
+                    evidence_limitations=limitations,
+                    raw_attributes=dict(attrs),
+                )
+            )
+
+        return normalized, conflicts, sorted(unknowns)
+
+
+class DeterministicMathEngine:
+    """
+    Exact Python arithmetic for counts, distinct values, summations, min/max/avg,
+    exact integer nanosecond timestamp differences, and window membership.
+    """
+
+    @staticmethod
+    def compute_event_facts(
+        *,
+        events: List[NormalizedEventEvidence],
+        rule_version: str = "1",
+    ) -> Tuple[List[VerifiedTechnicalFact], Dict[str, Any]]:
+        facts: List[VerifiedTechnicalFact] = []
+        ev_refs = [e.evidence_id for e in events]
+
+        supplied_count = len(events)
+        facts.append(
+            VerifiedTechnicalFact(
+                fact_id="FACT-SUPPLIED-EVENT-COUNT",
+                fact_type="supplied_event_count",
+                fact_value=supplied_count,
+                unit="events",
+                evidence_references=ev_refs,
+                derivation_method="len(normalized_events)",
+                verification_status="VERIFIED",
+                parser_version=ENGINE_VERSION,
+                rule_version=rule_version,
+            )
+        )
+
+        # Distinct sources (only verified non-null source IPs)
+        distinct_srcs = sorted({e.source_ip for e in events if e.source_ip is not None})
+        facts.append(
+            VerifiedTechnicalFact(
+                fact_id="FACT-OBSERVED-DISTINCT-SRC",
+                fact_type="observed_distinct_source_count",
+                fact_value=len(distinct_srcs),
+                unit="distinct_ips",
+                evidence_references=[e.evidence_id for e in events if e.source_ip is not None],
+                derivation_method="count(distinct non-null source_ip)",
+                verification_status="VERIFIED" if distinct_srcs or supplied_count == 0 else "UNKNOWN",
+                parser_version=ENGINE_VERSION,
+                rule_version=rule_version,
+            )
+        )
+
+        # Bytes sent / received — never treat missing as zero!
+        valid_sent = [e.bytes_sent for e in events if e.bytes_sent is not None]
+        valid_recv = [e.bytes_received for e in events if e.bytes_received is not None]
+        total_sent = sum(valid_sent) if valid_sent else None
+        total_recv = sum(valid_recv) if valid_recv else None
+
+        facts.append(
+            VerifiedTechnicalFact(
+                fact_id="FACT-TOTAL-SENT-BYTES",
+                fact_type="total_sent_bytes",
+                fact_value=total_sent,
+                unit="bytes",
+                evidence_references=[e.evidence_id for e in events if e.bytes_sent is not None],
+                derivation_method="sum(non-null bytes_sent)",
+                verification_status="VERIFIED" if total_sent is not None else "UNKNOWN",
+                parser_version=ENGINE_VERSION,
+                rule_version=rule_version,
+            )
+        )
+        facts.append(
+            VerifiedTechnicalFact(
+                fact_id="FACT-TOTAL-RECEIVED-BYTES",
+                fact_type="total_received_bytes",
+                fact_value=total_recv,
+                unit="bytes",
+                evidence_references=[e.evidence_id for e in events if e.bytes_received is not None],
+                derivation_method="sum(non-null bytes_received)",
+                verification_status="VERIFIED" if total_recv is not None else "UNKNOWN",
+                parser_version=ENGINE_VERSION,
+                rule_version=rule_version,
+            )
+        )
+
+        # Exact integer nanosecond eventtime span
+        et_vals = [e.original_eventtime_ns for e in events if e.original_eventtime_ns is not None]
+        et_diff_ns: Optional[int] = None
+        et_dur_str: Optional[str] = None
+        if len(et_vals) >= 2:
+            et_diff_ns = max(et_vals) - min(et_vals)
+            et_dur_str = format_ns_as_decimal_seconds(et_diff_ns)
+            facts.append(
+                VerifiedTechnicalFact(
+                    fact_id="FACT-EVENTTIME-DIFF-NS",
+                    fact_type="eventtime_difference_nanoseconds",
+                    fact_value=et_diff_ns,
+                    unit="nanoseconds",
+                    evidence_references=[e.evidence_id for e in events if e.original_eventtime_ns is not None],
+                    derivation_method="max(original_eventtime_ns) - min(original_eventtime_ns)",
+                    verification_status="VERIFIED",
+                    parser_version=ENGINE_VERSION,
+                    rule_version=rule_version,
+                )
+            )
+            facts.append(
+                VerifiedTechnicalFact(
+                    fact_id="FACT-EVENTTIME-DURATION-SEC",
+                    fact_type="eventtime_duration_seconds",
+                    fact_value=et_dur_str,
+                    unit="seconds",
+                    evidence_references=[e.evidence_id for e in events if e.original_eventtime_ns is not None],
+                    derivation_method="exact_decimal(eventtime_difference_nanoseconds / 1e9)",
+                    verification_status="VERIFIED",
+                    parser_version=ENGINE_VERSION,
+                    rule_version=rule_version,
+                )
+            )
+
+        # Device timestamp span (exact integer seconds)
+        dev_vals_ns = [e.device_timestamp_epoch_ns for e in events if e.device_timestamp_epoch_ns is not None]
+        dev_dur_sec: Optional[int] = None
+        if len(dev_vals_ns) >= 2:
+            dev_span_ns = max(dev_vals_ns) - min(dev_vals_ns)
+            dev_dur_sec = dev_span_ns // 1_000_000_000
+            facts.append(
+                VerifiedTechnicalFact(
+                    fact_id="FACT-DEVICE-TIMESTAMP-DURATION-SEC",
+                    fact_type="device_timestamp_duration_seconds",
+                    fact_value=dev_dur_sec,
+                    unit="seconds",
+                    evidence_references=[e.evidence_id for e in events if e.device_timestamp_epoch_ns is not None],
+                    derivation_method="(max(device_timestamp_ns) - min(device_timestamp_ns)) // 1_000_000_000",
+                    verification_status="VERIFIED",
+                    parser_version=ENGINE_VERSION,
+                    rule_version=rule_version,
+                )
+            )
+
+        summary = {
+            "supplied_event_count": supplied_count,
+            "observed_distinct_source_count": len(distinct_srcs),
+            "distinct_sources": distinct_srcs,
+            "total_sent_bytes": total_sent,
+            "total_received_bytes": total_recv,
+            "min_sent_bytes": min(valid_sent) if valid_sent else None,
+            "max_sent_bytes": max(valid_sent) if valid_sent else None,
+            "avg_sent_bytes": (sum(valid_sent) / len(valid_sent)) if valid_sent else None,
+            "device_timestamp_duration_seconds": dev_dur_sec,
+            "eventtime_difference_nanoseconds": et_diff_ns,
+            "eventtime_duration_seconds": et_dur_str,
+        }
+        return facts, summary
+
+
+class EvidenceCompletenessEngine:
+    """
+    Distinguishes supplied raw events, retrieved investigation events, original FortiSIEM
+    triggering population, and independently verified complete correlation population.
+    """
+
+    @classmethod
+    def assess_completeness(
+        cls,
+        *,
+        supplied_events: List[NormalizedEventEvidence],
+        retrieval_metadata: Optional[Dict[str, Any]] = None,
+        incident_metadata: Optional[Dict[str, Any]] = None,
+    ) -> PopulationCompletenessResult:
+        rm = retrieval_metadata or {}
+        im = incident_metadata or {}
+        supplied_cnt = len(supplied_events)
+
+        retrieved_cnt = rm.get("retrieved_event_count")
+        total_available = rm.get("total_available_events") or rm.get("total_matched")
+        pagination_complete = rm.get("pagination_complete")
+        truncated = bool(rm.get("truncated", False))
+        missing_pages = list(rm.get("missing_pages") or [])
+        retrieval_errors = list(rm.get("retrieval_errors") or [])
+        verified_complete_flag = rm.get("independently_verified_complete")
+
+        orig_trig_cnt = im.get("incidentCount") or im.get("original_trigger_count")
+        if orig_trig_cnt is not None:
+            try:
+                orig_trig_cnt = int(orig_trig_cnt)
+            except (ValueError, TypeError):
+                orig_trig_cnt = None
+
+        limitations: List[str] = []
+        notes: List[str] = []
+
+        # Detect conflicts between reported counts
+        if retrieved_cnt is not None and int(retrieved_cnt) != supplied_cnt and pagination_complete is True:
+            return PopulationCompletenessResult(
+                status=PopulationStatus.CONFLICTING,
+                supplied_raw_event_count=supplied_cnt,
+                retrieved_investigation_event_count=int(retrieved_cnt),
+                original_triggering_count=orig_trig_cnt,
+                pagination_complete=pagination_complete,
+                truncated=truncated,
+                missing_pages=missing_pages,
+                retrieval_errors=retrieval_errors,
+                limitations=["Supplied event count conflicts with claimed complete retrieved count."],
+                provenance_notes=["Population counts disagree across provenance layers."],
+            )
+
+        if orig_trig_cnt is not None and orig_trig_cnt > supplied_cnt:
+            limitations.append(
+                f"Supplied events ({supplied_cnt}) are fewer than original SIEM trigger count ({orig_trig_cnt})."
+            )
+            return PopulationCompletenessResult(
+                status=PopulationStatus.INCOMPLETE,
+                supplied_raw_event_count=supplied_cnt,
+                retrieved_investigation_event_count=retrieved_cnt,
+                original_triggering_count=orig_trig_cnt,
+                pagination_complete=False,
+                truncated=True,
+                missing_pages=missing_pages,
+                retrieval_errors=retrieval_errors,
+                limitations=limitations,
+                provenance_notes=["Supplied raw population is a strict subset of original FortiSIEM trigger count."],
+            )
+
+        if truncated or missing_pages or retrieval_errors or pagination_complete is False:
+            if truncated:
+                limitations.append("Event retrieval was truncated by result limit or sampling.")
+            if missing_pages:
+                limitations.append(f"Missing retrieval pages: {missing_pages}")
+            if retrieval_errors:
+                limitations.append(f"Retrieval errors encountered: {retrieval_errors}")
+            return PopulationCompletenessResult(
+                status=PopulationStatus.INCOMPLETE,
+                supplied_raw_event_count=supplied_cnt,
+                retrieved_investigation_event_count=retrieved_cnt,
+                original_triggering_count=orig_trig_cnt,
+                pagination_complete=False,
+                truncated=truncated,
+                missing_pages=missing_pages,
+                retrieval_errors=retrieval_errors,
+                limitations=limitations,
+                provenance_notes=["Correlation population is incomplete due to pagination/truncation/retrieval limits."],
+            )
+
+        if total_available is not None and int(total_available) > supplied_cnt:
+            limitations.append(f"Total matched events ({total_available}) exceeds supplied sample ({supplied_cnt}).")
+            return PopulationCompletenessResult(
+                status=PopulationStatus.INCOMPLETE,
+                supplied_raw_event_count=supplied_cnt,
+                retrieved_investigation_event_count=retrieved_cnt,
+                original_triggering_count=orig_trig_cnt,
+                pagination_complete=False,
+                truncated=True,
+                missing_pages=missing_pages,
+                retrieval_errors=retrieval_errors,
+                limitations=limitations,
+                provenance_notes=["Supplied sample does not cover total matched events."],
+            )
+
+        if verified_complete_flag is True or (pagination_complete is True and not truncated and not missing_pages and not retrieval_errors):
+            notes.append("Full correlation window population independently verified complete without truncation.")
+            return PopulationCompletenessResult(
+                status=PopulationStatus.COMPLETE,
+                supplied_raw_event_count=supplied_cnt,
+                retrieved_investigation_event_count=retrieved_cnt if retrieved_cnt is not None else supplied_cnt,
+                original_triggering_count=orig_trig_cnt,
+                pagination_complete=True,
+                truncated=False,
+                missing_pages=[],
+                retrieval_errors=[],
+                limitations=[],
+                provenance_notes=notes,
+            )
+
+        limitations.append(
+            "No authoritative retrieval pagination or full-window completeness proof supplied; original FortiSIEM triggering population completeness is UNKNOWN."
+        )
+        return PopulationCompletenessResult(
+            status=PopulationStatus.UNKNOWN,
+            supplied_raw_event_count=supplied_cnt,
+            retrieved_investigation_event_count=retrieved_cnt,
+            original_triggering_count=orig_trig_cnt,
+            pagination_complete=pagination_complete,
+            truncated=truncated,
+            missing_pages=missing_pages,
+            retrieval_errors=retrieval_errors,
+            limitations=limitations,
+            provenance_notes=["Do not infer population completeness from fixed event count alone."],
+        )

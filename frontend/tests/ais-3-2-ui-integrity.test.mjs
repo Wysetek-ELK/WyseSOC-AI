@@ -17,6 +17,8 @@ test("AIS 3.2 API Client: exports ais32Api methods cleanly", () => {
     "createOrgContext",
     "decideOrgContext",
     "evaluateRun",
+    "evaluateThreeWay",
+    "listGovernanceDecisions",
     "getAis33Readiness",
   ]) {
     assert.ok(apiContent.includes(method), `ais32Api missing method ${method}`);
@@ -31,6 +33,8 @@ test("AIS 3.2 Intelligence Panel: Overview, Rule Intelligence drawer, Org Contex
   assert.match(panelContent, /Internal IP != authorized; absent context = UNKNOWN/);
   assert.match(panelContent, /Mode A .* Neutral Baseline/);
   assert.match(panelContent, /Mode B .* Universal Rule-Aware Engine/);
+  assert.match(panelContent, /Mode C .* Governed Hybrid Intelligence/);
+  assert.match(panelContent, /HOLD Rate:/);
   assert.match(panelContent, /Validated App/);
   assert.match(panelContent, /Effective Op/);
   assert.match(panelContent, /AIS 3\.3 Fresh Holdout Target/);

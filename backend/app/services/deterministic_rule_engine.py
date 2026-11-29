@@ -1,0 +1,964 @@
+"""
+AIS 3.2a — Universal Deterministic Correlation Execution Engine.
+
+Implements:
+- Safe recursive-descent Boolean AST parser (AND / OR / NOT, nested parentheses, explicit precedence)
+- Full attribute operator semantics (EQUALS, NOT_EQUALS, IN, NOT_IN, IS_NULL, IS_NOT_NULL,
+  GREATER_THAN, GREATER_THAN_OR_EQUAL, LESS_THAN, LESS_THAN_OR_EQUAL, RANGE, CONTAINS, REGEXP)
+- Aggregation operators (COUNT, COUNT_DISTINCT, SUM, MIN, MAX, AVG)
+- Three-valued deterministic logic (SATISFIED, NOT_SATISFIED, UNKNOWN)
+- Mandatory correlation execution order (filter -> group -> time window -> aggregate -> bounds)
+- Explicit UNSUPPORTED status for unsupported material operators (e.g. FOLLOWED BY, temporal sequence, ABSENCE)
+- Separate machine-readable outputs for supplied-event reproduction vs original trigger validity.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from app.schemas.intelligence_package import (
+    CorrelationExecutionResult,
+    GroupCorrelationResult,
+    NormalizedEventEvidence,
+    PopulationCompletenessResult,
+    PopulationStatus,
+    QualifyingCountBounds,
+    SemanticSupportStatus,
+    ThreeValuedStatus,
+    canonical_sha256,
+)
+
+EVALUATOR_VERSION = "3.2a.1"
+
+# Explicit raw -> normalized compatibility hints (used ONLY for raw_compatibility_evaluations,
+# NEVER to promote an unverified raw event type to confirmed_normalized_event_filter!)
+_RAW_DENIED_WEB_COMPAT = frozenset({"ftgd_blk", "webfilter_block", "url_block", "blocked", "denied", "deny", "drop", "block"})
+_RAW_PERMITTED_WEB_COMPAT = frozenset({"ftgd_allow", "webfilter_pass", "allowed", "permitted", "permit", "allow", "pass", "accept"})
+
+_UNSUPPORTED_OPERATOR_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
+    ("TEMPORAL_SEQUENCE_FOLLOWED_BY", re.compile(r"\bFOLLOWED\s+BY\b", re.IGNORECASE)),
+    ("TEMPORAL_BEFORE_AFTER", re.compile(r"\b(?:BEFORE|AFTER)\s+\d+", re.IGNORECASE)),
+    ("ABSENCE_NOT_FOLLOWED_BY", re.compile(r"\bNOT\s+FOLLOWED\s+BY\b|\bABSENCE\b", re.IGNORECASE)),
+    ("CROSS_SUBPATTERN_JOIN", re.compile(r"\bSubPattern\b.*\bAND\b.*\bSubPattern\b", re.IGNORECASE | re.DOTALL)),
+)
+
+_ATTR_ALIAS_MAP: Dict[str, str] = {
+    "event type": "normalized_event_type",
+    "eventtype": "normalized_event_type",
+    "event_type": "normalized_event_type",
+    "normalized_event_type": "normalized_event_type",
+    "raw_event_type": "raw_event_type",
+    "web site category": "website_category",
+    "website category": "website_category",
+    "website_category": "website_category",
+    "webcategory": "website_category",
+    "catdesc": "website_category",
+    "source ip": "source_ip",
+    "source_ip": "source_ip",
+    "srcip": "source_ip",
+    "srcipaddr": "source_ip",
+    "destination ip": "destination_ip",
+    "destination_ip": "destination_ip",
+    "destip": "destination_ip",
+    "destipaddr": "destination_ip",
+    "dstip": "destination_ip",
+    "destination country": "destination_country",
+    "destination_country": "destination_country",
+    "dstcountry": "destination_country",
+    "destination host name": "destination_hostname",
+    "destination hostname": "destination_hostname",
+    "destination_hostname": "destination_hostname",
+    "destname": "destination_hostname",
+    "hostname": "destination_hostname",
+    "source port": "source_port",
+    "source_port": "source_port",
+    "srcport": "source_port",
+    "destination port": "destination_port",
+    "destination_port": "destination_port",
+    "destport": "destination_port",
+    "dstport": "destination_port",
+    "protocol": "protocol",
+    "proto": "protocol",
+    "action": "firewall_action",
+    "firewall action": "firewall_action",
+    "firewall_action": "firewall_action",
+    "direction": "direction",
+    "sent bytes": "bytes_sent",
+    "sent_bytes": "bytes_sent",
+    "bytes_sent": "bytes_sent",
+    "sentbytes64": "bytes_sent",
+    "received bytes": "bytes_received",
+    "received_bytes": "bytes_received",
+    "bytes_received": "bytes_received",
+    "rcvdbyte": "bytes_received",
+    "severity": "severity",
+    "event severity": "severity",
+}
+
+
+def canonicalize_rule_attribute(name: str) -> str:
+    clean = re.sub(r"\s+", " ", str(name or "").strip().lower())
+    if clean in _ATTR_ALIAS_MAP:
+        return _ATTR_ALIAS_MAP[clean]
+    no_sep = clean.replace(" ", "").replace("_", "").replace(".", "")
+    for k, v in _ATTR_ALIAS_MAP.items():
+        if k.replace(" ", "").replace("_", "").replace(".", "") == no_sep:
+            return v
+    return clean.replace(" ", "_")
+
+
+def three_val_and(a: ThreeValuedStatus, b: ThreeValuedStatus) -> ThreeValuedStatus:
+    if a == ThreeValuedStatus.NOT_SATISFIED or b == ThreeValuedStatus.NOT_SATISFIED:
+        return ThreeValuedStatus.NOT_SATISFIED
+    if a == ThreeValuedStatus.SATISFIED and b == ThreeValuedStatus.SATISFIED:
+        return ThreeValuedStatus.SATISFIED
+    return ThreeValuedStatus.UNKNOWN
+
+
+def three_val_or(a: ThreeValuedStatus, b: ThreeValuedStatus) -> ThreeValuedStatus:
+    if a == ThreeValuedStatus.SATISFIED or b == ThreeValuedStatus.SATISFIED:
+        return ThreeValuedStatus.SATISFIED
+    if a == ThreeValuedStatus.NOT_SATISFIED and b == ThreeValuedStatus.NOT_SATISFIED:
+        return ThreeValuedStatus.NOT_SATISFIED
+    return ThreeValuedStatus.UNKNOWN
+
+
+def three_val_not(a: ThreeValuedStatus) -> ThreeValuedStatus:
+    if a == ThreeValuedStatus.SATISFIED:
+        return ThreeValuedStatus.NOT_SATISFIED
+    if a == ThreeValuedStatus.NOT_SATISFIED:
+        return ThreeValuedStatus.SATISFIED
+    return ThreeValuedStatus.UNKNOWN
+
+
+@dataclass
+class BoolNode:
+    op: str  # AND | OR | NOT | PREDICATE
+    children: List["BoolNode"] = field(default_factory=list)
+    attribute: Optional[str] = None
+    operator: Optional[str] = None
+    values: List[str] = field(default_factory=list)
+    raw_text: str = ""
+
+
+@dataclass
+class AggregationConstraint:
+    func: str  # COUNT | COUNT_DISTINCT | SUM | MIN | MAX | AVG
+    attribute: str
+    operator: str  # >= | > | = | <= | < | !=
+    threshold: float
+    raw_text: str = ""
+
+
+@dataclass
+class ExecutableRuleAST:
+    rule_id: str
+    if_root: Optional[BoolNode] = None
+    where_aggs: List[AggregationConstraint] = field(default_factory=list)
+    group_by: List[str] = field(default_factory=list)
+    time_window_seconds: Optional[int] = None
+    unsupported_operators: List[str] = field(default_factory=list)
+    parse_errors: List[str] = field(default_factory=list)
+    branches: List[BoolNode] = field(default_factory=list)
+
+    @property
+    def semantic_support(self) -> SemanticSupportStatus:
+        if self.unsupported_operators or self.parse_errors:
+            return SemanticSupportStatus.UNSUPPORTED
+        if self.if_root is None and not self.where_aggs:
+            return SemanticSupportStatus.UNSUPPORTED
+        return SemanticSupportStatus.SUPPORTED
+
+
+def _parse_window_seconds(text: str) -> Optional[int]:
+    m = re.search(
+        r"(?:Time\s*window|Window|Within)\s*[:=]?\s*(\d+)\s*(s|sec|seconds|m|min|minutes|h|hr|hours)?",
+        text,
+        re.IGNORECASE,
+    )
+    if not m:
+        return None
+    val = int(m.group(1))
+    unit = (m.group(2) or "s").lower()
+    if unit.startswith("h"):
+        return val * 3600
+    if unit.startswith("m"):
+        return val * 60
+    return val
+
+
+def _split_top_level_commas(s: str) -> List[str]:
+    parts: List[str] = []
+    buf: List[str] = []
+    in_q: Optional[str] = None
+    for ch in s:
+        if ch in ("'", '"') and in_q is None:
+            in_q = ch
+            buf.append(ch)
+        elif ch == in_q:
+            in_q = None
+            buf.append(ch)
+        elif ch == "," and in_q is None:
+            item = "".join(buf).strip().strip("\"'")
+            if item:
+                parts.append(item)
+            buf = []
+        else:
+            buf.append(ch)
+    last = "".join(buf).strip().strip("\"'")
+    if last:
+        parts.append(last)
+    return parts
+
+
+class RuleExpressionParser:
+    """Safe recursive-descent parser for FortiSIEM IF / WHERE / GROUP BY / Time window rules."""
+
+    _OP_PATTERN = re.compile(
+        r"^(?P<attr>[A-Za-z0-9_.\s/\-]+?)\s+"
+        r"(?P<op>IS\s+NOT\s+NULL|IS\s+NULL|NOT\s+IN|IN|NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==|=|>|<)"
+        r"(?:\s+(?P<rhs>.+))?$",
+        re.IGNORECASE | re.DOTALL,
+    )
+
+    @classmethod
+    def parse(cls, rule_id: str, rule_text: str) -> ExecutableRuleAST:
+        text = str(rule_text or "").strip()
+        ast = ExecutableRuleAST(rule_id=rule_id)
+        if not text:
+            ast.parse_errors.append("EMPTY_RULE_DEFINITION")
+            return ast
+
+        for op_label, pat in _UNSUPPORTED_OPERATOR_PATTERNS:
+            if pat.search(text):
+                ast.unsupported_operators.append(op_label)
+
+        ast.time_window_seconds = _parse_window_seconds(text)
+
+        # Extract GROUP BY or GroupBy:
+        gb_match = re.search(
+            r"(?:GROUP\s+BY|GroupBy)\s*[:=]?\s*(.*?)(?=\b(?:Time\s*window|Window|Within|ORDER\s+BY|HAVING)\b|$)",
+            text,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if gb_match:
+            gb_raw = gb_match.group(1)
+            raw_fields = [
+                re.sub(r"^[-*•\s]+", "", ln).strip().rstrip(".")
+                for ln in re.split(r"[\r\n,]+", gb_raw)
+            ]
+            ast.group_by = [canonicalize_rule_attribute(f) for f in raw_fields if f]
+
+        agg_re = re.compile(
+            r"(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:SUM|MIN|MAX|AVG)\s*\(\s*([^)]+)\))\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+(?:\.\d+)?)",
+            re.IGNORECASE,
+        )
+
+        # Extract WHERE aggregations
+        where_match = re.search(
+            r"\bWHERE\s*[:=]?\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
+            text,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if where_match:
+            where_body = where_match.group(1).strip()
+            for am in agg_re.finditer(where_body):
+                full_call = am.group(1)
+                if full_call.upper().startswith("COUNT"):
+                    is_dist = bool(am.group(2))
+                    fn = "COUNT_DISTINCT" if is_dist else "COUNT"
+                    attr = canonicalize_rule_attribute(am.group(3))
+                else:
+                    fn = full_call.split("(", 1)[0].strip().upper()
+                    attr = canonicalize_rule_attribute(am.group(4))
+                op_sym = "=" if am.group(5) == "==" else am.group(5)
+                ast.where_aggs.append(
+                    AggregationConstraint(
+                        func=fn,
+                        attribute=attr,
+                        operator=op_sym,
+                        threshold=float(am.group(6)),
+                        raw_text=am.group(0).strip(),
+                    )
+                )
+
+        # Extract IF condition block or Expression: block
+        if_match = re.search(
+            r"\bIF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
+            text,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if if_match:
+            if_body = if_match.group(1).strip()
+        elif "Expression:" in text:
+            expr_match = re.search(
+                r"Expression\s*:\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy|Window|Time\s*window)\b|$)",
+                text,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if_body = (expr_match.group(1) if expr_match else text.split("Expression:", 1)[1]).strip()
+            # Pull inline aggregates out of Expression: if not already captured in WHERE
+            if not where_match:
+                for am in agg_re.finditer(if_body):
+                    full_call = am.group(1)
+                    if full_call.upper().startswith("COUNT"):
+                        is_dist = bool(am.group(2))
+                        fn = "COUNT_DISTINCT" if is_dist else "COUNT"
+                        attr = canonicalize_rule_attribute(am.group(3))
+                    else:
+                        fn = full_call.split("(", 1)[0].strip().upper()
+                        attr = canonicalize_rule_attribute(am.group(4))
+                    op_sym = "=" if am.group(5) == "==" else am.group(5)
+                    ast.where_aggs.append(
+                        AggregationConstraint(
+                            func=fn,
+                            attribute=attr,
+                            operator=op_sym,
+                            threshold=float(am.group(6)),
+                            raw_text=am.group(0).strip(),
+                        )
+                    )
+                if_body = agg_re.sub("", if_body)
+                if_body = re.sub(r"^\s*(?:AND|OR)\s+|\s+(?:AND|OR)\s*$", "", if_body, flags=re.IGNORECASE).strip()
+                if_body = re.sub(r"\b(?:AND|OR)\s+(?:AND|OR)\b", "AND", if_body, flags=re.IGNORECASE).strip()
+        else:
+            if_body = ""
+
+        if if_body and not ast.unsupported_operators:
+            try:
+                root = cls._parse_bool_expr(if_body)
+                ast.if_root = root
+                if root.op == "OR":
+                    ast.branches = list(root.children)
+                else:
+                    ast.branches = [root]
+            except ValueError as exc:
+                ast.parse_errors.append(str(exc))
+
+        return ast
+
+    @classmethod
+    def _tokenize(cls, expr: str) -> List[str]:
+        tokens: List[str] = []
+        i = 0
+        n = len(expr)
+        while i < n:
+            ch = expr[i]
+            if ch.isspace():
+                i += 1
+                continue
+            if ch in ("(", ")"):
+                tokens.append(ch)
+                i += 1
+                continue
+            # Scan until unquoted paren or standalone AND/OR/NOT keyword
+            buf: List[str] = []
+            in_q: Optional[str] = None
+            while i < n:
+                c = expr[i]
+                if c in ("'", '"') and in_q is None:
+                    in_q = c
+                    buf.append(c)
+                    i += 1
+                elif c == in_q:
+                    in_q = None
+                    buf.append(c)
+                    i += 1
+                elif in_q is None and c in ("(", ")"):
+                    buf_str_upper = "".join(buf).upper()
+                    # Preserve balanced (...) belonging to IN (...) or NOT IN (...) value list
+                    if c == "(" and re.search(r"\b(?:NOT\s+)?IN\s*$", buf_str_upper):
+                        depth = 0
+                        while i < n:
+                            lc = expr[i]
+                            if lc == "(":
+                                depth += 1
+                            elif lc == ")":
+                                depth -= 1
+                            buf.append(lc)
+                            i += 1
+                            if depth == 0:
+                                break
+                        continue
+                    # Preserve parentheses belonging to an unquoted REGEXP / NOT REGEXP / MATCHES pattern on the RHS
+                    if c == "(" and re.search(r"\b(?:NOT\s+REGEXP|REGEXP|MATCHES)\s+\S*$", buf_str_upper):
+                        depth = 0
+                        while i < n:
+                            rc = expr[i]
+                            if rc == "(":
+                                depth += 1
+                            elif rc == ")":
+                                if depth <= 0:
+                                    # Closing paren belongs to outer Boolean group, not regex!
+                                    break
+                                depth -= 1
+                            elif rc in ("\r", "\n") and depth <= 0:
+                                break
+                            elif rc.isspace() and depth <= 0:
+                                break
+                            buf.append(rc)
+                            i += 1
+                        continue
+                    break
+                elif in_q is None:
+                    rem = expr[i:]
+                    kw_m = re.match(r"^(AND|OR|NOT)(?=\s|\(|$)", rem, re.IGNORECASE)
+                    if kw_m and (i == 0 or expr[i - 1].isspace() or expr[i - 1] in ("(", ")")):
+                        kw = kw_m.group(1).upper()
+                        if kw == "NOT" and re.match(r"^NOT\s+(?:IN|REGEXP|CONTAINS)\b", rem, re.IGNORECASE):
+                            buf.append(rem[:3])
+                            i += 3
+                            continue
+                        if kw == "NOT" and buf and "".join(buf).strip().upper().endswith("IS"):
+                            buf.append(rem[:3])
+                            i += 3
+                            continue
+                        if buf and "".join(buf).strip():
+                            tokens.append("".join(buf).strip())
+                            buf = []
+                        tokens.append(kw)
+                        i += len(kw)
+                        break
+                    buf.append(c)
+                    i += 1
+                else:
+                    buf.append(c)
+                    i += 1
+            if buf:
+                s = "".join(buf).strip()
+                if s:
+                    tokens.append(s)
+        return tokens
+
+    @classmethod
+    def _parse_bool_expr(cls, expr: str) -> BoolNode:
+        tokens = cls._tokenize(expr)
+        if not tokens:
+            raise ValueError("Empty boolean expression")
+        pos = [0]
+
+        def peek() -> Optional[str]:
+            return tokens[pos[0]] if pos[0] < len(tokens) else None
+
+        def consume() -> str:
+            t = tokens[pos[0]]
+            pos[0] += 1
+            return t
+
+        def parse_or() -> BoolNode:
+            left = parse_and()
+            children = [left]
+            while peek() == "OR":
+                consume()
+                children.append(parse_and())
+            return children[0] if len(children) == 1 else BoolNode(op="OR", children=children)
+
+        def parse_and() -> BoolNode:
+            left = parse_not()
+            children = [left]
+            while peek() == "AND":
+                consume()
+                children.append(parse_not())
+            return children[0] if len(children) == 1 else BoolNode(op="AND", children=children)
+
+        def parse_not() -> BoolNode:
+            if peek() == "NOT":
+                consume()
+                return BoolNode(op="NOT", children=[parse_not()])
+            return parse_primary()
+
+        def parse_primary() -> BoolNode:
+            tok = peek()
+            if tok == "(":
+                consume()
+                node = parse_or()
+                if peek() != ")":
+                    raise ValueError("Unbalanced parentheses in IF expression")
+                consume()
+                return node
+            if tok is None or tok in (")", "AND", "OR"):
+                raise ValueError(f"Unexpected token '{tok}' in IF expression")
+            raw_pred = consume()
+            return cls._parse_predicate(raw_pred)
+
+        root = parse_or()
+        if pos[0] < len(tokens):
+            raise ValueError(f"Unexpected trailing token '{tokens[pos[0]]}'")
+        return root
+
+    @classmethod
+    def _parse_predicate(cls, raw_pred: str) -> BoolNode:
+        m = cls._OP_PATTERN.match(raw_pred.strip())
+        if not m:
+            raise ValueError(f"Unparseable predicate '{raw_pred}'")
+        attr = canonicalize_rule_attribute(m.group("attr"))
+        op_raw = re.sub(r"\s+", " ", m.group("op").upper().strip())
+        op_map = {
+            "=": "EQUALS",
+            "==": "EQUALS",
+            "!=": "NOT_EQUALS",
+            ">": "GREATER_THAN",
+            ">=": "GREATER_THAN_OR_EQUAL",
+            "<": "LESS_THAN",
+            "<=": "LESS_THAN_OR_EQUAL",
+            "IS NULL": "IS_NULL",
+            "IS NOT NULL": "IS_NOT_NULL",
+            "IN": "IN",
+            "NOT IN": "NOT_IN",
+            "CONTAINS": "CONTAINS",
+            "NOT CONTAINS": "NOT_CONTAINS",
+            "REGEXP": "REGEXP",
+            "NOT REGEXP": "NOT_REGEXP",
+            "MATCHES": "REGEXP",
+            "RANGE": "RANGE",
+        }
+        op_norm = op_map.get(op_raw, op_raw)
+        rhs = (m.group("rhs") or "").strip()
+        if op_norm in ("IS_NULL", "IS_NOT_NULL"):
+            vals: List[str] = []
+        elif op_norm in ("IN", "NOT_IN"):
+            vals = _split_top_level_commas(rhs.strip("()[]"))
+        elif op_norm == "RANGE":
+            vals = [x.strip() for x in re.split(r"\s+TO\s+|,", rhs.strip("()[]"), flags=re.IGNORECASE) if x.strip()]
+        else:
+            vals = [rhs.strip("\"'")]
+        return BoolNode(
+            op="PREDICATE",
+            attribute=attr,
+            operator=op_norm,
+            values=vals,
+            raw_text=raw_pred.strip(),
+        )
+
+
+def _eval_predicate_3vl(
+    node: BoolNode,
+    event: NormalizedEventEvidence,
+    *,
+    raw_compatibility_mode: bool = False,
+) -> ThreeValuedStatus:
+    attr = node.attribute or ""
+    op = node.operator or ""
+    expected_vals = node.values
+
+    val = getattr(event, attr, None) if hasattr(event, attr) else event.raw_attributes.get(attr)
+    # Check normalized_event_type vs raw compatibility
+    if attr == "normalized_event_type" and val is None:
+        if not raw_compatibility_mode:
+            return ThreeValuedStatus.UNKNOWN
+        # In raw compatibility mode: check whether raw_event_type / firewall_action contradicts or aligns
+        raw_et = str(event.raw_event_type or "").strip().lower()
+        act = str(event.firewall_action or "").strip().lower()
+        exp_lower = [e.lower() for e in expected_vals]
+        wants_denied = any("denied" in e or "block" in e or "violation" in e for e in exp_lower)
+        wants_permitted = any("permitted" in e or "allow" in e for e in exp_lower)
+        if wants_denied and (raw_et in _RAW_DENIED_WEB_COMPAT or act in _RAW_DENIED_WEB_COMPAT):
+            return ThreeValuedStatus.SATISFIED if op in ("IN", "EQUALS") else ThreeValuedStatus.NOT_SATISFIED
+        if wants_denied and (raw_et in _RAW_PERMITTED_WEB_COMPAT or act in _RAW_PERMITTED_WEB_COMPAT):
+            return ThreeValuedStatus.NOT_SATISFIED if op in ("IN", "EQUALS") else ThreeValuedStatus.SATISFIED
+        if wants_permitted and (raw_et in _RAW_PERMITTED_WEB_COMPAT or act in _RAW_PERMITTED_WEB_COMPAT):
+            return ThreeValuedStatus.SATISFIED if op in ("IN", "EQUALS") else ThreeValuedStatus.NOT_SATISFIED
+        if wants_permitted and (raw_et in _RAW_DENIED_WEB_COMPAT or act in _RAW_DENIED_WEB_COMPAT):
+            return ThreeValuedStatus.NOT_SATISFIED if op in ("IN", "EQUALS") else ThreeValuedStatus.SATISFIED
+        return ThreeValuedStatus.UNKNOWN
+
+    # Handle IS_NULL / IS_NOT_NULL using explicit field_availability when available
+    fstate = event.field_availability.get(attr)
+    if op == "IS_NULL":
+        if val is not None:
+            return ThreeValuedStatus.NOT_SATISFIED
+        if fstate and fstate.value in ("EXPLICIT_NULL", "EMPTY", "MISSING"):
+            return ThreeValuedStatus.SATISFIED
+        return ThreeValuedStatus.UNKNOWN
+    if op == "IS_NOT_NULL":
+        if val is not None and str(val).strip() != "":
+            return ThreeValuedStatus.SATISFIED
+        if fstate and fstate.value in ("EXPLICIT_NULL", "EMPTY", "MISSING"):
+            return ThreeValuedStatus.NOT_SATISFIED
+        return ThreeValuedStatus.UNKNOWN
+
+    if val is None or (fstate and fstate.value in ("INVALID", "UNVERIFIED", "CONFLICTING", "MISSING", "EXPLICIT_NULL", "EMPTY")):
+        return ThreeValuedStatus.UNKNOWN
+
+    obs_str = str(val).strip()
+    obs_l = obs_str.lower()
+    exp_l = [e.strip().lower() for e in expected_vals]
+
+    if op == "EQUALS":
+        return ThreeValuedStatus.SATISFIED if obs_l == exp_l[0] else ThreeValuedStatus.NOT_SATISFIED
+    if op == "NOT_EQUALS":
+        return ThreeValuedStatus.NOT_SATISFIED if obs_l == exp_l[0] else ThreeValuedStatus.SATISFIED
+    if op == "IN":
+        return ThreeValuedStatus.SATISFIED if obs_l in exp_l else ThreeValuedStatus.NOT_SATISFIED
+    if op == "NOT_IN":
+        return ThreeValuedStatus.NOT_SATISFIED if obs_l in exp_l else ThreeValuedStatus.SATISFIED
+    if op == "CONTAINS":
+        return ThreeValuedStatus.SATISFIED if any(e in obs_l for e in exp_l) else ThreeValuedStatus.NOT_SATISFIED
+    if op == "NOT_CONTAINS":
+        return ThreeValuedStatus.NOT_SATISFIED if any(e in obs_l for e in exp_l) else ThreeValuedStatus.SATISFIED
+    if op == "REGEXP":
+        pat_str = expected_vals[0] if expected_vals else ""
+        if len(pat_str) > 512:
+            return ThreeValuedStatus.UNKNOWN
+        try:
+            return ThreeValuedStatus.SATISFIED if re.search(pat_str, obs_str, re.IGNORECASE) else ThreeValuedStatus.NOT_SATISFIED
+        except re.error:
+            return ThreeValuedStatus.UNKNOWN
+    if op == "NOT_REGEXP":
+        pat_str = expected_vals[0] if expected_vals else ""
+        if len(pat_str) > 512:
+            return ThreeValuedStatus.UNKNOWN
+        try:
+            return ThreeValuedStatus.NOT_SATISFIED if re.search(pat_str, obs_str, re.IGNORECASE) else ThreeValuedStatus.SATISFIED
+        except re.error:
+            return ThreeValuedStatus.UNKNOWN
+
+    # Numeric comparisons
+    try:
+        num_obs = float(obs_str)
+        if op == "RANGE" and len(expected_vals) >= 2:
+            lo, hi = float(expected_vals[0]), float(expected_vals[1])
+            return ThreeValuedStatus.SATISFIED if (lo <= num_obs <= hi) else ThreeValuedStatus.NOT_SATISFIED
+        num_exp = float(expected_vals[0])
+        if op == "GREATER_THAN":
+            return ThreeValuedStatus.SATISFIED if num_obs > num_exp else ThreeValuedStatus.NOT_SATISFIED
+        if op == "GREATER_THAN_OR_EQUAL":
+            return ThreeValuedStatus.SATISFIED if num_obs >= num_exp else ThreeValuedStatus.NOT_SATISFIED
+        if op == "LESS_THAN":
+            return ThreeValuedStatus.SATISFIED if num_obs < num_exp else ThreeValuedStatus.NOT_SATISFIED
+        if op == "LESS_THAN_OR_EQUAL":
+            return ThreeValuedStatus.SATISFIED if num_obs <= num_exp else ThreeValuedStatus.NOT_SATISFIED
+    except (ValueError, TypeError):
+        return ThreeValuedStatus.UNKNOWN
+
+    return ThreeValuedStatus.UNKNOWN
+
+
+def eval_ast_3vl(
+    node: BoolNode,
+    event: NormalizedEventEvidence,
+    *,
+    raw_compatibility_mode: bool = False,
+) -> ThreeValuedStatus:
+    if node.op == "PREDICATE":
+        return _eval_predicate_3vl(node, event, raw_compatibility_mode=raw_compatibility_mode)
+    if node.op == "NOT":
+        return three_val_not(eval_ast_3vl(node.children[0], event, raw_compatibility_mode=raw_compatibility_mode))
+    if node.op == "AND":
+        acc = ThreeValuedStatus.SATISFIED
+        for ch in node.children:
+            acc = three_val_and(acc, eval_ast_3vl(ch, event, raw_compatibility_mode=raw_compatibility_mode))
+        return acc
+    if node.op == "OR":
+        acc = ThreeValuedStatus.NOT_SATISFIED
+        for ch in node.children:
+            acc = three_val_or(acc, eval_ast_3vl(ch, event, raw_compatibility_mode=raw_compatibility_mode))
+        return acc
+    return ThreeValuedStatus.UNKNOWN
+
+
+def _compare_numeric_agg(val: float, op: str, threshold: float) -> ThreeValuedStatus:
+    if op == ">=":
+        return ThreeValuedStatus.SATISFIED if val >= threshold else ThreeValuedStatus.NOT_SATISFIED
+    if op == ">":
+        return ThreeValuedStatus.SATISFIED if val > threshold else ThreeValuedStatus.NOT_SATISFIED
+    if op == "<=":
+        return ThreeValuedStatus.SATISFIED if val <= threshold else ThreeValuedStatus.NOT_SATISFIED
+    if op == "<":
+        return ThreeValuedStatus.SATISFIED if val < threshold else ThreeValuedStatus.NOT_SATISFIED
+    if op in ("=", "=="):
+        return ThreeValuedStatus.SATISFIED if val == threshold else ThreeValuedStatus.NOT_SATISFIED
+    if op == "!=":
+        return ThreeValuedStatus.SATISFIED if val != threshold else ThreeValuedStatus.NOT_SATISFIED
+    return ThreeValuedStatus.UNKNOWN
+
+
+class DeterministicRuleEngine:
+    """
+    Executes parsed FortiSIEM rules deterministically using three-valued logic,
+    mandatory execution order (filter -> group -> window -> aggregate -> bounds),
+    and strict separation of supplied-event reproduction vs original trigger validity.
+    """
+
+    @classmethod
+    def execute_rule(
+        cls,
+        *,
+        rule_id: str,
+        rule_version: str,
+        rule_text: str,
+        events: List[NormalizedEventEvidence],
+        population_completeness: PopulationCompletenessResult,
+        contract_approval_status: str = "PROVISIONAL",
+        rule_definition_hash: Optional[str] = None,
+        math_summary: Optional[Dict[str, Any]] = None,
+    ) -> CorrelationExecutionResult:
+        ast = RuleExpressionParser.parse(rule_id=rule_id, rule_text=rule_text)
+        r_hash = rule_definition_hash or canonical_sha256(rule_text or rule_id)
+        ms = math_summary or {}
+
+        if ast.semantic_support == SemanticSupportStatus.UNSUPPORTED:
+            return CorrelationExecutionResult(
+                evaluator_version=EVALUATOR_VERSION,
+                rule_id=rule_id,
+                rule_version=rule_version,
+                rule_definition_hash=r_hash,
+                rule_semantic_support=SemanticSupportStatus.UNSUPPORTED,
+                contract_approval_status=contract_approval_status,
+                unsupported_operators=list(ast.unsupported_operators or ast.parse_errors),
+                confirmed_normalized_event_filter=ThreeValuedStatus.UNKNOWN,
+                supplied_event_rule_reproduction=ThreeValuedStatus.UNKNOWN,
+                original_fortisiem_trigger_validity=ThreeValuedStatus.UNKNOWN,
+                detection_objective_assessment="UNSUPPORTED_RULE_SEMANTICS",
+                evidence_population_completeness=population_completeness.status,
+                qualifying_bounds=QualifyingCountBounds(
+                    observed_event_count=len(events),
+                    observed_distinct_source_count=len({e.source_ip for e in events if e.source_ip is not None}),
+                ),
+                time_window_seconds=ast.time_window_seconds,
+                deterministic_summary=ms,
+            )
+
+        # 1. Event-level predicate evaluation (strict normalized + raw compatibility)
+        branch_labels = [f"branch_{chr(97 + idx)}" for idx in range(len(ast.branches))]
+        branch_statuses: Dict[str, List[ThreeValuedStatus]] = {lbl: [] for lbl in branch_labels}
+        raw_branch_statuses: Dict[str, List[ThreeValuedStatus]] = {lbl: [] for lbl in branch_labels}
+
+        confirmed_qualifying: List[NormalizedEventEvidence] = []
+        potentially_qualifying: List[NormalizedEventEvidence] = []
+        strict_filter_results: List[ThreeValuedStatus] = []
+
+        for ev in events:
+            for lbl, bnode in zip(branch_labels, ast.branches):
+                branch_statuses[lbl].append(eval_ast_3vl(bnode, ev, raw_compatibility_mode=False))
+                raw_branch_statuses[lbl].append(eval_ast_3vl(bnode, ev, raw_compatibility_mode=True))
+
+            strict_res = eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=False) if ast.if_root else ThreeValuedStatus.SATISFIED
+            raw_res = eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=True) if ast.if_root else ThreeValuedStatus.SATISFIED
+            strict_filter_results.append(strict_res)
+
+            if strict_res == ThreeValuedStatus.SATISFIED:
+                confirmed_qualifying.append(ev)
+                potentially_qualifying.append(ev)
+            elif strict_res == ThreeValuedStatus.UNKNOWN and raw_res != ThreeValuedStatus.NOT_SATISFIED:
+                potentially_qualifying.append(ev)
+
+        def _agg_branch_status(vals: List[ThreeValuedStatus]) -> ThreeValuedStatus:
+            if not vals:
+                return ThreeValuedStatus.UNKNOWN
+            if all(v == ThreeValuedStatus.SATISFIED for v in vals):
+                return ThreeValuedStatus.SATISFIED
+            if all(v == ThreeValuedStatus.NOT_SATISFIED for v in vals):
+                return ThreeValuedStatus.NOT_SATISFIED
+            return ThreeValuedStatus.UNKNOWN
+
+        branch_evals = {lbl: _agg_branch_status(vals) for lbl, vals in branch_statuses.items()}
+        raw_compat_evals = {lbl: _agg_branch_status(vals) for lbl, vals in raw_branch_statuses.items()}
+        confirmed_filter_overall = _agg_branch_status(strict_filter_results)
+
+        # 2. Grouping across potentially qualifying events (if none, group all events to show observed groups = 0 or observed)
+        target_pool = potentially_qualifying if potentially_qualifying else []
+        groups_map: Dict[Tuple[Tuple[str, Any], ...], List[NormalizedEventEvidence]] = {}
+        gb_fields = ast.group_by or []
+        for ev in target_pool:
+            g_tuple = tuple((f, getattr(ev, f, None) if hasattr(ev, f) else ev.raw_attributes.get(f)) for f in gb_fields)
+            groups_map.setdefault(g_tuple, []).append(ev)
+
+        # Also count observed destination groups across supplied events if target_pool empty
+        all_groups_map: Dict[Tuple[Tuple[str, Any], ...], List[NormalizedEventEvidence]] = {}
+        for ev in events:
+            g_tuple = tuple((f, getattr(ev, f, None) if hasattr(ev, f) else ev.raw_attributes.get(f)) for f in gb_fields)
+            all_groups_map.setdefault(g_tuple, []).append(ev)
+
+        # 3. Time-window & aggregation per group
+        primary_agg = ast.where_aggs[0] if ast.where_aggs else None
+        req_threshold: Optional[int] = int(primary_agg.threshold) if primary_agg else None
+        req_op: Optional[str] = primary_agg.operator if primary_agg else None
+        window_ns: Optional[int] = (ast.time_window_seconds * 1_000_000_000) if ast.time_window_seconds else None
+
+        group_results: List[GroupCorrelationResult] = []
+        any_group_satisfied = False
+        all_groups_impossible = True if groups_map else (len(events) == 0 or not potentially_qualifying)
+        max_possible_group_srcs = 0
+        max_confirmed_group_srcs: Optional[int] = None
+
+        for g_tuple, g_events in groups_map.items():
+            g_dict = {k: v for k, v in g_tuple}
+            # Timestamps (prefer original_eventtime_ns, fallback device_timestamp_epoch_ns)
+            ts_list = [
+                e.original_eventtime_ns if e.original_eventtime_ns is not None else e.device_timestamp_epoch_ns
+                for e in g_events
+            ]
+            valid_ts = [t for t in ts_list if t is not None]
+            span_ns = (max(valid_ts) - min(valid_ts)) if len(valid_ts) >= 2 else (0 if len(valid_ts) == 1 else None)
+
+            if window_ns is None:
+                in_win_status = ThreeValuedStatus.SATISFIED
+                win_events = g_events
+            elif span_ns is None:
+                in_win_status = ThreeValuedStatus.UNKNOWN
+                win_events = g_events
+            elif span_ns <= window_ns:
+                in_win_status = ThreeValuedStatus.SATISFIED
+                win_events = g_events
+            else:
+                # Sliding window max qualifying subset within window_ns
+                in_win_status = ThreeValuedStatus.SATISFIED
+                paired = sorted(
+                    [(e.original_eventtime_ns if e.original_eventtime_ns is not None else (e.device_timestamp_epoch_ns or 0), e) for e in g_events],
+                    key=lambda x: x[0],
+                )
+                best_sub: List[NormalizedEventEvidence] = []
+                left = 0
+                for right in range(len(paired)):
+                    while paired[right][0] - paired[left][0] > window_ns:
+                        left += 1
+                    sub = [p[1] for p in paired[left : right + 1]]
+                    if len(sub) > len(best_sub):
+                        best_sub = sub
+                win_events = best_sub
+
+            # Distinct sources in window
+            agg_attr = primary_agg.attribute if primary_agg else "source_ip"
+            if primary_agg and primary_agg.func == "COUNT_DISTINCT":
+                pot_vals = {getattr(e, agg_attr, None) for e in win_events if getattr(e, agg_attr, None) is not None}
+                conf_vals = {
+                    getattr(e, agg_attr, None)
+                    for e in win_events
+                    if e in confirmed_qualifying and getattr(e, agg_attr, None) is not None
+                }
+                pot_count = len(pot_vals)
+                conf_count = len(conf_vals) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
+            elif primary_agg and primary_agg.func == "COUNT":
+                pot_count = len(win_events)
+                conf_count = len([e for e in win_events if e in confirmed_qualifying]) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
+            else:
+                pot_vals = {e.source_ip for e in win_events if e.source_ip is not None}
+                pot_count = len(pot_vals)
+                conf_count = len({e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None}) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
+
+            max_possible_group_srcs = max(max_possible_group_srcs, pot_count)
+            if conf_count is not None:
+                max_confirmed_group_srcs = max(max_confirmed_group_srcs or 0, conf_count)
+
+            # Evaluate aggregate threshold
+            agg_stat = ThreeValuedStatus.UNKNOWN
+            if primary_agg and primary_agg.operator in (">=", ">"):
+                max_check = _compare_numeric_agg(float(pot_count), primary_agg.operator, primary_agg.threshold)
+                if max_check == ThreeValuedStatus.NOT_SATISFIED:
+                    agg_stat = ThreeValuedStatus.NOT_SATISFIED
+                elif conf_count is not None:
+                    conf_check = _compare_numeric_agg(float(conf_count), primary_agg.operator, primary_agg.threshold)
+                    agg_stat = conf_check
+                    if conf_check == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
+                        any_group_satisfied = True
+                        all_groups_impossible = False
+                else:
+                    all_groups_impossible = False
+            elif primary_agg:
+                if conf_count is not None:
+                    agg_stat = _compare_numeric_agg(float(conf_count), primary_agg.operator, primary_agg.threshold)
+                    if agg_stat == ThreeValuedStatus.SATISFIED:
+                        any_group_satisfied = True
+                        all_groups_impossible = False
+                else:
+                    all_groups_impossible = False
+            else:
+                if confirmed_qualifying:
+                    agg_stat = ThreeValuedStatus.SATISFIED
+                    any_group_satisfied = True
+                    all_groups_impossible = False
+
+            group_results.append(
+                GroupCorrelationResult(
+                    group_key=g_dict,
+                    event_ids=[e.evidence_id for e in win_events],
+                    event_count=len(win_events),
+                    distinct_source_count=len({e.source_ip for e in win_events if e.source_ip is not None}),
+                    maximum_possible_qualifying_sources=pot_count,
+                    confirmed_qualifying_source_count=conf_count,
+                    window_span_ns=span_ns,
+                    within_time_window=in_win_status,
+                    aggregate_satisfied=agg_stat,
+                )
+            )
+
+        if any_group_satisfied:
+            supplied_repro = ThreeValuedStatus.SATISFIED
+        elif all_groups_impossible or (primary_agg and primary_agg.operator in (">=", ">") and max_possible_group_srcs < int(primary_agg.threshold) + (1 if primary_agg.operator == ">" else 0)):
+            supplied_repro = ThreeValuedStatus.NOT_SATISFIED
+        else:
+            supplied_repro = ThreeValuedStatus.UNKNOWN
+
+        # Separate Original FortiSIEM trigger validity from supplied reproduction
+        if population_completeness.status == PopulationStatus.COMPLETE:
+            orig_validity = supplied_repro
+        elif supplied_repro == ThreeValuedStatus.SATISFIED and population_completeness.status != PopulationStatus.CONFLICTING:
+            orig_validity = ThreeValuedStatus.SATISFIED
+        else:
+            orig_validity = ThreeValuedStatus.UNKNOWN
+
+        obs_distinct_srcs = len({e.source_ip for e in events if e.source_ip is not None})
+        min_deficit: Optional[int] = None
+        if req_threshold is not None and req_op in (">=", ">"):
+            needed = req_threshold + (1 if req_op == ">" else 0)
+            min_deficit = max(0, needed - max_possible_group_srcs)
+
+        bounds = QualifyingCountBounds(
+            observed_event_count=len(events),
+            observed_distinct_source_count=obs_distinct_srcs,
+            confirmed_qualifying_event_count=len(confirmed_qualifying) if confirmed_filter_overall != ThreeValuedStatus.UNKNOWN else None,
+            confirmed_qualifying_source_count=max_confirmed_group_srcs,
+            potentially_qualifying_event_count=len(potentially_qualifying),
+            minimum_possible_qualifying_sources=len({e.source_ip for e in confirmed_qualifying if e.source_ip is not None}),
+            maximum_possible_qualifying_sources=max_possible_group_srcs,
+            required_threshold=req_threshold,
+            threshold_operator=req_op,
+            minimum_threshold_deficit=min_deficit,
+        )
+
+        # Construct normalized deterministic summary merging math + correlation bounds
+        det_summary = {
+            **ms,
+            "observed_destination_groups": len(all_groups_map),
+            "maximum_possible_qualifying_sources": bounds.maximum_possible_qualifying_sources,
+            "confirmed_qualifying_source_count": bounds.confirmed_qualifying_source_count,
+            "required_distinct_sources": req_threshold,
+            "minimum_threshold_deficit": bounds.minimum_threshold_deficit,
+            "raw_branch_a_compatibility": raw_compat_evals.get("branch_a", ThreeValuedStatus.UNKNOWN).value,
+            "raw_branch_b_compatibility": raw_compat_evals.get("branch_b", ThreeValuedStatus.UNKNOWN).value,
+            "confirmed_normalized_event_filter": confirmed_filter_overall.value,
+            "supplied_event_rule_reproduction": supplied_repro.value,
+            "original_population_completeness": population_completeness.status.value,
+            "original_fortisiem_trigger_validity": orig_validity.value,
+        }
+
+        return CorrelationExecutionResult(
+            evaluator_version=EVALUATOR_VERSION,
+            rule_id=rule_id,
+            rule_version=rule_version,
+            rule_definition_hash=r_hash,
+            rule_semantic_support=SemanticSupportStatus.SUPPORTED,
+            contract_approval_status=contract_approval_status,
+            unsupported_operators=[],
+            branch_evaluations=branch_evals,
+            raw_compatibility_evaluations=raw_compat_evals,
+            confirmed_normalized_event_filter=confirmed_filter_overall,
+            supplied_event_rule_reproduction=supplied_repro,
+            original_fortisiem_trigger_validity=orig_validity,
+            detection_objective_assessment="REQUIRES_CONTEXT_AND_POLICY_ASSESSMENT",
+            evidence_population_completeness=population_completeness.status,
+            qualifying_bounds=bounds,
+            observed_destination_groups=len(all_groups_map),
+            group_results=group_results,
+            aggregation_results={
+                "max_group_distinct_sources": max_possible_group_srcs,
+                "confirmed_group_distinct_sources": max_confirmed_group_srcs,
+                "required_threshold": req_threshold,
+                "threshold_operator": req_op,
+            },
+            time_window_seconds=ast.time_window_seconds,
+            deterministic_summary=det_summary,
+        )

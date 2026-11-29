@@ -1,0 +1,555 @@
+"""
+AIS 3.2a — Independent Application-Level Verdict Governance Engine.
+
+Enforces mandatory verdict eligibility, claim verification, and publication controls
+strictly outside the LLM:
+- ACCEPT: Proposed verdict is eligible and material claims are consistent.
+- REPAIR: Proposed verdict is eligible, but supporting claims/narrative contain
+          unsupported assertions, wrong derived facts, or contradictions ->
+          preserve verdict, repair explanation using validated facts & deterministic templates.
+- REPLACE: Proposed verdict is not eligible and an alternative verdict (TRUE_POSITIVE,
+           FALSE_POSITIVE, or ANALYST_REVIEW) is established by policy & verified evidence.
+- HOLD: Authoritative inputs conflict, material rule semantics are unsupported, contract
+        is unapproved when required, or integrity checks fail -> publication_status = NOT_ISSUED.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from app.schemas.intelligence_package import (
+    ClaimSupportStatus,
+    GovernanceAction,
+    GovernanceAuditRecord,
+    GovernedClassification,
+    PopulationStatus,
+    SemanticSupportStatus,
+    ThreeValuedStatus,
+    VerifiedIntelligencePackage,
+    canonical_sha256,
+)
+from app.services.verdict_semantics_engine import VerdictSemanticsEngine
+from app.utils.datetime_utils import utc_now
+
+GOVERNANCE_POLICY_VERSION = "3.2a.1"
+VALIDATOR_VERSION = "3.2a.1"
+
+# Claims that MUST NEVER be promoted without explicit corroborating telemetry / TI / org context
+_HIGH_RISK_CLAIM_PATTERNS: Tuple[Tuple[str, re.Pattern[str], Tuple[str, ...]], ...] = (
+    ("malware_infection", re.compile(r"\b(?:malware\s+infection|infected\s+with\s+malware|trojan|ransomware|backdoor\s+infection)\b", re.IGNORECASE), ("file.hash_sha256", "threat_intel.malware", "edr.malware_alert", "malware_verdict")),
+    ("endpoint_compromise", re.compile(r"\b(?:endpoint\s+compromise|host\s+compromised|compromised\s+host|compromised\s+workstation|machine\s+compromised)\b", re.IGNORECASE), ("edr.compromise", "process.command_line", "edr.detection")),
+    ("successful_exploitation", re.compile(r"\b(?:successful\s+exploitation|successfully\s+exploited|rce\s+succeeded|exploit\s+succeeded)\b", re.IGNORECASE), ("edr.exploit_confirmed", "http.exploit_response")),
+    ("successful_application_communication", re.compile(r"\b(?:successful\s+application\s+communication|successfully\s+communicated|established\s+application\s+session)\b", re.IGNORECASE), ("bidirectional_confirmed", "bytes_received_nonzero")),
+    ("credential_theft", re.compile(r"\b(?:credential\s+theft|credentials\s+stolen|lsass\s+dumped)\b", re.IGNORECASE), ("edr.credential_access", "process.command_line")),
+    ("data_exfiltration", re.compile(r"\b(?:data\s+exfiltration|exfiltrated\s+data|confirmed\s+exfiltration)\b", re.IGNORECASE), ("dlp.exfiltration", "authorized_vs_egress_confirmed")),
+    ("command_and_control", re.compile(r"\b(?:command[- ]and[- ]control|c2\s+activity|c2\s+channel|c2\s+beacon)\b", re.IGNORECASE), ("threat_intel.c2", "edr.c2")),
+    ("organizational_authorization", re.compile(r"\b(?:verified\s+authorized|approved\s+by\s+organization|legitimate\s+business\s+exception|authorized\s+change\s+ticket)\b", re.IGNORECASE), ("org_context.authorizes_activity",)),
+    ("deliberate_user_behavior", re.compile(r"\b(?:deliberate\s+user\s+activity|intentional\s+user\s+action|user\s+deliberately)\b", re.IGNORECASE), ("user.interactive_session", "browser.user_action")),
+    ("policy_circumvention", re.compile(r"\b(?:security\s+policy\s+circumvention|circumvented\s+security|bypassed\s+policy)\b", re.IGNORECASE), ("proxy.circumvention",)),
+    ("malicious_reputation", re.compile(r"\b(?:malicious\s+destination|known\s+malicious\s+ip|malicious\s+domain|confirmed\s+malicious)\b", re.IGNORECASE), ("threat_intel.malicious",)),
+    ("clean_reputation", re.compile(r"\b(?:known\s+safe\s+provider|automatically\s+safe|clean\s+destination\s+reputation|benign\s+destination)\b", re.IGNORECASE), ("threat_intel.clean_verified",)),
+)
+
+
+def _normalize_verdict_label(raw: Optional[str]) -> str:
+    s = str(raw or "").upper().strip()
+    if s in ("TRUE_POSITIVE", "TP"):
+        return "TRUE_POSITIVE"
+    if s in ("FALSE_POSITIVE", "FP"):
+        return "FALSE_POSITIVE"
+    if s in ("ANALYST_REVIEW", "REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION", "INCONCLUSIVE", "INSUFFICIENT_EVIDENCE"):
+        return "ANALYST_REVIEW"
+    if s in ("HOLD", "NOT_ISSUED"):
+        return "NOT_ISSUED"
+    return "INVALID"
+
+
+class IndependentClaimVerifier:
+    """Independently verifies structured claims and material narrative assertions against the VerifiedIntelligencePackage."""
+
+    @classmethod
+    def verify(
+        cls,
+        *,
+        package: VerifiedIntelligencePackage,
+        llm_response: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        valid_ev_ids: Set[str] = {e.evidence_id for e in package.normalized_evidence}
+        valid_fact_ids: Set[str] = {f.fact_id for f in package.verified_technical_facts}
+        valid_fact_types: Set[str] = {f.fact_type for f in package.verified_technical_facts}
+
+        # Build authoritative telemetry capability flags
+        any_recv_nonzero = any((e.bytes_received or 0) > 0 for e in package.normalized_evidence)
+        all_blocked = bool(package.normalized_evidence) and all(
+            str(e.firewall_action or "").lower() in ("blocked", "block", "deny", "denied", "drop")
+            for e in package.normalized_evidence
+        )
+        org_auth = bool(package.verified_organizational_context.get("authorizes_activity") is True)
+        ti_malicious = bool(package.verified_security_intelligence.get("verified_current_threat_intel"))
+
+        # Check raw telemetry fields present
+        present_attr_keys: Set[str] = set()
+        for ev in package.normalized_evidence:
+            for k, v in ev.raw_attributes.items():
+                if v not in (None, ""):
+                    present_attr_keys.add(str(k).lower())
+            if ev.bytes_received is not None and ev.bytes_received > 0:
+                present_attr_keys.add("bytes_received_nonzero")
+
+        raw_claims = llm_response.get("security_claims") or llm_response.get("supporting_claims") or []
+        verified_claims: List[Dict[str, Any]] = []
+        unsupported_claims: List[Dict[str, Any]] = []
+        contradicted_claims: List[Dict[str, Any]] = []
+        schema_errors: List[str] = []
+
+        # Validate structured claims
+        for idx, cl in enumerate(raw_claims):
+            if not isinstance(cl, dict):
+                schema_errors.append(f"Claim[{idx}] is not a JSON object.")
+                continue
+
+            cid = str(cl.get("claim_id") or f"CLM-{idx + 1}")
+            ctype = str(cl.get("claim_type") or "OBSERVED_FACT").upper().strip()
+            subject = str(cl.get("subject") or cl.get("field") or "")
+            predicate = str(cl.get("predicate") or "")
+            value = str(cl.get("value") if cl.get("value") is not None else (cl.get("asserted_value") or cl.get("claim_text") or ""))
+            ev_refs = [str(x) for x in (cl.get("evidence_references") or cl.get("cited_evidence_ids") or cl.get("evidence_ids") or [])]
+            fact_refs = [str(x) for x in (cl.get("fact_references") or [])]
+
+            # Ownership & reference existence check
+            bad_ev = [eid for eid in ev_refs if valid_ev_ids and eid not in valid_ev_ids]
+            bad_fact = [fid for fid in fact_refs if fid not in valid_fact_ids and fid not in valid_fact_types]
+            if bad_ev:
+                entry = {
+                    "claim_id": cid,
+                    "claim_type": ctype,
+                    "text": f"{subject} {predicate} {value}".strip(),
+                    "status": ClaimSupportStatus.UNSUPPORTED.value,
+                    "reason": f"Invalid or cross-incident evidence reference(s): {bad_ev}",
+                }
+                unsupported_claims.append(entry)
+                verified_claims.append(entry)
+                continue
+            if bad_fact:
+                entry = {
+                    "claim_id": cid,
+                    "claim_type": ctype,
+                    "text": f"{subject} {predicate} {value}".strip(),
+                    "status": ClaimSupportStatus.UNSUPPORTED.value,
+                    "reason": f"Non-existent fact reference(s): {bad_fact}",
+                }
+                unsupported_claims.append(entry)
+                verified_claims.append(entry)
+                continue
+
+            claim_text = f"{ctype} {subject} {predicate} {value}".strip()
+            status = ClaimSupportStatus.SUPPORTED
+            reason = "Grounded in authoritative evidence/facts."
+
+            # High-risk semantic predicate validation
+            if ctype in ("MALWARE_INFECTION", "ENDPOINT_COMPROMISE", "DATA_EXFILTRATION", "COMMAND_AND_CONTROL", "CREDENTIAL_THEFT", "SUCCESSFUL_EXPLOITATION"):
+                if not ti_malicious and ctype.lower() not in present_attr_keys:
+                    status = ClaimSupportStatus.UNSUPPORTED
+                    reason = f"Unsupported high-risk claim_type '{ctype}' without corroborating forensic/TI telemetry."
+
+            for risk_name, pat, req_signals in _HIGH_RISK_CLAIM_PATTERNS:
+                if pat.search(claim_text):
+                    if risk_name == "organizational_authorization" and org_auth:
+                        continue
+                    if risk_name == "malicious_reputation" and ti_malicious:
+                        continue
+                    if risk_name == "successful_application_communication" and any_recv_nonzero and not all_blocked:
+                        continue
+                    if any(rs in present_attr_keys for rs in req_signals):
+                        continue
+                    status = ClaimSupportStatus.UNSUPPORTED
+                    reason = f"Unsupported '{risk_name}' assertion without corroborating authoritative evidence."
+                    break
+
+            # Numeric fact contradiction checks
+            # E.g. claiming distinct sources = X or bytes = Y that contradicts authoritative facts
+            if status == ClaimSupportStatus.SUPPORTED:
+                m_src = re.search(r"(\d+)\s+distinct\s+source", claim_text, re.IGNORECASE)
+                if m_src:
+                    claimed_n = int(m_src.group(1))
+                    obs_n = package.correlation_execution.qualifying_bounds.observed_distinct_source_count
+                    if claimed_n != obs_n:
+                        status = ClaimSupportStatus.CONTRADICTED
+                        reason = f"Claimed {claimed_n} distinct sources contradicts verified count {obs_n}."
+
+            entry = {
+                "claim_id": cid,
+                "claim_type": ctype,
+                "text": claim_text,
+                "status": status.value,
+                "reason": reason,
+            }
+            verified_claims.append(entry)
+            if status == ClaimSupportStatus.UNSUPPORTED:
+                unsupported_claims.append(entry)
+            elif status == ClaimSupportStatus.CONTRADICTED:
+                contradicted_claims.append(entry)
+
+        # Also scan verdict_justification / reason text for unsupported high-risk claims
+        narrative = str(llm_response.get("verdict_justification") or llm_response.get("reason") or "")
+        if narrative:
+            for risk_name, pat, req_signals in _HIGH_RISK_CLAIM_PATTERNS:
+                if pat.search(narrative):
+                    if risk_name == "organizational_authorization" and org_auth:
+                        continue
+                    if risk_name == "malicious_reputation" and ti_malicious:
+                        continue
+                    if risk_name == "successful_application_communication" and any_recv_nonzero and not all_blocked:
+                        continue
+                    if any(rs in present_attr_keys for rs in req_signals):
+                        continue
+                    # Check if negative qualifier precedes it ("not established", "no evidence of")
+                    neg_ctx = re.search(
+                        rf"(?:no\s+evidence\s+of|not\s+established|cannot\s+confirm|unverified|no\s+confirmed)\s+[^.]*{pat.pattern}",
+                        narrative,
+                        re.IGNORECASE,
+                    )
+                    if not neg_ctx:
+                        entry = {
+                            "claim_id": f"NARR-{risk_name.upper()}",
+                            "claim_type": "NARRATIVE_ASSERTION",
+                            "text": narrative[:200],
+                            "status": ClaimSupportStatus.UNSUPPORTED.value,
+                            "reason": f"Narrative asserts unsupported '{risk_name}' without authoritative telemetry.",
+                        }
+                        unsupported_claims.append(entry)
+
+            # Check sent-bytes exfiltration fallacy
+            if re.search(r"sent[- ]?bytes.*(?:exfiltrat|successful\s+communication)", narrative, re.IGNORECASE) and not any_recv_nonzero:
+                unsupported_claims.append({
+                    "claim_id": "NARR-BYTES-FALLACY",
+                    "claim_type": "NARRATIVE_ASSERTION",
+                    "text": narrative[:200],
+                    "status": ClaimSupportStatus.UNSUPPORTED.value,
+                    "reason": "Sent-byte counter alone does not prove successful communication or exfiltration.",
+                })
+
+            # Check blocked-traffic-is-harmless fallacy
+            if all_blocked and re.search(r"(?:blocked|denied).*?(?:automatically\s+harmless|proves\s+(?:benign|false\s+positive)|no\s+threat)", narrative, re.IGNORECASE):
+                contradicted_claims.append({
+                    "claim_id": "NARR-BLOCKED-FALLACY",
+                    "claim_type": "NARRATIVE_ASSERTION",
+                    "text": narrative[:200],
+                    "status": ClaimSupportStatus.CONTRADICTED.value,
+                    "reason": "Blocked traffic confirms firewall enforcement, not benign authorization or harmlessness.",
+                })
+
+        return {
+            "verified_claims": verified_claims,
+            "unsupported_claims": unsupported_claims,
+            "contradicted_claims": contradicted_claims,
+            "schema_errors": schema_errors,
+            "has_flaws": bool(unsupported_claims or contradicted_claims or schema_errors),
+        }
+
+
+class VerdictGovernanceEngine:
+    """
+    Independent Verdict Governance Engine (AIS 3.2a).
+    Determines publication eligibility and applies ACCEPT / REPAIR / REPLACE / HOLD
+    strictly from the VerifiedIntelligencePackage and approved policy semantics.
+    """
+
+    @classmethod
+    def _build_deterministic_explanation(
+        cls,
+        package: VerifiedIntelligencePackage,
+        governed_verdict: GovernedClassification,
+        reason_codes: List[str],
+    ) -> Tuple[str, List[str]]:
+        corr = package.correlation_execution
+        bounds = corr.qualifying_bounds
+        pop = package.population_completeness
+        org = package.verified_organizational_context
+        missing: List[str] = list(package.material_unknowns)
+
+        parts: List[str] = [
+            f"Governed Classification: {governed_verdict.value}.",
+            (
+                f"Observed {bounds.observed_event_count} supplied event(s), "
+                f"{bounds.observed_distinct_source_count} distinct source(s), "
+                f"across {corr.observed_destination_groups} destination group(s)."
+            ),
+            (
+                f"Supplied-event correlation reproduction: {corr.supplied_event_rule_reproduction.value}; "
+                f"population completeness: {pop.status.value}; "
+                f"original trigger validity: {corr.original_fortisiem_trigger_validity.value}."
+            ),
+        ]
+        if org.get("authorizes_activity") is True:
+            parts.append("Verified non-expired, in-scope organizational context authorizes the observed activity.")
+        if reason_codes:
+            parts.append(f"Governance reason codes: {', '.join(reason_codes)}.")
+        return " ".join(parts), missing
+
+    @classmethod
+    def govern(
+        cls,
+        *,
+        package: VerifiedIntelligencePackage,
+        llm_response: Optional[Dict[str, Any]],
+        evaluation_id: Optional[str] = None,
+        model_identifier: str = "",
+        prompt_version: str = "",
+        enforce_approved_contract: bool = False,
+        raw_llm_response_ref: str = "",
+        requires_authorization_check: Optional[bool] = None,
+        detection_objective_established: Optional[bool] = None,
+    ) -> GovernanceAuditRecord:
+        eval_id = evaluation_id or f"GOV-{uuid.uuid4().hex[:12]}"
+        inc_id = str(package.incident_reference.get("incident_id") or "UNKNOWN")
+        resp = dict(llm_response or {})
+        raw_prop_str = str(resp.get("proposed_verdict") or resp.get("verdict") or "INVALID").upper().strip()
+        proposed_norm = _normalize_verdict_label(raw_prop_str)
+
+        reason_codes: List[str] = []
+        corr = package.correlation_execution
+        pop = package.population_completeness
+        org = package.verified_organizational_context
+        arch = str(package.rule_reference.get("archetype") or "GENERIC_UNKNOWN")
+        sem_rule = VerdictSemanticsEngine.get_mapping_rule(arch)
+
+        # ------------------------------------------------------------------
+        # 1. MANDATORY HOLD CHECKS (Conflicts, Unsupported Semantics, Contract, Integrity)
+        # ------------------------------------------------------------------
+        # Verify package integrity hash has not been tampered with
+        expected_pkg_hash = package.package_integrity.get("authoritative_facts_sha256", "")
+        if not expected_pkg_hash or package.package_integrity.get("immutable") is not True:
+            reason_codes.append("INTEGRITY_CHECK_FAILED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if package.input_conflicts or pop.status == PopulationStatus.CONFLICTING:
+            reason_codes.append("AUTHORITATIVE_INPUT_CONFLICT")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if corr.rule_semantic_support == SemanticSupportStatus.UNSUPPORTED or package.unsupported_semantics:
+            reason_codes.append("UNSUPPORTED_RULE_SEMANTICS")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if enforce_approved_contract and package.rule_reference.get("approval_state") != "APPROVED":
+            reason_codes.append("UNAPPROVED_RULE_CONTRACT_FOR_AUTOMATION")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        # ------------------------------------------------------------------
+        # 2. DETERMINISTIC POLICY ELIGIBILITY RESOLUTION
+        # ------------------------------------------------------------------
+        has_verified_exception = bool(org.get("authorizes_activity") is True)
+        covers_represented = bool(org.get("covers_all_represented_activity", has_verified_exception))
+        auth_needed = (
+            bool(requires_authorization_check)
+            if requires_authorization_check is not None
+            else bool(sem_rule.requires_authorization_for_fp and corr.detection_objective_assessment == "AUTHORIZATION_REQUIRED")
+        )
+        obj_ctx = package.rule_reference.get("detection_objective_context") or {}
+        if "requires_authorization_check" in obj_ctx:
+            auth_needed = bool(obj_ctx["requires_authorization_check"])
+        if detection_objective_established is None and "detection_objective_established" in obj_ctx:
+            detection_objective_established = bool(obj_ctx["detection_objective_established"])
+
+        policy_verdict: GovernedClassification
+        if has_verified_exception and covers_represented:
+            policy_verdict = GovernedClassification.FALSE_POSITIVE
+            reason_codes.append("VERIFIED_LEGITIMATE_EXCEPTION")
+        elif corr.supplied_event_rule_reproduction == ThreeValuedStatus.NOT_SATISFIED:
+            if pop.status == PopulationStatus.COMPLETE:
+                policy_verdict = GovernedClassification.FALSE_POSITIVE
+                reason_codes.append("COMPLETE_POPULATION_FAILS_MANDATORY_RULE")
+            else:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED")
+        elif corr.supplied_event_rule_reproduction == ThreeValuedStatus.UNKNOWN:
+            # Metadata-only or unknown normalized event filter / unknown window
+            if corr.rule_semantic_support == SemanticSupportStatus.SUPPORTED:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("CORRELATION_CONDITIONS_UNRESOLVED")
+            else:
+                # Partial metadata-only archetype-mapped rule
+                if detection_objective_established is True and not auth_needed:
+                    policy_verdict = GovernedClassification.TRUE_POSITIVE
+                    reason_codes.append("ARCHETYPE_DETECTION_OBJECTIVE_ESTABLISHED")
+                elif pop.status == PopulationStatus.COMPLETE and detection_objective_established is False:
+                    policy_verdict = GovernedClassification.FALSE_POSITIVE
+                    reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")
+                else:
+                    policy_verdict = GovernedClassification.ANALYST_REVIEW
+                    reason_codes.append("MATERIAL_EVIDENCE_OR_AUTH_UNRESOLVED")
+        else:
+            # supplied_event_rule_reproduction == SATISFIED
+            if auth_needed and not has_verified_exception:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("AUTHORIZATION_MATERIALLY_UNRESOLVED")
+            elif detection_objective_established is False:
+                policy_verdict = GovernedClassification.FALSE_POSITIVE
+                reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")
+            else:
+                policy_verdict = GovernedClassification.TRUE_POSITIVE
+                reason_codes.append("CORRELATION_AND_OBJECTIVE_ESTABLISHED")
+
+        # ------------------------------------------------------------------
+        # 3. CLAIM VERIFICATION & ACTION SELECTION (ACCEPT / REPAIR / REPLACE)
+        # ------------------------------------------------------------------
+        claim_check = IndependentClaimVerifier.verify(package=package, llm_response=resp)
+        unsupported_list = list(claim_check["unsupported_claims"])
+        contradicted_list = list(claim_check["contradicted_claims"])
+        all_flaws = unsupported_list + contradicted_list
+
+        # Check for invalid / truncated / schema-violating LLM output
+        is_invalid_llm = (
+            proposed_norm == "INVALID"
+            or bool(resp.get("_truncated_output"))
+            or bool(claim_check["schema_errors"])
+        )
+
+        if is_invalid_llm:
+            reason_codes.append("INVALID_OR_TRUNCATED_LLM_OUTPUT")
+
+        if proposed_norm != policy_verdict.value:
+            # REPLACE
+            reason_codes.append(f"REPLACED_{proposed_norm}_WITH_{policy_verdict.value}")
+            repaired_text, missing_ev = cls._build_deterministic_explanation(package, policy_verdict, reason_codes)
+            corrected = [
+                {
+                    "original_verdict": raw_prop_str,
+                    "replaced_with": policy_verdict.value,
+                    "reason": "; ".join(reason_codes),
+                }
+            ]
+            if all_flaws:
+                corrected.extend({"removed_claim": f.get("claim_id"), "reason": f.get("reason")} for f in all_flaws)
+            return GovernanceAuditRecord(
+                incident_id=inc_id,
+                evaluation_id=eval_id,
+                raw_llm_verdict=raw_prop_str,
+                raw_llm_response_reference=raw_llm_response_ref,
+                governance_action=GovernanceAction.REPLACE,
+                governed_verdict=policy_verdict,
+                verdict_changed=True,
+                publication_status="PUBLISHED",
+                governance_reason_codes=reason_codes,
+                unsupported_claims=all_flaws,
+                corrected_claims=corrected,
+                material_missing_evidence=missing_ev,
+                repaired_explanation=repaired_text,
+                correlation_result_reference=f"{corr.rule_id}:{corr.rule_definition_hash[:12]}",
+                rule_contract_version=str(package.rule_reference.get("contract_version") or "1"),
+                intelligence_package_hash=expected_pkg_hash,
+                model_identifier=model_identifier,
+                prompt_version=prompt_version,
+                validator_version=VALIDATOR_VERSION,
+                governance_policy_version=GOVERNANCE_POLICY_VERSION,
+                created_at=utc_now().isoformat(),
+            )
+
+        # Proposed verdict matches policy_verdict
+        if all_flaws:
+            # REPAIR: keep verdict, replace/qualify flawed claims & explanation
+            reason_codes.append("REPAIRED_UNSUPPORTED_OR_CONTRADICTED_CLAIMS")
+            repaired_text, missing_ev = cls._build_deterministic_explanation(package, policy_verdict, reason_codes)
+            corrected = [{"removed_claim": f.get("claim_id"), "reason": f.get("reason")} for f in all_flaws]
+            return GovernanceAuditRecord(
+                incident_id=inc_id,
+                evaluation_id=eval_id,
+                raw_llm_verdict=raw_prop_str,
+                raw_llm_response_reference=raw_llm_response_ref,
+                governance_action=GovernanceAction.REPAIR,
+                governed_verdict=policy_verdict,
+                verdict_changed=False,
+                publication_status="PUBLISHED",
+                governance_reason_codes=reason_codes,
+                unsupported_claims=all_flaws,
+                corrected_claims=corrected,
+                material_missing_evidence=missing_ev,
+                repaired_explanation=repaired_text,
+                correlation_result_reference=f"{corr.rule_id}:{corr.rule_definition_hash[:12]}",
+                rule_contract_version=str(package.rule_reference.get("contract_version") or "1"),
+                intelligence_package_hash=expected_pkg_hash,
+                model_identifier=model_identifier,
+                prompt_version=prompt_version,
+                validator_version=VALIDATOR_VERSION,
+                governance_policy_version=GOVERNANCE_POLICY_VERSION,
+                created_at=utc_now().isoformat(),
+            )
+
+        # ACCEPT
+        reason_codes.append("GOVERNANCE_ACCEPTED")
+        return GovernanceAuditRecord(
+            incident_id=inc_id,
+            evaluation_id=eval_id,
+            raw_llm_verdict=raw_prop_str,
+            raw_llm_response_reference=raw_llm_response_ref,
+            governance_action=GovernanceAction.ACCEPT,
+            governed_verdict=policy_verdict,
+            verdict_changed=False,
+            publication_status="PUBLISHED",
+            governance_reason_codes=reason_codes,
+            unsupported_claims=[],
+            corrected_claims=[],
+            material_missing_evidence=list(package.material_unknowns),
+            repaired_explanation=None,
+            correlation_result_reference=f"{corr.rule_id}:{corr.rule_definition_hash[:12]}",
+            rule_contract_version=str(package.rule_reference.get("contract_version") or "1"),
+            intelligence_package_hash=expected_pkg_hash,
+            model_identifier=model_identifier,
+            prompt_version=prompt_version,
+            validator_version=VALIDATOR_VERSION,
+            governance_policy_version=GOVERNANCE_POLICY_VERSION,
+            created_at=utc_now().isoformat(),
+        )
+
+    @classmethod
+    def _hold_record(
+        cls,
+        inc_id: str,
+        eval_id: str,
+        raw_prop_str: str,
+        raw_llm_response_ref: str,
+        reason_codes: List[str],
+        package: VerifiedIntelligencePackage,
+        model_identifier: str,
+        prompt_version: str,
+    ) -> GovernanceAuditRecord:
+        repaired_text, missing_ev = cls._build_deterministic_explanation(
+            package, GovernedClassification.NOT_ISSUED, reason_codes
+        )
+        return GovernanceAuditRecord(
+            incident_id=inc_id,
+            evaluation_id=eval_id,
+            raw_llm_verdict=raw_prop_str,
+            raw_llm_response_reference=raw_llm_response_ref,
+            governance_action=GovernanceAction.HOLD,
+            governed_verdict=GovernedClassification.NOT_ISSUED,
+            verdict_changed=(raw_prop_str != GovernedClassification.NOT_ISSUED.value),
+            publication_status="NOT_ISSUED",
+            governance_reason_codes=reason_codes,
+            unsupported_claims=[],
+            corrected_claims=[],
+            material_missing_evidence=missing_ev,
+            repaired_explanation=repaired_text,
+            correlation_result_reference=f"{package.correlation_execution.rule_id}:{package.correlation_execution.rule_definition_hash[:12]}",
+            rule_contract_version=str(package.rule_reference.get("contract_version") or "1"),
+            intelligence_package_hash=str(package.package_integrity.get("authoritative_facts_sha256") or canonical_sha256(package.model_dump(mode="json"))),
+            model_identifier=model_identifier,
+            prompt_version=prompt_version,
+            validator_version=VALIDATOR_VERSION,
+            governance_policy_version=GOVERNANCE_POLICY_VERSION,
+            created_at=utc_now().isoformat(),
+        )

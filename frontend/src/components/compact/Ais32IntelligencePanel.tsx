@@ -40,6 +40,7 @@ export function Ais32IntelligencePanel({
   const [ais33Plan, setAis33Plan] = useState<Record<string, any> | null>(null);
   const [evalModeA, setEvalModeA] = useState<Record<string, any> | null>(null);
   const [evalModeB, setEvalModeB] = useState<Record<string, any> | null>(null);
+  const [threeWayEval, setThreeWayEval] = useState<Record<string, any> | null>(null);
   const [runKeyInput, setRunKeyInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -166,14 +167,17 @@ export function Ais32IntelligencePanel({
     if (!runKeyInput.trim()) return;
     setErrorMsg(null);
     try {
-      const [resA, resB] = await Promise.allSettled([
-        ais32Api.evaluateRun(runKeyInput.trim(), "MODE_A"),
-        ais32Api.evaluateRun(runKeyInput.trim(), "MODE_B"),
+      const rk = runKeyInput.trim();
+      const [resA, resB, res3] = await Promise.allSettled([
+        ais32Api.evaluateRun(rk, "MODE_A"),
+        ais32Api.evaluateRun(rk, "MODE_B"),
+        ais32Api.evaluateThreeWay(rk),
       ]);
       if (resA.status === "fulfilled") setEvalModeA(resA.value);
       if (resB.status === "fulfilled") setEvalModeB(resB.value);
+      if (res3.status === "fulfilled") setThreeWayEval(res3.value);
       if (resA.status === "rejected" && resB.status === "rejected") {
-        setErrorMsg(`No evaluation results found for run key '${runKeyInput.trim()}'`);
+        setErrorMsg(`No evaluation results found for run key '${rk}'`);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || "Run evaluation failed");
@@ -379,14 +383,16 @@ export function Ais32IntelligencePanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             {[
-              { label: "Mode A — Neutral Baseline", data: evalModeA },
-              { label: "Mode B — Universal Rule-Aware Engine", data: evalModeB },
+              { label: "Mode A — Neutral Baseline", data: evalModeA, metricsOverride: threeWayEval?.mode_a_standalone },
+              { label: "Mode B — Universal Rule-Aware Engine", data: evalModeB, metricsOverride: threeWayEval?.mode_b_hybrid_llm },
+              { label: "Mode C — Governed Hybrid Intelligence", data: evalModeB, metricsOverride: threeWayEval?.mode_c_governed_hybrid || evalModeB?.effective_operational_metrics },
             ].map((slot) => {
-              const rawM = slot.data?.raw_llm_metrics;
+              const rawM = slot.metricsOverride || slot.data?.raw_llm_metrics;
               const valM = slot.data?.validated_app_metrics;
               const effM = slot.data?.effective_operational_metrics;
+              const displayMetrics = slot.label.startsWith("Mode C") ? effM || rawM : rawM;
               return (
                 <div key={slot.label} className="p-3 rounded-lg border border-slate-800 bg-slate-900/70 space-y-2">
                   <div className="flex items-center justify-between">
@@ -396,39 +402,48 @@ export function Ais32IntelligencePanel({
                     </span>
                   </div>
                   {slot.data ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-[11px] font-mono text-left">
-                        <thead>
-                          <tr className="text-slate-400 border-b border-slate-800">
-                            <th className="py-1">Layer</th>
-                            <th className="py-1">Cov%</th>
-                            <th className="py-1">Conc Acc%</th>
-                            <th className="py-1">E2E%</th>
-                            <th className="py-1">TP / FP Rec%</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/60 text-slate-200">
-                          {[
-                            { name: "Raw LLM", m: rawM },
-                            { name: "Validated App", m: valM },
-                            { name: "Effective Op", m: effM },
-                          ].map((row) => (
-                            <tr key={row.name}>
-                              <td className="py-1 font-sans">{row.name}</td>
-                              <td className="py-1">{row.m?.decision_coverage_pct ?? "N/A"}</td>
-                              <td className="py-1">{row.m?.conclusive_accuracy_pct ?? "N/A"}</td>
-                              <td className="py-1">{row.m?.end_to_end_correct_binary_rate_pct ?? "N/A"}</td>
-                              <td className="py-1">
-                                {row.m?.tp_recall_all_tps_pct ?? "N/A"} / {row.m?.fp_recall_all_fps_pct ?? "N/A"}
-                              </td>
+                    <div className="space-y-2">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-[11px] font-mono text-left">
+                          <thead>
+                            <tr className="text-slate-400 border-b border-slate-800">
+                              <th className="py-1">Layer</th>
+                              <th className="py-1">Cov%</th>
+                              <th className="py-1">Conc Acc%</th>
+                              <th className="py-1">E2E%</th>
+                              <th className="py-1">TP / FP Rec%</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                            {[
+                              { name: "Raw LLM", m: rawM },
+                              { name: "Validated App", m: valM },
+                              { name: "Effective Op", m: effM },
+                            ].map((row) => (
+                              <tr key={row.name}>
+                                <td className="py-1 font-sans">{row.name}</td>
+                                <td className="py-1">{row.m?.decision_coverage_pct ?? "N/A"}</td>
+                                <td className="py-1">{row.m?.conclusive_accuracy_pct ?? "N/A"}</td>
+                                <td className="py-1">{row.m?.end_to_end_correct_binary_rate_pct ?? "N/A"}</td>
+                                <td className="py-1">
+                                  {row.m?.tp_recall_all_tps_pct ?? "N/A"} / {row.m?.fp_recall_all_fps_pct ?? "N/A"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300 pt-1 border-t border-slate-800/70">
+                        <div>Sample N: <span className="text-white">{displayMetrics?.human_certified_sample_count ?? displayMetrics?.total_eligible_incidents ?? "N/A"}</span></div>
+                        <div>Decisive Cov: <span className="text-white">{displayMetrics?.decision_coverage_pct ?? "N/A"}%</span></div>
+                        <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}%</span></div>
+                        <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}%</span></div>
+                        <div>Unsupported Rule: <span className="text-slate-200">{displayMetrics?.unsupported_rule_rate_pct ?? "0"}%</span></div>
+                      </div>
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-500">
-                      Execute or enter an AIS 3.2 development run key to inspect separated Raw, Validated, and Effective metrics.
+                      Execute or enter an AIS 3.2/3.2a development run key to inspect separated Raw, Validated, and Governed metrics.
                     </p>
                   )}
                 </div>

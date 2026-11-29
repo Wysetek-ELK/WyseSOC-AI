@@ -433,10 +433,45 @@ class VerdictTriageAgent:
             evaluated_at=utc_now(),
         ))
 
-        # 7. Persist AI verdict to incident (unless SHADOW pilot mode keeps authoritative incident clean)
-        if not is_shadow_pilot:
+        # 7. Persist AI verdict to incident (unless SHADOW pilot mode keeps authoritative incident clean,
+        #    or publication_status == NOT_ISSUED under HOLD governance)
+        if not is_shadow_pilot and verdict_data.get("publication_status", "PUBLISHED") != "NOT_ISSUED":
             incident.ai_verdict = verdict_data
             self.db.add(incident)
+
+        # 7a. Persist AIS 3.2a immutable GovernanceDecisionRecord
+        gov_audit = verdict_data.get("governance_audit")
+        if isinstance(gov_audit, dict):
+            from app.models.ais32_intelligence import GovernanceDecisionRecord
+            self.db.add(
+                GovernanceDecisionRecord(
+                    incident_id=incident.incident_id,
+                    evaluation_id=str(gov_audit.get("evaluation_id") or pipe_res.prompt_execution_id or utc_now().isoformat()),
+                    raw_llm_verdict=str(gov_audit.get("raw_llm_verdict") or "INVALID"),
+                    raw_llm_response_reference=str(gov_audit.get("raw_llm_response_reference") or ""),
+                    governance_action=str(gov_audit.get("governance_action") or "ACCEPT"),
+                    governed_verdict=str(gov_audit.get("governed_verdict") or "ANALYST_REVIEW"),
+                    verdict_changed=bool(gov_audit.get("verdict_changed", False)),
+                    publication_status=str(gov_audit.get("publication_status") or "PUBLISHED"),
+                    governance_reason_codes=list(gov_audit.get("governance_reason_codes") or []),
+                    unsupported_claims=list(gov_audit.get("unsupported_claims") or []),
+                    corrected_claims=list(gov_audit.get("corrected_claims") or []),
+                    material_missing_evidence=list(gov_audit.get("material_missing_evidence") or []),
+                    repaired_explanation=gov_audit.get("repaired_explanation"),
+                    correlation_result_reference=str(gov_audit.get("correlation_result_reference") or ""),
+                    rule_contract_version=str(gov_audit.get("rule_contract_version") or "1"),
+                    intelligence_package_hash=str(gov_audit.get("intelligence_package_hash") or ""),
+                    intelligence_package_json={
+                        "correlation_execution": verdict_data.get("correlation_execution"),
+                        "population_completeness": verdict_data.get("population_completeness"),
+                        "verified_technical_facts": verdict_data.get("verified_technical_facts"),
+                    },
+                    model_identifier=str(gov_audit.get("model_identifier") or verdict.model_identifier or ""),
+                    prompt_version=str(gov_audit.get("prompt_version") or ""),
+                    validator_version=str(gov_audit.get("validator_version") or "3.2a.1"),
+                    governance_policy_version=str(gov_audit.get("governance_policy_version") or "3.2a.1"),
+                )
+            )
 
         # 7b. Persist bifurcated TokenUsageRecord on Server 1 for analytics (records authoritative outcome)
         from app.models.token_usage import TokenUsageRecord

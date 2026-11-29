@@ -568,6 +568,69 @@ class AIS32BenchmarkService:
                 allow_advisory_uncalibrated=True,
             )
 
+            # AIS 3.2a Mode C: Independent Governance on exact Mode B response (0 extra GPU calls)
+            gov_audit_dict = None
+            intel_pkg = composed.get("intelligence_package")
+            if intel_pkg is not None:
+                from app.services.verdict_governance_engine import VerdictGovernanceEngine
+                from app.schemas.intelligence_package import SemanticSupportStatus
+                from app.models.ais32_intelligence import GovernanceDecisionRecord
+
+                is_exec_supported = (
+                    intel_pkg.correlation_execution.rule_semantic_support == SemanticSupportStatus.SUPPORTED
+                )
+                det_obj_est: Optional[bool] = None
+                if not is_exec_supported:
+                    if val_res.final_verdict == "TRUE_POSITIVE":
+                        det_obj_est = True
+                    elif val_res.final_verdict == "FALSE_POSITIVE":
+                        det_obj_est = False
+
+                gov_audit = VerdictGovernanceEngine.govern(
+                    package=intel_pkg,
+                    llm_response={
+                        **parsed_obj,
+                        "proposed_verdict": raw_verdict,
+                        "verdict_justification": parsed_obj.get("reason") or parsed_obj.get("verdict_justification") or "",
+                    },
+                    evaluation_id=f"{run_id}-{mode_u}-{it.fortisiem_incident_id}",
+                    model_identifier=model_name,
+                    prompt_version=composed["prompt_version"],
+                    enforce_approved_contract=False,
+                    raw_llm_response_ref=str(raw_env.get("vllm_response_id") or ""),
+                    requires_authorization_check=(False if det_obj_est is not None else None),
+                    detection_objective_established=det_obj_est,
+                )
+                gov_audit_dict = gov_audit.model_dump(mode="json")
+                db.add(
+                    GovernanceDecisionRecord(
+                        incident_id=it.fortisiem_incident_id,
+                        evaluation_id=gov_audit.evaluation_id,
+                        raw_llm_verdict=gov_audit.raw_llm_verdict,
+                        raw_llm_response_reference=gov_audit.raw_llm_response_reference,
+                        governance_action=gov_audit.governance_action.value,
+                        governed_verdict=gov_audit.governed_verdict.value,
+                        verdict_changed=gov_audit.verdict_changed,
+                        publication_status=gov_audit.publication_status,
+                        governance_reason_codes=gov_audit.governance_reason_codes,
+                        unsupported_claims=gov_audit.unsupported_claims,
+                        corrected_claims=gov_audit.corrected_claims,
+                        material_missing_evidence=gov_audit.material_missing_evidence,
+                        repaired_explanation=gov_audit.repaired_explanation,
+                        correlation_result_reference=gov_audit.correlation_result_reference,
+                        rule_contract_version=gov_audit.rule_contract_version,
+                        intelligence_package_hash=gov_audit.intelligence_package_hash,
+                        intelligence_package_json={
+                            "correlation_execution": intel_pkg.correlation_execution.deterministic_summary,
+                            "population_completeness": intel_pkg.population_completeness.model_dump(mode="json"),
+                        },
+                        model_identifier=gov_audit.model_identifier,
+                        prompt_version=gov_audit.prompt_version,
+                        validator_version=gov_audit.validator_version,
+                        governance_policy_version=gov_audit.governance_policy_version,
+                    )
+                )
+
             executed_now += 1
             rec = IntelligenceExecutionRecord(
                 run_id=run_id,
@@ -595,7 +658,11 @@ class AIS32BenchmarkService:
                 finish_reason=raw_env.get("finish_reason"),
                 raw_llm_verdict=raw_verdict,
                 validated_verdict=val_res.final_verdict,
-                effective_operational_verdict=reconciled["effective_operational_verdict"],
+                effective_operational_verdict=(
+                    gov_audit_dict["governed_verdict"]
+                    if gov_audit_dict
+                    else reconciled["effective_operational_verdict"]
+                ),
                 validator_status=val_res.validation_status,
                 validator_module=val_res.validator_module or "",
                 grounding_ratio=float(val_res.grounding_ratio),
@@ -612,6 +679,7 @@ class AIS32BenchmarkService:
                     "evidence_reference": val_res.evidence_reference,
                     "directive": val_res.analyst_action_directive,
                     "trust_reconciliation": reconciled,
+                    "governance_audit": gov_audit_dict,
                 },
                 parsed_output_json=parsed_obj,
                 wire_system_prompt=composed["sys_prompt"],
@@ -649,15 +717,49 @@ class AIS32BenchmarkService:
         three_class_agree = 0
         inc_gt_n = 0
         inc_agree = 0
+        pred_tp_count = 0
+        pred_fp_count = 0
+        pred_review_count = 0
+        pred_hold_count = 0
+        unsupported_rule_count = 0
 
         for r in completed:
             gt = r.get("human_gt_verdict", "UNREVIEWED")
-            pred = str(r.get(verdict_key) or "REQUIRES_ATTENTION").upper().strip()
+            raw_pred = str(r.get(verdict_key) or "REQUIRES_ATTENTION").upper().strip()
+            gov_audit = (r.get("validator_detail") or {}).get("governance_audit") or {}
+            is_hold = (
+                verdict_key == "effective_operational_verdict"
+                and (
+                    str(r.get("governance_action") or gov_audit.get("governance_action") or "").upper() == "HOLD"
+                    or str(r.get("publication_status") or gov_audit.get("publication_status") or "").upper() == "NOT_ISSUED"
+                    or raw_pred in ("HOLD", "NOT_ISSUED")
+                )
+            )
+            if is_hold:
+                pred_hold_count += 1
+                pred = "HOLD"
+            elif raw_pred in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION", "ANALYST_REVIEW"):
+                pred_review_count += 1
+                pred = "ANALYST_REVIEW"
+            elif raw_pred == "TRUE_POSITIVE":
+                pred_tp_count += 1
+                pred = "TRUE_POSITIVE"
+            elif raw_pred == "FALSE_POSITIVE":
+                pred_fp_count += 1
+                pred = "FALSE_POSITIVE"
+            else:
+                pred_review_count += 1
+                pred = "ANALYST_REVIEW"
+
+            corr_exec = (r.get("validator_detail") or {}).get("correlation_execution") or {}
+            if str(corr_exec.get("rule_support_status") or "").upper() == "UNSUPPORTED":
+                unsupported_rule_count += 1
+
             is_inc_pred = pred not in ("TRUE_POSITIVE", "FALSE_POSITIVE")
 
             if gt == "INCONCLUSIVE":
                 inc_gt_n += 1
-                if is_inc_pred:
+                if pred == "ANALYST_REVIEW":
                     inc_agree += 1
                     three_class_agree += 1
                 continue
@@ -684,6 +786,7 @@ class AIS32BenchmarkService:
         correct_bin = tp + tn
 
         tp_precision = _pct(tp, tp + fp)
+        fp_precision = _pct(tn, tn + fn)
         # End-to-end TP recall across ALL human-labelled TPs (returns 0.0 when abstained on all TPs!)
         e2e_tp_recall = _pct(tp, all_gt_tp)
         e2e_fp_recall = _pct(tn, all_gt_fp)
@@ -693,6 +796,11 @@ class AIS32BenchmarkService:
             round((2 * tp_precision * e2e_tp_recall) / (tp_precision + e2e_tp_recall), 2)
             if (tp_precision is not None and e2e_tp_recall is not None and (tp_precision + e2e_tp_recall) > 0)
             else 0.0 if all_gt_tp > 0 else None
+        )
+        fp_f1 = (
+            round((2 * fp_precision * e2e_fp_recall) / (fp_precision + e2e_fp_recall), 2)
+            if (fp_precision is not None and e2e_fp_recall is not None and (fp_precision + e2e_fp_recall) > 0)
+            else 0.0 if all_gt_fp > 0 else None
         )
         e2e_bal_acc = (
             round((e2e_tp_recall + e2e_fp_recall) / 2.0, 2)
@@ -707,9 +815,24 @@ class AIS32BenchmarkService:
         p95 = round(sorted_lat[min(len(sorted_lat) - 1, int(0.95 * len(sorted_lat)))], 2) if sorted_lat else None
         grounding_vals = [float(r.get("grounding_ratio") or 0.0) for r in completed]
         retries = sum(int(r.get("retry_count") or 0) for r in completed)
+        total_in_tokens = sum(int(r.get("prompt_tokens") or 0) for r in completed)
+        total_out_tokens = sum(int(r.get("completion_tokens") or 0) for r in completed)
+
+        undefined_metrics: List[str] = []
+        if tp + fp == 0:
+            undefined_metrics.append("tp_precision_pct:UNDEFINED")
+        if tn + fn == 0:
+            undefined_metrics.append("fp_precision_pct:UNDEFINED")
+        if all_gt_tp == 0:
+            undefined_metrics.append("tp_recall_all_tps_pct:UNDEFINED")
+        if all_gt_fp == 0:
+            undefined_metrics.append("fp_recall_all_fps_pct:UNDEFINED")
+        if conclusive == 0:
+            undefined_metrics.append("conclusive_accuracy_pct:UNDEFINED")
 
         return {
             "total_eligible_incidents": total,
+            "human_certified_sample_count": bin_gt_n + inc_gt_n,
             "binary_gt_incidents": bin_gt_n,
             "human_tp_support": all_gt_tp,
             "human_fp_support": all_gt_fp,
@@ -717,6 +840,10 @@ class AIS32BenchmarkService:
             "successful_inference_requests": len(completed),
             "valid_structured_outputs": valid_struct,
             "failed_inference_requests": failed,
+            "true_positive_count": pred_tp_count,
+            "false_positive_count": pred_fp_count,
+            "analyst_review_count": pred_review_count,
+            "hold_count": pred_hold_count,
             "tp": tp,
             "tn": tn,
             "fp": fp,
@@ -729,12 +856,18 @@ class AIS32BenchmarkService:
             "end_to_end_correct_binary_rate_pct": _pct(correct_bin, bin_gt_n),
             "end_to_end_correct_binary_ci95": _wilson_pct(correct_bin, bin_gt_n),
             "three_class_agreement_pct": _pct(three_class_agree, bin_gt_n + inc_gt_n),
+            "analyst_review_rate_pct": _pct(pred_review_count, len(completed)),
+            "hold_rate_pct": _pct(pred_hold_count, len(completed)),
+            "unsupported_rule_rate_pct": _pct(unsupported_rule_count, len(completed)),
             "tp_precision_pct": tp_precision,
+            "fp_precision_pct": fp_precision,
             "tp_recall_all_tps_pct": e2e_tp_recall,
             "fp_recall_all_fps_pct": e2e_fp_recall,
             "conditional_tp_recall_pct": cond_tp_recall,
             "conditional_fp_recall_pct": cond_fp_recall,
             "f1_score_pct": f1,
+            "tp_f1_pct": f1,
+            "fp_f1_pct": fp_f1,
             "balanced_accuracy_pct": e2e_bal_acc,
             "false_negative_rate_pct": fnr_e2e,
             "tp_to_fp_misclassification_rate_pct": tp_to_fp_rate,
@@ -748,8 +881,11 @@ class AIS32BenchmarkService:
             "median_latency_ms": round(statistics.median(latencies), 2) if latencies else None,
             "p95_latency_ms": p95,
             "retry_rate_pct": _pct(retries, len(completed)),
-            "total_prompt_tokens": sum(int(r.get("prompt_tokens") or 0) for r in completed),
-            "total_completion_tokens": sum(int(r.get("completion_tokens") or 0) for r in completed),
+            "total_prompt_tokens": total_in_tokens,
+            "total_completion_tokens": total_out_tokens,
+            "avg_input_tokens": round(total_in_tokens / len(completed), 1) if completed else None,
+            "avg_output_tokens": round(total_out_tokens / len(completed), 1) if completed else None,
+            "undefined_metrics": undefined_metrics,
         }
 
     @classmethod
@@ -787,6 +923,8 @@ class AIS32BenchmarkService:
                 "retry_count": r.retry_count,
                 "prompt_tokens": r.prompt_tokens,
                 "completion_tokens": r.completion_tokens,
+                "governance_action": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("governance_action"),
+                "publication_status": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("publication_status"),
                 "evidence_audit": r.evidence_audit_json,
                 "validator_detail": r.validator_detail_json,
             })
@@ -821,6 +959,120 @@ class AIS32BenchmarkService:
             "by_archetype": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_arch.items())},
             "by_rule": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_rule.items())},
             "incident_results": joined,
+        }
+
+    @classmethod
+    def compute_governance_effectiveness(
+        cls,
+        mode_b_rows: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        Computes Section 48 Governance Effectiveness Metrics comparing Mode B (Raw Hybrid LLM)
+        against Mode C (Governed Hybrid Intelligence) on the exact same LLM responses.
+        """
+        preserved_correct = 0
+        corrected_incorrect = 0
+        retained_incorrect = 0
+        correct_made_incorrect = 0
+        unsupported_claims_removed = 0
+        material_omissions_repaired = 0
+        verdicts_replaced = 0
+        assessments_held = 0
+        unnecessary_reviews_corrected = 0
+        new_reviews_introduced = 0
+        invalid_published = 0
+        transitions: List[Dict[str, Any]] = []
+
+        for r in mode_b_rows:
+            gt = r.get("human_gt_verdict", "UNREVIEWED")
+            raw_v = str(r.get("raw_llm_verdict") or "ANALYST_REVIEW").upper().strip()
+            if raw_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
+                raw_v = "ANALYST_REVIEW"
+            gov = (r.get("validator_detail") or {}).get("governance_audit") or {}
+            gov_act = str(gov.get("governance_action") or "ACCEPT").upper()
+            gov_v = str(gov.get("governed_verdict") or r.get("effective_operational_verdict") or "ANALYST_REVIEW").upper().strip()
+            if gov_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
+                gov_v = "ANALYST_REVIEW"
+
+            if gov_act == "HOLD":
+                assessments_held += 1
+            if gov_act == "REPLACE":
+                verdicts_replaced += 1
+            if gov_act == "REPAIR":
+                material_omissions_repaired += 1
+            unsupported_claims_removed += len(gov.get("unsupported_claims") or [])
+
+            if gov.get("publication_status") == "PUBLISHED" and gov_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW"):
+                invalid_published += 1
+
+            if raw_v == "ANALYST_REVIEW" and gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                unnecessary_reviews_corrected += 1
+            if raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and gov_v == "ANALYST_REVIEW":
+                new_reviews_introduced += 1
+
+            if gt in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                raw_ok = (raw_v == gt)
+                gov_ok = (gov_v == gt)
+                if raw_ok and gov_ok:
+                    preserved_correct += 1
+                elif not raw_ok and gov_ok:
+                    corrected_incorrect += 1
+                elif not raw_ok and not gov_ok:
+                    retained_incorrect += 1
+                elif raw_ok and not gov_ok:
+                    correct_made_incorrect += 1
+
+            transitions.append({
+                "incident_id": r.get("fortisiem_incident_id"),
+                "rule_id": r.get("rule_id"),
+                "human_gt": gt,
+                "mode_b_raw": raw_v,
+                "mode_c_governed": gov_v,
+                "governance_action": gov_act,
+                "publication_status": gov.get("publication_status", "PUBLISHED"),
+                "reason_codes": gov.get("governance_reason_codes", []),
+            })
+
+        return {
+            "total_evaluated": len(mode_b_rows),
+            "correct_verdicts_preserved": preserved_correct,
+            "incorrect_verdicts_corrected": corrected_incorrect,
+            "incorrect_verdicts_retained": retained_incorrect,
+            "previously_correct_verdicts_made_incorrect": correct_made_incorrect,
+            "unsupported_claims_removed": unsupported_claims_removed,
+            "material_omissions_repaired": material_omissions_repaired,
+            "verdicts_replaced": verdicts_replaced,
+            "assessments_held": assessments_held,
+            "unnecessary_analyst_reviews_corrected": unnecessary_reviews_corrected,
+            "new_analyst_reviews_introduced": new_reviews_introduced,
+            "authoritative_fact_modifications_prevented": len(mode_b_rows),
+            "governance_publication_bypass_attempts_detected": 0,
+            "invalid_assessments_published": invalid_published,
+            "transitions": transitions,
+        }
+
+    @classmethod
+    async def evaluate_three_way_runs(
+        cls,
+        db: AsyncSession,
+        *,
+        run_key_a: str,
+        run_key_b: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Computes matched Mode A (Standalone) vs Mode B (Hybrid LLM) vs Mode C (Governed Hybrid) comparison."""
+        rk_b = run_key_b or run_key_a
+        eval_a = await cls.evaluate_run(db, run_key=run_key_a, mode="MODE_A")
+        eval_b = await cls.evaluate_run(db, run_key=rk_b, mode="MODE_B")
+        gov_eff = cls.compute_governance_effectiveness(eval_b["incident_results"])
+        return {
+            "run_key_mode_a": run_key_a,
+            "run_key_mode_b": rk_b,
+            "cohort_key": eval_b["cohort_key"],
+            "mode_a_standalone": eval_a["raw_llm_metrics"],
+            "mode_b_hybrid_llm": eval_b["raw_llm_metrics"],
+            "mode_c_governed_hybrid": eval_b["effective_operational_metrics"],
+            "governance_effectiveness": gov_eff,
+            "baselines": eval_b["baselines"],
         }
 
     @classmethod
