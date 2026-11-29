@@ -1,0 +1,7 @@
+blocker_id,category,owner,status,summary
+UPLA_GATE_1_2,HUMAN_GATE,Project Owner,HUMAN_ACTION_REQUIRED,Approve UPLA Gate 1 (GitHub push) & Gate 2 (Server 1 deploy) for AIS 3.3a readiness/security edits.
+ACTION_A_RULES,HUMAN_GATE,SOC / FortiSIEM Admin,HUMAN_ACTION_REQUIRED,Export authoritative XMLs for 44 production metadata-only rule stubs and upload via POST /api/fortisiem/import-rules-bundle (or trigger authenticated SIEM rule sync).
+ACTION_B_CONTRACTS,HUMAN_GATE,Administrator,HUMAN_ACTION_REQUIRED,Inspect & approve pilot-relevant rule contracts in Agent Intelligence Studio -> Rule Contract Inspector (/agent-intelligence-studio).
+ACTION_C_ORG_CONTEXT,HUMAN_GATE,Administrator / SOC,HUMAN_ACTION_REQUIRED,Import & approve verified organizational context records via /agent-intelligence-studio -> Org Context or POST /api/ais32/org-context/import.
+ACTION_D_CERTIFICATION,HUMAN_GATE,Two Independent SOC Analysts,HUMAN_ACTION_REQUIRED,Ensure/freeze AIS_3_3_PILOT_COHORT (POST /api/ais32/cohorts/ais33-pilot/ensure) and complete dual-blind GT-3 reviews on /human-review-queue -> Ground Truth Certification.
+ACTION_E_THRESHOLDS,HUMAN_GATE,Project Owner,HUMAN_ACTION_REQUIRED,Review & approve preregistered thresholds (GET /api/ais32/acceptance-thresholds) and minimum TP/FP class support before AIS 3.4.

@@ -1,0 +1,9 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "mode": "FULL_WORKFLOW",
+  "prior_execution_reconciled": "upla-20261129-083129-9b9b81 (SYNCED_AND_VERIFIED + DEPLOYED_AND_VERIFIED at a0a0984)",
+  "ais33a_code_edits_require_new_upla_gates": true,
+  "gate_1_github_sync": "PENDING_HUMAN_APPROVAL",
+  "gate_2_server1_deploy": "PENDING_HUMAN_APPROVAL",
+  "server2_untouched": true
+}

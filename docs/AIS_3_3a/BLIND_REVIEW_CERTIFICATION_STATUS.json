@@ -1,0 +1,10 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "ui_route": "/human-review-queue",
+  "blind_review_separation_tests": "test_ais_2_6f_certification_and_blind_review.py PASS",
+  "first_reviews_completed": 0,
+  "second_reviews_completed": 0,
+  "gt3_certified": 0,
+  "disagreements": 0,
+  "status": "HUMAN_ACTION_REQUIRED"
+}

@@ -1,0 +1,34 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "ais33_baseline": {
+    "local_sqlite_summary": {
+      "METADATA_ONLY": 8,
+      "COMPLETE_AND_EXECUTABLE": 3,
+      "MISSING": 2,
+      "SYNTHETIC_TEST": 38
+    },
+    "ais_3_2b_server1_baseline": {
+      "total": 47,
+      "executable_ast": 3,
+      "metadata_stubs": 44,
+      "human_approved": 0
+    },
+    "ais_3_3_discrepancy_fix": "Unified has_executable_rule_syntax() and classify_rule_support() across engine, builder, and /overview",
+    "ais_3_3_server1_live_status": "BLOCKED_PENDING_FORTISIEM_RULE_EXPORT_AND_HUMAN_APPROVAL"
+  },
+  "local_sqlite_summary": {
+    "METADATA_ONLY": 8,
+    "COMPLETE_AND_EXECUTABLE": 3,
+    "MISSING": 2,
+    "SYNTHETIC_TEST": 38
+  },
+  "contract_drift_invalidation_implemented": true,
+  "contract_actions_supported": [
+    "APPROVE",
+    "REJECT",
+    "REQUEST_CORRECTION",
+    "SAVE"
+  ],
+  "contract_history_endpoint": "GET /api/ais32/contracts/{rule_identifier}/history",
+  "server1_live_status": "HUMAN_ACTION_REQUIRED"
+}

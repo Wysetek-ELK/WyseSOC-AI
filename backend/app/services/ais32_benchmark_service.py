@@ -344,6 +344,15 @@ class AIS32BenchmarkService:
         if not cohort:
             raise ValueError(f"Cohort '{cohort_key}' not found.")
 
+        # Enforce mandatory readiness gates before live AIS 3.3 pilot/holdout GPU benchmark execution
+        if transport_override is None and cohort_key in (AIS_3_3_PILOT_COHORT_ID, AIS_3_3_FUTURE_COHORT_ID):
+            readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
+            if not readiness["ready_for_final_benchmark"]:
+                raise ValueError(
+                    "Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
+                    + "; ".join(readiness["blocking_reasons"])
+                )
+
         # Preflight Server 2 check when live
         if transport_override is None:
             rt = await AIS27BenchmarkRunner.verify_gpu_runtime()
@@ -1239,6 +1248,156 @@ class AIS32BenchmarkService:
                 "Require independent blind human review before unblinding AI predictions",
                 "Freeze AIS 3.3 policy, context, and validator versions prior to execution",
             ],
+        }
+
+    @classmethod
+    async def get_ais33_benchmark_readiness(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_3_3_PILOT_COHORT_ID,
+    ) -> Dict[str, Any]:
+        """
+        Computes authoritative backend readiness across Rule Readiness, Org Context,
+        Pilot Human Certification (GT-3), Threshold Approval, and Benchmark Gates.
+        """
+        from app.models.ais32_intelligence import OrganizationalContextRecord
+        from app.services.deterministic_rule_engine import classify_rule_support
+
+        now = utc_now()
+        org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
+        org_approved = 0
+        org_pending = 0
+        org_expired = 0
+        for rec in org_rows:
+            vu = getattr(rec, "valid_until", None)
+            is_exp = bool(vu is not None and vu < now)
+            if is_exp:
+                org_expired += 1
+            elif str(rec.approval_status or "").upper() == "APPROVED":
+                org_approved += 1
+            elif str(rec.approval_status or "").upper() == "PENDING":
+                org_pending += 1
+
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        items: List[BenchmarkCohortItem] = []
+        if cohort:
+            items = (
+                await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
+            ).scalars().all()
+
+        cohort_size = len(items)
+        is_frozen = bool(cohort and cohort.is_frozen)
+        inc_ids = [it.incident_db_id for it in items if it.incident_db_id]
+        rev_by_inc: Dict[str, Set[str]] = defaultdict(set)
+        if inc_ids:
+            revs = (
+                await db.execute(
+                    select(AnalystVerdictReview).where(
+                        AnalystVerdictReview.incident_id.in_(inc_ids),
+                        AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                    )
+                )
+            ).scalars().all()
+            for rv in revs:
+                if getattr(rv, "is_locked", True):
+                    rev_by_inc[str(rv.incident_id)].add(str(getattr(rv, "reviewer_id", None) or getattr(rv, "reviewer_username", None) or rv.id))
+
+        first_rev = 0
+        second_rev = 0
+        disagreements = 0
+        gt3_certified = 0
+        for it in items:
+            rcount = len(rev_by_inc.get(str(it.incident_db_id), set()))
+            st = str(it.certification_status or "").upper()
+            if rcount >= 1 or st in ("GT2_SINGLE_REVIEW", "PENDING_SECOND_REVIEW", "CONFLICT_PENDING_ADJUDICATION", "GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
+                first_rev += 1
+            if rcount >= 2 or st in ("CONFLICT_PENDING_ADJUDICATION", "GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
+                second_rev += 1
+            if st == "CONFLICT_PENDING_ADJUDICATION":
+                disagreements += 1
+            if st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
+                gt3_certified += 1
+
+        pilot_rule_ids = sorted({str(it.rule_id) for it in items if it.rule_id})
+        pilot_exec = 0
+        pilot_missing_def = 0
+        pilot_approved_contracts = 0
+        if pilot_rule_ids:
+            all_rules = (await db.execute(select(Rule))).scalars().all()
+            rule_by_key: Dict[str, Rule] = {}
+            for r in all_rules:
+                if r.rule_id:
+                    rule_by_key[str(r.rule_id)] = r
+                if r.event_type:
+                    rule_by_key[str(r.event_type)] = r
+            for prid in pilot_rule_ids:
+                r_obj = rule_by_key.get(prid)
+                contract, rec = (
+                    await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r_obj)
+                    if r_obj is not None
+                    else (None, None)
+                )
+                c_state = contract.approval_state.value if contract else "PROVISIONAL"
+                sup = classify_rule_support(r_obj, contract_approval_state=c_state)
+                if sup["executable"]:
+                    pilot_exec += 1
+                if not sup["original_definition_retrieved"]:
+                    pilot_missing_def += 1
+                if c_state == "APPROVED":
+                    pilot_approved_contracts += 1
+
+        threshold_approved = str(AIS33_PREREGISTERED_THRESHOLDS.get("status", "")).upper() == "APPROVED"
+        evidence_frozen = bool(is_frozen and cohort_size >= 20)
+        pilot_rules_ok = bool(pilot_rule_ids and pilot_missing_def == 0 and pilot_approved_contracts == len(pilot_rule_ids))
+        human_cert_ok = bool(cohort_size >= 20 and gt3_certified == cohort_size and disagreements == 0)
+
+        blocking_reasons: List[str] = []
+        if not evidence_frozen:
+            blocking_reasons.append(f"{cohort_key} not frozen with >=20 incidents (current={cohort_size}, frozen={is_frozen})")
+        if not pilot_rule_ids or pilot_missing_def > 0:
+            blocking_reasons.append(f"Authoritative pilot rule definitions missing ({pilot_missing_def}/{len(pilot_rule_ids)})")
+        if not pilot_rule_ids or pilot_approved_contracts < len(pilot_rule_ids):
+            blocking_reasons.append(f"Pilot rule contracts awaiting approval ({pilot_approved_contracts}/{len(pilot_rule_ids)})")
+        if org_approved == 0:
+            blocking_reasons.append("No approved production organizational context records registered")
+        if not human_cert_ok:
+            blocking_reasons.append(f"Blind GT-3 certification incomplete ({gt3_certified}/{cohort_size} certified, {disagreements} disagreements)")
+        if not threshold_approved:
+            blocking_reasons.append("Preregistered acceptance thresholds awaiting explicit owner approval")
+
+        return {
+            "org_context_readiness": {
+                "total": len(org_rows),
+                "approved": org_approved,
+                "pending": org_pending,
+                "expired": org_expired,
+            },
+            "pilot_certification_readiness": {
+                "cohort_key": cohort_key,
+                "exists": cohort is not None,
+                "is_frozen": is_frozen,
+                "cohort_size": cohort_size,
+                "pending_reviews": max(0, cohort_size - gt3_certified),
+                "first_reviews_completed": first_rev,
+                "second_reviews_completed": second_rev,
+                "disagreements": disagreements,
+                "gt3_certified": gt3_certified,
+                "pilot_relevant_rules": len(pilot_rule_ids),
+                "pilot_relevant_executable_rules": pilot_exec,
+                "pilot_relevant_missing_definitions": pilot_missing_def,
+                "pilot_relevant_approved_contracts": pilot_approved_contracts,
+            },
+            "threshold_approval_status": AIS33_PREREGISTERED_THRESHOLDS.get("status", "PROPOSED_PENDING_OWNER_APPROVAL"),
+            "evidence_frozen": evidence_frozen,
+            "rule_readiness_ok": pilot_rules_ok,
+            "context_readiness_ok": org_approved > 0,
+            "human_certification_ok": human_cert_ok,
+            "threshold_approval_ok": threshold_approved,
+            "ready_for_final_benchmark": len(blocking_reasons) == 0,
+            "blocking_reasons": blocking_reasons,
         }
 
     @classmethod

@@ -1,0 +1,22 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "backlog_store": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "canonical_doc_id": "doc-9",
+  "canonical_doc_sha256": "2c29de39aadb53ef5e01892420444c9206861f69a30db7025192ea5c39728be2",
+  "tracked_tasks": [
+    "VAI-8",
+    "VAI-15.2",
+    "VAI-15.3",
+    "VAI-22",
+    "VAI-23",
+    "VAI-24",
+    "VAI-28",
+    "VAI-30",
+    "VAI-31",
+    "VAI-31.1",
+    "VAI-31.2",
+    "VAI-31.3",
+    "VAI-31.4"
+  ],
+  "validate_architecture_docs": "OK"
+}

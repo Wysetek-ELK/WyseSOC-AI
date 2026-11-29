@@ -520,34 +520,6 @@ class RuleIntelligenceEngine:
             if pv_fp:
                 fp_crits = pv_fp[:6]
 
-        # Approval state & version
-        approval_state = ContractApprovalState.PROVISIONAL
-        contract_ver = 1
-        reviewer = None
-        overrides: Dict[str, Any] = {}
-        if persisted_record is not None:
-            contract_ver = int(persisted_record.contract_version or 1)
-            reviewer = persisted_record.reviewer
-            overrides = dict(persisted_record.overrides_json or {})
-            try:
-                approval_state = ContractApprovalState(str(persisted_record.approval_state or "PROVISIONAL").upper())
-            except ValueError:
-                approval_state = ContractApprovalState.PROVISIONAL
-        elif prompt_version and getattr(prompt_version, "status", "") == "APPROVED":
-            contract_ver = int(getattr(prompt_version, "version_number", 1) or 1)
-
-        # Apply validated rule-specific overrides (safe keys only)
-        if overrides.get("primary_archetype"):
-            canon_arch = VerdictSemanticsEngine.canonical_archetype(str(overrides["primary_archetype"]))
-        if isinstance(overrides.get("tp_criteria"), list) and overrides["tp_criteria"]:
-            tp_crits = [str(x) for x in overrides["tp_criteria"][:8]]
-        if isinstance(overrides.get("fp_criteria"), list) and overrides["fp_criteria"]:
-            fp_crits = [str(x) for x in overrides["fp_criteria"][:8]]
-        if isinstance(overrides.get("known_legitimate_exceptions"), list):
-            exceptions = [str(x) for x in overrides["known_legitimate_exceptions"][:8]]
-        else:
-            exceptions = list(interp.get("exclusions") or [])
-
         rule_def_hash = hashlib.sha256(
             json.dumps(
                 {
@@ -562,6 +534,44 @@ class RuleIntelligenceEngine:
                 ensure_ascii=True,
             ).encode("utf-8")
         ).hexdigest()
+
+        # Approval state & version (invalidate stale approval if rule definition hash changed)
+        approval_state = ContractApprovalState.PROVISIONAL
+        contract_ver = 1
+        reviewer = None
+        overrides: Dict[str, Any] = {}
+        definition_drift_detected = False
+        if persisted_record is not None:
+            contract_ver = int(persisted_record.contract_version or 1)
+            reviewer = persisted_record.reviewer
+            overrides = dict(persisted_record.overrides_json or {})
+            try:
+                approval_state = ContractApprovalState(str(persisted_record.approval_state or "PROVISIONAL").upper())
+            except ValueError:
+                approval_state = ContractApprovalState.PROVISIONAL
+            persisted_def_hash = str(getattr(persisted_record, "rule_definition_hash", "") or "")
+            if (
+                approval_state == ContractApprovalState.APPROVED
+                and persisted_def_hash
+                and persisted_def_hash != rule_def_hash
+            ):
+                approval_state = ContractApprovalState.PROVISIONAL
+                reviewer = None
+                definition_drift_detected = True
+        elif prompt_version and getattr(prompt_version, "status", "") == "APPROVED":
+            contract_ver = int(getattr(prompt_version, "version_number", 1) or 1)
+
+        # Apply validated rule-specific overrides (safe keys only)
+        if overrides.get("primary_archetype"):
+            canon_arch = VerdictSemanticsEngine.canonical_archetype(str(overrides["primary_archetype"]))
+        if isinstance(overrides.get("tp_criteria"), list) and overrides["tp_criteria"]:
+            tp_crits = [str(x) for x in overrides["tp_criteria"][:8]]
+        if isinstance(overrides.get("fp_criteria"), list) and overrides["fp_criteria"]:
+            fp_crits = [str(x) for x in overrides["fp_criteria"][:8]]
+        if isinstance(overrides.get("known_legitimate_exceptions"), list):
+            exceptions = [str(x) for x in overrides["known_legitimate_exceptions"][:8]]
+        else:
+            exceptions = list(interp.get("exclusions") or [])
 
         thresholds_dict: Dict[str, Any] = {}
         if semantics and semantics.threshold is not None:
@@ -589,6 +599,10 @@ class RuleIntelligenceEngine:
         )
 
         limitations: List[str] = []
+        if definition_drift_detected:
+            limitations.append(
+                "Rule definition changed since last contract approval; human re-certification required."
+            )
         if interp.get("rule_definition_completeness") != "COMPLETE":
             limitations.append(
                 "Authoritative FortiSIEM rule XML/pattern block is not fully published over incident API; "
@@ -752,6 +766,38 @@ class RuleIntelligenceEngine:
         return contract, rec
 
     @classmethod
+    async def get_contract_history(
+        cls,
+        db: AsyncSession,
+        rule: Rule,
+    ) -> List[Dict[str, Any]]:
+        """Returns versioned certification history for a rule's DynamicRuleContract."""
+        rows = (
+            await db.execute(
+                select(RuleContractRecord)
+                .where(RuleContractRecord.rule_db_id == rule.id)
+                .order_by(desc(RuleContractRecord.contract_version))
+            )
+        ).scalars().all()
+        return [
+            {
+                "id": r.id,
+                "contract_id": r.contract_id,
+                "contract_version": r.contract_version,
+                "approval_state": r.approval_state,
+                "is_active": r.is_active,
+                "rule_definition_hash": r.rule_definition_hash,
+                "contract_hash": r.contract_hash,
+                "reviewer": r.reviewer,
+                "approved_at": r.approved_at.isoformat() if r.approved_at else None,
+                "created_by": r.created_by,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "review_notes": (r.overrides_json or {}).get("review_notes"),
+            }
+            for r in rows
+        ]
+
+    @classmethod
     async def save_contract_version(
         cls,
         db: AsyncSession,
@@ -760,6 +806,8 @@ class RuleIntelligenceEngine:
         overrides: Optional[Dict[str, Any]] = None,
         created_by: str = "admin",
         approve: bool = False,
+        action: Optional[str] = None,
+        review_notes: str = "",
         reviewer: Optional[str] = None,
     ) -> Tuple[DynamicRuleContract, RuleContractRecord]:
         """Persists a new versioned RuleContractRecord in PostgreSQL (validating safety before commit)."""
@@ -775,6 +823,20 @@ class RuleIntelligenceEngine:
             prev.is_active = False
             db.add(prev)
 
+        act = str(action or ("APPROVE" if approve else "SAVE")).upper().strip()
+        if act == "APPROVE":
+            target_state = "APPROVED"
+        elif act == "REJECT":
+            target_state = "REJECTED"
+        elif act in ("REQUEST_CORRECTION", "CORRECTION_REQUESTED"):
+            target_state = "CORRECTION_REQUESTED"
+        else:
+            target_state = "PROVISIONAL"
+
+        merged_overrides = dict(overrides or {})
+        if review_notes and str(review_notes).strip():
+            merged_overrides["review_notes"] = str(review_notes).strip()
+
         # Validate contract schema + safety overrides BEFORE persisting
         temp_rec = RuleContractRecord(
             contract_id=f"DRC-{rule.rule_id}-V{next_ver}",
@@ -783,10 +845,10 @@ class RuleIntelligenceEngine:
             fortisiem_rule_id=rule.rule_id,
             rule_name=rule.name,
             primary_archetype="GENERIC_UNKNOWN",
-            approval_state="APPROVED" if approve else "PROVISIONAL",
-            overrides_json=overrides or {},
-            reviewer=reviewer if approve else None,
-            approved_at=utc_now() if approve else None,
+            approval_state=target_state,
+            overrides_json=merged_overrides,
+            reviewer=reviewer if target_state in ("APPROVED", "REJECTED", "CORRECTION_REQUESTED") else None,
+            approved_at=utc_now() if target_state == "APPROVED" else None,
             created_by=created_by,
         )
         contract = cls.build_dynamic_contract(rule=rule, persisted_record=temp_rec)

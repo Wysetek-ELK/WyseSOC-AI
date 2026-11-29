@@ -1,0 +1,36 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "checkpoint_id": "AIS_3_3A_HUMAN_VALIDATION_REQUIRED",
+  "actions": [
+    {
+      "id": "UPLA_GATE_1_2",
+      "owner": "Project Owner",
+      "detail": "Approve UPLA Gate 1 (GitHub push) & Gate 2 (Server 1 deploy) for AIS 3.3a readiness/security edits."
+    },
+    {
+      "id": "ACTION_A_RULES",
+      "owner": "SOC / FortiSIEM Admin",
+      "detail": "Export authoritative XMLs for 44 production metadata-only rule stubs and upload via POST /api/fortisiem/import-rules-bundle (or trigger authenticated SIEM rule sync)."
+    },
+    {
+      "id": "ACTION_B_CONTRACTS",
+      "owner": "Administrator",
+      "detail": "Inspect & approve pilot-relevant rule contracts in Agent Intelligence Studio -> Rule Contract Inspector (/agent-intelligence-studio)."
+    },
+    {
+      "id": "ACTION_C_ORG_CONTEXT",
+      "owner": "Administrator / SOC",
+      "detail": "Import & approve verified organizational context records via /agent-intelligence-studio -> Org Context or POST /api/ais32/org-context/import."
+    },
+    {
+      "id": "ACTION_D_CERTIFICATION",
+      "owner": "Two Independent SOC Analysts",
+      "detail": "Ensure/freeze AIS_3_3_PILOT_COHORT (POST /api/ais32/cohorts/ais33-pilot/ensure) and complete dual-blind GT-3 reviews on /human-review-queue -> Ground Truth Certification."
+    },
+    {
+      "id": "ACTION_E_THRESHOLDS",
+      "owner": "Project Owner",
+      "detail": "Review & approve preregistered thresholds (GET /api/ais32/acceptance-thresholds) and minimum TP/FP class support before AIS 3.4."
+    }
+  ]
+}

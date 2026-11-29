@@ -1,0 +1,49 @@
+{
+  "status": "PROPOSED_PENDING_OWNER_APPROVAL",
+  "pilot_cohort_target_min": 20,
+  "pilot_cohort_target_max": 40,
+  "metrics": {
+    "live_inference_completion_pct": {
+      "min": 100.0
+    },
+    "selective_binary_accuracy_pct": {
+      "min": 90.0
+    },
+    "binary_label_decision_coverage_pct": {
+      "min": 70.0
+    },
+    "binary_label_correct_decision_yield_pct": {
+      "min": 63.0
+    },
+    "tp_recall_all_tps_pct": {
+      "min": 80.0
+    },
+    "fp_recall_all_fps_pct": {
+      "min": 80.0
+    },
+    "material_unsupported_definitive_claims": {
+      "max": 0
+    },
+    "critical_governance_induced_errors": {
+      "max": 0
+    },
+    "ground_truth_leakage": {
+      "max": 0
+    },
+    "unauthorized_evidence_access": {
+      "max": 0
+    },
+    "production_benchmark_parity": {
+      "required": "VERIFIED"
+    }
+  },
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "endpoint": "GET /api/ais32/acceptance-thresholds",
+  "metric_formulas": {
+    "selective_binary_accuracy": "C / DB",
+    "overall_decision_coverage": "D / N",
+    "binary_label_decision_coverage": "DB / B",
+    "overall_correct_binary_decision_yield": "C / N",
+    "binary_label_correct_decision_yield": "C / B"
+  }
+}

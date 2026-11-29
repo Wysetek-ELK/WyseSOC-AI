@@ -4727,9 +4727,14 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  async getContractHistory(ruleIdentifier: string): Promise<{ rule_id: string; total: number; history: Array<Record<string, any>> }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/${encodeURIComponent(ruleIdentifier)}/history`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
   async saveContract(
     ruleIdentifier: string,
-    payload: { overrides: Record<string, any>; approve: boolean }
+    payload: { overrides: Record<string, any>; approve: boolean; action?: "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "SAVE"; review_notes?: string }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/${encodeURIComponent(ruleIdentifier)}`, {
       method: "POST",

@@ -22,6 +22,8 @@ from app.utils.datetime_utils import utc_now
 class ContractApprovalState(str, Enum):
     PROVISIONAL = "PROVISIONAL"
     APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    CORRECTION_REQUESTED = "CORRECTION_REQUESTED"
     DRAFT = "DRAFT"
     REVOKED = "REVOKED"
 

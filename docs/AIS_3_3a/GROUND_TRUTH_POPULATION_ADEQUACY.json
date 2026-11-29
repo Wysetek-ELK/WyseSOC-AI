@@ -1,0 +1,11 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "total_frozen": 0,
+  "proposed_minimum_class_support": {
+    "tp_min_target": 10,
+    "fp_min_target": 10,
+    "status": "PROPOSED_PENDING_OWNER_APPROVAL"
+  },
+  "status": "NOT_VERIFIED_PENDING_CERTIFICATION"
+}

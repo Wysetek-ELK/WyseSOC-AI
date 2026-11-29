@@ -1,0 +1,7 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "is_frozen": false,
+  "live_benchmark_gated_until_frozen": true,
+  "status": "HUMAN_ACTION_REQUIRED"
+}

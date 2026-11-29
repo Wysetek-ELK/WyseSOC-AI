@@ -1,0 +1,2 @@
+cohort_key,incident_id,rule_id,is_frozen,certification_status
+AIS_3_3_PILOT_COHORT,PENDING,PENDING,False,GT0_UNREVIEWED_PENDING_CREATION

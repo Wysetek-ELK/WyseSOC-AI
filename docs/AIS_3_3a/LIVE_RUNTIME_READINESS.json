@@ -1,0 +1,70 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "server1_base_url": "http://172.26.41.240",
+  "health_http_status": 200,
+  "health_payload": {
+    "status": "healthy",
+    "environment": "production",
+    "test_environment": null,
+    "version": "1.0.0",
+    "timestamp": 1795943300.1533256,
+    "components": {
+      "database": {
+        "status": "healthy",
+        "database_type": "postgresql",
+        "latency_ms": 1.48,
+        "connected": true,
+        "pool": {
+          "pool_size": 20,
+          "checked_in": 0,
+          "checked_out": 1,
+          "overflow": -19
+        }
+      },
+      "redis_celery": {
+        "status": "healthy",
+        "reachable": true,
+        "broker_url_redacted": "redis://127.0.0.1:6379/0",
+        "live_triage_queue_depth": 0
+      },
+      "local_llm": {
+        "status": "healthy",
+        "reachable": true,
+        "endpoint_configured": true,
+        "base_url_redacted": "http://<configured>:8000/v1",
+        "model_name": "Qwen/Qwen3-14B-AWQ",
+        "server_name": "Verdictum Cortex",
+        "logical_hostname": "verdictum-cortex-01",
+        "configured_provider": "OPENAI_COMPATIBLE",
+        "endpoint_provenance": "LIVE_PROVIDER",
+        "current_s2_health": "ONLINE",
+        "gpu_telemetry_verified": false,
+        "circuit_breaker_state": "CLOSED",
+        "active_concurrent_slots": 0,
+        "max_concurrent_slots": 4
+      },
+      "system": {
+        "server_name": "Verdictum Core",
+        "logical_hostname": "verdictum-core-01",
+        "cpu_percent": 0.3,
+        "memory_percent": 10.2,
+        "memory_used_gb": 1.57,
+        "memory_total_gb": 15.36,
+        "disk_percent": 9.8
+      }
+    }
+  },
+  "ui_routes_http_status": {
+    "/": 200,
+    "/login": 200,
+    "/agent-intelligence-studio": 200,
+    "/human-review-queue": 200,
+    "/rules": 200
+  },
+  "protected_api_401_enforced": {
+    "/api/ais32/overview": 401,
+    "/api/ais32/acceptance-thresholds": 401,
+    "/api/ground-truth/cohorts": 401
+  },
+  "celery_worker_and_alembic_runtime": "NOT_VERIFIED_FROM_WORKSTATION (last verified in upla-20261129-083129-9b9b81)"
+}

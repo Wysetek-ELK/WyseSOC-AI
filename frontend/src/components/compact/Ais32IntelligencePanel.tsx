@@ -49,8 +49,10 @@ export function Ais32IntelligencePanel({
   // Contract Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerDetail, setDrawerDetail] = useState<Record<string, any> | null>(null);
+  const [drawerHistory, setDrawerHistory] = useState<Array<Record<string, any>>>([]);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [approvingContract, setApprovingContract] = useState(false);
+  const [contractReviewNote, setContractReviewNote] = useState("");
 
   // Org Context Modal state
   const [orgModalOpen, setOrgModalOpen] = useState(false);
@@ -105,9 +107,14 @@ export function Ais32IntelligencePanel({
   const handleOpenContract = async (ruleId: string) => {
     setDrawerOpen(true);
     setDrawerLoading(true);
+    setContractReviewNote("");
     try {
-      const d = await ais32Api.getContractDetail(ruleId);
+      const [d, h] = await Promise.all([
+        ais32Api.getContractDetail(ruleId),
+        ais32Api.getContractHistory(ruleId).catch(() => ({ history: [] })),
+      ]);
       setDrawerDetail(d);
+      setDrawerHistory(h.history || []);
     } catch (err: any) {
       setErrorMsg(err?.message || "Failed to load dynamic rule contract");
     } finally {
@@ -115,14 +122,24 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const handleApproveContract = async (ruleId: string) => {
+  const handleContractAction = async (
+    ruleId: string,
+    action: "APPROVE" | "REJECT" | "REQUEST_CORRECTION"
+  ) => {
     setApprovingContract(true);
     try {
-      const updated = await ais32Api.saveContract(ruleId, { overrides: {}, approve: true });
-      setDrawerDetail(updated);
+      const updated = await ais32Api.saveContract(ruleId, {
+        overrides: {},
+        approve: action === "APPROVE",
+        action,
+        review_notes: contractReviewNote.trim(),
+      });
+      setDrawerDetail((prev) => ({ ...(prev || {}), ...updated }));
+      const h = await ais32Api.getContractHistory(ruleId).catch(() => ({ history: [] }));
+      setDrawerHistory(h.history || []);
       await loadAll();
     } catch (err: any) {
-      setErrorMsg(err?.message || "Contract approval failed");
+      setErrorMsg(err?.message || `Contract ${action.toLowerCase()} failed`);
     } finally {
       setApprovingContract(false);
     }
@@ -300,6 +317,39 @@ export function Ais32IntelligencePanel({
                 <span className="text-[10px] text-slate-500 block">Advisory only (HITL)</span>
               </div>
             </div>
+
+            {/* Compact AIS 3.3a Operational & Benchmark Readiness Strip (Authoritative Backend State) */}
+            {(overview?.org_context_readiness || overview?.pilot_certification_readiness) && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] border-t border-slate-800/80 pt-2">
+                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Org Context Registry</span>
+                  <strong className="font-mono text-slate-100">
+                    {overview?.org_context_readiness?.approved ?? 0} Approved
+                  </strong>
+                  <span className="text-[10px] text-slate-500 block">
+                    {overview?.org_context_readiness?.pending ?? 0} Pending • {overview?.org_context_readiness?.expired ?? 0} Expired
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Pilot Blind Certification (GT-3)</span>
+                  <strong className="font-mono text-slate-100">
+                    {overview?.pilot_certification_readiness?.gt3_certified ?? 0} / {overview?.pilot_certification_readiness?.cohort_size ?? 0} Certified
+                  </strong>
+                  <span className="text-[10px] text-slate-500 block">
+                    1st:{overview?.pilot_certification_readiness?.first_reviews_completed ?? 0} • 2nd:{overview?.pilot_certification_readiness?.second_reviews_completed ?? 0} • Disagr:{overview?.pilot_certification_readiness?.disagreements ?? 0}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">AIS 3.4 Benchmark Readiness</span>
+                  <strong className={`font-mono ${overview?.ready_for_final_benchmark ? "text-emerald-300" : "text-amber-300"}`}>
+                    {overview?.ready_for_final_benchmark ? "READY_FOR_BENCHMARK" : "BLOCKED_PENDING_GATES"}
+                  </strong>
+                  <span className="text-[10px] text-slate-500 block truncate" title={(overview?.blocking_reasons || []).join("; ")}>
+                    Pilot rules:{overview?.pilot_certification_readiness?.pilot_relevant_approved_contracts ?? 0}/{overview?.pilot_certification_readiness?.pilot_relevant_rules ?? 0} • Thresholds:{overview?.threshold_approval_status ?? "PENDING"}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* Compact Rule Intelligence Table */}
             <div className="border-t border-slate-800/80 pt-2">
@@ -482,9 +532,14 @@ export function Ais32IntelligencePanel({
             <div className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong className="text-cyan-300">AIS 3.3 Fresh Holdout Target:</strong> Independent pilot {ais33Plan.pilot_target_min ?? 20}–{ais33Plan.pilot_target_max ?? 40} previously unseen incidents (scale certification: N&ge;{ais33Plan.recommended_minimum_total}, min {ais33Plan.recommended_min_tp_incidents} TPs), blind human certified, strict SHA-256 &amp; ID isolation.
+                {!overview?.ready_for_final_benchmark && (overview?.blocking_reasons || []).length > 0 && (
+                  <span className="block text-[10px] text-amber-300 mt-0.5">
+                    Final AIS 3.4 benchmark disabled until gates complete: {(overview?.blocking_reasons || []).join(" | ")}
+                  </span>
+                )}
               </div>
               <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-amber-300">
-                {ais33Plan.status}
+                {overview?.ready_for_final_benchmark ? "READY_FOR_AIS_3_4" : ais33Plan.status}
               </span>
             </div>
           )}
@@ -526,13 +581,27 @@ export function Ais32IntelligencePanel({
                     {drawerDetail.rule_archetype} {drawerDetail.secondary_archetype ? `(+ ${drawerDetail.secondary_archetype})` : ""} • Vendor: {drawerDetail.source_vendor}
                   </div>
                   <div className="font-mono text-[10px] text-slate-400">
-                    Version {drawerDetail.contract_version} • Approval: {drawerDetail.approval_state} • SHA: {String(drawerDetail.contract_hash || "").slice(0, 16)}
+                    Version {drawerDetail.contract_version} • Approval: {drawerDetail.approval_state} • Contract SHA: {String(drawerDetail.contract_hash || "").slice(0, 16)} • Def SHA: {String(drawerDetail.rule_definition_hash || "").slice(0, 16)}
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
-                  <div className="font-semibold text-slate-300 mb-1">Detection Objective</div>
+                {drawerDetail.authoritative_definition && (
+                  <details className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+                    <summary className="cursor-pointer font-semibold text-slate-300">
+                      Authoritative Rule Definition &amp; Support ({drawerDetail.authoritative_definition.support_classification})
+                    </summary>
+                    <pre className="mt-2 p-2 rounded bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-300 whitespace-pre-wrap max-h-40 overflow-y-auto">
+                      {drawerDetail.authoritative_definition.pattern_logic || drawerDetail.authoritative_definition.raw_rule_text || "No authoritative rule pattern available."}
+                    </pre>
+                  </details>
+                )}
+
+                <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800 space-y-1">
+                  <div className="font-semibold text-slate-300">Detection Objective &amp; Parsed Semantics</div>
                   <p className="text-slate-300 leading-relaxed">{drawerDetail.detection_objective}</p>
+                  <div className="font-mono text-[10px] text-slate-400 pt-1">
+                    Window: {drawerDetail.time_window || "Unspecified"} • Aggregation: {drawerDetail.aggregation_logic || "None"} • Mandatory Fields: {(drawerDetail.mandatory_evidence_fields || []).join(", ") || "None"}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2">
@@ -549,23 +618,67 @@ export function Ais32IntelligencePanel({
                     </ul>
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-950/20 border border-amber-900/50">
-                    <div className="font-semibold text-amber-300 mb-1">Authorization &amp; Limitation Guardrails</div>
+                    <div className="font-semibold text-amber-300 mb-1">Authorization, Limitations &amp; Unsupported Semantics</div>
                     <ul className="list-disc pl-4 space-y-0.5 text-slate-300">
                       {(drawerDetail.authorization_requirements || []).map((c: string, i: number) => <li key={i}>{c}</li>)}
+                      {(drawerDetail.detection_limitations || []).map((c: string, i: number) => <li key={`lim-${i}`} className="text-amber-200">{c}</li>)}
                     </ul>
                   </div>
                 </div>
 
-                {isAdmin && !isViewer && drawerDetail.approval_state !== "APPROVED" && (
-                  <button
-                    type="button"
-                    disabled={approvingContract}
-                    onClick={() => handleApproveContract(drawerDetail.fortisiem_rule_id)}
-                    className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    {approvingContract ? "Approving Contract..." : "Approve Contract Version (Admin)"}
-                  </button>
+                {isAdmin && !isViewer && (
+                  <div className="space-y-2 pt-1 border-t border-slate-800">
+                    <input
+                      type="text"
+                      value={contractReviewNote}
+                      onChange={(e) => setContractReviewNote(e.target.value)}
+                      placeholder="Reviewer note (optional for approve, recommended for reject/correction)"
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] text-slate-200"
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        disabled={approvingContract || drawerDetail.approval_state === "APPROVED"}
+                        onClick={() => handleContractAction(drawerDetail.fortisiem_rule_id, "APPROVE")}
+                        className="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-slate-950 font-bold flex items-center justify-center gap-1"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvingContract}
+                        onClick={() => handleContractAction(drawerDetail.fortisiem_rule_id, "REQUEST_CORRECTION")}
+                        className="py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white font-semibold"
+                      >
+                        Request Fix
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvingContract}
+                        onClick={() => handleContractAction(drawerDetail.fortisiem_rule_id, "REJECT")}
+                        className="py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 disabled:opacity-40 text-white font-semibold"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {drawerHistory.length > 0 && (
+                  <details className="p-2.5 rounded-lg bg-slate-900/50 border border-slate-800">
+                    <summary className="cursor-pointer font-semibold text-slate-300">
+                      Certification History ({drawerHistory.length} version{drawerHistory.length === 1 ? "" : "s"})
+                    </summary>
+                    <ul className="mt-2 space-y-1 text-[10px] font-mono text-slate-400">
+                      {drawerHistory.map((h) => (
+                        <li key={h.id} className="flex justify-between gap-2 border-b border-slate-800/60 pb-1">
+                          <span>v{h.contract_version} • {h.approval_state} • {h.reviewer || h.created_by}</span>
+                          <span>{String(h.created_at || "").slice(0, 19)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </div>
             )}

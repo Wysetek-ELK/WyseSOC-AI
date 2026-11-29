@@ -37,6 +37,8 @@ router = APIRouter(prefix="/ais32", tags=["AIS 3.2 Rule Intelligence"])
 class ContractOverrideRequest(BaseModel):
     overrides: Dict[str, Any] = Field(default_factory=dict)
     approve: bool = False
+    action: Optional[str] = Field(None, pattern="^(APPROVE|REJECT|REQUEST_CORRECTION|SAVE)$")
+    review_notes: str = ""
 
 
 class OrgContextCreateRequest(BaseModel):
@@ -185,6 +187,7 @@ async def get_ais32_overview(
             "effective_operational": latest_eval["effective_operational_metrics"],
         } if latest_eval else None,
         "ais33_readiness": AIS32BenchmarkService.compute_ais33_holdout_plan(),
+        **(await AIS32BenchmarkService.get_ais33_benchmark_readiness(db)),
     }
 
 
@@ -243,11 +246,37 @@ async def get_rule_contract_detail(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    from app.services.deterministic_rule_engine import classify_rule_support
+
     rule = await resolve_canonical_rule(db, rule_identifier)
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
     contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
-    return contract.model_dump(mode="json")
+    sup = classify_rule_support(rule, contract_approval_state=contract.approval_state.value)
+    payload = contract.model_dump(mode="json")
+    payload["authoritative_definition"] = {
+        "pattern_logic": rule.pattern_logic or "",
+        "raw_rule_text": rule.raw_rule_text or "",
+        "support_classification": sup["classification"],
+        "original_definition_retrieved": sup["original_definition_retrieved"],
+        "executable": sup["executable"],
+        "unsupported_operators": sup["unsupported_operators"],
+        "parse_errors": sup["parse_errors"],
+    }
+    return payload
+
+
+@router.get("/contracts/{rule_identifier}/history")
+async def get_rule_contract_history(
+    rule_identifier: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    rule = await resolve_canonical_rule(db, rule_identifier)
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
+    history = await RuleIntelligenceEngine.get_contract_history(db, rule)
+    return {"rule_id": rule.rule_id, "total": len(history), "history": history}
 
 
 @router.post("/contracts/{rule_identifier}")
@@ -261,22 +290,30 @@ async def update_or_approve_rule_contract(
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
     try:
+        eff_action = req.action or ("APPROVE" if req.approve else "SAVE")
         contract, rec = await RuleIntelligenceEngine.save_contract_version(
             db,
             rule=rule,
             overrides=req.overrides,
             created_by=current_user.username,
             approve=req.approve,
-            reviewer=current_user.username if req.approve else None,
+            action=eff_action,
+            review_notes=req.review_notes,
+            reviewer=current_user.username if eff_action in ("APPROVE", "REJECT", "REQUEST_CORRECTION") else None,
         )
         db.add(
             AuditLog(
                 user_id=current_user.id,
                 username=current_user.username,
-                action="RULE_CONTRACT_SAVED",
+                action=f"RULE_CONTRACT_{eff_action}",
                 resource_type="RULE_CONTRACT",
                 resource_id=rec.id,
-                details={"rule_id": rule.rule_id, "version": contract.contract_version, "approved": req.approve},
+                details={
+                    "rule_id": rule.rule_id,
+                    "version": contract.contract_version,
+                    "action": eff_action,
+                    "approval_state": contract.approval_state.value,
+                },
             )
         )
         await db.commit()

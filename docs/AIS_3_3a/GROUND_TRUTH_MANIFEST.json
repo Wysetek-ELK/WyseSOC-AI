@@ -1,0 +1,16 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "ais_3_2b_cohort": {
+    "cohort_key": "AIS_2_6E_FROZEN_20",
+    "tier": "GT2_SINGLE_REVIEW",
+    "N": 20,
+    "TP": 9,
+    "FP": 1,
+    "INCONCLUSIVE": 10
+  },
+  "ais_3_3_pilot_cohort": {
+    "cohort_key": "AIS_3_3_PILOT_COHORT",
+    "tier": "GT0_UNREVIEWED_PENDING_CREATION",
+    "N": 0
+  }
+}

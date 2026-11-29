@@ -182,7 +182,7 @@ class FortiSIEMRuleSyncResponse(BaseModel):
 
 
 class FortiSIEMRuleBundleImportRequest(BaseModel):
-    bundle_text: str = Field(..., description="Exported FortiSIEM XML (<Rules><Rule>...</Rule></Rules>) or JSON array")
+    bundle_text: str = Field(..., max_length=10_485_760, description="Exported FortiSIEM XML (<Rules><Rule>...</Rule></Rules>) or JSON array")
     format_type: str = Field("XML", pattern="^(XML|JSON)$")
 
 

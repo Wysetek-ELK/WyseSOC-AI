@@ -1,0 +1,12 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "local_rules_validated": 51,
+  "local_classification_breakdown": {
+    "METADATA_ONLY": 8,
+    "COMPLETE_AND_EXECUTABLE": 3,
+    "MISSING": 2,
+    "SYNTHETIC_TEST": 38
+  },
+  "fortigate_regression_passed": true,
+  "production_pilot_rules_pending_xml_export": true
+}

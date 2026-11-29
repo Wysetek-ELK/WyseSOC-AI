@@ -1,0 +1,174 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "phase": "AIS_3_3a",
+  "gates": [
+    {
+      "id": "RT-01",
+      "group": "Runtime",
+      "name": "Deployed Server 1 revision reconciled (a0a0984 via upla-20261129-083129-9b9b81)",
+      "status": "PASS"
+    },
+    {
+      "id": "RT-02",
+      "group": "Runtime",
+      "name": "Backend & frontend HTTP/Nginx operational (/api/health & 5 UI routes 200 OK)",
+      "status": "PASS"
+    },
+    {
+      "id": "RT-03",
+      "group": "Runtime",
+      "name": "PostgreSQL & Redis connectivity verified via /api/health",
+      "status": "PASS"
+    },
+    {
+      "id": "RT-04",
+      "group": "Runtime",
+      "name": "Server 2 unchanged & Qwen/Qwen3-14B-AWQ ONLINE in /api/health",
+      "status": "PASS"
+    },
+    {
+      "id": "RT-05",
+      "group": "Runtime",
+      "name": "Authenticated runtime details & Celery worker state",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "RT-06",
+      "group": "Runtime",
+      "name": "Physical GPU telemetry (nvidia-smi / DCGM)",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "FS-01",
+      "group": "FortiSIEM",
+      "name": "Local rule inventory & 8-state classify_rule_support() reconciled",
+      "status": "PASS"
+    },
+    {
+      "id": "FS-02",
+      "group": "FortiSIEM",
+      "name": "XML DTD/XXE/null/size security guard verified",
+      "status": "PASS"
+    },
+    {
+      "id": "FS-03",
+      "group": "FortiSIEM",
+      "name": "FortiGate PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST regression",
+      "status": "PASS"
+    },
+    {
+      "id": "FS-04",
+      "group": "FortiSIEM",
+      "name": "Authoritative rule definitions for 44 production stubs",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "FS-05",
+      "group": "FortiSIEM",
+      "name": "Pilot rule contract human approvals & drift re-certification",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "OC-01",
+      "group": "OrgContext",
+      "name": "Scope, temporal validity & expired/pending telemetry verified",
+      "status": "PASS"
+    },
+    {
+      "id": "OC-02",
+      "group": "OrgContext",
+      "name": "Production approved organizational context onboarding",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "CH-01",
+      "group": "Cohort",
+      "name": "Unseen pilot cohort isolation & deduplication verified locally",
+      "status": "PASS"
+    },
+    {
+      "id": "CH-02",
+      "group": "Cohort",
+      "name": "Production AIS_3_3_PILOT_COHORT creation & freeze (20-40)",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "CT-01",
+      "group": "Certification",
+      "name": "Blind review & dual-reviewer separation controls verified",
+      "status": "PASS"
+    },
+    {
+      "id": "CT-02",
+      "group": "Certification",
+      "name": "Independent dual-blind human reviews (GT-3) & disagreements",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "CT-03",
+      "group": "Certification",
+      "name": "Minimum TP/FP class support satisfied",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "BM-01",
+      "group": "Benchmark",
+      "name": "Production/benchmark parity & Mode A/B/C definitions preserved",
+      "status": "PASS"
+    },
+    {
+      "id": "BM-02",
+      "group": "Benchmark",
+      "name": "Live AIS 3.3 execution gated until readiness complete",
+      "status": "PASS"
+    },
+    {
+      "id": "BM-03",
+      "group": "Benchmark",
+      "name": "Preregistered acceptance thresholds owner approval",
+      "status": "HUMAN_ACTION_REQUIRED"
+    },
+    {
+      "id": "BM-04",
+      "group": "Benchmark",
+      "name": "Final live Qwen benchmark deferred to AIS 3.4",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "GV-01",
+      "group": "Governance",
+      "name": "18 backend suites (106/106) & 19/19 frontend suites + Next build",
+      "status": "PASS"
+    },
+    {
+      "id": "GV-02",
+      "group": "Governance",
+      "name": "ruff & pip-audit verification",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "GV-03",
+      "group": "Governance",
+      "name": "Frontend lint (407 errors, 263 warnings pre-existing)",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "GV-04",
+      "group": "Governance",
+      "name": "Canonical architecture docs & doc-9 synchronized",
+      "status": "PASS"
+    },
+    {
+      "id": "GV-05",
+      "group": "Governance",
+      "name": "Backlog.md VAI-31 & subtasks updated",
+      "status": "PASS"
+    },
+    {
+      "id": "GV-06",
+      "group": "Governance",
+      "name": "UPLA Gate 1/2 approval for AIS 3.3a targeted edits",
+      "status": "HUMAN_ACTION_REQUIRED"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "status": "PASS_AUTOMATED_WITH_TOOL_LIMITATIONS",
+  "verified_suites": [
+    "test_ais_3_3a_readiness.py (XML XXE/DTD/size + drift + gate)",
+    "test_phase1_security_controls.py",
+    "test_ground_truth_isolation.py",
+    "test_zip_guard.py",
+    "test_structured_output_and_injection.py",
+    "test_database_isolation.py"
+  ],
+  "pip_audit_status": "NOT_VERIFIED (tool not installed)",
+  "ruff_status": "NOT_VERIFIED (tool not installed)"
+}

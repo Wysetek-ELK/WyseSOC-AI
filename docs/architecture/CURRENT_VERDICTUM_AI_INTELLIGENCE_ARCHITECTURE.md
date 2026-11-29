@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.3
+- **Revision:** AIS 3.3a
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 3.3 Core Intelligence Closeout Code Verified Locally; Human Validation, Rule Approvals, Org Context & UPLA Gate 1/2 Pending)
+- **Status:** Maintained (AIS 3.3 Deployed at `a0a0984` via `upla-20261129-083129-9b9b81`; AIS 3.3a Readiness, XML Hardening & Contract Lifecycle Updates Implemented Locally; Human Validation & UPLA Gate 1/2 Pending)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-11-29T13:50:00+05:30
+- **Last Verified:** 2026-11-29T14:32:00+05:30
 
 ---
 
@@ -84,12 +84,25 @@ flowchart TD
 
 1. **Ingestion (`ingestion_service.py` / `fortisiem_service.py`)**: Ingests FortiSIEM incidents (API poll or ZIP/JSON upload with ZipGuard limits: 50 MB upload, 250 MB uncompressed, 2000 files, 50x ratio) into `incidents` and `incident_events`, separating closure metadata into `historical_ground_truth`.
 2. **Allowlist & Sanitization (`model_payload_allowlist.py`, `historical_ground_truth_validator.py`)**: Recursively strips ground truth, closure comments, resolution, and historical ML confidence keys.
-3. **Policy & Contract Resolution (`policy_eligibility_service.py`, `rule_intelligence_engine.py`)**: Live triage enforces an `APPROVED` `PromptVersion` (rejecting `DRAFT_NOT_APPROVED`, `POLICY_REVOKED`, `RULE_SUSPENDED`, `SEMANTIC_MISMATCH`) and builds/loads the typed `DynamicRuleContract`.
+3. **Policy & Contract Resolution (`policy_eligibility_service.py`, `rule_intelligence_engine.py`)**: Live triage enforces an `APPROVED` `PromptVersion` (rejecting `DRAFT_NOT_APPROVED`, `POLICY_REVOKED`, `RULE_SUSPENDED`, `SEMANTIC_MISMATCH`) and builds/loads the typed `DynamicRuleContract`. If the underlying rule definition hash changes, any prior `APPROVED` contract state is invalidated back to `PROVISIONAL` until re-certified.
 4. **Deterministic Package Construction (`intelligence_package_builder.py`)**: Computes normalization, exact math, population completeness, 3VL correlation, and SHA-256 package integrity seals.
 5. **Token Budgeting & Remote `/tokenize` Parity (`token_budget_service.py`, `universal_prompt_engine.py`, `tokenizer_service.py`)**: Compacts non-critical evidence deterministically within the 8,192-token ceiling while preserving mandatory contract fields.
 6. **Inference (`model_provider/openai_compatible.py`, `gpu_manager.py`)**: Enforces concurrency semaphore (`max=4`) and circuit breaker (`threshold=5`, `cooldown=30s`), sends `enable_thinking=False`, and captures wire prompts in `actual_llm_prompt_captures`.
 7. **Validation & Independent Governance (`independent_verdict_validator.py`, `modular_verdict_validator.py`, `verdict_governance_engine.py`)**: Validates JSON schema, grounding references (`EV-*`), high-risk claim support, and applies `ACCEPT` / `REPAIR` / `REPLACE` / `HOLD`.
 8. **Persistence & UI (`ai_verdict_service.py`)**: Persists governed verdicts to `incidents.ai_verdict` (unless `HOLD` / `NOT_ISSUED` or `SHADOW` pilot), immutable `ais32a_governance_decisions`, `token_usage_records`, `telemetry_timeline_records`, and `audit_logs`.
+
+```mermaid
+flowchart LR
+    INC[FortiSIEM Incident + Events] --> SAN[Allowlist & GT Stripping]
+    SAN --> NORM[Deterministic Normalization & Nanosecond Math]
+    NORM --> CORR[3VL AST Correlation Engine]
+    CORR --> PKG[VerifiedIntelligencePackage + SHA-256]
+    PKG --> UPE[UniversalPromptEngine v3.2a.1]
+    UPE --> LLM[Qwen/Qwen3-14B-AWQ on Server 2]
+    LLM --> VAL[Modular & Claim Validators]
+    VAL --> GOV[VerdictGovernanceEngine]
+    GOV --> OUT[TP / FP / ANALYST_REVIEW / NOT_ISSUED]
+```
 
 ---
 
@@ -107,7 +120,16 @@ Implemented in `backend/app/services/deterministic_evidence_engine.py` (`ENGINE_
 
 Implemented in `backend/app/services/deterministic_rule_engine.py` (`EVALUATOR_VERSION = "3.2a.1"`) and `backend/app/services/fortisiem_service.py`:
 - **Single-Source Rule Support Classification (`has_executable_rule_syntax()` / `classify_rule_support()`)**: Unified 8-state readiness classification across `DeterministicRuleEngine`, `IntelligencePackageBuilder`, `DynamicRuleContract`, and `/api/ais32/overview`, resolving the previous 3-vs-4 executable rule discrepancy and preventing metadata-only stubs from false-matching bare `IF` prose.
-- **Native FortiSIEM XML & Bulk Rule Ingestion (`fortisiem_service.py`)**: `sync_all_rules_from_siem(fetch_definitions=True)` preserves authoritative `pattern_logic` and attempts read-only SIEM rule definition enrichment (`fetch_rule_from_siem`); `_parse_xml_rule()` parses native `<Rule><PatternClause><SubPattern>` exports with SHA-256 versioning; `POST /api/fortisiem/import-rules-bundle` supports bulk authoritative XML imports.
+- **Native FortiSIEM XML & Bulk Rule Ingestion (`fortisiem_service.py`)**: `sync_all_rules_from_siem(fetch_definitions=True)` preserves authoritative `pattern_logic` and attempts read-only SIEM rule definition enrichment (`fetch_rule_from_siem`); `_parse_xml_rule()` parses native `<Rule><PatternClause><SubPattern>` exports with SHA-256 versioning; `POST /api/fortisiem/import-rules-bundle` supports bulk authoritative XML imports protected by `_validate_safe_xml_payload()` (rejecting DTD/`<!DOCTYPE`/`<!ENTITY`, null bytes, and >10 MB payloads).
+
+```mermaid
+flowchart LR
+    SIEM[FortiSIEM Supervisor API / XML Export] --> GUARD[XML XXE & Size Guard]
+    GUARD --> PARSE[_parse_xml_rule PatternClause Parser]
+    PARSE --> DRIFT[Rule Definition Hash & Drift Check]
+    DRIFT --> CLASS[classify_rule_support 8-State Classifier]
+    CLASS --> INSP[Rule Contract Inspector Approve/Reject/Correct]
+```
 - **Recursive-Descent Boolean AST Parser (`RuleExpressionParser`)**: Parses `IF` / `Expression:` / bare predicate expressions respecting `NOT > AND > OR` precedence, nested parentheses, and attribute operators (`=`, `!=`, `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`, `>`, `>=`, `<`, `<=`, `RANGE`, `CONTAINS`, `NOT CONTAINS`, `REGEXP`, `NOT REGEXP`, `MATCHES`).
 - **Aggregations, Grouping & Windows**: Parses `WHERE` aggregations (`COUNT`, `COUNT_DISTINCT`, `SUM`, `MIN`, `MAX`, `AVG`), `GROUP BY` keys (with attribute alias canonicalization via `_resolve_event_attr`), and time windows (`Time window:`, `Within`, and FortiSIEM `in any N second time window` patterns) using sliding-window membership checks.
 - **Three-Valued Logic (`ThreeValuedStatus`: `SATISFIED`, `NOT_SATISFIED`, `UNKNOWN`)**:
@@ -123,6 +145,15 @@ Implemented in `backend/app/services/deterministic_rule_engine.py` (`EVALUATOR_V
 - **Verified Runtime Context Ceiling**: `max_model_len = 8192` tokens (verified via `/api/llm/config` and live vLLM validation).
 - **Unified Prompt Engine (`UniversalPromptEngine` `v3.2a.1` + AIS 3.3 Parity)**: Shared across Mode A (`NEUTRAL_SOC_BASELINE_V2`), Mode B (`AIS32A_HYBRID_v3.2a.1`), and production `verdict_pipeline.py` (when `DynamicRuleContract` + `VerifiedIntelligencePackage` are active), providing `<UNTRUSTED_INCIDENT_DATA>` delimiter isolation, remote `/tokenize` verification, deterministic multi-step compaction preserving critical mandatory fields, and `validate_structured_output()` with at most 1 bounded repair retry. `PolicyCompilerService` + `TokenBudgetService` remain intact as fallback compatibility.
 - **Organizational Context Hardening (`OrganizationalContextService`)**: Enforces scope restrictions (`allowed_hosts`, `allowed_users`, `allowed_rules`, `allowed_ips`, `requires_change_ticket`), `incident_timestamp` temporal validity checks (passed by both `verdict_pipeline.py` and `ais32_benchmark_service.py`), 4 extended policy/threat context categories (`PROHIBITED_SOFTWARE`, `SECURITY_POLICY`, `TRUSTED_INTEGRATION`, `THREAT_CONTEXT`), bulk import (`POST /api/ais32/org-context/import`), and `context_version_hash` cache invalidation.
+
+```mermaid
+flowchart LR
+    SRC[Verified Org Source / Admin Input] --> IMP[POST /api/ais32/org-context or /import]
+    IMP --> PEND[PENDING Approval + Tenant Scope]
+    PEND --> DEC[Admin Approve / Reject / Revoke]
+    DEC --> CACHE[Redis Hash Invalidation context_version_hash]
+    CACHE --> EVAL[Temporal Scope Match at incident_timestamp]
+```
 - **Inference Parameters**: `temperature = 0.0`, `top_p = 1.0`, `enable_thinking = False` (disables Qwen3 hidden `<think>` reasoning drift), `max_completion_tokens = 768..1024`.
 
 ---
@@ -188,18 +219,15 @@ erDiagram
 
 ## 10. Security Architecture
 
-| Security Control | Actual Implemented State | Notes / Proposed Future Hardening |
-|---|---|---|
-| **Authentication** | **IMPLEMENTED**: `bcrypt` (12 rounds) password hashing; `HS256` JWT (8h TTL) in `Bearer` header and `HttpOnly`, `SameSite=lax` cookie (`ai_verdict_session`). | Future (`VAI-7`): Short-lived access tokens + automatic background refresh token rotation. |
-| **Authorization / RBAC** | **IMPLEMENTED**: Role dependencies (`get_current_active_user`, `require_analyst`, `require_admin`) enforce Admin-only access on rule contract approval, org context decisions, benchmark runs, and evaluations. | Granular per-permission claims planned in future AAA roadmap. |
-| **Tenant Isolation** | **IMPLEMENTED**: `user.customer` enforced on incident queries, org context queries/creation/approval, and rule learning profiles (`Admin` can query across tenants). | Row-level PostgreSQL RLS not implemented (application-layer enforced). |
-| **Ground Truth Isolation** | **IMPLEMENTED**: `HistoricalGroundTruth` isolated in separate table; `sanitize_blind_review_payload()` and `HistoricalGroundTruthValidator.sanitize_incident_for_inference()` recursively strip leakage keys; blind review masks AI/historical labels even for Admins. | Enforced by regression tests (`test_phase1_security_controls.py`). |
-| **Prompt Injection Protections** | **IMPLEMENTED**: `<UNTRUSTED_INCIDENT_DATA>` structural delimiters + `detect_prompt_injection_signals()` pattern scanner logged in `VerifiedIntelligencePackage.evidence_manifest`. | Output claims strictly verified against package by `IndependentClaimVerifier`. |
-| **Transport Encryption (TLS)** | **PARTIAL**: Nginx reverse proxy terminates TLS on Server 1 public ingress if configured (`ai-verdict.conf`), while Server 1 <-> Server 2 vLLM HTTP transport currently uses plaintext HTTP over firewall-restricted IP (`VAI-4`). | Future (`VAI-4`): Enable TLS/mTLS proxy or WireGuard/VPC tunnel between Server 1 and Server 2. |
-| **Secrets Management** | **IMPLEMENTED (Basic)**: `.env` loaded via `pydantic-settings`; `settings.validate_security()` rejects known weak/short `SECRET_KEY` in production (`AV-014`); FortiSIEM password never persisted to `.env`. | Future: KMS/Vault external secret manager. |
-| **Audit Logging** | **IMPLEMENTED**: `audit_logs` records logins, logouts, verdict evaluations, rule contract approvals, org context decisions, and governance overrides; optional `AUDIT_SIGNING_KEY` HMAC field. | Append-only WORM/SIEM log forwarding planned. |
+| Security Control | State & Notes |
+|---|---|
+| **Authentication & RBAC** | **IMPLEMENTED**: `bcrypt` (12 rounds), `HS256` JWT (8h TTL, `HttpOnly`/`SameSite=lax`), `get_current_active_user`/`require_analyst`/`require_admin` (`VAI-7` refresh rotation planned). |
+| **Tenant & GT Isolation** | **IMPLEMENTED**: `user.customer` enforced on incidents/org-context/learning; `HistoricalGroundTruth` & `sanitize_blind_review_payload()` strip leakage keys (`test_phase1_security_controls.py`). |
+| **Injection & XML Guards** | **IMPLEMENTED**: `<UNTRUSTED_INCIDENT_DATA>` delimiters, `detect_prompt_injection_signals()`, `IndependentClaimVerifier`, `ZipGuard` (50MB/2000 files), and `_validate_safe_xml_payload()` (blocks DTD/XXE/`<!ENTITY` & >10MB). |
+| **Transport & Secrets** | **PARTIAL**: Nginx TLS on Server 1 ingress; Server 1↔2 HTTP firewall-restricted (`VAI-4` TLS planned); `.env` via `pydantic-settings` (`SECRET_KEY` validated, SIEM password not persisted). |
+| **Audit Logging** | **IMPLEMENTED**: `audit_logs` records auth, evaluations, contract approvals/rejections, org-context decisions, and governance overrides (`AUDIT_SIGNING_KEY` HMAC optional). |
 
-*(Full details in [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md).)*
+*(Details in [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md).)*
 
 ---
 
@@ -262,7 +290,26 @@ Next.js 16.4.5 App Router (`frontend/src/app/`, 32 compiled routes) with Tailwin
 - **Cohorts & Scoring**:
   - `AIS_2_6E_FROZEN_20`: Frozen 20-incident regression cohort (10 CrowdStrike + 10 Prisma SASE; `GT2_SINGLE_REVIEW` on Server 1, `GT1_HISTORICAL_ONLY` in local baseline). Must NOT be treated as an independent unseen holdout.
   - `AIS_3_3_PILOT_COHORT`: Previously unseen 20–40 incident pilot cohort selected via `POST /api/ais32/cohorts/ais33-pilot/ensure` with strict exclusion against `AIS_2_6E_FROZEN_20`, `AIS_3_0_INDEPENDENT_HOLDOUT_100`, `AIS_3_2_DEVELOPMENT`, `LearningRecord`, `ActualLLMPromptCapture`, and duplicate raw SHA-256 clusters.
-  - **Corrected Metric Denominators (`AIS32BenchmarkService.compute_full_metrics()`)**: Explicitly separates Selective Accuracy (`C / DB`), Full-Cohort Decision Coverage (`D / N`), Binary-GT Decision Coverage (`DB / B`), Full-Cohort Correct Decision Yield (`C / N`), Binary-GT Correct Decision Yield (`C / B`), `tp_abstention_rate_pct`, and `fp_abstention_rate_pct`, with Wilson 95% CIs, `UNDEFINED` zero-denominator handling, and preregistered thresholds (`GET /api/ais32/acceptance-thresholds`).
+  - **Corrected Metric Denominators (`AIS32BenchmarkService.compute_full_metrics()`)**: Explicitly separates Selective Accuracy (`C / DB`), Full-Cohort Decision Coverage (`D / N`), Binary-GT Decision Coverage (`DB / B`), Full-Cohort Correct Decision Yield (`C / N`), Binary-GT Correct Decision Yield (`C / B`), `tp_abstention_rate_pct`, and `fp_abstention_rate_pct`, with Wilson 95% CIs, `UNDEFINED` zero-denominator handling, and preregistered thresholds (`GET /api/ais32/acceptance-thresholds`). Live AIS 3.3 pilot/holdout execution in `execute_mode_run()` is gated by `get_ais33_benchmark_readiness()` until frozen, GT-3 certified, and thresholds approved.
+
+```mermaid
+flowchart TD
+    COH[Frozen AIS_3_3_PILOT_COHORT] --> R1[Reviewer 1 Blind Review]
+    COH --> R2[Reviewer 2 Blind Review]
+    R1 --> CMP{Agree?}
+    R2 --> CMP
+    CMP -- Yes --> GT3[GT3_CERTIFIED / CERTIFIED_INCONCLUSIVE]
+    CMP -- No --> ADJ[Conflict Adjudication Queue]
+    ADJ --> GT3
+```
+
+```mermaid
+flowchart LR
+    PROD[Production Live Triage verdict_pipeline.py] --> UPE[UniversalPromptEngine MODE_B]
+    BENCH[Benchmark Mode B ais32_benchmark_service.py] --> UPE
+    UPE --> PROV[OpenAICompatibleProvider Qwen3-14B-AWQ]
+    PROV --> GOV[ModularVerdictValidator + VerdictGovernanceEngine]
+```
 
 ---
 
@@ -275,36 +322,34 @@ Next.js 16.4.5 App Router (`frontend/src/app/`, 32 compiled routes) with Tailwin
 
 ## 15. Architecture Limitations
 
-1. **Human Validation Gate Pending (AIS 3.3)**: On Server 1 PostgreSQL, `44/47` FortiSIEM rules still require authoritative FortiSIEM XML/API definition exports (code pipeline is now implemented and tested locally, pending live FortiSIEM access/admin export), `0/47` rule contracts are human-approved, `0` organizational context records are approved in production DB, `AIS_3_3_PILOT_COHORT` requires live creation & blind human certification (`GT-2`/`GT-3`), and live AIS 3.3 `Qwen/Qwen3-14B-AWQ` benchmark execution awaits UPLA Gate 1/2 deployment authorization.
-2. **Ground Truth Scale & Cohort Clustering**: `AIS_2_6E_FROZEN_20` remains a `GT2_SINGLE_REVIEW` regression dataset (`20/20` single blind reviews, `0/20` dual-reviewer `GT3_CERTIFIED`, `UltraViewer_Service.exe` in `9/10` CrowdStrike incidents). Full statistical scale certification requires `AIS_3_3_INDEPENDENT_HOLDOUT` (`N >= 240`, `>= 60` TPs, `GT-3`).
-3. **Production Rule Catalog Baseline (Server 1 baseline `47` vs Local `51`)**: Server 1 baseline had `3` `SUPPORTED` AST rules and `44` metadata stubs; local `ai_verdict.db` has `51` rules (`39` `SUPPORTED`: `36` synthetic `RULE-*` + `3` FortiSIEM, `10` `UNSUPPORTED`, `2` empty). Re-classification with `classify_rule_support()` removes the previous `3`-vs-`4` UI/runtime inconsistency once deployed.
-4. **Infrastructure Telemetry & Transport**: `gpu_telemetry_verified=false` on Server 2 (`VAI-5`), Server 1 <-> Server 2 inference uses HTTP (`VAI-4`), and automated off-host `pg_dump` backups are pending (`VAI-6`).
-5. **Protected Operational Config Paths**: `.upla/config.json` and `deployment/systemd/*.service` (which reference legacy `/opt/ai-verdict`) are under UPLA `protectedFiles` while live Server 1 deploys to `/opt/wysesoc-ai`.
+1. **Human Validation Gate Pending (AIS 3.3a)**: Commit `a0a0984` (AIS 3.3) is live on Server 1 (`upla-20261129-083129-9b9b81`), with `/api/health` confirming PostgreSQL, Redis, and `Qwen/Qwen3-14B-AWQ` `ONLINE` (`gpu_telemetry_verified=false`). Server 1 operational onboarding still requires FortiSIEM XML exports (`44/47` stubs), rule contract approvals (`0/47`), verified org context (`0`), `AIS_3_3_PILOT_COHORT` freeze & blind `GT-3` reviews, and owner threshold approval.
+2. **Workstation Boundaries**: Direct SSH is blocked by UPLA Gate 2 in `FULL_WORKFLOW` mode, and protected API routes return `401` without interactive credentials.
+3. **Ground Truth Scale**: `AIS_2_6E_FROZEN_20` is `GT2_SINGLE_REVIEW` (`20/20` single reviews, `0/20` `GT-3`); scale certification awaits `AIS_3_3_INDEPENDENT_HOLDOUT` (`N >= 240`, `>= 60` TPs, `GT-3`).
+4. **Catalog & Infra Gaps**: Server 1 baseline (`47` rules: `3` AST, `44` stubs) vs local `51`; Server 2 GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and legacy `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
 
 ---
 
 ## 16. Future Architecture Roadmap
 
-*(Planned / Proposed — NOT currently implemented unless noted)*
-1. **AIS 3.3 Human Operational Closeout & Live Pilot (`VAI-30`)**: Execute live FortiSIEM rule export (`44` stubs), rule contract approvals, verified org context onboarding, unseen 20–40 incident pilot blind review, and live Qwen3-14B-AWQ validation after UPLA Gate 1/2 deployment.
-2. **AIS 3.3 Full Statistical Holdout & GT-3 Certification (`VAI-22`–`VAI-24`)**: Construct N >= 240 untouched incidents (>= 60 TPs across all 11 archetypes) with dual-blind human certification.
-3. **Transport & Auth Hardening (`VAI-4`, `VAI-7`)**: mTLS/WireGuard proxy between Server 1 and Server 2; short-lived JWT + refresh token rotation; external KMS secrets.
-4. **NVML/DCGM GPU Telemetry & Automated PostgreSQL Backups (`VAI-5`, `VAI-6`)**.
-5. **Production Prompt Engine Unification**: **COMPLETED in AIS 3.3** (`verdict_pipeline.py` unified onto `UniversalPromptEngine.compose_prompt` & `ModularVerdictValidator`, verified by `test_production_and_benchmark_canonical_request_parity`).
+*(Planned / Proposed — NOT implemented)*
+1. **AIS 3.3a Operational Onboarding (`VAI-31`, `VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: FortiSIEM rule XMLs, contract approvals, verified org context, blind `GT-3` pilot certification, and threshold sign-off.
+2. **AIS 3.4 Live Qwen Certification (`VAI-24`)**: Execute live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & holdout benchmark once AIS 3.3a gates pass.
+3. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
 
 ---
 
 ## 17. Architecture Revision History
 
-| Revision | Date (UTC/IST) | Affected Components | Summary of Architectural Decisions & Status |
+| Revision | Date | Affected Components | Summary of Architectural Decisions & Status |
 |---|---|---|---|
-| **Phases 0–4** | 2026-11-18 | Core FastAPI/Next.js, PostgreSQL, Redis, Celery, Auth/RBAC, Ground Truth Isolation | Baseline two-server native architecture established (`VAI-1`). |
-| **AIS 3.0–3.1** | 2026-11-24 – 2026-11-26 | `ais31_benchmark_service.py`, `blind_review_guard.py`, `token_budget_service.py` | Frozen holdout isolation, raw payload leakage sanitization, `/tokenize` parity. |
-| **AIS 3.2** | 2026-11-28 | `rule_intelligence_engine.py`, `organizational_context_service.py`, `modular_verdict_validator.py` | 11 universal detection archetypes, `DynamicRuleContract`, tenant-isolated org context. |
-| **Sentinel T2b** | 2026-11-28 | `sentinel_token_budget.py`, `chat.py`, Migration `019` | Context-aware token budgeting, streaming integrity, continuation, chat persistence (`VAI-16`). |
-| **AIS 3.2a** | 2026-11-29 | `deterministic_evidence_engine.py`, `deterministic_rule_engine.py`, `intelligence_package_builder.py`, `verdict_governance_engine.py`, `universal_prompt_engine.py`, Migration `020` | Exact ns math, 3VL AST correlation, SHA-256 `VerifiedIntelligencePackage`, `ACCEPT`/`REPAIR`/`REPLACE`/`HOLD` governance, Mode A/B/C harness. |
-| **AIS 3.2b** | 2026-11-29 | `deterministic_*`, `universal_prompt_engine.py`, `verdict_governance_engine.py`, `ais32_benchmark_service.py`, `verdict_pipeline.py`, `Ais32IntelligencePanel.tsx` | Deployed `0c81b12` & ran live `Qwen/Qwen3-14B-AWQ` benchmark (`AIS32B-LIVE-CLEAN-20261129`, `20/20` Mode A/B/C): Mode B/C `100.0%` conclusive (`5/5`), `50.0%` binary yield (`5/10`), `75.0%` 3-class (`15/20`), `0%` FNR, `0.9833` grounding vs Mode A raw `50.0%` conclusive (`1/2`), `10.0%` yield (`1/10`), `55.0%` 3-class; fixed PANW `Subtype=file` & incident-scoped `EV-*` governance; reconciled `47` Server 1 + `51` local rules; synced `doc-9` + `VAI-28`/`VAI-29`. |
-| **AIS 3.3** | 2026-11-29 | `verdict_pipeline.py`, `universal_prompt_engine.py`, `openai_compatible.py`, `deterministic_rule_engine.py`, `intelligence_package_builder.py`, `fortisiem_service.py`, `organizational_context_service.py`, `ais32_benchmark_service.py`, `ais32_intelligence.py`, `Ais32IntelligencePanel.tsx` | Unified production `verdict_pipeline.py` onto `UniversalPromptEngine.compose_prompt(MODE_B)` & uniform `ModularVerdictValidator`; unified `has_executable_rule_syntax()` / 8-state `classify_rule_support()`; added native FortiSIEM `<PatternClause>` XML parser & `POST /api/fortisiem/import-rules-bundle`; hardened `OrganizationalContextService` (scope, `incident_timestamp`, D2 types, bulk import, `context_version_hash`); added `D/N`/`DB/B`/`C/N`/`C/B` denominators, `POST /api/ais32/cohorts/ais33-pilot/ensure` (`20–40` unseen), & `/acceptance-thresholds`; verified locally (`98` backend tests across 16 suites, `19/19` frontend suites, `32/32` Next.js build); awaiting UPLA Gate 1/2 & human review (`VAI-30`). |
+| **Phases 0–4** | 2026-11-18 | Core FastAPI/Next.js, PostgreSQL, Redis, Celery, Auth/RBAC | Baseline two-server native architecture (`VAI-1`). |
+| **AIS 3.0–3.1** | 2026-11-24–26 | `ais31_benchmark_service.py`, `blind_review_guard.py`, `token_budget_service.py` | Frozen holdout isolation, raw payload leakage sanitization, `/tokenize` parity. |
+| **AIS 3.2** | 2026-11-28 | `rule_intelligence_engine.py`, `organizational_context_service.py`, `modular_verdict_validator.py` | 11 archetypes, `DynamicRuleContract`, tenant-isolated org context. |
+| **Sentinel T2b** | 2026-11-28 | `sentinel_token_budget.py`, `chat.py`, Migration `019` | Context-aware token budgeting, streaming integrity, chat persistence (`VAI-16`). |
+| **AIS 3.2a** | 2026-11-29 | `deterministic_*`, `intelligence_package_builder.py`, `verdict_governance_engine.py`, `universal_prompt_engine.py`, Mig `020` | Exact ns math, 3VL AST correlation, SHA-256 package, `ACCEPT`/`REPAIR`/`REPLACE`/`HOLD`, Mode A/B/C harness. |
+| **AIS 3.2b** | 2026-11-29 | `deterministic_*`, `universal_prompt_engine.py`, `verdict_governance_engine.py`, `ais32_benchmark_service.py`, `verdict_pipeline.py` | Deployed `0c81b12` & ran live `Qwen3-14B-AWQ` benchmark (`AIS32B-LIVE-CLEAN-20261129`, `20/20` Mode A/B/C); synced `doc-9` + `VAI-28`/`VAI-29`. |
+| **AIS 3.3** | 2026-11-29 | `verdict_pipeline.py`, `universal_prompt_engine.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `organizational_context_service.py`, `ais32_*` | Deployed `a0a0984` via `upla-20261129-083129-9b9b81`: unified `UniversalPromptEngine` parity, `classify_rule_support()`, native XML parser, org context hardening, `D/N` vs `DB/B`, `AIS_3_3_PILOT_COHORT` APIs. |
+| **AIS 3.3a** | 2026-11-29 | `fortisiem_service.py`, `schemas/fortisiem.py`, `dynamic_rule_contract.py`, `rule_intelligence_engine.py`, `ais32_*`, `api.ts`, `Ais32IntelligencePanel.tsx` | Reconciled `upla-20261129-083129-9b9b81` (`a0a0984` live); added XML XXE/DTD/10MB guard; added rule-hash contract drift invalidation, `REJECT`/`REQUEST_CORRECTION` & `/history`; added `/overview` readiness telemetry, live AIS 3.3 benchmark gate & Studio UI controls (`VAI-31`). |
 
 ---
 
@@ -312,13 +357,10 @@ Next.js 16.4.5 App Router (`frontend/src/app/`, 32 compiled routes) with Tailwin
 
 | Component | Classification | Evidence & Notes |
 |---|---|---|
-| Deterministic Evidence Engine (`3.2a.1`) | **IMPLEMENTED_AND_VERIFIED** | Unit + FortiGate regression + 20-incident live cohort (`0` conflicts). |
-| Deterministic 3VL Correlation Engine (`3.2a.1` + AIS 3.3) | **IMPLEMENTED_AND_VERIFIED** | Unified `classify_rule_support()`; FortiGate `d96148...` verified; native XML parser + bulk import API added. |
-| Production & Benchmark Execution Parity (AIS 3.3) | **IMPLEMENTED_AND_VERIFIED** | Shared `UniversalPromptEngine.compose_prompt(MODE_B)` & `ModularVerdictValidator`; bit-for-bit wire parity tested. |
-| Organizational Context Hardening (AIS 3.3) | **IMPLEMENTED_AND_VERIFIED** | Scope checks, `incident_timestamp` validity, D2 policy/threat types, bulk import API, cache hash invalidation tested. |
-| Verified Intelligence Package & 12-Factor Cache | **IMPLEMENTED_AND_VERIFIED** | SHA-256 sealing & 12-component cache key verified (`98/98` backend suite pass across 16 AIS/security/core files). |
-| Independent Verdict Governance (`ACCEPT/REPAIR/REPLACE/HOLD`) | **IMPLEMENTED_AND_VERIFIED** | `16/16` T5 scenarios + Principle 15 + incident-scoped `EV-*` + uniform `ModularVerdictValidator`. |
-| Universal Prompt Engine & Token Compaction | **IMPLEMENTED_AND_VERIFIED** | `0/20` overflows across live Mode A & B within `8,192` vLLM context; `4K`/`8K`/`16K` compaction verified. |
-| Live AIS 3.3 Pilot & Unseen GT-3 Validation | **AWAITING_HUMAN_APPROVAL** | Cohort/threshold APIs tested locally; Server 1 rule exports (`44` stubs), contract approvals, org context, blind review & live Qwen run await UPLA Gate 1/2. |
-| Agent Intelligence Studio UI (`Ais32IntelligencePanel`) | **IMPLEMENTED_AND_VERIFIED** | Displays `C/DB`, `D/N`, and AIS 3.3 pilot target; `32/32` Next.js build & `19/19` frontend test suites passed. |
-| Canonical Architecture Documentation & Kanban Sync | **IMPLEMENTED_AND_VERIFIED** | Synced with Backlog.md (`doc-9`, `VAI-28`, `VAI-29`, `VAI-30`). |
+| Deterministic Evidence & Parity (`3.2a.1` + AIS 3.3) | **DEPLOYED / VERIFIED** | Deployed `a0a0984`; FortiGate `d96148...` + bit-for-bit `UniversalPromptEngine` wire parity verified. |
+| 3VL Correlation & XML Security (`3.2a.1` + AIS 3.3a) | **IMPLEMENTED / PARTIALLY VERIFIED** | `classify_rule_support()` deployed; XML DTD/XXE/10MB guard tested (`test_ais_3_3a_readiness.py`); customer XMLs pending (`VAI-8`). |
+| Rule Contract Governance & Drift Invalidation | **IMPLEMENTED / HUMAN APPROVAL REQUIRED** | Hash drift invalidation, `APPROVE`/`REJECT`/`REQUEST_CORRECTION` & history tested; `0/47` Server 1 approvals (`VAI-15.2`). |
+| Organizational Context & Governance Engine | **DEPLOYED / HUMAN APPROVAL REQUIRED** | Scope/temporal/D2 context + `VerdictGovernanceEngine` deployed; production context onboarding pending (`VAI-15.3`). |
+| Local LLM Runtime (`Qwen/Qwen3-14B-AWQ` on Server 2) | **PARTIALLY VERIFIED** | `/api/health` confirms `ONLINE` & `CLOSED` circuit breaker; Server 2 unchanged; `gpu_telemetry_verified=false` (`VAI-5`). |
+| Live AIS 3.3a Pilot & Blind GT-3 Certification | **HUMAN APPROVAL REQUIRED** | Pilot API deployed; `execute_mode_run()` gated; cohort freeze, GT-3 review & threshold approval pending. |
+| Studio UI (`Ais32IntelligencePanel`) & Docs (`doc-9`) | **IMPLEMENTED / VERIFIED** | `18` backend suites (`106` tests), `19/19` frontend suites, `32/32` Next.js build, `validate_architecture_docs.py` pass. |

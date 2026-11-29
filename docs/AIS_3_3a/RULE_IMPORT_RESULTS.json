@@ -1,0 +1,13 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "priority_a_siem_api": "NOT_EXECUTED_REQUIRES_LIVE_FORTISIEM_CREDENTIALS_AND_SERVER1_AUTH",
+  "priority_b_xml_bundle_endpoint": "POST /api/fortisiem/import-rules-bundle",
+  "xml_security_hardening": {
+    "dtd_doctype_entity_blocked": true,
+    "null_byte_blocked": true,
+    "max_bundle_bytes": 10485760,
+    "verified_by": "tests/test_ais_3_3a_readiness.py::test_xml_bundle_rejects_doctype_xxe_null_and_oversized"
+  },
+  "live_production_rules_imported_in_ais33a": 0,
+  "status": "HUMAN_ACTION_REQUIRED"
+}

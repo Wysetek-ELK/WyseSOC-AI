@@ -421,6 +421,20 @@ class FortiSIEMService:
             "metadata": metadata,
         }
 
+    @staticmethod
+    def _validate_safe_xml_payload(xml_text: str, max_bytes: int = 10_485_760) -> str:
+        """Rejects oversized XML, null bytes, and DTD/XXE/ENTITY declarations before XML parsing."""
+        raw_xml = str(xml_text or "").strip()
+        if not raw_xml:
+            raise ValueError("Empty XML payload provided.")
+        if "\x00" in raw_xml:
+            raise ValueError("Unsafe XML payload: null byte detected.")
+        if len(raw_xml.encode("utf-8", errors="ignore")) > max_bytes:
+            raise ValueError(f"XML payload exceeds maximum allowed size of {max_bytes} bytes.")
+        if re.search(r"<!\s*(?:DOCTYPE|ENTITY|ELEMENT|ATTLIST|NOTATION)\b", raw_xml, re.IGNORECASE):
+            raise ValueError("Unsafe XML payload: DTD/ENTITY declarations are strictly prohibited.")
+        return raw_xml
+
     def _parse_xml_rule(
         self,
         xml_text: str,
@@ -438,7 +452,7 @@ class FortiSIEMService:
             import hashlib
             import xml.etree.ElementTree as ET
 
-            raw_xml = xml_text.strip()
+            raw_xml = self._validate_safe_xml_payload(xml_text)
             root = ET.fromstring(raw_xml)
             inc_def = root.find("IncidentDef")
             name = (
@@ -569,6 +583,7 @@ class FortiSIEMService:
 
         if format_type.upper() == "XML" or raw.startswith("<"):
             import xml.etree.ElementTree as ET
+            raw = self._validate_safe_xml_payload(raw)
             root = ET.fromstring(raw)
             rule_elems = root.findall(".//Rule") or root.findall(".//rule")
             if not rule_elems and root.tag.lower() == "rule":

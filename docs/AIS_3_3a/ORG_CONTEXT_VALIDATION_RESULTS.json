@@ -1,0 +1,13 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "scope_fields_verified": [
+    "allowed_hosts",
+    "allowed_users",
+    "allowed_rules",
+    "allowed_ips",
+    "requires_change_ticket"
+  ],
+  "temporal_validity_verified": "incident_timestamp evaluated in test_ais_3_3_closeout.py",
+  "expired_and_pending_counts_verified": "test_ais_3_3a_readiness.py::test_overview_readiness_and_pilot_live_benchmark_gate",
+  "status": "PASS_AUTOMATED_LOCAL_PENDING_PROD_ONBOARDING"
+}

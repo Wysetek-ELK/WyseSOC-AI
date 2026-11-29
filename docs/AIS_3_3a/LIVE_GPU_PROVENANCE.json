@@ -1,0 +1,14 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "server2_endpoint_redacted": "http://<configured>:8000/v1",
+  "intended_model": "Qwen/Qwen3-14B-AWQ",
+  "observed_model_name_via_health": "Qwen/Qwen3-14B-AWQ",
+  "endpoint_reachable_via_server1_health": true,
+  "current_s2_health": "ONLINE",
+  "circuit_breaker_state": "CLOSED",
+  "model_listed_verified": "NOT_VERIFIED_WITHOUT_AUTH",
+  "inference_completed_in_ais33a": false,
+  "gpu_telemetry_verified": false,
+  "gpu_telemetry_status": "NOT_VERIFIED",
+  "server2_modified": false
+}

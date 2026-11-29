@@ -1,0 +1,2 @@
+cohort_key,rule_id,status,blocking_reason
+AIS_3_3_PILOT_COHORT,PENDING_COHORT_CREATION,HUMAN_ACTION_REQUIRED,Invoke POST /api/ais32/cohorts/ais33-pilot/ensure with Admin credentials on Server 1

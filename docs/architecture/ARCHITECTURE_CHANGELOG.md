@@ -1,5 +1,16 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 3.3a (2026-11-29 — Production Intelligence Readiness, Hardening & Human Checkpoint)
+
+- **Architecture Before Change:** AIS 3.3 (`a0a0984`) was deployed to Server 1 via `upla-20261129-083129-9b9b81`, unifying `UniversalPromptEngine.compose_prompt(MODE_B)`, `classify_rule_support()`, native XML parsing, org context scoping, and `AIS_3_3_PILOT_COHORT` APIs, but lacked DTD/XXE/size rejection in `import_authoritative_rule_bundle`, lacked stale contract invalidation when `rule_definition_hash` changes, lacked `REJECT`/`REQUEST_CORRECTION`/history in the Contract Inspector, and did not expose org-context/GT-3 readiness or gate live AIS 3.3 execution on readiness.
+- **Architecture After Change:**
+  - `fortisiem_service.py` & `schemas/fortisiem.py` enforce `_validate_safe_xml_payload()` (rejecting `<!DOCTYPE`/`<!ENTITY`/`<!ELEMENT`/`<!ATTLIST`, null bytes, and >10 MB payloads) before XML parsing.
+  - `rule_intelligence_engine.py` & `dynamic_rule_contract.py` invalidate stale `APPROVED` contracts back to `PROVISIONAL` when `rule_definition_hash` drifts, and support `APPROVE`/`REJECT`/`REQUEST_CORRECTION` plus `/api/ais32/contracts/{rule_identifier}/history`.
+  - `ais32_benchmark_service.py` & `ais32_intelligence.py` expose authoritative `org_context_readiness`, `pilot_certification_readiness`, and `ready_for_final_benchmark` in `/api/ais32/overview`, and enforce `get_ais33_benchmark_readiness()` inside `execute_mode_run()` for live AIS 3.3 cohorts.
+  - `Ais32IntelligencePanel.tsx` & `api.ts` render compact backend-driven readiness strips, contract authoritative definitions, Reject/Request Fix controls, and certification history.
+- **Security / DB / Cache Implications:** Zero schema migrations (`020_ais32a_hybrid_governance`); `106/106` tests across 18 backend suites, `19/19` frontend suites, and `32/32` Next.js build routes verified passing (`test_fortisiem_continuous_sync.py::test_ai_verdict_service_direct` remains pre-existing failure on `DRAFT_NOT_APPROVED`).
+- **Known Limitations / Pending Human Gates:** Server 1 (`a0a0984`) is live and healthy (`/api/health` + Nginx UI routes verified), while AIS 3.3a targeted code fixes await UPLA Gate 1/2 approval to deploy, and Server 1 operational onboarding (44 rule XML exports, contract approvals, org context, blind GT-3 certification, and threshold approval) remains at `HUMAN_ACTION_REQUIRED`.
+
 ## AIS 3.3 (2026-11-29 — Core Intelligence Closeout Prep / Awaiting Human Gates)
 
 - **Architecture Before Change:** AIS 3.2b (`0c81b12`) ran Benchmark Mode B through `UniversalPromptEngine.compose_prompt` while Production live triage (`verdict_pipeline.py`) compiled prompts via `PolicyCompilerService`, skipped `ModularVerdictValidator` on CS/Prisma rules, exhibited a 3-vs-4 executable rule discrepancy between `/overview` and detailed inventory, lacked FortiSIEM `<PatternClause><SubPattern>` XML parsing and bulk rule XML ingestion, lacked scope/temporal enforcement and D2 categories in `OrganizationalContextService`, collapsed `D/N` vs `DB/B` denominators in `ACCURACY_METRICS.json`, and had no isolated 20–40 incident unseen pilot cohort builder.

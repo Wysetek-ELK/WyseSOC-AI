@@ -1,0 +1,7 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "server1_baseline_approved_count": 0,
+  "server1_live_status": "HUMAN_ACTION_REQUIRED",
+  "bulk_import_endpoint": "POST /api/ais32/org-context/import",
+  "overview_readiness_telemetry_added": true
+}

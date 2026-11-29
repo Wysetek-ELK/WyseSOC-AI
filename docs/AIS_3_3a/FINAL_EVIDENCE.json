@@ -1,0 +1,24 @@
+{
+  "phase": "AIS_3_3a",
+  "checkpoint_label": "INTERIM_CHECKPOINT_AWAITING_HUMAN_VALIDATION",
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "overall_decision": "AIS_3_3A_HUMAN_VALIDATION_REQUIRED",
+  "objective_unchanged": true,
+  "ready_for_ais_3_4": false,
+  "deployed_server1_baseline_commit": "a0a09843a2fb0688ad9224bb5988e69f2068f290",
+  "deployed_via_upla_execution": "upla-20261129-083129-9b9b81",
+  "server2_modified": false,
+  "local_backend_suites_passed": "106/106 across 18 AIS/security/core suites",
+  "legacy_failure_disclosed": "test_fortisiem_continuous_sync.py::test_ai_verdict_service_direct (DRAFT_NOT_APPROVED fixture)",
+  "frontend_unit_tests": "19/19 suites passed",
+  "frontend_build": "32/32 Next.js routes compiled cleanly",
+  "frontend_lint": "407 errors, 263 warnings (pre-existing tech debt)",
+  "architecture_validation": "validate_architecture_docs.py OK (sha256=2c29de39aadb53ef5e01892420444c9206861f69a30db7025192ea5c39728be2)",
+  "gates_summary": {
+    "total": 28,
+    "pass": 13,
+    "human_action_required": 8,
+    "not_verified": 7,
+    "fail": 0
+  }
+}

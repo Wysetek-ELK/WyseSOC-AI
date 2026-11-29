@@ -1,0 +1,13 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "decision": "AIS_3_3A_HUMAN_VALIDATION_REQUIRED",
+  "ready_for_ais_3_4": false,
+  "blocking_gates": [
+    "UPLA_GATE_1_2",
+    "ACTION_A_RULES",
+    "ACTION_B_CONTRACTS",
+    "ACTION_C_ORG_CONTEXT",
+    "ACTION_D_CERTIFICATION",
+    "ACTION_E_THRESHOLDS"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "excluded_sources": [
+    "AIS_2_6E_FROZEN_20",
+    "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "AIS_3_2_DEVELOPMENT",
+    "LearningRecord",
+    "ActualLLMPromptCapture",
+    "Duplicate raw evidence SHA-256",
+    "1-hour same-rule/source/host clusters"
+  ],
+  "limitations_disclosed": "Cannot claim absolute unseen status if external historical exposure occurred outside persisted DB records."
+}

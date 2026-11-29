@@ -1,0 +1,18 @@
+{
+  "phase": "AIS_3_3a",
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "branch": "feature/phase3-compact-ui",
+  "base_commit_on_server1": "a0a09843a2fb0688ad9224bb5988e69f2068f290",
+  "local_workspace_modified": true,
+  "code_changes_applied": [
+    "backend/app/schemas/fortisiem.py (10MB bundle_text cap)",
+    "backend/app/services/fortisiem_service.py (_validate_safe_xml_payload DTD/XXE/null/size guard)",
+    "backend/app/schemas/dynamic_rule_contract.py (REJECTED, CORRECTION_REQUESTED states)",
+    "backend/app/services/rule_intelligence_engine.py (rule_definition_hash drift invalidation, action/review_notes, get_contract_history)",
+    "backend/app/services/ais32_benchmark_service.py (get_ais33_benchmark_readiness & live AIS 3.3 execution gate)",
+    "backend/app/api/ais32_intelligence.py (enriched /overview, /contracts/{id}, /contracts/{id}/history, contract actions)",
+    "frontend/src/lib/api.ts & Ais32IntelligencePanel.tsx (readiness strip & Inspector actions/history)",
+    "backend/tests/test_ais_3_3a_readiness.py (new targeted verification tests)"
+  ],
+  "server2_modified": false
+}

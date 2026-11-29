@@ -1,0 +1,38 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "historical_ais33_snapshot": {
+    "generated_at_utc": "2026-11-29T08:27:15Z",
+    "reported_deployment_status": "BLOCKED_PENDING_UPLA_GATE_1_AND_GATE_2"
+  },
+  "subsequent_upla_execution": {
+    "execution_id": "upla-20261129-083129-9b9b81",
+    "github_sync_status": "SYNCED_AND_VERIFIED",
+    "branch": "feature/phase3-compact-ui",
+    "deployed_commit_sha": "a0a09843a2fb0688ad9224bb5988e69f2068f290",
+    "remote_deploy_status": "DEPLOYED_AND_VERIFIED",
+    "target_path": "/opt/wysesoc-ai",
+    "alembic_upgrade": "executed OK",
+    "services_restarted": [
+      "ai-verdict-backend.service",
+      "ai-verdict-frontend.service"
+    ]
+  },
+  "current_workstation_verification": {
+    "server1_api_health_http": 200,
+    "server1_ui_routes": {
+      "/": 200,
+      "/login": 200,
+      "/agent-intelligence-studio": 200,
+      "/human-review-queue": 200,
+      "/rules": 200
+    },
+    "server1_auth_401_routes": {
+      "/api/ais32/overview": 401,
+      "/api/ais32/acceptance-thresholds": 401,
+      "/api/ground-truth/cohorts": 401
+    },
+    "direct_ssh_status": "BLOCKED_BY_UPLA_GATE_2_HOOK",
+    "authenticated_api_status": "REQUIRES_INTERACTIVE_ADMIN_CREDENTIALS",
+    "local_ais33a_edits_pending_upla_gate_1_2": true
+  }
+}

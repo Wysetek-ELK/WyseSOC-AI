@@ -1,0 +1,26 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "backend_verified_suites_count": 18,
+  "backend_verified_tests": {
+    "passed": 106,
+    "failed": 0
+  },
+  "legacy_preexisting_failure_disclosed": {
+    "test": "test_fortisiem_continuous_sync.py::test_ai_verdict_service_direct",
+    "cause": "DRAFT_NOT_APPROVED prompt guardrail on fixture rule"
+  },
+  "frontend_unit_tests": {
+    "suites_passed": 19,
+    "suites_failed": 0
+  },
+  "frontend_build": {
+    "routes_built": 32,
+    "total_routes": 32,
+    "status": "PASS"
+  },
+  "frontend_lint": {
+    "errors": 407,
+    "warnings": 263,
+    "status": "FAIL_PREEXISTING_TECH_DEBT"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "target_size_min": 20,
+  "target_size_max": 40,
+  "current_server1_status": "NOT_VERIFIED_AWAITING_AUTHENTICATED_OPERATOR_ENSURE",
+  "ensure_endpoint": "POST /api/ais32/cohorts/ais33-pilot/ensure",
+  "local_isolation_test_passed": "test_ais_3_3_closeout.py::test_ais33_unseen_pilot_cohort_isolation_and_thresholds_api"
+}

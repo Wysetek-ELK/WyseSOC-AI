@@ -1,0 +1,6 @@
+{
+  "generated_at_utc": "2026-11-29T09:08:19Z",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "status": "HUMAN_ACTION_REQUIRED",
+  "note": "Pilot-relevant rules cannot be finalized until AIS_3_3_PILOT_COHORT is created on Server 1 via POST /api/ais32/cohorts/ais33-pilot/ensure."
+}
