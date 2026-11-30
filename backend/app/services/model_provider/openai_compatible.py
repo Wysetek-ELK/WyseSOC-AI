@@ -89,7 +89,14 @@ def robust_parse_model_verdict_json(raw_text: str) -> Tuple[Optional[Dict[str, A
     # 5. Self-healing for truncated JSON (unterminated strings, unclosed brackets/braces)
     # Explicitly tag _truncated_output=True so downstream validators NEVER treat a syntactically
     # repaired truncation as an unconditionally valid complete model response.
-    repaired = _repair_truncated_json(sanitized)
+    # First heal unclosed string values immediately preceding a JSON key on a new line
+    # (run before raw-newline escaping so literal newlines preceding the next key stay visible).
+    healed_quotes = re.sub(
+        r':\s*"([^"\r\n]*?)\r?\n(\s*"[A-Za-z0-9_]+"\s*:)',
+        r': "\1",\n\2',
+        candidate,
+    )
+    repaired = _repair_truncated_json(escape_raw_newlines(healed_quotes))
     if repaired:
         try:
             repaired_obj = json.loads(repaired, strict=False)

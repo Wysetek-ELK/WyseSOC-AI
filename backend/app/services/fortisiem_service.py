@@ -2281,9 +2281,14 @@ class FortiSIEMService:
 
     @classmethod
     def _state_file_path(cls) -> str:
+        override = os.environ.get("FORTISIEM_CONFIG_STATE_FILE")
+        if override:
+            return override
         is_pytest = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ
-        filename = "test_fortisiem_config_state.json" if is_pytest else "fortisiem_config_state.json"
-        return os.path.join(BASE_DIR, filename)
+        if is_pytest:
+            import tempfile
+            return os.path.join(tempfile.gettempdir(), f"verdictum_test_fortisiem_config_state_{os.getpid()}.json")
+        return os.path.join(BASE_DIR, "fortisiem_config_state.json")
 
     @classmethod
     def _persist_runtime_state(cls) -> None:

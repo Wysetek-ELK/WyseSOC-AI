@@ -180,6 +180,21 @@ export function Ais32IntelligencePanel({
     }
   };
 
+  const handleThresholdDecision = async (decision: "APPROVE" | "REVOKE") => {
+    try {
+      await ais32Api.decideAcceptanceThresholds({
+        decision,
+        notes: decision === "APPROVE" ? "Owner sign-off via Agent Intelligence Studio UI" : "Revoked via Agent Intelligence Studio UI",
+      });
+      await loadAll();
+    } catch (err: any) {
+      setErrorMsg(err?.message || `Threshold ${decision.toLowerCase()} failed`);
+    }
+  };
+
+  const formatMetricPct = (val: any) =>
+    val === null || val === undefined ? "UNDEFINED" : `${val}%`;
+
   const handleEvaluateRunKey = async () => {
     if (!runKeyInput.trim()) return;
     setErrorMsg(null);
@@ -289,12 +304,12 @@ export function Ais32IntelligencePanel({
                 <span className="text-[10px] text-slate-400 block">3-Way Selective Acc</span>
                 <strong className="font-mono text-xs text-emerald-300 block">
                   {overview?.latest_three_way_summary
-                    ? `A:${overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_a_standalone?.denominator_labels?.selective_binary_accuracy ?? "N/A"}) C:${overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.selective_binary_accuracy ?? "N/A"})`
+                    ? `A:${formatMetricPct(overview.latest_three_way_summary.mode_a_standalone?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct)} (${overview.latest_three_way_summary.mode_a_standalone?.denominator_labels?.selective_binary_accuracy ?? "N/A"}) C:${formatMetricPct(overview.latest_three_way_summary.mode_c_governed_hybrid?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct)} (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.selective_binary_accuracy ?? "N/A"})`
                     : "Not measured"}
                 </strong>
                 <span className="text-[10px] text-slate-500 block">
                   {overview?.latest_three_way_summary
-                    ? `Full Cov:${overview.latest_three_way_summary.mode_c_governed_hybrid?.full_cohort_decision_coverage_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.decision_coverage_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.full_cohort_decision_coverage ?? "N/A"}) • Yield:${overview.latest_three_way_summary.mode_c_governed_hybrid?.full_cohort_correct_binary_yield_pct ?? "N/A"}%`
+                    ? `Full Cov:${overview.latest_three_way_summary.mode_c_governed_hybrid?.full_cohort_decision_coverage_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.decision_coverage_pct ?? "N/A"}% (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.full_cohort_decision_coverage ?? "N/A"}) • Fail:${overview.latest_three_way_summary.mode_b_hybrid_llm?.failed_inference_requests ?? 0} (Ovfl:${overview.latest_three_way_summary.mode_b_hybrid_llm?.context_budget_rejection_count ?? 0})`
                     : "Cov / Yield: Not measured"}
                 </span>
               </div>
@@ -340,12 +355,30 @@ export function Ais32IntelligencePanel({
                   </span>
                 </div>
                 <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">AIS 3.4 Benchmark Readiness</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] text-slate-400 block">AIS 3.4 Benchmark Readiness</span>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleThresholdDecision(
+                            overview?.threshold_approval_status === "APPROVED" ? "REVOKE" : "APPROVE"
+                          )
+                        }
+                        className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-cyan-300"
+                      >
+                        {overview?.threshold_approval_status === "APPROVED"
+                          ? "Revoke Thresholds"
+                          : "Approve Thresholds"}
+                      </button>
+                    )}
+                  </div>
                   <strong className={`font-mono ${overview?.ready_for_final_benchmark ? "text-emerald-300" : "text-amber-300"}`}>
                     {overview?.ready_for_final_benchmark ? "READY_FOR_BENCHMARK" : "BLOCKED_PENDING_GATES"}
                   </strong>
                   <span className="text-[10px] text-slate-500 block truncate" title={(overview?.blocking_reasons || []).join("; ")}>
                     Pilot rules:{overview?.pilot_certification_readiness?.pilot_relevant_approved_contracts ?? 0}/{overview?.pilot_certification_readiness?.pilot_relevant_rules ?? 0} • Thresholds:{overview?.threshold_approval_status ?? "PENDING"}
+                    {overview?.preregistered_thresholds?.approved_by ? ` (${overview.preregistered_thresholds.approved_by})` : ""}
                   </span>
                 </div>
               </div>
@@ -512,10 +545,11 @@ export function Ais32IntelligencePanel({
                       </div>
                       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300 pt-1 border-t border-slate-800/70">
                         <div>Sample N: <span className="text-white">{displayMetrics?.human_certified_sample_count ?? displayMetrics?.total_eligible_incidents ?? "N/A"}</span></div>
-                        <div>Decisive Cov: <span className="text-white">{displayMetrics?.decision_coverage_pct ?? "N/A"}%</span></div>
-                        <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}%</span></div>
-                        <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}%</span></div>
-                        <div>Unsupported Rule: <span className="text-slate-200">{displayMetrics?.unsupported_rule_rate_pct ?? "0"}%</span></div>
+                        <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : "UNDEFINED"}</span></div>
+                        <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}% (Model:{displayMetrics?.model_abstention_count ?? 0}, Gov:{displayMetrics?.governance_abstention_count ?? 0})</span></div>
+                        <div>Upstream Fail: <span className="text-rose-300">{displayMetrics?.failed_inference_requests ?? 0} (Ovfl:{displayMetrics?.context_budget_rejection_count ?? 0})</span></div>
+                        <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}% (Held:{displayMetrics?.governance_hold_count ?? 0}, NotIssued:{displayMetrics?.not_issued_count ?? 0})</span></div>
+                        <div>Published: <span className="text-cyan-300">{displayMetrics?.published_verdict_count ?? "N/A"}</span></div>
                       </div>
                     </div>
                   ) : (

@@ -443,6 +443,14 @@ async def run_shared_verdict_pipeline(
     claim grounding, and trustworthiness pipeline identically for Live Triage and Simulation.
     """
     prov_factory = provider_factory or get_model_provider
+    if db is not None:
+        from sqlalchemy import inspect as sa_inspect
+        try:
+            state = sa_inspect(incident)
+            if getattr(state, "persistent", False) and "events" in getattr(state, "unloaded", set()) and getattr(incident, "id", None) is not None:
+                await db.refresh(incident, attribute_names=["events"])
+        except Exception:
+            pass
     norm_result, payload_dict = build_sanitized_model_payload(incident, rule)
 
     execution_id = str(uuid.uuid4())
@@ -794,9 +802,9 @@ async def run_shared_verdict_pipeline(
     pkg_early_fields: Dict[str, Any] = (
         {
             "governed_verdict": "ANALYST_REVIEW",
-            "governance_action": "ACCEPT",
+            "governance_action": "NOT_APPLICABLE_PREFLIGHT",
             "verdict_changed": False,
-            "publication_status": "PUBLISHED",
+            "publication_status": "NOT_ISSUED",
             "governance_reason_codes": [],
             "material_missing_evidence": list(intel_package.material_unknowns),
             "intelligence_package_hash": intel_package.package_integrity.get("authoritative_facts_sha256"),
@@ -1005,7 +1013,7 @@ async def run_shared_verdict_pipeline(
             max_context_tokens=effective_max_ctx,
             max_completion_tokens=reserved_comp_tokens,
             target_input_budget=target_input,
-            verify_remote_tokenize=False,
+            verify_remote_tokenize=(chosen_provider_type == "OPENAI_COMPATIBLE" and provider_factory is None),
             prebuilt_intel_package=intel_package,
             rag_block=rag_result.formatted_rag_block or "",
         )

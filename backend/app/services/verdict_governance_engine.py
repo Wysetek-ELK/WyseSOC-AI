@@ -399,16 +399,36 @@ class VerdictGovernanceEngine:
                 policy_verdict = GovernedClassification.ANALYST_REVIEW
                 reason_codes.append("INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED")
         elif corr.supplied_event_rule_reproduction == ThreeValuedStatus.UNKNOWN:
-            # Metadata-only or unknown normalized event filter / unknown window
+            # Distinguish mathematical threshold/population deficit from unmapped static event filters or metadata-only rules
+            bounds = corr.qualifying_bounds
+            has_threshold_deficit = bool(
+                bounds.minimum_threshold_deficit is not None and bounds.minimum_threshold_deficit > 0
+            ) or bool(
+                pop.status != PopulationStatus.COMPLETE
+                and bounds.required_threshold is not None
+                and bounds.maximum_possible_qualifying_sources is not None
+                and bounds.maximum_possible_qualifying_sources < int(bounds.required_threshold)
+            )
             if corr.rule_semantic_support == SemanticSupportStatus.SUPPORTED:
-                policy_verdict = GovernedClassification.ANALYST_REVIEW
-                reason_codes.append("CORRELATION_CONDITIONS_UNRESOLVED")
+                if (
+                    not has_threshold_deficit
+                    and corr.confirmed_normalized_event_filter == ThreeValuedStatus.UNKNOWN
+                    and not auth_needed
+                    and detection_objective_established is None
+                    and pop.status in (PopulationStatus.COMPLETE, PopulationStatus.UNKNOWN)
+                    and proposed_norm in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW")
+                ):
+                    policy_verdict = GovernedClassification(proposed_norm)
+                    reason_codes.append("UNMAPPED_EVENT_FILTER_EVIDENCE_GROUNDED_ASSESSMENT")
+                else:
+                    policy_verdict = GovernedClassification.ANALYST_REVIEW
+                    reason_codes.append("CORRELATION_CONDITIONS_UNRESOLVED")
             else:
                 # Partial metadata-only archetype-mapped rule
                 if detection_objective_established is True and not auth_needed:
                     policy_verdict = GovernedClassification.TRUE_POSITIVE
                     reason_codes.append("ARCHETYPE_DETECTION_OBJECTIVE_ESTABLISHED")
-                elif pop.status == PopulationStatus.COMPLETE and detection_objective_established is False:
+                elif pop.status in (PopulationStatus.COMPLETE, PopulationStatus.UNKNOWN) and detection_objective_established is False and not auth_needed:
                     policy_verdict = GovernedClassification.FALSE_POSITIVE
                     reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")
                 else:

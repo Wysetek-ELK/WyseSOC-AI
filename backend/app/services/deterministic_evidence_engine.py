@@ -274,7 +274,9 @@ class DeterministicEvidenceNormalizer:
                     limitations.append(f"Event {ev_id} field '{fname}': {note}")
                 return val
 
-            device_id = _get(("device", "devname", "reportingDevice", "incidentRptDevName", "hostname", "hostName"), "device_identity")
+            device_id = _get(("device", "devname", "reportingDevice", "incidentRptDevName"), "device_identity")
+            if device_id is None:
+                device_id = _get(("hostname", "hostName"), "device_identity")
             # Separate vendor raw subtype/logid from FortiSIEM Event Type column so hierarchical
             # pairs (e.g. Prisma SASE Subtype='file' + eventType='PaloAltoPrismaSASE-THREAT-file')
             # do not trigger false intra-event conflicts.

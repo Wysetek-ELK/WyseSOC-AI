@@ -103,6 +103,20 @@ async def test_incident_historical_telemetry_timeline_on_server_1(
     f_svc = FortiSIEMService(db_session)
     await f_svc.pull_and_ingest("132438483", force_refresh=True)
 
+    # Approve the auto-created DRAFT prompt version in this test fixture so live triage runs cleanly
+    from sqlalchemy import select
+    from app.models.prompt import RulePrompt, PromptVersion
+    p_res = await db_session.execute(select(PromptVersion))
+    for pv in p_res.scalars().all():
+        pv.status = "APPROVED"
+    rp_res = await db_session.execute(select(RulePrompt))
+    for rp in rp_res.scalars().all():
+        if not rp.active_version_id:
+            pv_first = (await db_session.execute(select(PromptVersion).where(PromptVersion.prompt_id == rp.id))).scalars().first()
+            if pv_first:
+                rp.active_version_id = pv_first.id
+    await db_session.commit()
+
     # Evaluate incident with mock provider
     ai_agent = VerdictTriageAgent(db_session)
     await ai_agent.evaluate_incident("132438483", username="test_analyst", allow_simulated_fallback=True)

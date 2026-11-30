@@ -4834,8 +4834,52 @@ export const ais32Api = {
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },
+  async getAcceptanceThresholds(): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/acceptance-thresholds`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async decideAcceptanceThresholds(payload: { decision: "APPROVE" | "REVOKE"; notes?: string }): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/acceptance-thresholds/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
   async ensureDevCohort(): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/cohorts/development/ensure`, { method: "POST" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async executeRun(params: {
+    cohortKey?: string;
+    mode?: "MODE_A" | "MODE_B";
+    runKey?: string;
+    incidentIds?: string;
+    maxIncidents?: number;
+    allowProvisionalGt2?: boolean;
+    background?: boolean;
+  }): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    if (params.cohortKey) q.set("cohort_key", params.cohortKey);
+    if (params.mode) q.set("mode", params.mode);
+    if (params.runKey) q.set("run_key", params.runKey);
+    if (params.incidentIds) q.set("incident_ids", params.incidentIds);
+    if (params.maxIncidents) q.set("max_incidents", String(params.maxIncidents));
+    if (params.allowProvisionalGt2) q.set("allow_provisional_gt2", "true");
+    if (params.background !== false) q.set("background", "true");
+    const res = await fetchWithAuth(`${API_BASE}/ais32/runs/execute?${q.toString()}`, { method: "POST" });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async getRunStatus(runKey: string, cohortKey?: string, mode?: string): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    if (cohortKey) q.set("cohort_key", cohortKey);
+    if (mode) q.set("mode", mode);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/runs/${encodeURIComponent(runKey)}/status${qs}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },

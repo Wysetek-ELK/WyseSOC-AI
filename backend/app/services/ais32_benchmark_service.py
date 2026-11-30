@@ -29,6 +29,7 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.models.ais32_intelligence import IntelligenceExecutionRecord
 from app.models.analyst_feedback import AnalystVerdictReview, BenchmarkCohort, BenchmarkCohortItem
+from app.models.audit import AuditLog
 from app.models.incident import HistoricalGroundTruth, Incident
 from app.models.learning import LearningRecord
 from app.models.rule import Rule
@@ -36,6 +37,8 @@ from app.services.ais27_benchmark_runner import AIS27BenchmarkRunner
 from app.services.blind_review_guard import AIS_3_0_HOLDOUT_COHORT_ID, FROZEN_AIS_2_6E_COHORT_ID
 from app.services.empirical_accuracy_evaluator import EmpiricalAccuracyEvaluator
 from app.services.evidence_preflight_validator import EvidencePreflightValidator
+from app.services.historical_ground_truth_validator import HistoricalGroundTruthValidator
+from app.services.llm_config_service import LLMConfigService
 from app.services.model_claim_extractor import ModelClaimExtractor
 from app.services.modular_verdict_validator import ModularVerdictValidator
 from app.services.organizational_context_service import OrganizationalContextService
@@ -65,6 +68,7 @@ AIS33_PREREGISTERED_THRESHOLDS: Dict[str, Any] = {
         "ground_truth_leakage": {"max": 0},
         "unauthorized_evidence_access": {"max": 0},
         "production_benchmark_parity": {"required": "VERIFIED"},
+        "inconclusive_definitive_verdict_max_pct": {"max": 0.0},
     },
 }
 
@@ -145,6 +149,45 @@ class AIS32BenchmarkService:
                 "gt3_count": sum(1 for it in items if it.certification_status in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")),
             }
         return report
+
+    @staticmethod
+    def classify_historical_gt_provenance(
+        inc: Optional[Incident],
+        *,
+        treat_unverified_as_diagnostic: bool = False,
+    ) -> Tuple[str, str, Dict[str, Any]]:
+        """
+        Classifies historical ground-truth resolution provenance without mutating stored labels.
+        ML-generated or unverified closures (missing/placeholder cleared_user or reason) are
+        never promoted as human-verified ground truth (`scored_gt_label == 'UNREVIEWED'`).
+        """
+        gt = getattr(inc, "ground_truth", None) if inc is not None else None
+        if not gt or not getattr(gt, "resolution", None):
+            return "UNREVIEWED", "GT0_UNREVIEWED", {"raw_label": None, "is_ml_generated": False}
+
+        raw_label = _normalize_gt_label(gt.resolution)
+        is_ml = bool(getattr(gt, "is_ml_generated", False))
+        cleared_user = str(getattr(gt, "cleared_user", "") or "").strip()
+        cleared_reason = str(getattr(gt, "cleared_reason", "") or "").strip()
+        placeholder_users = {"", "unknown", "system", "auto", "ml", "siem", "fortisiem", "n/a", "none", "test"}
+        placeholder_reasons = {"", "test", "auto", "ml", "n/a", "none"}
+
+        is_auto_text = HistoricalGroundTruthValidator.detect_automated_or_ml_text(
+            cleared_reason=cleared_reason,
+            cleared_user=cleared_user,
+        )
+        detail = {
+            "raw_label": raw_label,
+            "is_ml_generated": is_ml,
+            "cleared_user": cleared_user,
+            "cleared_reason": cleared_reason,
+        }
+        if is_ml or is_auto_text:
+            return "UNREVIEWED", "ML_OR_HEURISTIC_CLOSURE", detail
+        if cleared_user.lower() in placeholder_users or cleared_reason.lower() in placeholder_reasons:
+            tier = "DEV_DIAGNOSTIC" if treat_unverified_as_diagnostic else "UNVERIFIED_HISTORICAL_CLOSURE"
+            return "UNREVIEWED", tier, detail
+        return raw_label, "GT1_HISTORICAL_ONLY", detail
 
     @classmethod
     async def build_development_cohort(
@@ -246,12 +289,12 @@ class AIS32BenchmarkService:
                 continue
             seen_hashes.add(r_hash)
 
-            # Determine honest label availability (never fabricated)
+            # Determine honest human ground-truth label availability (exclude heuristic/ML/unverified closures)
             gt_label = "UNREVIEWED"
             if inc.id in rev_by_inc:
                 gt_label = _normalize_gt_label(rev_by_inc[inc.id].analyst_verdict)
-            elif inc.ground_truth and inc.ground_truth.resolution:
-                gt_label = _normalize_gt_label(inc.ground_truth.resolution)
+            else:
+                gt_label, _, _ = cls.classify_historical_gt_provenance(inc)
 
             rule_key = (inc.rule.rule_id if inc.rule else None) or inc.event_type or "UNKNOWN"
             candidates_by_rule[rule_key].append((inc, r_hash, gt_label, rule_key))
@@ -327,17 +370,29 @@ class AIS32BenchmarkService:
         run_key: Optional[str] = None,
         target_fids: Optional[List[str]] = None,
         max_incidents: Optional[int] = None,
-        max_context_tokens: int = 8192,
-        max_completion_tokens: int = 1024,
+        max_context_tokens: Optional[int] = None,
+        max_completion_tokens: Optional[int] = None,
         timeout_seconds: float = 180.0,
         transport_override: Optional[Callable[..., Any]] = None,
         allow_repair_retry: bool = True,
+        allow_provisional_gt2: bool = False,
     ) -> Dict[str, Any]:
         """
         Executes real GPU (or explicit test transport) evaluation for MODE_A or MODE_B
         across the specified development cohort with per-incident checkpointing.
+        Uses production LLMConfigService / runtime token budgets by default for parity.
         """
         mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B"
+        model_name = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
+        LLMConfigService.sync_runtime_settings()
+        model_profile = LLMConfigService.get_model_profile(model_name)
+        eff_max_context = int(max_context_tokens if max_context_tokens is not None else model_profile.get("max_context_tokens", 8192))
+        eff_max_completion = int(
+            max_completion_tokens
+            if max_completion_tokens is not None
+            else (getattr(settings, "LOCAL_LLM_MAX_TOKENS", None) or model_profile.get("reserved_output_tokens", 768))
+        )
+        eff_target_input = max(512, eff_max_context - eff_max_completion)
         cohort = (
             await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
         ).scalar_one_or_none()
@@ -346,12 +401,27 @@ class AIS32BenchmarkService:
 
         # Enforce mandatory readiness gates before live AIS 3.3 pilot/holdout GPU benchmark execution
         if transport_override is None and cohort_key in (AIS_3_3_PILOT_COHORT_ID, AIS_3_3_FUTURE_COHORT_ID):
-            readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
-            if not readiness["ready_for_final_benchmark"]:
-                raise ValueError(
-                    "Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
-                    + "; ".join(readiness["blocking_reasons"])
-                )
+            if not allow_provisional_gt2:
+                readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
+                if not readiness["ready_for_final_benchmark"]:
+                    raise ValueError(
+                        "Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
+                        + "; ".join(readiness["blocking_reasons"])
+                    )
+            else:
+                if not cohort.is_frozen:
+                    raise ValueError("Provisional GT-2 benchmark blocked: cohort must remain frozen.")
+                p_items = (
+                    await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
+                ).scalars().all()
+                unreviewed = [
+                    it.fortisiem_incident_id for it in p_items
+                    if str(it.certification_status or "").upper() not in ("GT2_SINGLE_REVIEW", "GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")
+                ]
+                if not p_items or unreviewed:
+                    raise ValueError(
+                        f"Provisional GT-2 benchmark blocked: {len(unreviewed)} cohort items still lack human ground-truth certification (GT-2/GT-3)."
+                    )
 
         # Preflight Server 2 check when live
         if transport_override is None:
@@ -391,11 +461,23 @@ class AIS32BenchmarkService:
 
         base_url = str(getattr(settings, "LOCAL_LLM_BASE_URL", "") or "").rstrip("/")
         api_key = str(getattr(settings, "LOCAL_LLM_API_KEY", "EMPTY") or "EMPTY")
-        model_name = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
         executed_now = 0
 
         for it in items:
             if it.fortisiem_incident_id in done_fids or not it.incident:
+                continue
+            already_completed = (
+                await db.execute(
+                    select(IntelligenceExecutionRecord.id).where(
+                        IntelligenceExecutionRecord.run_key == actual_run_key,
+                        IntelligenceExecutionRecord.mode == mode_u,
+                        IntelligenceExecutionRecord.fortisiem_incident_id == it.fortisiem_incident_id,
+                        IntelligenceExecutionRecord.execution_status == "COMPLETED",
+                    )
+                )
+            ).scalar_one_or_none()
+            if already_completed is not None:
+                done_fids.add(it.fortisiem_incident_id)
                 continue
             inc = it.incident
             rule = inc.rule
@@ -439,8 +521,9 @@ class AIS32BenchmarkService:
                 contract=dyn_contract,
                 org_context=org_ctx,
                 fortisiem_incident_id=it.fortisiem_incident_id,
-                max_context_tokens=max_context_tokens,
-                max_completion_tokens=max_completion_tokens,
+                max_context_tokens=eff_max_context,
+                max_completion_tokens=eff_max_completion,
+                target_input_budget=eff_target_input,
                 verify_remote_tokenize=(transport_override is None),
                 timeout_seconds=timeout_seconds,
             )
@@ -465,11 +548,21 @@ class AIS32BenchmarkService:
                     validator_status="CONTEXT_WINDOW_EXCEEDED",
                     validator_module="TokenBudgetGuard",
                     token_audit_json={
-                    **(composed.get("wire_token_audit") or {}),
-                    "canonical_request_sha256": composed.get("canonical_request_sha256"),
-                },
+                        **(composed.get("wire_token_audit") or {}),
+                        "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                    },
                     evidence_audit_json=composed["evidence_audit"],
                     org_context_json=org_ctx,
+                    validator_detail_json={
+                        "upstream_failure": True,
+                        "budget_rejection": True,
+                        "error": composed["overflow_error"],
+                        "governance_eligible": False,
+                        "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE",
+                        "publication_status": "NOT_ISSUED",
+                        "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED",
+                        "reason_codes": ["CONTEXT_WINDOW_EXCEEDED"],
+                    },
                     wire_system_prompt=composed["sys_prompt"],
                     wire_user_content=composed["user_content"],
                 )
@@ -503,7 +596,7 @@ class AIS32BenchmarkService:
                         system_instruction=sys_msg,
                         user_content=usr_msg,
                         model_name=model_name,
-                        max_tokens=max_completion_tokens,
+                        max_tokens=eff_max_completion,
                         temperature=0.0,
                     )
                 else:
@@ -511,7 +604,7 @@ class AIS32BenchmarkService:
                         system_instruction=sys_msg,
                         user_content=usr_msg,
                         model_name=model_name,
-                        max_tokens=max_completion_tokens,
+                        max_tokens=eff_max_completion,
                         temperature=0.0,
                         timeout_seconds=timeout_seconds,
                         base_url=base_url,
@@ -561,7 +654,16 @@ class AIS32BenchmarkService:
                 },
                     evidence_audit_json=composed["evidence_audit"],
                     org_context_json=org_ctx,
-                    validator_detail_json={"error": raw_env.get("error_message")},
+                    validator_detail_json={
+                        "upstream_failure": True,
+                        "budget_rejection": False,
+                        "error": raw_env.get("error_message"),
+                        "governance_eligible": False,
+                        "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE",
+                        "publication_status": "NOT_ISSUED",
+                        "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED",
+                        "reason_codes": ["PROVIDER_FAILURE"],
+                    },
                 )
                 db.add(rec)
                 await db.commit()
@@ -740,12 +842,36 @@ class AIS32BenchmarkService:
             db.add(rec)
             await db.commit()
 
+        all_run_rows = (
+            await db.execute(
+                select(IntelligenceExecutionRecord).where(
+                    IntelligenceExecutionRecord.run_key == actual_run_key,
+                    IntelligenceExecutionRecord.mode == mode_u,
+                )
+            )
+        ).scalars().all()
+        completed_cnt = sum(1 for r in all_run_rows if r.execution_status == "COMPLETED")
+        overflow_cnt = sum(1 for r in all_run_rows if r.execution_status == "CONTEXT_OVERFLOW")
+        failed_cnt = sum(1 for r in all_run_rows if r.execution_status not in ("COMPLETED", "CONTEXT_OVERFLOW"))
+        total_targets = len([it for it in items if it.incident is not None])
+        remaining_cnt = max(0, total_targets - sum(1 for it in items if it.fortisiem_incident_id in {r.fortisiem_incident_id for r in all_run_rows if r.execution_status == "COMPLETED"}))
+
         return {
             "run_id": run_id,
             "run_key": actual_run_key,
             "cohort_key": cohort_key,
             "mode": mode_u,
             "executed_in_call": executed_now,
+            "completed_count": completed_cnt,
+            "overflow_count": overflow_cnt,
+            "failed_count": failed_cnt,
+            "total_target_items": total_targets,
+            "remaining_count": remaining_cnt,
+            "token_budget": {
+                "max_context_tokens": eff_max_context,
+                "max_completion_tokens": eff_max_completion,
+                "target_input_budget": eff_target_input,
+            },
         }
 
     @classmethod
@@ -757,7 +883,18 @@ class AIS32BenchmarkService:
         """Computes all 30+ mandatory AIS 3.2 empirical metrics with explicit denominators."""
         total = len(rows)
         completed = [r for r in rows if r.get("execution_status") == "COMPLETED"]
+        context_budget_rejection_count = sum(
+            1
+            for r in rows
+            if r.get("execution_status") != "COMPLETED"
+            and (
+                r.get("execution_status") == "CONTEXT_OVERFLOW"
+                or r.get("validator_status") == "CONTEXT_WINDOW_EXCEEDED"
+            )
+        )
         failed = total - len(completed)
+        inference_execution_failure_count = max(0, failed - context_budget_rejection_count)
+        operational_failure_fallback_count = failed
         valid_struct = sum(
             1 for r in completed
             if r.get("validator_status") not in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA")
@@ -773,20 +910,35 @@ class AIS32BenchmarkService:
         pred_fp_count = 0
         pred_review_count = 0
         pred_hold_count = 0
+        model_abstention_count = 0
+        governance_abstention_count = 0
+        governance_hold_count = 0
+        published_verdict_count = 0
+        not_issued_count = failed
         unsupported_rule_count = 0
 
         for r in completed:
             gt = r.get("human_gt_verdict", "UNREVIEWED")
             raw_pred = str(r.get(verdict_key) or "REQUIRES_ATTENTION").upper().strip()
             gov_audit = (r.get("validator_detail") or {}).get("governance_audit") or {}
+            raw_llm_v = str(r.get("raw_llm_verdict") or "REQUIRES_ATTENTION").upper().strip()
+            if raw_llm_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
+                raw_llm_v = "ANALYST_REVIEW"
+            gov_act = str(r.get("governance_action") or gov_audit.get("governance_action") or "").upper().strip()
+            pub_stat = str(r.get("publication_status") or gov_audit.get("publication_status") or "").upper().strip()
+            gov_v = str(gov_audit.get("governed_verdict") or r.get("effective_operational_verdict") or "").upper().strip()
+            if gov_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
+                gov_v = "ANALYST_REVIEW"
+
             is_hold = (
                 verdict_key == "effective_operational_verdict"
                 and (
-                    str(r.get("governance_action") or gov_audit.get("governance_action") or "").upper() == "HOLD"
-                    or str(r.get("publication_status") or gov_audit.get("publication_status") or "").upper() == "NOT_ISSUED"
+                    gov_act == "HOLD"
+                    or pub_stat in ("NOT_ISSUED", "HELD")
                     or raw_pred in ("HOLD", "NOT_ISSUED")
                 )
             )
+            pred = "ANALYST_REVIEW"
             if is_hold:
                 pred_hold_count += 1
                 pred = "HOLD"
@@ -802,6 +954,26 @@ class AIS32BenchmarkService:
             else:
                 pred_review_count += 1
                 pred = "ANALYST_REVIEW"
+
+            if raw_llm_v == "ANALYST_REVIEW":
+                model_abstention_count += 1
+            if gov_act == "HOLD" or pub_stat == "HELD" or is_hold:
+                governance_hold_count += 1
+            if raw_llm_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and (
+                gov_v == "ANALYST_REVIEW" or gov_act in ("REPLACE", "HOLD")
+            ):
+                governance_abstention_count += 1
+            if pub_stat == "PUBLISHED" or (
+                not pub_stat and raw_pred in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW", "REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION")
+            ):
+                published_verdict_count += 1
+            else:
+                not_issued_count += 1
+
+            if r.get("validator_status") == "UNSUPPORTED_RULE_SPEC":
+                unsupported_rule_count += 1
+
+            is_inc_pred = pred in ("ANALYST_REVIEW", "HOLD", "INCONCLUSIVE")
 
             corr_exec = (r.get("validator_detail") or {}).get("correlation_execution") or {}
             if str(corr_exec.get("rule_support_status") or "").upper() == "UNSUPPORTED":
@@ -891,6 +1063,7 @@ class AIS32BenchmarkService:
             undefined_metrics.append("fp_recall_all_fps_pct:UNDEFINED")
         if conclusive == 0:
             undefined_metrics.append("conclusive_accuracy_pct:UNDEFINED")
+            undefined_metrics.append("selective_binary_accuracy_pct:UNDEFINED")
 
         return {
             "total_eligible_incidents": total,
@@ -902,6 +1075,14 @@ class AIS32BenchmarkService:
             "successful_inference_requests": len(completed),
             "valid_structured_outputs": valid_struct,
             "failed_inference_requests": failed,
+            "context_budget_rejection_count": context_budget_rejection_count,
+            "inference_execution_failure_count": inference_execution_failure_count,
+            "model_abstention_count": model_abstention_count,
+            "governance_abstention_count": governance_abstention_count,
+            "governance_hold_count": governance_hold_count,
+            "published_verdict_count": published_verdict_count,
+            "not_issued_count": not_issued_count,
+            "operational_failure_fallback_count": operational_failure_fallback_count,
             "true_positive_count": pred_tp_count,
             "false_positive_count": pred_fp_count,
             "analyst_review_count": pred_review_count,
@@ -926,12 +1107,13 @@ class AIS32BenchmarkService:
             "denominator_labels": {
                 "full_cohort_decision_coverage": f"{definitive_all}/{total}",
                 "binary_label_decision_coverage": f"{conclusive}/{bin_gt_n}",
-                "selective_binary_accuracy": f"{correct_bin}/{conclusive}",
+                "selective_binary_accuracy": f"{correct_bin}/{conclusive}" if conclusive > 0 else "0/0 (UNDEFINED)",
                 "full_cohort_correct_binary_yield": f"{correct_bin}/{total}",
                 "binary_label_correct_decision_yield": f"{correct_bin}/{bin_gt_n}",
                 "tp_recall_all_tps": f"{tp}/{all_gt_tp}",
                 "fp_recall_all_fps": f"{tn}/{all_gt_fp}",
-                "analyst_review_rate": f"{pred_review_count}/{total}",
+                "analyst_review_rate": f"{pred_review_count}/{len(completed)}",
+                "full_cohort_analyst_review_rate": f"{pred_review_count}/{total}",
             },
             "decision_coverage_pct": _pct(conclusive, bin_gt_n),
             "conclusive_accuracy_pct": _pct(correct_bin, conclusive),
@@ -940,6 +1122,7 @@ class AIS32BenchmarkService:
             "end_to_end_correct_binary_ci95": _wilson_pct(correct_bin, bin_gt_n),
             "three_class_agreement_pct": _pct(three_class_agree, bin_gt_n + inc_gt_n),
             "analyst_review_rate_pct": _pct(pred_review_count, len(completed)),
+            "full_cohort_analyst_review_rate_pct": _pct(pred_review_count, total),
             "hold_rate_pct": _pct(pred_hold_count, len(completed)),
             "unsupported_rule_rate_pct": _pct(unsupported_rule_count, len(completed)),
             "tp_precision_pct": tp_precision,
@@ -1011,22 +1194,55 @@ class AIS32BenchmarkService:
 
         gt_by_fid: Dict[str, str] = {}
         gt_tier_by_fid: Dict[str, str] = {}
+        gt_detail_by_fid: Dict[str, Dict[str, Any]] = {}
+        is_dev_cohort = str(cohort_key or "").startswith("AIS_3_2_DEV") or str(cohort_key or "") == AIS_3_2_DEVELOPMENT_COHORT_ID
         for it in c_items:
-            if it.certified_verdict:
+            cert_st = str(it.certification_status or "").upper().strip()
+            if it.certified_verdict and cert_st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
                 gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.certified_verdict)
-                gt_tier_by_fid[it.fortisiem_incident_id] = str(it.certification_status or "GT3_CERTIFIED")
+                gt_tier_by_fid[it.fortisiem_incident_id] = cert_st
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": _normalize_gt_label(it.certified_verdict), "is_ml_generated": False}
             elif it.incident_db_id and it.incident_db_id in locked_reviews:
                 gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(locked_reviews[it.incident_db_id])
                 gt_tier_by_fid[it.fortisiem_incident_id] = "GT2_SINGLE_REVIEW"
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": _normalize_gt_label(locked_reviews[it.incident_db_id]), "is_ml_generated": False}
+            elif it.certified_verdict and cert_st == "GT2_SINGLE_REVIEW":
+                gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.certified_verdict)
+                gt_tier_by_fid[it.fortisiem_incident_id] = "GT2_SINGLE_REVIEW"
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": _normalize_gt_label(it.certified_verdict), "is_ml_generated": False}
             elif it.incident and it.incident.ground_truth and it.incident.ground_truth.resolution:
-                gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.incident.ground_truth.resolution)
-                gt_tier_by_fid[it.fortisiem_incident_id] = "GT1_HISTORICAL_ONLY"
+                scored_gt, prov_tier, prov_det = cls.classify_historical_gt_provenance(
+                    it.incident, treat_unverified_as_diagnostic=is_dev_cohort
+                )
+                gt_by_fid[it.fortisiem_incident_id] = scored_gt
+                gt_tier_by_fid[it.fortisiem_incident_id] = prov_tier
+                gt_detail_by_fid[it.fortisiem_incident_id] = prov_det
+            elif it.certified_verdict:
+                # Unverified cohort label without backing human provenance is treated strictly as diagnostic.
+                gt_by_fid[it.fortisiem_incident_id] = "UNREVIEWED"
+                gt_tier_by_fid[it.fortisiem_incident_id] = "DEV_DIAGNOSTIC"
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": _normalize_gt_label(it.certified_verdict), "is_ml_generated": False}
             else:
                 gt_by_fid[it.fortisiem_incident_id] = "UNREVIEWED"
                 gt_tier_by_fid[it.fortisiem_incident_id] = "GT0_UNREVIEWED"
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": None, "is_ml_generated": False}
 
         joined: List[Dict[str, Any]] = []
         for r in rows:
+            vdet = r.validator_detail_json or {}
+            gaud = vdet.get("governance_audit") or {}
+            is_completed = str(r.execution_status or "").upper() == "COMPLETED"
+            gov_act = (
+                gaud.get("governance_action")
+                if is_completed
+                else (vdet.get("governance_action") or "NOT_APPLICABLE_UPSTREAM_FAILURE")
+            )
+            pub_stat = (
+                gaud.get("publication_status")
+                if is_completed
+                else (vdet.get("publication_status") or "NOT_ISSUED")
+            )
+            op_fallback = None if is_completed else (vdet.get("operational_routing_fallback") or "ANALYST_REVIEW_REQUIRED")
             joined.append({
                 "fortisiem_incident_id": r.fortisiem_incident_id,
                 "rule_id": r.rule_id,
@@ -1034,6 +1250,7 @@ class AIS32BenchmarkService:
                 "execution_status": r.execution_status,
                 "human_gt_verdict": gt_by_fid.get(r.fortisiem_incident_id, "UNREVIEWED"),
                 "gt_provenance_tier": gt_tier_by_fid.get(r.fortisiem_incident_id, "GT0_UNREVIEWED"),
+                "gt_provenance_detail": gt_detail_by_fid.get(r.fortisiem_incident_id, {}),
                 "raw_llm_verdict": r.raw_llm_verdict,
                 "validated_verdict": r.validated_verdict,
                 "effective_operational_verdict": r.effective_operational_verdict,
@@ -1048,8 +1265,11 @@ class AIS32BenchmarkService:
                 "actual_model_returned": r.actual_model_returned,
                 "inference_request_id": r.inference_request_id,
                 "gpu_provenance": r.gpu_provenance,
-                "governance_action": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("governance_action"),
-                "publication_status": ((r.validator_detail_json or {}).get("governance_audit") or {}).get("publication_status"),
+                "governance_eligible": is_completed,
+                "governance_action": gov_act,
+                "publication_status": pub_stat,
+                "operational_routing_fallback": op_fallback,
+                "token_audit": r.token_audit_json,
                 "evidence_audit": r.evidence_audit_json,
                 "validator_detail": r.validator_detail_json,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
@@ -1108,11 +1328,43 @@ class AIS32BenchmarkService:
         unnecessary_reviews_corrected = 0
         new_reviews_introduced = 0
         invalid_published = 0
+        completed_evaluated = 0
+        upstream_inference_failures = 0
+        context_budget_rejections = 0
+        published_verdicts = 0
+        not_issued_count = 0
+        operational_failure_fallbacks = 0
         transitions: List[Dict[str, Any]] = []
 
         for r in mode_b_rows:
             gt = r.get("human_gt_verdict", "UNREVIEWED")
-            raw_v = str(r.get("raw_llm_verdict") or "ANALYST_REVIEW").upper().strip()
+            exec_status = str(r.get("execution_status") or "COMPLETED").upper().strip()
+            raw_v_orig = r.get("raw_llm_verdict")
+            if exec_status != "COMPLETED" or raw_v_orig is None:
+                upstream_inference_failures += 1
+                is_overflow = exec_status == "CONTEXT_OVERFLOW" or r.get("validator_status") == "CONTEXT_WINDOW_EXCEEDED"
+                if is_overflow:
+                    context_budget_rejections += 1
+                exec_label = "CONTEXT_OVERFLOW" if is_overflow else (exec_status if exec_status != "COMPLETED" else "MISSING_RAW_VERDICT")
+                not_issued_count += 1
+                operational_failure_fallbacks += 1
+                transitions.append({
+                    "incident_id": r.get("fortisiem_incident_id"),
+                    "rule_id": r.get("rule_id"),
+                    "human_gt": gt,
+                    "execution_status": exec_status,
+                    "governance_eligible": False,
+                    "mode_b_raw": f"NOT_EXECUTED_{exec_label}",
+                    "mode_c_governed": "NOT_ISSUED",
+                    "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE",
+                    "publication_status": "NOT_ISSUED",
+                    "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED",
+                    "reason_codes": [exec_label],
+                })
+                continue
+
+            completed_evaluated += 1
+            raw_v = str(raw_v_orig).upper().strip()
             if raw_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
                 raw_v = "ANALYST_REVIEW"
             gov = (r.get("validator_detail") or {}).get("governance_audit") or {}
@@ -1120,6 +1372,11 @@ class AIS32BenchmarkService:
             gov_v = str(gov.get("governed_verdict") or r.get("effective_operational_verdict") or "ANALYST_REVIEW").upper().strip()
             if gov_v in ("REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION"):
                 gov_v = "ANALYST_REVIEW"
+            pub_stat = str(gov.get("publication_status") or "PUBLISHED").upper().strip()
+            if pub_stat == "PUBLISHED":
+                published_verdicts += 1
+            else:
+                not_issued_count += 1
 
             if gov_act == "HOLD":
                 assessments_held += 1
@@ -1129,7 +1386,7 @@ class AIS32BenchmarkService:
                 material_omissions_repaired += 1
             unsupported_claims_removed += len(gov.get("unsupported_claims") or [])
 
-            if gov.get("publication_status") == "PUBLISHED" and gov_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW"):
+            if pub_stat == "PUBLISHED" and gov_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW"):
                 invalid_published += 1
 
             if raw_v == "ANALYST_REVIEW" and gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
@@ -1153,15 +1410,25 @@ class AIS32BenchmarkService:
                 "incident_id": r.get("fortisiem_incident_id"),
                 "rule_id": r.get("rule_id"),
                 "human_gt": gt,
+                "execution_status": exec_status,
+                "governance_eligible": True,
                 "mode_b_raw": raw_v,
                 "mode_c_governed": gov_v,
                 "governance_action": gov_act,
-                "publication_status": gov.get("publication_status", "PUBLISHED"),
+                "publication_status": pub_stat,
+                "operational_routing_fallback": None,
                 "reason_codes": gov.get("governance_reason_codes", []),
             })
 
         return {
-            "total_evaluated": len(mode_b_rows),
+            "total_submitted": len(mode_b_rows),
+            "total_evaluated": completed_evaluated,
+            "completed_evaluated": completed_evaluated,
+            "upstream_inference_failures": upstream_inference_failures,
+            "context_budget_rejections": context_budget_rejections,
+            "published_verdicts": published_verdicts,
+            "not_issued_count": not_issued_count,
+            "operational_failure_fallbacks": operational_failure_fallbacks,
             "correct_verdicts_preserved": preserved_correct,
             "incorrect_verdicts_corrected": corrected_incorrect,
             "incorrect_verdicts_retained": retained_incorrect,
@@ -1172,7 +1439,7 @@ class AIS32BenchmarkService:
             "assessments_held": assessments_held,
             "unnecessary_analyst_reviews_corrected": unnecessary_reviews_corrected,
             "new_analyst_reviews_introduced": new_reviews_introduced,
-            "authoritative_fact_modifications_prevented": len(mode_b_rows),
+            "authoritative_fact_modifications_prevented": completed_evaluated,
             "governance_publication_bypass_attempts_detected": 0,
             "invalid_assessments_published": invalid_published,
             "transitions": transitions,
@@ -1195,11 +1462,161 @@ class AIS32BenchmarkService:
             "run_key_mode_a": run_key_a,
             "run_key_mode_b": rk_b,
             "cohort_key": eval_b["cohort_key"],
+            "mode_c_derived_from_mode_b": True,
+            "mode_c_extra_llm_executions": 0,
+            "gt_provenance_breakdown": eval_b.get("gt_provenance_breakdown", {}),
             "mode_a_standalone": eval_a["raw_llm_metrics"],
             "mode_b_hybrid_llm": eval_b["raw_llm_metrics"],
             "mode_c_governed_hybrid": eval_b["effective_operational_metrics"],
             "governance_effectiveness": gov_eff,
             "baselines": eval_b["baselines"],
+        }
+
+    @classmethod
+    async def get_persisted_acceptance_thresholds(cls, db: AsyncSession) -> Dict[str, Any]:
+        """Returns AIS 3.3 preregistered thresholds merged with latest persisted owner AuditLog decision."""
+        base = {
+            **AIS33_PREREGISTERED_THRESHOLDS,
+            "metrics": dict(AIS33_PREREGISTERED_THRESHOLDS["metrics"]),
+            "threshold_hash": _sha256_canonical(AIS33_PREREGISTERED_THRESHOLDS["metrics"]),
+            "persisted_in_db": False,
+            "approved_by": None,
+            "approved_at": None,
+            "decision_notes": None,
+        }
+        latest = (
+            await db.execute(
+                select(AuditLog)
+                .where(
+                    AuditLog.resource_type == "AIS33_ACCEPTANCE_THRESHOLDS",
+                    AuditLog.action.in_(("APPROVE_ACCEPTANCE_THRESHOLDS", "REVOKE_ACCEPTANCE_THRESHOLDS")),
+                )
+                .order_by(desc(AuditLog.created_at))
+                .limit(1)
+            )
+        ).scalars().first()
+        if latest:
+            det = latest.details or {}
+            st = str(det.get("status") or ("APPROVED" if latest.action == "APPROVE_ACCEPTANCE_THRESHOLDS" else "PROPOSED_PENDING_OWNER_APPROVAL"))
+            # Invalidate approval automatically if metric specification hash changed since approval
+            stored_hash = det.get("threshold_hash")
+            if st == "APPROVED" and stored_hash and stored_hash != base["threshold_hash"]:
+                st = "PROPOSED_PENDING_OWNER_APPROVAL"
+            base["status"] = st
+            base["persisted_in_db"] = True
+            base["approved_by"] = latest.username if st == "APPROVED" else None
+            base["approved_at"] = latest.created_at.isoformat() if (st == "APPROVED" and latest.created_at) else None
+            base["decision_notes"] = det.get("notes")
+            base["last_audit_id"] = latest.id
+        return base
+
+    @classmethod
+    async def decide_acceptance_thresholds(
+        cls,
+        db: AsyncSession,
+        *,
+        decision: str,
+        actor_user_id: Optional[str],
+        actor_username: str,
+        notes: str = "",
+    ) -> Dict[str, Any]:
+        """Persists an explicit human admin/owner decision on AIS 3.3 acceptance thresholds in AuditLog."""
+        dec_u = str(decision or "").upper().strip()
+        if dec_u not in ("APPROVE", "REVOKE"):
+            raise ValueError("Decision must be APPROVE or REVOKE.")
+        status_val = "APPROVED" if dec_u == "APPROVE" else "PROPOSED_PENDING_OWNER_APPROVAL"
+        action_val = "APPROVE_ACCEPTANCE_THRESHOLDS" if dec_u == "APPROVE" else "REVOKE_ACCEPTANCE_THRESHOLDS"
+        th_hash = _sha256_canonical(AIS33_PREREGISTERED_THRESHOLDS["metrics"])
+        db.add(
+            AuditLog(
+                user_id=actor_user_id,
+                username=actor_username,
+                action=action_val,
+                resource_type="AIS33_ACCEPTANCE_THRESHOLDS",
+                resource_id="AIS33_PREREGISTERED_THRESHOLDS",
+                details={
+                    "status": status_val,
+                    "threshold_hash": th_hash,
+                    "notes": notes or "",
+                },
+            )
+        )
+        await db.commit()
+        return await cls.get_persisted_acceptance_thresholds(db)
+
+    @classmethod
+    async def get_run_status(
+        cls,
+        db: AsyncSession,
+        *,
+        run_key: str,
+        cohort_key: Optional[str] = None,
+        mode: Optional[str] = None,
+        is_running_background: bool = False,
+    ) -> Dict[str, Any]:
+        """Returns durable per-incident execution progress for an AIS 3.2/3.3 run so callers can poll & resume safely."""
+        stmt = select(IntelligenceExecutionRecord).where(IntelligenceExecutionRecord.run_key == run_key)
+        if mode:
+            mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B"
+            stmt = stmt.where(IntelligenceExecutionRecord.mode == mode_u)
+        rows = (await db.execute(stmt)).scalars().all()
+        eff_cohort_key = cohort_key or (rows[0].cohort_key if rows else None)
+        target_fids: List[str] = []
+        if eff_cohort_key:
+            cohort = (
+                await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == eff_cohort_key))
+            ).scalar_one_or_none()
+            if cohort:
+                c_items = (
+                    await db.execute(
+                        select(BenchmarkCohortItem)
+                        .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                        .order_by(BenchmarkCohortItem.priority_rank.asc(), BenchmarkCohortItem.id.asc())
+                    )
+                ).scalars().all()
+                target_fids = [it.fortisiem_incident_id for it in c_items]
+
+        by_mode: Dict[str, Dict[str, Any]] = {}
+        modes_present = sorted({r.mode for r in rows} | ({("MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B")} if mode else set()))
+        for m in modes_present:
+            m_rows = [r for r in rows if r.mode == m]
+            comp = sorted({r.fortisiem_incident_id for r in m_rows if r.execution_status == "COMPLETED"})
+            over = sorted({r.fortisiem_incident_id for r in m_rows if r.execution_status == "CONTEXT_OVERFLOW"})
+            fail = sorted({r.fortisiem_incident_id for r in m_rows if r.execution_status not in ("COMPLETED", "CONTEXT_OVERFLOW")})
+            done_set = set(comp)
+            pend = [fid for fid in target_fids if fid not in done_set]
+            by_mode[m] = {
+                "completed_count": len(comp),
+                "overflow_count": len(over),
+                "failed_count": len(fail),
+                "remaining_count": len(pend),
+                "completed_fids": comp,
+                "overflow_fids": over,
+                "failed_fids": fail,
+                "pending_fids": pend,
+            }
+
+        overall_completed = sum(v["completed_count"] for v in by_mode.values())
+        overall_remaining = sum(v["remaining_count"] for v in by_mode.values())
+        if is_running_background:
+            overall_status = "RUNNING"
+        elif not rows:
+            overall_status = "PENDING"
+        elif overall_remaining == 0 and all(v["failed_count"] == 0 and v["overflow_count"] == 0 for v in by_mode.values()):
+            overall_status = "COMPLETED"
+        elif overall_remaining == 0:
+            overall_status = "COMPLETED_WITH_FAILURES"
+        else:
+            overall_status = "PARTIAL"
+
+        return {
+            "run_key": run_key,
+            "cohort_key": eff_cohort_key,
+            "status": overall_status,
+            "is_running_background": is_running_background,
+            "total_cohort_items": len(target_fids),
+            "total_completed_records": overall_completed,
+            "modes": by_mode,
         }
 
     @classmethod
@@ -1349,7 +1766,8 @@ class AIS32BenchmarkService:
                 if c_state == "APPROVED":
                     pilot_approved_contracts += 1
 
-        threshold_approved = str(AIS33_PREREGISTERED_THRESHOLDS.get("status", "")).upper() == "APPROVED"
+        persisted_th = await cls.get_persisted_acceptance_thresholds(db)
+        threshold_approved = str(persisted_th.get("status", "")).upper() == "APPROVED"
         evidence_frozen = bool(is_frozen and cohort_size >= 20)
         pilot_rules_ok = bool(pilot_rule_ids and pilot_missing_def == 0 and pilot_approved_contracts == len(pilot_rule_ids))
         human_cert_ok = bool(cohort_size >= 20 and gt3_certified == cohort_size and disagreements == 0)
@@ -1390,7 +1808,8 @@ class AIS32BenchmarkService:
                 "pilot_relevant_missing_definitions": pilot_missing_def,
                 "pilot_relevant_approved_contracts": pilot_approved_contracts,
             },
-            "threshold_approval_status": AIS33_PREREGISTERED_THRESHOLDS.get("status", "PROPOSED_PENDING_OWNER_APPROVAL"),
+            "preregistered_thresholds": persisted_th,
+            "threshold_approval_status": persisted_th.get("status", "PROPOSED_PENDING_OWNER_APPROVAL"),
             "evidence_frozen": evidence_frozen,
             "rule_readiness_ok": pilot_rules_ok,
             "context_readiness_ok": org_approved > 0,
@@ -1560,4 +1979,145 @@ class AIS32BenchmarkService:
             "manifest_sha256": _sha256_canonical(
                 [{"fid": str(i.incident_id), "ev_hash": h} for i, h in selected]
             ),
+        }
+
+    @classmethod
+    async def audit_pilot_freeze_integrity(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_3_3_PILOT_COHORT_ID,
+    ) -> Dict[str, Any]:
+        """
+        Audits frozen cohort integrity: membership hash, raw event hashes, rule definition hashes,
+        contract versions/hashes, org context snapshot, prior inference/learning/prompt exposure,
+        and historical label isolation without modifying frozen evidence or exposing GT answers.
+        """
+        from app.models.actual_prompt_capture import ActualLLMPromptCapture
+        from app.models.ais32_intelligence import OrganizationalContextRecord, RuleContractRecord
+
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if not cohort:
+            return {"cohort_key": cohort_key, "exists": False, "membership_frozen": False}
+
+        items = (
+            await db.execute(
+                select(BenchmarkCohortItem)
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                .options(
+                    selectinload(BenchmarkCohortItem.incident).selectinload(Incident.ground_truth),
+                    selectinload(BenchmarkCohortItem.incident).selectinload(Incident.events),
+                    selectinload(BenchmarkCohortItem.incident).selectinload(Incident.rule),
+                )
+                .order_by(BenchmarkCohortItem.priority_rank.asc(), BenchmarkCohortItem.id.asc())
+            )
+        ).scalars().all()
+
+        fids = [str(it.fortisiem_incident_id) for it in items]
+        inc_ids = [it.incident_db_id for it in items if it.incident_db_id]
+        membership_hash = _sha256_canonical(sorted(fids))
+
+        raw_ev_matches = 0
+        raw_ev_mismatches: List[str] = []
+        rule_def_matches = 0
+        rule_def_mismatches: List[str] = []
+        rules_missing_pattern: Set[str] = set()
+        hist_labeled = 0
+        hist_unlabeled = 0
+        cert_breakdown: Counter = Counter()
+
+        for it in items:
+            cert_breakdown[str(it.certification_status or "GT0_UNREVIEWED")] += 1
+            if not it.incident:
+                continue
+            ev, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(it.incident)
+            cur_ev_hash = _sha256_canonical(ev)
+            if it.raw_evidence_sha256 == cur_ev_hash:
+                raw_ev_matches += 1
+            else:
+                raw_ev_mismatches.append(it.fortisiem_incident_id)
+
+            r_obj = it.incident.rule
+            pat = str(getattr(r_obj, "pattern_logic", "") or "").strip() if r_obj else ""
+            if not pat:
+                rules_missing_pattern.add(str(it.rule_id or getattr(it.incident, "event_type", "UNKNOWN")))
+            cur_rule_hash = _sha256_canonical(str(getattr(r_obj, "pattern_logic", "") or getattr(r_obj, "raw_rule_text", "") or it.rule_id))
+            if it.rule_definition_sha256 == cur_rule_hash:
+                rule_def_matches += 1
+            else:
+                rule_def_mismatches.append(it.fortisiem_incident_id)
+
+            if it.incident.ground_truth and it.incident.ground_truth.resolution:
+                hist_labeled += 1
+            else:
+                hist_unlabeled += 1
+
+        pilot_rule_ids = sorted({str(it.rule_id) for it in items if it.rule_id})
+        contract_rows = (
+            await db.execute(
+                select(RuleContractRecord).where(RuleContractRecord.fortisiem_rule_id.in_(pilot_rule_ids))
+            )
+        ).scalars().all() if pilot_rule_ids else []
+        contract_snapshot = [
+            {
+                "rule_id": c.fortisiem_rule_id,
+                "contract_version": c.contract_version,
+                "contract_hash": c.contract_hash,
+                "approval_state": c.approval_state,
+                "rule_definition_hash": c.rule_definition_hash,
+            }
+            for c in contract_rows
+        ]
+        org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
+        org_snapshot = {
+            "total": len(org_rows),
+            "approved": sum(1 for o in org_rows if o.approval_status == "APPROVED"),
+            "pending": sum(1 for o in org_rows if o.approval_status == "PENDING_APPROVAL"),
+            "expired": sum(1 for o in org_rows if o.approval_status == "EXPIRED"),
+        }
+        exec_cnt = len(
+            (await db.execute(select(IntelligenceExecutionRecord.id).where(IntelligenceExecutionRecord.fortisiem_incident_id.in_(fids)))).scalars().all()
+        ) if fids else 0
+        learn_cnt = len(
+            (await db.execute(select(LearningRecord.id).where(LearningRecord.incident_id.in_(inc_ids)))).scalars().all()
+        ) if inc_ids else 0
+        prompt_cnt = len(
+            (await db.execute(select(ActualLLMPromptCapture.id).where(ActualLLMPromptCapture.incident_id.in_(fids)))).scalars().all()
+        ) if fids else 0
+
+        readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
+        return {
+            "cohort_key": cohort_key,
+            "exists": True,
+            "membership_frozen": bool(cohort.is_frozen),
+            "evidence_and_evaluation_ready": bool(readiness["ready_for_final_benchmark"]),
+            "blocking_reasons": readiness["blocking_reasons"],
+            "cohort_size": len(items),
+            "membership_sha256": membership_hash,
+            "raw_event_hashes": {
+                "matched": raw_ev_matches,
+                "mismatched_count": len(raw_ev_mismatches),
+                "mismatched_fids": raw_ev_mismatches,
+            },
+            "rule_definition_hashes": {
+                "matched": rule_def_matches,
+                "mismatched_count": len(rule_def_mismatches),
+                "rules_missing_pattern_logic": sorted(rules_missing_pattern),
+            },
+            "rule_contracts_snapshot": contract_snapshot,
+            "organizational_context_snapshot": org_snapshot,
+            "prior_exposure": {
+                "benchmark_executions": exec_cnt,
+                "learning_records": learn_cnt,
+                "prompt_captures": prompt_cnt,
+                "exposure_flagged_items": sum(1 for it in items if bool(it.exposure_risk_flag)),
+            },
+            "historical_label_isolation": {
+                "historical_labels_present_and_masked": hist_labeled,
+                "no_historical_label": hist_unlabeled,
+                "blind_review_enforced": True,
+            },
+            "certification_breakdown": dict(cert_breakdown),
         }

@@ -567,3 +567,215 @@ class HistoricalEligibilityService:
                 miss_str,
             ])
         return output.getvalue()
+
+    async def locked_test_audit(self) -> Dict[str, Any]:
+        """
+        Read-only aggregate audit of LOCKED_TEST and eligible provisional GT-2 populations.
+        Strictly aggregate-only: NEVER emits individual LOCKED_TEST incident IDs or per-item labels.
+        """
+        from app.models.actual_prompt_capture import ActualLLMPromptCapture
+        from app.models.ais32_intelligence import IntelligenceExecutionRecord
+        from app.models.analyst_feedback import AnalystVerdictReview, BenchmarkCohort, BenchmarkCohortItem
+        from app.models.learning import LearningRecord
+        from app.services.deterministic_rule_engine import RuleExpressionParser
+
+        inc_rows = (
+            await self.db.execute(
+                select(Incident).options(
+                    selectinload(Incident.ground_truth),
+                    selectinload(Incident.events),
+                    selectinload(Incident.rule),
+                )
+            )
+        ).scalars().all()
+        inv_rows = (await self.db.execute(select(Investigation))).scalars().all()
+        inv_map: Dict[str, Investigation] = {inv.incident_id: inv for inv in inv_rows}
+        rules_by_id = {r.id: r for r in (await self.db.execute(select(Rule))).scalars().all()}
+
+        exec_fids = set(
+            (await self.db.execute(select(IntelligenceExecutionRecord.fortisiem_incident_id))).scalars().all()
+        )
+        learned_inc_ids = set(
+            (await self.db.execute(select(LearningRecord.incident_id))).scalars().all()
+        )
+        prompt_fids = set(
+            (await self.db.execute(select(ActualLLMPromptCapture.incident_id))).scalars().all()
+        )
+        cohort_items_all = (await self.db.execute(select(BenchmarkCohortItem))).scalars().all()
+        cohort_fids = {ci.fortisiem_incident_id for ci in cohort_items_all if ci.fortisiem_incident_id}
+        locked_gt2_rows = (
+            await self.db.execute(
+                select(AnalystVerdictReview).where(AnalystVerdictReview.is_locked.is_(True))
+            )
+        ).scalars().all()
+        locked_gt2_inc_ids = {rv.incident_id for rv in locked_gt2_rows if rv.incident_id}
+
+        placeholder_users = {"", "unknown", "system", "auto", "ml", "siem", "fortisiem", "n/a", "none", "test"}
+        placeholder_reasons = {"", "test", "auto", "ml", "n/a", "none"}
+
+        cluster_best: Dict[str, Tuple[int, str]] = {}
+        eligible_candidates: List[Tuple[Incident, GroundTruthLabel, str, Optional[str], Any]] = []
+        for inc in inc_rows:
+            gt = inc.ground_truth
+            rp = inc.raw_payload or {}
+            inv = inv_map.get(inc.id)
+            if HistoricalGroundTruthValidator.is_synthetic_fixture(inc, rp, gt):
+                continue
+            miss_code, _ = HistoricalGroundTruthValidator.is_missing_evidence(inc, rp)
+            if miss_code:
+                continue
+            adj, ex_code, _, _, prov_src = HistoricalGroundTruthValidator.adjudicate_incident_ground_truth(
+                ground_truth=gt, investigation=inv, incident=inc
+            )
+            if ex_code is not None or adj not in (GroundTruthLabel.VERIFIED_TP, GroundTruthLabel.VERIFIED_FP):
+                continue
+            cid_str = str(inc.incident_id or inc.id)
+            ckey = HistoricalGroundTruthValidator.compute_duplicate_cluster_key(inc, gt, adj.value) if gt is not None else None
+            if ckey:
+                rank_val = (getattr(inc, "last_seen_epoch", 0) or 0)
+                cur = cluster_best.get(ckey)
+                if cur is None or (rank_val, cid_str) > cur:
+                    cluster_best[ckey] = (rank_val, cid_str)
+            eligible_candidates.append((inc, adj, cid_str, ckey, prov_src))
+
+        non_locked_clusters: set = set()
+        locked_clusters: set = set()
+        partition_counts: Dict[str, Dict[str, int]] = {
+            "TRAIN": {"total": 0, "tp": 0, "fp": 0},
+            "TUNING": {"total": 0, "tp": 0, "fp": 0},
+            "CALIBRATION": {"total": 0, "tp": 0, "fp": 0},
+            "LOCKED_TEST": {"total": 0, "tp": 0, "fp": 0},
+        }
+        lt_provenance = {
+            "nonempty_human_cleared_user": 0,
+            "empty_or_placeholder_cleared_user": 0,
+            "independent_human_investigation": 0,
+            "locked_blind_review": 0,
+            "truly_human_provenanced": 0,
+        }
+        lt_evidence = {
+            "with_incident_events_table": 0,
+            "with_raw_payload_events": 0,
+            "summary_only": 0,
+        }
+        lt_rule_ast = {"with_pattern_logic": 0, "executable_ast": 0, "missing_pattern_logic": 0}
+        lt_exposure = {
+            "historical_benchmark_or_cohort_exposed": 0,
+            "learning_exposed": 0,
+            "prompt_capture_exposed": 0,
+            "strictly_unexposed": 0,
+        }
+
+        for inc, adj, cid_str, ckey, prov_src in eligible_candidates:
+            if ckey and cluster_best.get(ckey, (0, ""))[1] != cid_str:
+                continue
+            part = HistoricalGroundTruthValidator.assign_partition(cid_str).value
+            p_slot = partition_counts.setdefault(part, {"total": 0, "tp": 0, "fp": 0})
+            p_slot["total"] += 1
+            if adj == GroundTruthLabel.VERIFIED_TP:
+                p_slot["tp"] += 1
+            else:
+                p_slot["fp"] += 1
+
+            if part != "LOCKED_TEST":
+                if ckey:
+                    non_locked_clusters.add(ckey)
+                continue
+
+            if ckey:
+                locked_clusters.add(ckey)
+
+            gt = inc.ground_truth
+            c_user = str(getattr(gt, "cleared_user", "") or "").strip() if gt else ""
+            c_reason = str(getattr(gt, "cleared_reason", "") or "").strip() if gt else ""
+            has_real_user = bool(c_user and c_user.lower() not in placeholder_users and c_reason.lower() not in placeholder_reasons)
+            has_inv = (prov_src == "INDEPENDENT_HUMAN_INVESTIGATION")
+            has_locked_rev = (inc.id in locked_gt2_inc_ids)
+            if has_real_user:
+                lt_provenance["nonempty_human_cleared_user"] += 1
+            else:
+                lt_provenance["empty_or_placeholder_cleared_user"] += 1
+            if has_inv:
+                lt_provenance["independent_human_investigation"] += 1
+            if has_locked_rev:
+                lt_provenance["locked_blind_review"] += 1
+            if has_real_user or has_inv or has_locked_rev:
+                lt_provenance["truly_human_provenanced"] += 1
+
+            rp = inc.raw_payload or {}
+            has_tbl = bool(inc.events and len(inc.events) > 0)
+            has_raw_ev = bool(
+                (isinstance(rp.get("rawEvents"), list) and len(rp.get("rawEvents")) > 0)
+                or (isinstance(rp.get("events"), list) and len(rp.get("events")) > 0)
+            )
+            if has_tbl:
+                lt_evidence["with_incident_events_table"] += 1
+            elif has_raw_ev:
+                lt_evidence["with_raw_payload_events"] += 1
+            else:
+                lt_evidence["summary_only"] += 1
+
+            rule_obj = inc.rule or (rules_by_id.get(inc.rule_id) if inc.rule_id else None)
+            pat = str(getattr(rule_obj, "pattern_logic", "") or "").strip() if rule_obj else ""
+            if pat:
+                lt_rule_ast["with_pattern_logic"] += 1
+                try:
+                    if RuleExpressionParser.parse(pat):
+                        lt_rule_ast["executable_ast"] += 1
+                except Exception:
+                    pass
+            else:
+                lt_rule_ast["missing_pattern_logic"] += 1
+
+            bench_exp = (cid_str in exec_fids) or (cid_str in cohort_fids)
+            learn_exp = inc.id in learned_inc_ids
+            prompt_exp = cid_str in prompt_fids
+            if bench_exp:
+                lt_exposure["historical_benchmark_or_cohort_exposed"] += 1
+            if learn_exp:
+                lt_exposure["learning_exposed"] += 1
+            if prompt_exp:
+                lt_exposure["prompt_capture_exposed"] += 1
+            if not (bench_exp or learn_exp or prompt_exp):
+                lt_exposure["strictly_unexposed"] += 1
+
+        cohorts = (await self.db.execute(select(BenchmarkCohort))).scalars().all()
+        frozen_gt2_cohorts: List[Dict[str, Any]] = []
+        for coh in cohorts:
+            c_items = [ci for ci in cohort_items_all if ci.cohort_id == coh.id]
+            gt2_items = [ci for ci in c_items if str(ci.certification_status or "").upper() in ("GT2_SINGLE_REVIEW", "GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")]
+            if not gt2_items:
+                continue
+            unexposed_gt2 = sum(1 for ci in gt2_items if not bool(ci.exposure_risk_flag))
+            hist_masked_gt2 = sum(1 for ci in gt2_items if bool(ci.exposure_risk_flag))
+            tp_cnt = sum(1 for ci in gt2_items if str(ci.certified_verdict or "").upper() == "TRUE_POSITIVE")
+            fp_cnt = sum(1 for ci in gt2_items if str(ci.certified_verdict or "").upper() == "FALSE_POSITIVE")
+            frozen_gt2_cohorts.append({
+                "cohort_key": coh.cohort_key,
+                "is_frozen": bool(coh.is_frozen),
+                "total_items": len(c_items),
+                "gt2_or_gt3_count": len(gt2_items),
+                "unexposed_count": unexposed_gt2,
+                "historical_masked_count": hist_masked_gt2,
+                "tp_count": tp_cnt,
+                "fp_count": fp_cnt,
+            })
+
+        return {
+            "generated_at": utc_now().isoformat() + "Z",
+            "blind_isolation_enforced": True,
+            "locked_test_partition": {
+                **partition_counts["LOCKED_TEST"],
+                "human_reviewer_provenance": lt_provenance,
+                "evidence_completeness": lt_evidence,
+                "authoritative_rule_availability": lt_rule_ast,
+                "exposure_breakdown": lt_exposure,
+                "related_cluster_overlap_with_non_locked": len(locked_clusters & non_locked_clusters),
+            },
+            "non_locked_historical_partitions": {
+                "TRAIN": partition_counts["TRAIN"],
+                "TUNING": partition_counts["TUNING"],
+                "CALIBRATION": partition_counts["CALIBRATION"],
+            },
+            "frozen_provisional_gt2_cohorts": frozen_gt2_cohorts,
+        }

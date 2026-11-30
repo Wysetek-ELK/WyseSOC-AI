@@ -126,20 +126,19 @@ async def test_heavy_tcp_scan_prompt_capture_end_to_end(db_session: AsyncSession
     assert cap.policy_status == "APPROVED"
     assert cap.dispatch_status == "COMPLETED"
 
-    # Check compiled system prompt content
-    assert "## SECTION 1: COMMON SOC BASELINE PROTOCOL" in cap.compiled_system_prompt
-    assert "## SECTION 2: RULE-SPECIFIC INVESTIGATION DIRECTIVE" in cap.compiled_system_prompt
-    assert "Analyze TCP scan telemetry on fixed destination port" in cap.compiled_system_prompt
-    assert "## SECTION 3: DETECTION CONDITIONS & PATTERN LOGIC" in cap.compiled_system_prompt
-    assert "Threshold: 50.0 distinct hosts" in cap.compiled_system_prompt
-    assert "## SECTION 4: MANDATORY EVIDENCE REQUIREMENTS" in cap.compiled_system_prompt
-    assert "## SECTION 5: TRUE POSITIVE INDICATORS" in cap.compiled_system_prompt
-    assert "## SECTION 6: FALSE POSITIVE INDICATORS" in cap.compiled_system_prompt
-    assert "## SECTION 7: ABSTENTION CRITERIA" in cap.compiled_system_prompt
-    assert "## SECTION 8: P1/P2 ESCALATION CONDITIONS" in cap.compiled_system_prompt
-    assert "## SECTION 9: ANALYST INVESTIGATION QUESTIONS" in cap.compiled_system_prompt
-    assert "## SECTION 10: INSTRUCTION BOUNDARIES & UNTRUSTED DATA DELIMITERS" in cap.compiled_system_prompt
-    assert "## SECTION 11: STRICT STRUCTURED JSON OUTPUT REQUIREMENTS" in cap.compiled_system_prompt
+    # Check compiled system prompt content (UniversalPromptEngine canonical Mode B headings)
+    assert "# VERDICTUM AI" in cap.compiled_system_prompt
+    assert "## CORE REASONING MANDATES" in cap.compiled_system_prompt
+    assert "PH_RULE_HEAVY_TCP_HOST_SCAN_ON_FIXED_PORT" in cap.compiled_system_prompt
+    assert "## SECTION 2: VERDICT POLICY & ARCHETYPE SEMANTICS" in cap.compiled_system_prompt
+    assert "## SECTION 3: VERIFIED TECHNICAL FACTS" in cap.compiled_system_prompt
+    assert "## SECTION 4: VERIFIED RULE EXECUTION RESULTS" in cap.compiled_system_prompt
+    assert "## SECTION 5: VERIFIED ORGANIZATIONAL CONTEXT" in cap.compiled_system_prompt
+    assert "## SECTION 6: AVAILABLE SECURITY INTELLIGENCE" in cap.compiled_system_prompt
+    assert "## SECTION 7: MATERIAL UNKNOWNS & LIMITATIONS" in cap.compiled_system_prompt
+    assert "## SECTION 8: UNTRUSTED DATA ISOLATION" in cap.compiled_system_prompt
+    assert "50" in cap.compiled_system_prompt or "50" in cap.user_message
+    assert "<UNTRUSTED_INCIDENT_DATA>" in cap.user_message
 
     # Check user message telemetry
     assert "<UNTRUSTED_INCIDENT_DATA>" in cap.user_message

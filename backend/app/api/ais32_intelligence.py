@@ -5,6 +5,8 @@ Verdict Semantics, and Development Evaluation API Router.
 
 from __future__ import annotations
 
+import asyncio
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -13,7 +15,7 @@ from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, require_admin, require_analyst
-from app.database import get_db
+from app.database import AsyncSessionLocal, get_db
 from app.models.ais32_intelligence import IntelligenceExecutionRecord, OrganizationalContextRecord, RuleContractRecord
 from app.models.audit import AuditLog
 from app.models.rule import Rule
@@ -30,8 +32,16 @@ from app.services.organizational_context_service import OrganizationalContextSer
 from app.services.policy_governance import resolve_canonical_rule
 from app.services.rule_intelligence_engine import RuleIntelligenceEngine
 from app.services.verdict_semantics_engine import VerdictSemanticsEngine
+from app.utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/ais32", tags=["AIS 3.2 Rule Intelligence"])
+
+_ACTIVE_RUN_TASKS: Dict[str, Dict[str, Any]] = {}
+
+
+class ThresholdDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(APPROVE|REVOKE)$")
+    notes: str = ""
 
 
 class ContractOverrideRequest(BaseModel):
@@ -456,11 +466,39 @@ async def ensure_ais33_pilot_cohort(
     )
 
 
+@router.get("/cohorts/ais33-pilot/freeze-audit")
+async def get_ais33_pilot_freeze_audit(
+    cohort_key: str = Query(AIS_3_3_PILOT_COHORT_ID),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return await AIS32BenchmarkService.audit_pilot_freeze_integrity(db, cohort_key=cohort_key)
+
+
 @router.get("/acceptance-thresholds")
 async def get_ais33_acceptance_thresholds(
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return AIS33_PREREGISTERED_THRESHOLDS
+    return await AIS32BenchmarkService.get_persisted_acceptance_thresholds(db)
+
+
+@router.post("/acceptance-thresholds/decision")
+async def decide_ais33_acceptance_thresholds(
+    req: ThresholdDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        return await AIS32BenchmarkService.decide_acceptance_thresholds(
+            db,
+            decision=req.decision,
+            actor_user_id=str(getattr(current_user, "id", "") or "") or None,
+            actor_username=current_user.username,
+            notes=req.notes,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
 
 @router.post("/cohorts/development/ensure")
@@ -485,25 +523,108 @@ async def execute_ais32_run(
     run_key: Optional[str] = Query(None),
     incident_ids: Optional[str] = Query(None),
     max_incidents: Optional[int] = Query(None, ge=1, le=100),
-    max_completion_tokens: int = Query(1024, ge=256, le=2048),
+    max_completion_tokens: Optional[int] = Query(None, ge=256, le=2048),
+    allow_provisional_gt2: bool = Query(False),
+    background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
     target_fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
+    mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"
+    eff_run_key = run_key or f"AIS32-{mode_u}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
+    if background:
+        task_key = f"{eff_run_key}:{mode_u}"
+        existing = _ACTIVE_RUN_TASKS.get(task_key)
+        if existing and not existing["task"].done():
+            return {
+                "started": False,
+                "already_running": True,
+                "background": True,
+                "run_key": eff_run_key,
+                "cohort_key": cohort_key,
+                "mode": mode_u,
+                "status": "RUNNING",
+            }
+
+        async def _bg_worker() -> None:
+            try:
+                async with AsyncSessionLocal() as bg_db:
+                    await AIS32BenchmarkService.execute_mode_run(
+                        bg_db,
+                        cohort_key=cohort_key,
+                        mode=mode_u,
+                        run_key=eff_run_key,
+                        target_fids=target_fids,
+                        max_incidents=max_incidents,
+                        max_completion_tokens=max_completion_tokens,
+                        allow_provisional_gt2=allow_provisional_gt2,
+                    )
+            except Exception as bg_exc:
+                _ACTIVE_RUN_TASKS[task_key]["error"] = str(bg_exc)
+
+        task = asyncio.create_task(_bg_worker())
+        _ACTIVE_RUN_TASKS[task_key] = {
+            "task": task,
+            "run_key": eff_run_key,
+            "mode": mode_u,
+            "cohort_key": cohort_key,
+            "started_at": utc_now().isoformat(),
+            "error": None,
+        }
+        return {
+            "started": True,
+            "background": True,
+            "run_key": eff_run_key,
+            "cohort_key": cohort_key,
+            "mode": mode_u,
+            "status": "RUNNING",
+        }
     try:
         return await AIS32BenchmarkService.execute_mode_run(
             db,
             cohort_key=cohort_key,
-            mode=mode,
-            run_key=run_key,
+            mode=mode_u,
+            run_key=eff_run_key,
             target_fids=target_fids,
             max_incidents=max_incidents,
             max_completion_tokens=max_completion_tokens,
+            allow_provisional_gt2=allow_provisional_gt2,
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     except RuntimeError as re_err:
         raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.get("/runs/{run_key}/status")
+async def get_ais32_run_status(
+    run_key: str,
+    cohort_key: Optional[str] = Query(None),
+    mode: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    is_bg = any(
+        meta.get("run_key") == run_key
+        and (mode is None or meta.get("mode") == ("MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"))
+        and not meta["task"].done()
+        for meta in _ACTIVE_RUN_TASKS.values()
+    )
+    status_res = await AIS32BenchmarkService.get_run_status(
+        db,
+        run_key=run_key,
+        cohort_key=cohort_key,
+        mode=mode,
+        is_running_background=is_bg,
+    )
+    bg_errs = [
+        {"mode": m_meta.get("mode"), "error": m_meta.get("error")}
+        for m_meta in _ACTIVE_RUN_TASKS.values()
+        if m_meta.get("run_key") == run_key and m_meta.get("error")
+    ]
+    if bg_errs:
+        status_res["background_errors"] = bg_errs
+    return status_res
 
 
 @router.get("/runs/{run_key}/evaluate")

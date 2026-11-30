@@ -667,6 +667,21 @@ async def get_historical_eligibility_report(
     return report
 
 
+@router.get("/locked-test-audit")
+async def get_locked_test_aggregate_audit(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """
+    Read-only blind aggregate audit of the reserved LOCKED_TEST partition and eligible
+    provisional GT-2 cohorts without exposing per-incident reserved holdout labels.
+    """
+    from app.services.historical_eligibility_service import HistoricalEligibilityService
+
+    svc = HistoricalEligibilityService(db)
+    return await svc.locked_test_audit()
+
+
 @router.get("/integration-diagnostics")
 async def get_integration_diagnostics(
     rule_id: Optional[str] = Query(None, description="Optional canonical Rule UUID or logical rule_id filter"),
