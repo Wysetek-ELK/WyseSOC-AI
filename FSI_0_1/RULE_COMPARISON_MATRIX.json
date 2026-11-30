@@ -1,0 +1,19 @@
+{
+  "matrix_status": "NOT_TESTED_BLOCKED",
+  "generated_at_utc": "2026-11-30T13:25:00Z",
+  "reference_source": "FortiSIEM GUI XML Export (<Rules><Rule>...</Rule></Rules>)",
+  "api_source_tested": null,
+  "blocker": "No live FortiSIEM 7.6.0 API access and no reference GUI XML rule bundle provided in this discovery session.",
+  "representative_rule_targets": [
+    {"slot": "R01", "archetype": "SIMPLE_SINGLE_EVENT", "origin": "BUILT_IN", "classification": "NOT_TESTED"},
+    {"slot": "R02", "archetype": "AGGREGATION_BASED", "origin": "BUILT_IN", "classification": "NOT_TESTED"},
+    {"slot": "R03", "archetype": "THRESHOLD_BASED", "origin": "BUILT_IN", "classification": "NOT_TESTED"},
+    {"slot": "R04", "archetype": "MULTI_EVENT_CORRELATION", "origin": "BUILT_IN", "classification": "NOT_TESTED"},
+    {"slot": "R05", "archetype": "MULTI_SUBPATTERN_TEMPORAL", "origin": "BUILT_IN", "classification": "NOT_TESTED"},
+    {"slot": "R06", "archetype": "WITH_EXCEPTIONS", "origin": "BUILT_IN_OR_CUSTOM", "classification": "NOT_TESTED"},
+    {"slot": "R07", "archetype": "WITH_WATCHLIST_OR_LOOKUP", "origin": "BUILT_IN_OR_CUSTOM", "classification": "NOT_TESTED"},
+    {"slot": "R08", "archetype": "ORG_RESTRICTED", "origin": "CUSTOM", "classification": "NOT_TESTED"},
+    {"slot": "R09", "archetype": "CUSTOM_DETECTION_RULE", "origin": "CUSTOM", "classification": "NOT_TESTED"},
+    {"slot": "R10", "archetype": "DISABLED_RULE", "origin": "BUILT_IN_OR_CUSTOM", "classification": "NOT_TESTED"}
+  ]
+}

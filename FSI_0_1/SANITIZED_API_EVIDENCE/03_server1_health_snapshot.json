@@ -1,0 +1,58 @@
+{
+  "probe_id": "FSI01-SERVER1-HEALTH-20261130T1317Z",
+  "target_url": "http://172.26.41.240/api/health",
+  "http_status": 200,
+  "status": "healthy",
+  "environment": "production",
+  "version": "1.0.0",
+  "components": {
+    "database": {
+      "status": "healthy",
+      "database_type": "postgresql",
+      "latency_ms": 2.44,
+      "connected": true,
+      "pool": {
+        "pool_size": 20,
+        "checked_in": 3,
+        "checked_out": 1,
+        "overflow": -16
+      }
+    },
+    "redis_celery": {
+      "status": "healthy",
+      "reachable": true,
+      "broker_url_redacted": "redis://127.0.0.1:6379/0",
+      "live_triage_queue_depth": 0
+    },
+    "local_llm": {
+      "status": "healthy",
+      "reachable": true,
+      "endpoint_configured": true,
+      "base_url_redacted": "http://<configured>:8000/v1",
+      "model_name": "Qwen/Qwen3-14B-AWQ",
+      "server_name": "Verdictum Cortex",
+      "logical_hostname": "verdictum-cortex-01",
+      "configured_provider": "OPENAI_COMPATIBLE",
+      "endpoint_provenance": "LIVE_PROVIDER",
+      "current_s2_health": "ONLINE",
+      "gpu_telemetry_verified": false,
+      "circuit_breaker_state": "CLOSED",
+      "active_concurrent_slots": 0,
+      "max_concurrent_slots": 4
+    },
+    "system": {
+      "server_name": "Verdictum Core",
+      "logical_hostname": "verdictum-core-01",
+      "cpu_percent": 0.5,
+      "memory_percent": 53.9,
+      "memory_used_gb": 8.27,
+      "memory_total_gb": 15.36,
+      "disk_percent": 9.8
+    }
+  },
+  "frontend_login_probe": {
+    "target_url": "http://172.26.41.240:3000/login",
+    "http_status": 200
+  },
+  "note": "Non-invasive read-only health check. Server 2 was not directly accessed, restarted, or benchmarked."
+}

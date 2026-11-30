@@ -1,0 +1,26 @@
+{
+  "phase": "FSI 0.1",
+  "generated_at_utc": "2026-11-30T13:36:00Z",
+  "gates": [
+    {"gate": "G01", "requirement": "Existing Verdictum AI integration architecture audited", "status": "PASS", "evidence": "FSI_0_1/01_EXISTING_FORTISIEM_INTEGRATION_AUDIT.md"},
+    {"gate": "G02", "requirement": "FortiSIEM 7.6.0 documentation and API capabilities investigated", "status": "PASS", "evidence": "FSI_0_1/02_FORTISIEM_7_6_API_CAPABILITY_INVENTORY.md"},
+    {"gate": "G03", "requirement": "Swagger evidence integrity verified", "status": "PASS", "evidence": "FSI_0_1/03_OPENAPI_AND_SWAGGER_EVIDENCE_AUDIT.md (confirmed CMDB+Query.json has paths: [])"},
+    {"gate": "G04", "requirement": "Authentication and connectivity validated or explicitly blocked", "status": "BLOCKED", "evidence": "FSI_0_1/04_SECURE_AUTHENTICATION_AND_CONNECTIVITY.md & SANITIZED_API_EVIDENCE/01_local_fortisiem_dns_probe.json"},
+    {"gate": "G05", "requirement": "CMDB Schema API verified or its limitation established", "status": "BLOCKED", "evidence": "FSI_0_1/05_CMDB_SCHEMA_DISCOVERY.md & CMDB_SCHEMA_SANITIZED.json"},
+    {"gate": "G06", "requirement": "CMDB Report Query API verified or its limitation established", "status": "BLOCKED", "evidence": "FSI_0_1/06_CMDB_REPORT_QUERY_VALIDATION.md"},
+    {"gate": "G07", "requirement": "Rule metadata retrieval feasibility established", "status": "BLOCKED", "evidence": "FSI_0_1/06_CMDB_REPORT_QUERY_VALIDATION.md (Test B BLOCKED)"},
+    {"gate": "G08", "requirement": "Complete rule definition retrieval feasibility established", "status": "BLOCKED", "evidence": "FSI_0_1/06_CMDB_REPORT_QUERY_VALIDATION.md (Test C/E BLOCKED)"},
+    {"gate": "G09", "requirement": "API rule definitions compared against reference XML where available", "status": "NOT_TESTED", "evidence": "FSI_0_1/07_RULE_DEFINITION_COMPLETENESS_VALIDATION.md & RULE_COMPARISON_MATRIX.json"},
+    {"gate": "G10", "requirement": "Alternative endpoint support status investigated where required", "status": "PASS", "evidence": "FSI_0_1/08_ALTERNATIVE_RULE_RETRIEVAL_FEASIBILITY.md (offline support/risk audit & TAC questions completed; live test BLOCKED)"},
+    {"gate": "G11", "requirement": "Recommended retrieval strategy justified", "status": "PASS", "evidence": "FSI_0_1/09_RULE_RETRIEVAL_DECISION_MATRIX.md"},
+    {"gate": "G12", "requirement": "Future versioned rule registry designed", "status": "PASS", "evidence": "FSI_0_1/10_PROPOSED_VERSIONED_RULE_REGISTRY_ARCHITECTURE.md"},
+    {"gate": "G13", "requirement": "Future native integration architecture documented", "status": "PASS", "evidence": "FSI_0_1/11_PROPOSED_FORTISIEM_NATIVE_INTEGRATION_ARCHITECTURE.md & 12_FUTURE_INTEGRATION_UI_PROPOSAL.md"},
+    {"gate": "G14", "requirement": "Security assessment completed", "status": "PASS", "evidence": "FSI_0_1/13_SECURITY_AND_PRODUCTION_READINESS_ASSESSMENT.md"},
+    {"gate": "G15", "requirement": "Kanban Board updated", "status": "PASS", "evidence": "FSI_0_1/14_KANBAN_BOARD_UPDATE.md (VAI-34 & doc-9 on http://127.0.0.1:6420)"},
+    {"gate": "G16", "requirement": "Current Verdictum AI Intelligence Architecture updated", "status": "PASS", "evidence": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md (validate_architecture_docs.py OK)"},
+    {"gate": "G17", "requirement": "Existing AIS architecture preserved", "status": "PASS", "evidence": "FSI_0_1/15_EXISTING_SYSTEM_INTEGRITY_VERIFICATION.md (git status clean; 35/35 tests pass)"},
+    {"gate": "G18", "requirement": "Existing benchmark and ground-truth integrity preserved", "status": "PASS", "evidence": "FSI_0_1/15_EXISTING_SYSTEM_INTEGRITY_VERIFICATION.md"},
+    {"gate": "G19", "requirement": "No unauthorized FortiSIEM modifications performed", "status": "PASS", "evidence": "Zero write requests issued; live FortiSIEM unreachable from workstation"},
+    {"gate": "G20", "requirement": "Existing Server 2 LLM service preserved", "status": "PASS", "evidence": "FSI_0_1/SANITIZED_API_EVIDENCE/03_server1_health_snapshot.json (verdictum-cortex-01 ONLINE)"}
+  ]
+}

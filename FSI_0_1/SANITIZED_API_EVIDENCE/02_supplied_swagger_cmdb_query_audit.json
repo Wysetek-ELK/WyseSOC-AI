@@ -1,0 +1,29 @@
+{
+  "audit_id": "FSI01-SWAGGER-AUDIT-20261130T1320Z",
+  "supplied_file_name": "FortiSIEM 7.6 FortiSIEM 7.6.0 CMDB+Query.json",
+  "observed_local_paths": [
+    "C:/Users/amits/Downloads/FortiSIEM 7.6 FortiSIEM 7.6.0 CMDB+Query.json",
+    "C:/Users/amits/Downloads/FortiSIEM 7.6 FortiSIEM 7.6.0 CMDB+Query (1).json"
+  ],
+  "file_size_bytes": 19,
+  "raw_content": {
+    "paths": []
+  },
+  "contains_openapi_version": false,
+  "contains_paths": false,
+  "contains_components_schemas": false,
+  "supplied_response_schema_name": "cmdbReportQueryRes",
+  "supplied_response_schema_fields": [
+    "columnNames",
+    "columnTypes",
+    "runForOrganization",
+    "data",
+    "errorCode",
+    "errorMessage",
+    "totalCount"
+  ],
+  "supplied_http_status_codes": [200, 401, 405, 503],
+  "completeness_verdict": "INCOMPLETE_STUB_EXPORT",
+  "request_schema_available": false,
+  "endpoint_path_in_export": false
+}

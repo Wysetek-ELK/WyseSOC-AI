@@ -1,0 +1,14 @@
+{
+  "probe_id": "FSI01-LOCAL-DNS-PROBE-20261130T1323Z",
+  "timestamp_utc": "2026-11-30T13:23:15.284630+00:00",
+  "environment": "workstation_local_dev",
+  "configured_host": "https://siem-supervisor.example.org",
+  "configured_username": "svc_soc_ai",
+  "verify_ssl_env": false,
+  "mock_fallback_env": true,
+  "is_rfc2606_placeholder": true,
+  "dns_lookup": null,
+  "dns_error": "gaierror: [Errno 11001] getaddrinfo failed",
+  "live_connectivity_status": "BLOCKED",
+  "blocker_summary": "Local backend/.env contains RFC 2606 placeholder host https://siem-supervisor.example.org; no live FortiSIEM 7.6.0 Supervisor host, read-only OAuth/API credentials, or trusted CA bundle available in workstation context."
+}

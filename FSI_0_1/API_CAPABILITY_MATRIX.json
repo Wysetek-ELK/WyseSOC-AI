@@ -1,0 +1,152 @@
+{
+  "generated_at_utc": "2026-11-30T13:25:00Z",
+  "target_product": "FortiSIEM 7.6.0",
+  "fndn_portal_accessible": false,
+  "live_supervisor_accessible": false,
+  "endpoints": [
+    {
+      "endpoint_path": "/phoenix/rest/pub/security/oauth/token",
+      "http_method": "GET (verify POST in FNDN)",
+      "documentation_source": "Fortinet Docs / FNDN API Token Guide",
+      "applicable_version": "7.5.1 - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "JSON client_credentials (client_id, client_secret)",
+      "required_permissions": "Role with OAuth Token privilege",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/query/cmdb/schema",
+      "http_method": "GET",
+      "documentation_source": "Fortinet CMDB Query API (7.1.0+)",
+      "applicable_version": "7.1.0 - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "CMDB Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/query/cmdb",
+      "http_method": "POST (verify in FNDN)",
+      "documentation_source": "Fortinet CMDB Query API (7.1.0+) + cmdbReportQueryRes",
+      "applicable_version": "7.1.0 - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "CMDB / Report Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/dataRequest/rule",
+      "http_method": "GET",
+      "documentation_source": "Fortinet Knowledge Base (Troubleshooting)",
+      "applicable_version": "Legacy - 7.6.0 (unverified in 7.6 FNDN)",
+      "api_classification": "INTERNAL",
+      "auth_mechanism": "Web UI session / Basic Auth (OAuth unverified)",
+      "required_permissions": "Admin / Rule read (unverified)",
+      "read_only_suitable": false,
+      "vendor_support_status": "UNVERIFIED_INTERNAL_UI_ENDPOINT",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/pub/incident",
+      "http_method": "GET, POST",
+      "documentation_source": "Fortinet JSON Incident Integration API",
+      "applicable_version": "6.3.0 - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "Incident Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/pub/incident/triggeringEvents",
+      "http_method": "GET",
+      "documentation_source": "Fortinet JSON Incident Integration API",
+      "applicable_version": "6.3.0 - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "Incident & Event Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/query/eventQuery",
+      "http_method": "POST (+ GET progress/events)",
+      "documentation_source": "Fortinet Integration API Guide",
+      "applicable_version": "Legacy - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "Event Query Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/pub/v2/query/events/structured",
+      "http_method": "POST (verify exact prefix in FNDN)",
+      "documentation_source": "FortiSIEM 7.6.0 Release Notes",
+      "applicable_version": "7.6.0+",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "OAuth Bearer / Basic Auth",
+      "required_permissions": "Event Query Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/cmdbDeviceInfo/devices",
+      "http_method": "GET",
+      "documentation_source": "Fortinet CMDB Integration API",
+      "applicable_version": "Legacy - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "CMDB Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/organization/list",
+      "http_method": "GET",
+      "documentation_source": "Fortinet Organization API",
+      "applicable_version": "Legacy - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Super/Org Admin Basic or OAuth",
+      "required_permissions": "Organization Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/watchlist/all",
+      "http_method": "GET",
+      "documentation_source": "Fortinet Watchlist Integration API",
+      "applicable_version": "Legacy - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "Watchlist Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    },
+    {
+      "endpoint_path": "/phoenix/rest/pub/lookupTable",
+      "http_method": "GET",
+      "documentation_source": "Fortinet Lookup Table API",
+      "applicable_version": "7.x - 7.6.0",
+      "api_classification": "PUBLIC",
+      "auth_mechanism": "Basic Auth or OAuth Bearer",
+      "required_permissions": "Lookup Table Read",
+      "read_only_suitable": true,
+      "vendor_support_status": "SUPPORTED_PUBLIC_API",
+      "live_verification_status": "BLOCKED"
+    }
+  ]
+}

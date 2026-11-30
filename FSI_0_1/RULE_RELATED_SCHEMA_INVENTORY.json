@@ -1,0 +1,55 @@
+{
+  "inventory_status": "OFFLINE_DOCUMENTATION_ONLY_LIVE_BLOCKED",
+  "generated_at_utc": "2026-11-30T13:25:00Z",
+  "live_cmdb_schema_retrieved": false,
+  "candidate_query_target": {
+    "identifier": "com.ph.phoenix.model.query.Rule",
+    "known_internal_role": "Internal FortiSIEM Java Hibernate / query model class mapped to backend phoenixdb table ph_drq_rule",
+    "public_cmdb_api_availability": "NOT_VERIFIED"
+  },
+  "candidate_report_attributes": [
+    {
+      "identifier": "ph_drq_rule.ph_incident_category",
+      "classification": "INTERNAL_DB_COLUMN",
+      "public_cmdb_api_support": "NOT_VERIFIED"
+    },
+    {
+      "identifier": "ph_drq_rule.name",
+      "classification": "INTERNAL_DB_COLUMN",
+      "public_cmdb_api_support": "NOT_VERIFIED"
+    },
+    {
+      "identifier": "ph_sys_domain.name",
+      "classification": "INTERNAL_DB_COLUMN",
+      "public_cmdb_api_support": "NOT_VERIFIED"
+    },
+    {
+      "identifier": "ph_drq_rule.active",
+      "classification": "INTERNAL_DB_COLUMN",
+      "public_cmdb_api_support": "NOT_VERIFIED"
+    }
+  ],
+  "discovery_search_terms": [
+    "Rule",
+    "CorrelationRule",
+    "DetectionRule",
+    "RuleDefinition",
+    "RuleXML",
+    "DataRequest",
+    "IncidentCategory",
+    "RuleId",
+    "RuleName",
+    "Pattern",
+    "SubPattern",
+    "Condition",
+    "EventFilter",
+    "Aggregation",
+    "GroupBy",
+    "TimeWindow",
+    "Exception",
+    "Watchlist",
+    "Organization"
+  ],
+  "matched_public_cmdb_entities": [],
+  "note": "No live CMDB schema could be retrieved due to missing Supervisor connectivity/credentials; matched_public_cmdb_entities remains empty rather than fabricated."
+}
