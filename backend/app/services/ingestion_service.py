@@ -7,6 +7,7 @@ from typing import Dict, Any, List, Tuple, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 
+from app.config import settings
 from app.models.incident import Incident, IncidentEvent, HistoricalGroundTruth
 from app.models.rule import Rule
 from app.models.import_job import ImportJob
@@ -707,6 +708,14 @@ class IngestionService:
         )
 
         await self.db.commit()
+
+        # FSI 1.0: Automatically establish versioned IncidentRuleMapping
+        try:
+            from app.services.rule_mapping_service import RuleMappingService
+            await RuleMappingService(self.db).resolve_rule_for_incident(incident, persist=True)
+        except Exception:
+            pass
+
         return "imported", f"Successfully imported incident {incident_id}"
 
     async def _auto_create_rule_from_incident(
@@ -715,9 +724,9 @@ class IngestionService:
         event_type: str,
     ) -> Optional[Rule]:
         """
-        Cache-miss handler: Automatically creates and registers a local Rule record
-        from incident metadata when a rule does not exist in the local database.
-        Also synthesizes an initial PromptVersion via PromptStudioService.
+        Cache-miss handler: Automatically registers a clearly identified METADATA_ONLY
+        Rule placeholder when no authoritative rule exists locally.
+        NEVER writes runtime incidentDetail into Rule.pattern_logic.
         """
         clean_event_type = (event_type or "").strip()
         if not clean_event_type:
@@ -737,20 +746,21 @@ class IngestionService:
         rule_name_candidate = str(raw_data.get("eventName") or raw_data.get("title") or clean_event_type).strip()
         incident_id = str(raw_data.get("incidentId") or raw_data.get("id") or "").strip()
 
-        # 1. Attempt to pull official rule configuration from live FortiSIEM Supervisor API
+        # 1. Remote rule fetching is disabled by default (FSI 1.0 ADR); only invoke if explicitly enabled
         live_rule: Optional[Dict[str, Any]] = None
-        try:
-            from app.services.fortisiem_service import FortiSIEMService
-            fortisiem_svc = FortiSIEMService(self.db)
-            live_rule = await fortisiem_svc.fetch_rule_from_siem(
-                rule_identifier=clean_event_type,
-                rule_name=rule_name_candidate,
-                incident_id=incident_id if incident_id else None,
-            )
-        except Exception:
-            pass
+        if getattr(settings, "FORTISIEM_REMOTE_RULE_FETCH_ENABLED", False):
+            try:
+                from app.services.fortisiem_service import FortiSIEMService
+                fortisiem_svc = FortiSIEMService(self.db)
+                live_rule = await fortisiem_svc.fetch_rule_from_siem(
+                    rule_identifier=clean_event_type,
+                    rule_name=rule_name_candidate,
+                    incident_id=incident_id if incident_id else None,
+                )
+            except Exception:
+                pass
 
-        # 2. Extract normalized rule parameters (from live SIEM rule API or fallback to incident telemetry)
+        # 2. Extract normalized rule parameters (remote if enabled+verified, else strictly METADATA_ONLY placeholder)
         if live_rule:
             rule_id = live_rule.get("rule_id") or clean_event_type
             rule_name = live_rule.get("name") or rule_name_candidate
@@ -763,8 +773,11 @@ class IngestionService:
             raw_text = live_rule.get("raw_rule_text") or f"Rule: {rule_name}\nEventType: {clean_event_type}\nPattern: {pattern}"
             metadata = live_rule.get("metadata") or {
                 "source": "FORTISIEM_LIVE_RULE_API",
+                "definition_status": "VERIFIED" if pattern else "INCOMPLETE",
                 "synced_at": utc_now().isoformat(),
             }
+            src_type = "FORTISIEM_LIVE_RULE_API" if pattern else "METADATA_ONLY"
+            parse_st = "UNPARSED" if pattern else "METADATA_ONLY"
         else:
             rule_id = clean_event_type
             rule_name = rule_name_candidate
@@ -781,24 +794,31 @@ class IngestionService:
             category = str(raw_data.get("phIncidentCategory") or raw_data.get("category") or "Security")
             sub_cat = str(raw_data.get("phSubIncidentCategory") or raw_data.get("incidentTagName") or "Policy Violation")
             data_src = str(raw_data.get("incidentRptDevName") or raw_data.get("dataSource") or "FortiSIEM")
-            pattern = str(raw_data.get("incidentDetail") or "")
-            if not pattern and raw_data.get("incidentDetailJson"):
+            inc_detail_str = str(raw_data.get("incidentDetail") or "")
+            if not inc_detail_str and raw_data.get("incidentDetailJson"):
                 try:
-                    pattern = json.dumps(raw_data.get("incidentDetailJson"))
+                    inc_detail_str = json.dumps(raw_data.get("incidentDetailJson"))
                 except Exception:
-                    pattern = str(raw_data.get("incidentDetailJson"))
+                    inc_detail_str = str(raw_data.get("incidentDetailJson"))
 
-            desc = f"Detection rule '{rule_name}' ({category} / {sub_cat}) registered automatically from SIEM incident telemetry."
-            raw_text = f"Rule: {rule_name}\nEventType: {clean_event_type}\nCategory: {category}\nSubCategory: {sub_cat}\nPattern: {pattern}"
+            # CRITICAL FSI 1.0 FIX: NEVER write runtime incidentDetail into Rule.pattern_logic!
+            pattern = ""
+            desc = f"Metadata-only placeholder for '{rule_name}' ({category} / {sub_cat}); awaiting authoritative FortiSIEM XML import."
+            raw_text = f"Rule: {rule_name}\nEventType: {clean_event_type}\nCategory: {category}\nSubCategory: {sub_cat}\nDefinitionStatus: INCOMPLETE (Awaiting authoritative FortiSIEM XML export)"
             metadata = {
                 "source": "AUTO_SYNCED_FROM_INCIDENT",
+                "definition_status": "INCOMPLETE",
+                "missing_authoritative_rule": True,
                 "category": category,
                 "subCategory": sub_cat,
                 "attackTechnique": raw_data.get("attackTechnique"),
                 "attackTactic": raw_data.get("attackTactic"),
                 "customer": raw_data.get("customer"),
+                "source_incident_metrics": {"incident_detail": inc_detail_str} if inc_detail_str else {},
                 "auto_registered_at": utc_now().isoformat(),
             }
+            src_type = "METADATA_ONLY"
+            parse_st = "METADATA_ONLY"
 
         new_rule = Rule(
             rule_id=rule_id,
@@ -807,6 +827,10 @@ class IngestionService:
             description=desc,
             severity=severity,
             status="ACTIVE",
+            source_type=src_type,
+            parse_status=parse_st,
+            dependency_status="UNKNOWN",
+            execution_eligibility="METADATA_ONLY" if not pattern else "NOT_ELIGIBLE",
             data_source=data_src,
             detection_tech=sub_cat or "SIEM Rule Engine",
             evaluation_mode="ONLINE",

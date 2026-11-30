@@ -1,0 +1,637 @@
+{
+  "generated_at": "2026-11-30T15:43:30.734738+00:00",
+  "total_dependency_records": 40,
+  "unique_dependency_identifiers": [
+    [
+      "CMDB_THRESHOLD_ATTR",
+      "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+    ],
+    [
+      "CMDB_THRESHOLD_ATTR",
+      "DeviceToCMDBAttr:ACIHealthScoreThreshWarn"
+    ],
+    [
+      "DEVICE_GROUP",
+      "Group@PH_SYS_DEVICE_NETWORK_IPS"
+    ],
+    [
+      "DEVICE_GROUP",
+      "Group@PH_SYS_DEVICE_Network"
+    ],
+    [
+      "DEVICE_GROUP",
+      "Group@PH_SYS_DEVICE_Server"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_ACCT_LOCKOUT"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_AVAIL_ISSUE"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_LIKELY_MALWARE"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_MALWARE_FOUND"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_ROUTING_ISSUE"
+    ],
+    [
+      "DYNAMIC_WATCHLIST_OUTPUT",
+      "PH_DYNLIST_SUSPICIOUS_DOMAINS"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_ARPExploit"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_AppLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_AppLogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_Backdoor_Found"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_BlockedFileExec"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_DBLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_DBLogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_DomainAccountLocked"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_DomainLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_DomainLogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_Fatal"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_HostAccountLocked"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_HostLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_HostLogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleAppLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleDBLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleDomainLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleHostLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleVPNLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_MultipleWebLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_PermitWebTraffic"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_VMware_LogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_VMware_LogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_VPNLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_VPNLogonSuccess"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_WebLogonFailure"
+    ],
+    [
+      "EVENT_GROUP",
+      "Group@PH_SYS_EVENT_WebLogonSuccess"
+    ],
+    [
+      "REGEX_LIST_GROUP",
+      "Group@PH_SYS_HTTP_UA_BLACKLIST"
+    ],
+    [
+      "REGEX_LIST_GROUP",
+      "Group@PH_SYS_MAL_PROC_ADWARE"
+    ]
+  ],
+  "by_type": {
+    "CMDB_THRESHOLD_ATTR": 2,
+    "DEVICE_GROUP": 3,
+    "DYNAMIC_WATCHLIST_OUTPUT": 6,
+    "EVENT_GROUP": 27,
+    "REGEX_LIST_GROUP": 2
+  },
+  "records": [
+    {
+      "id": "c0b93f04-b2a9-42ea-a34f-2c3660a29fd2",
+      "dependency_identifier": "Group@PH_SYS_EVENT_DomainAccountLocked",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_ACCOUNT_LOCKOUT_DOMAIN"
+      ]
+    },
+    {
+      "id": "951eff20-2c0d-47da-a405-eb49baae9818",
+      "dependency_identifier": "PH_DYNLIST_ACCT_LOCKOUT",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 4,
+      "referencing_event_types": [
+        "PH_RULE_ACCOUNT_LOCKOUT_DOMAIN",
+        "PH_RULE_ACCOUNT_LOCKOUT_NET_DEV",
+        "PH_RULE_ACCOUNT_LOCKOUT_SERVER",
+        "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM"
+      ]
+    },
+    {
+      "id": "3e2f4901-a8e7-45ed-b9f2-c0f6abbe7321",
+      "dependency_identifier": "Group@PH_SYS_EVENT_HostAccountLocked",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 2,
+      "referencing_event_types": [
+        "PH_RULE_ACCOUNT_LOCKOUT_NET_DEV",
+        "PH_RULE_ACCOUNT_LOCKOUT_SERVER"
+      ]
+    },
+    {
+      "id": "e0ee701b-a375-4db1-a45d-4f702105b539",
+      "dependency_identifier": "Group@PH_SYS_DEVICE_Network",
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_ACCOUNT_LOCKOUT_NET_DEV"
+      ]
+    },
+    {
+      "id": "f3c97476-1c37-4c9e-a682-143facaa2c74",
+      "dependency_identifier": "Group@PH_SYS_DEVICE_Server",
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_ACCOUNT_LOCKOUT_SERVER"
+      ]
+    },
+    {
+      "id": "7bed1e61-daea-4d59-911b-8bdd2cd52357",
+      "dependency_identifier": "Group@PH_SYS_MAL_PROC_ADWARE",
+      "dependency_type": "REGEX_LIST_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_ADWARE_PROCESS"
+      ]
+    },
+    {
+      "id": "295d21b4-b876-455c-a868-276d4b4beb90",
+      "dependency_identifier": "PH_DYNLIST_MALWARE_FOUND",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 2,
+      "referencing_event_types": [
+        "PH_RULE_ADWARE_PROCESS",
+        "PH_RULE_BLOCKED_FILE_EXEC"
+      ]
+    },
+    {
+      "id": "8918b0f4-e582-44b0-b969-75e6f77456bc",
+      "dependency_identifier": "Group@PH_SYS_DEVICE_NETWORK_IPS",
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 2,
+      "referencing_event_types": [
+        "PH_RULE_ARP_ATTACK",
+        "PH_RULE_BACKDOOR_FOUND"
+      ]
+    },
+    {
+      "id": "900a7656-e307-4b51-9e8b-a7c83c37bc54",
+      "dependency_identifier": "Group@PH_SYS_EVENT_ARPExploit",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_ARP_ATTACK"
+      ]
+    },
+    {
+      "id": "9edba175-499f-43a5-b76e-265c2cb81b51",
+      "dependency_identifier": "PH_DYNLIST_LIKELY_MALWARE",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 6,
+      "referencing_event_types": [
+        "PH_RULE_ARP_ATTACK",
+        "PH_RULE_BACKDOOR_FOUND",
+        "PH_RULE_CiscoUmbrella_FailedDnsReqMalwareDomain_SameSrcAndMultDest",
+        "PH_RULE_CiscoUmbrella_IntProxyBlockedMalwareReqByPolicy",
+        "PH_RULE_CiscoUmbrella_MultiFailedMalwareDnsReq_SameSrcAndDest",
+        "PH_RULE_MALWARE_USER_AGENT"
+      ]
+    },
+    {
+      "id": "e8809f65-b514-4104-a2ea-4d5f57071dd8",
+      "dependency_identifier": "PH_DYNLIST_AVAIL_ISSUE",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 2,
+      "referencing_event_types": [
+        "PH_RULE_AUTO_SRVC_DOWN",
+        "PH_RULE_EC2_INSTANCE_DOWN"
+      ]
+    },
+    {
+      "id": "2727722f-e6ac-4d6f-a6c9-f4eaa9e7a42a",
+      "dependency_identifier": "Group@PH_SYS_EVENT_Backdoor_Found",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BACKDOOR_FOUND"
+      ]
+    },
+    {
+      "id": "3271cc07-51ba-47b6-9023-cbd70fbd003b",
+      "dependency_identifier": "PH_DYNLIST_ROUTING_ISSUE",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BGP_NBR_DOWN"
+      ]
+    },
+    {
+      "id": "9388b19a-c616-4ddd-8ac1-fd093f73ac87",
+      "dependency_identifier": "Group@PH_SYS_EVENT_BlockedFileExec",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BLOCKED_FILE_EXEC"
+      ]
+    },
+    {
+      "id": "709f6a15-e022-49fa-93c8-bef74260eaa7",
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_MALWARE_USER_AGENT"
+      ]
+    },
+    {
+      "id": "e40d40bc-78cd-4525-839c-2a5169d4b7f2",
+      "dependency_identifier": "Group@PH_SYS_HTTP_UA_BLACKLIST",
+      "dependency_type": "REGEX_LIST_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_MALWARE_USER_AGENT"
+      ]
+    },
+    {
+      "id": "6e47a11d-cd9e-4ea8-9b86-9a944b5a4e02",
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "89a41c87-e926-4db9-9af6-e8b69f814a8c",
+      "dependency_identifier": "Group@PH_SYS_EVENT_DBLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "78edbc16-b585-4b36-976f-087aa0afd4d7",
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "c8a9aab8-c877-4b6b-8d10-6aa0f58ded7e",
+      "dependency_identifier": "Group@PH_SYS_EVENT_AppLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "35c51045-a9b6-4fb2-8c61-c4a199d99e03",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleVPNLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "517b4656-6198-45cc-af78-d9751b579443",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleDBLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "3e17cf97-330e-4028-87e9-59079a19dcc9",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleWebLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "c0a3cc42-9b03-429d-9596-a287f3c43aa3",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleAppLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "c8af426d-db23-490a-b55c-b037fc7174ad",
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "6f4d1de0-5711-4352-850e-91a4a9e67a18",
+      "dependency_identifier": "Group@PH_SYS_EVENT_DBLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "865a13dd-457f-4e15-9b8e-b27d1ef927e2",
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "df285f66-0f5c-41f1-922b-8c605dc78792",
+      "dependency_identifier": "Group@PH_SYS_EVENT_AppLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "436b79c2-de94-41e0-8992-3c2a06712817",
+      "dependency_identifier": "Group@PH_SYS_EVENT_HostLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "2c8dae32-2ceb-4235-9492-3d5e0642aec1",
+      "dependency_identifier": "Group@PH_SYS_EVENT_VMware_LogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "5481ec60-762c-4c44-a76d-4aa1336ea915",
+      "dependency_identifier": "Group@PH_SYS_EVENT_DomainLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "56671f54-4bc8-4cc2-8635-748882718589",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleHostLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "c8e31761-ac25-4a81-a3da-46a836cfd614",
+      "dependency_identifier": "Group@PH_SYS_EVENT_MultipleDomainLogonFailure",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "a2eacff8-fe6e-4b6b-8824-531368b47268",
+      "dependency_identifier": "Group@PH_SYS_EVENT_HostLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "77797f27-b750-4215-968b-adfca6e94284",
+      "dependency_identifier": "Group@PH_SYS_EVENT_VMware_LogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "19964202-7bf7-468f-90f4-776f052cec63",
+      "dependency_identifier": "Group@PH_SYS_EVENT_DomainLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BRUTEFORCE_LOGON_SUCCESS"
+      ]
+    },
+    {
+      "id": "00cda36c-7162-452f-96f2-d54b11b697d6",
+      "dependency_identifier": "Group@PH_SYS_EVENT_Fatal",
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 1,
+      "referencing_event_types": [
+        "PH_RULE_BIT9_FATAL_ERROR"
+      ]
+    },
+    {
+      "id": "6d4fbc26-d4c6-4584-b374-0d787f1e91f0",
+      "dependency_identifier": "DeviceToCMDBAttr:ACIHealthScoreThreshCrit",
+      "dependency_type": "CMDB_THRESHOLD_ATTR",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 6,
+      "referencing_event_types": [
+        "PH_RULE_CISCO_ACI_NODE_HEALTH_CRIT",
+        "PH_RULE_CISCO_ACI_NODE_HEALTH_WARN",
+        "PH_RULE_CISCO_ACI_SYS_HEALTH_CRIT",
+        "PH_RULE_CISCO_ACI_SYS_HEALTH_WARN",
+        "PH_RULE_CISCO_ACI_TENANT_HEALTH_CRIT",
+        "PH_RULE_CISCO_ACI_TENANT_HEALTH_WARN"
+      ]
+    },
+    {
+      "id": "4179739a-23d2-4074-9ef6-7e4acc7092fc",
+      "dependency_identifier": "DeviceToCMDBAttr:ACIHealthScoreThreshWarn",
+      "dependency_type": "CMDB_THRESHOLD_ATTR",
+      "resolution_status": "UNRESOLVED",
+      "membership_available": false,
+      "referencing_rule_count": 3,
+      "referencing_event_types": [
+        "PH_RULE_CISCO_ACI_NODE_HEALTH_WARN",
+        "PH_RULE_CISCO_ACI_SYS_HEALTH_WARN",
+        "PH_RULE_CISCO_ACI_TENANT_HEALTH_WARN"
+      ]
+    },
+    {
+      "id": "b62753cb-def1-4128-a131-8faed5bd23dd",
+      "dependency_identifier": "PH_DYNLIST_SUSPICIOUS_DOMAINS",
+      "dependency_type": "DYNAMIC_WATCHLIST_OUTPUT",
+      "resolution_status": "OUTPUT_ONLY",
+      "membership_available": false,
+      "referencing_rule_count": 4,
+      "referencing_event_types": [
+        "PH_RULE_CISCO_ESA_SDR_AWFUL_PERMIT",
+        "PH_RULE_CISCO_ESA_SDR_EXCESS_AWFUL_PERMIT",
+        "PH_RULE_CISCO_ESA_SDR_EXCESS_POOR_PERMIT",
+        "PH_RULE_CISCO_ESA_SDR_POOR_PERMIT"
+      ]
+    }
+  ]
+}

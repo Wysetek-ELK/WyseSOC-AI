@@ -1,5 +1,6 @@
+import os
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, desc
@@ -9,30 +10,119 @@ from app.database import get_db
 from app.models.user import User
 from app.models.rule import Rule
 from app.models.incident import Incident
-from app.models.prompt import RulePrompt, PromptVersion
+from app.models.prompt import RulePrompt
 from app.models.rule_intelligence import RuleIntelligenceSnapshot
 from app.models.policy_quality import PolicyQualityAssessmentRecord
 from app.models.rule_learning import RuleLearningProfile
+from app.models.rule_versioning import (
+    RuleImportBatch,
+    RuleVersion,
+    RuleDependency,
+    IncidentRuleMapping,
+)
 from app.schemas.rule import RuleResponse, RuleDetailResponse, RuleListResponse, RuleStatsResponse
 from app.schemas.fortisiem import FortiSIEMRuleSyncResponse
-from app.services.rule_parser import RuleParser
 from app.api.deps import get_current_user, require_role
+from app.services.audit_service import AuditService
+from app.services.fortisiem_xml_importer import FortiSIEMXmlImportService
+from app.services.rule_mapping_service import RuleMappingService
+from app.utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/rules", tags=["SIEM Rules"])
+
+
+def _sanitize_upload_filename(raw_name: Optional[str]) -> str:
+    raw_str = str(raw_name or "upload.xml").replace("\\", "/").strip()
+    if ".." in raw_str.split("/"):
+        raise HTTPException(status_code=400, detail="Invalid filename (path traversal rejected).")
+    clean = os.path.basename(raw_str).strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    return clean[:256]
+
+
+def _allowed_org_scopes(user: User) -> Optional[List[str]]:
+    cust = (getattr(user, "customer", None) or "").strip()
+    if cust and cust.upper() != "GLOBAL":
+        return ["GLOBAL", cust]
+    if user.role == "Administrator":
+        return None
+    return ["GLOBAL"]
+
+
+def _enforce_org_scope_access(user: User, target_scope: str) -> str:
+    scope = (target_scope or "GLOBAL").strip() or "GLOBAL"
+    allowed = _allowed_org_scopes(user)
+    if allowed is not None and scope not in allowed:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Organization isolation violation: access to scope '{scope}' is denied.",
+        )
+    return scope
+
+
+async def _require_rule_admin(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    if current_user.role != "Administrator":
+        try:
+            await AuditService(db).log(
+                action="RULE_ACCESS_DENIED",
+                user_id=current_user.id,
+                username=current_user.username,
+                entity_type="RULE_MANAGEMENT",
+                entity_id=request.url.path,
+                details={"role": current_user.role, "method": request.method, "path": request.url.path},
+                ip_address=request.client.host if request.client else None,
+            )
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=403,
+            detail=f"Access denied. Required role: Administrator (Your role: {current_user.role})",
+        )
+    return current_user
+
+
+class XmlPreviewJsonRequest(BaseModel):
+    bundle_text: str = Field(..., description="FortiSIEM XML rule export content")
+    filename: str = Field("upload.xml")
+    siem_instance_id: str = Field("default")
+    organization_scope: str = Field("GLOBAL")
+
+
+class XmlConfirmRequest(BaseModel):
+    preview_token: str = Field(..., description="Staging preview token returned by /rules/xml/preview")
+    expected_file_sha256: Optional[str] = Field(None)
+    organization_scope: Optional[str] = Field(None)
+
+
+class DependencyResolveRequest(BaseModel):
+    members: List[str] = Field(..., description="Verified list of member values (eventTypes, IPs, hostnames, etc.)")
+    version_or_snapshot: Optional[str] = Field(None)
+    provenance: str = Field("ADMIN_VERIFIED_EXPORT")
 
 
 @router.get("", response_model=RuleListResponse)
 async def list_rules(
     page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
+    page_size: int = Query(20, ge=1, le=200),
     search: Optional[str] = Query(None),
     severity: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    parse_status: Optional[str] = Query(None),
     readiness: Optional[str] = Query(None),
+    organization_scope: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # Subquery for incident count
+    allowed_scopes = _allowed_org_scopes(current_user)
+    if organization_scope:
+        _enforce_org_scope_access(current_user, organization_scope)
+
     inc_count_subq = (
         select(Incident.rule_id, func.count(Incident.id).label("inc_count"))
         .group_by(Incident.rule_id)
@@ -42,51 +132,48 @@ async def list_rules(
     query = select(Rule, func.coalesce(inc_count_subq.c.inc_count, 0).label("incident_count")).outerjoin(
         inc_count_subq, Rule.id == inc_count_subq.c.rule_id
     )
+    count_query = select(func.count(Rule.id))
 
+    if allowed_scopes is not None:
+        query = query.where(Rule.organization_scope.in_(allowed_scopes))
+        count_query = count_query.where(Rule.organization_scope.in_(allowed_scopes))
+    if organization_scope:
+        query = query.where(Rule.organization_scope == organization_scope.strip())
+        count_query = count_query.where(Rule.organization_scope == organization_scope.strip())
     if severity:
         query = query.where(Rule.severity == severity.upper())
-
-    if status:
-        query = query.where(Rule.status == status.upper())
-
-    if search:
-        st = f"%{search.strip()}%"
-        query = query.where(
-            or_(
-                Rule.name.ilike(st),
-                Rule.rule_id.ilike(st),
-                Rule.event_type.ilike(st),
-                Rule.description.ilike(st),
-                Rule.data_source.ilike(st),
-            )
-        )
-
-    # Count total
-    count_query = select(func.count(Rule.id))
-    if severity:
         count_query = count_query.where(Rule.severity == severity.upper())
     if status:
+        query = query.where(Rule.status == status.upper())
         count_query = count_query.where(Rule.status == status.upper())
+    if parse_status:
+        ps_u = parse_status.upper().strip()
+        if ps_u == "NEEDS_ATTENTION":
+            attn = ["DEPENDENCY_REQUIRED", "PARTIALLY_SUPPORTED", "UNSUPPORTED", "INVALID", "METADATA_ONLY", "UNPARSED"]
+            query = query.where(Rule.parse_status.in_(attn))
+            count_query = count_query.where(Rule.parse_status.in_(attn))
+        else:
+            query = query.where(Rule.parse_status == ps_u)
+            count_query = count_query.where(Rule.parse_status == ps_u)
     if search:
         st = f"%{search.strip()}%"
-        count_query = count_query.where(
-            or_(
-                Rule.name.ilike(st),
-                Rule.rule_id.ilike(st),
-                Rule.event_type.ilike(st),
-                Rule.description.ilike(st),
-                Rule.data_source.ilike(st),
-            )
+        search_filter = or_(
+            Rule.name.ilike(st),
+            Rule.rule_id.ilike(st),
+            Rule.event_type.ilike(st),
+            Rule.description.ilike(st),
+            Rule.data_source.ilike(st),
         )
+        query = query.where(search_filter)
+        count_query = count_query.where(search_filter)
 
-    total_res = await db.execute(count_query)
-    total = total_res.scalar_one()
+    total = (await db.execute(count_query)).scalar_one()
 
     query = query.order_by(desc(func.coalesce(inc_count_subq.c.inc_count, 0)), Rule.name)
-    query = query.offset((page - 1) * page_size).limit(page_size)
+    if not category and not readiness:
+        query = query.offset((page - 1) * page_size).limit(page_size)
 
-    result = await db.execute(query)
-    rows = result.all()
+    rows = (await db.execute(query)).all()
 
     rule_ids = [rule.id for rule, _ in rows]
     prompts_map: Dict[str, RulePrompt] = {}
@@ -125,12 +212,15 @@ async def list_rules(
 
     items: List[RuleResponse] = []
     for rule, inc_count in rows:
+        rule_cat = str((rule.parsed_metadata or {}).get("category") or "Security")
+        if category and rule_cat.lower() != category.strip().lower():
+            continue
+
         rp = prompts_map.get(rule.id)
         versions = rp.versions if (rp and rp.versions) else []
         active_v = next((v for v in versions if v.id == rp.active_version_id), None) if (rp and rp.active_version_id) else None
         target_v = active_v or (versions[0] if versions else None)
         is_target_approved = target_v is not None and target_v.status == "APPROVED"
-        has_approved = any(v.status == "APPROVED" for v in versions)
         is_suspended = bool(rp and getattr(rp, "ai_execution_suspended", False))
         is_revoked = any(v.status == "REVOKED" for v in versions) or bool(active_v and active_v.status == "REVOKED")
 
@@ -187,7 +277,6 @@ async def list_rules(
 
         missing_cnt = len(latest_qa.blocking_issues) if latest_qa and latest_qa.blocking_issues else (1 if is_incomplete else 0)
 
-        # Apply readiness filter if requested
         if readiness and readiness.upper() != "ALL":
             target_r = readiness.upper().strip()
             if target_r == "BLOCKED" and readiness_status not in ("BLOCKED", "INCOMPLETE"):
@@ -199,6 +288,17 @@ async def list_rules(
             RuleResponse(
                 id=rule.id,
                 rule_id=rule.rule_id,
+                siem_instance_id=rule.siem_instance_id,
+                organization_scope=rule.organization_scope,
+                native_rule_id=rule.native_rule_id,
+                source_type=rule.source_type,
+                current_version_id=rule.current_version_id,
+                current_version_number=rule.current_version_number,
+                lifecycle_status=rule.lifecycle_status,
+                parse_status=rule.parse_status,
+                dependency_status=rule.dependency_status,
+                execution_eligibility=rule.execution_eligibility,
+                last_imported_at=rule.last_imported_at,
                 name=rule.name,
                 event_type=rule.event_type,
                 description=rule.description,
@@ -220,6 +320,11 @@ async def list_rules(
             )
         )
 
+    if category or readiness:
+        total = len(items)
+        start = (page - 1) * page_size
+        items = items[start : start + page_size]
+
     total_pages = (total + page_size - 1) // page_size if total > 0 else 1
     return RuleListResponse(
         items=items,
@@ -235,35 +340,27 @@ async def get_rule_stats(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Returns aggregated detection rule registry metrics:
-    total rules ingested, active/inactive distribution, severity counts,
-    linked incident coverage, and Prompt Studio governance.
-    """
-    from app.models.prompt import RulePrompt
+    allowed_scopes = _allowed_org_scopes(current_user)
+    rule_q = select(Rule)
+    if allowed_scopes is not None:
+        rule_q = rule_q.where(Rule.organization_scope.in_(allowed_scopes))
+    rules = (await db.execute(rule_q)).scalars().all()
 
-    # 1. Total, Active, Inactive
-    tot_q = await db.execute(select(func.count(Rule.id)))
-    total_rules = tot_q.scalar_one() or 0
-
-    act_q = await db.execute(select(func.count(Rule.id)).where(Rule.status == "ACTIVE"))
-    active_rules = act_q.scalar_one() or 0
+    total_rules = len(rules)
+    active_rules = sum(1 for r in rules if r.status == "ACTIVE")
     inactive_rules = max(0, total_rules - active_rules)
+    critical_rules = sum(1 for r in rules if r.severity == "CRITICAL")
+    high_rules = sum(1 for r in rules if r.severity == "HIGH")
+    medium_rules = sum(1 for r in rules if r.severity == "MEDIUM")
+    low_rules = sum(1 for r in rules if r.severity == "LOW")
 
-    # 2. Severities
-    crit_q = await db.execute(select(func.count(Rule.id)).where(Rule.severity == "CRITICAL"))
-    critical_rules = crit_q.scalar_one() or 0
+    executable_rules = sum(1 for r in rules if r.parse_status == "EXECUTABLE")
+    authoritative_xml_rules = sum(1 for r in rules if r.source_type == "AUTHORITATIVE_XML")
+    dependency_blocked_rules = sum(1 for r in rules if r.parse_status == "DEPENDENCY_REQUIRED")
+    unsupported_rules = sum(1 for r in rules if r.parse_status in ("UNSUPPORTED", "PARTIALLY_SUPPORTED", "INVALID"))
+    metadata_only_rules = sum(1 for r in rules if r.parse_status in ("METADATA_ONLY", "UNPARSED"))
+    needs_attention_rules = total_rules - executable_rules
 
-    high_q = await db.execute(select(func.count(Rule.id)).where(Rule.severity == "HIGH"))
-    high_rules = high_q.scalar_one() or 0
-
-    med_q = await db.execute(select(func.count(Rule.id)).where(Rule.severity == "MEDIUM"))
-    medium_rules = med_q.scalar_one() or 0
-
-    low_q = await db.execute(select(func.count(Rule.id)).where(Rule.severity == "LOW"))
-    low_rules = low_q.scalar_one() or 0
-
-    # 3. Incident linkages
     inc_cov_q = await db.execute(
         select(
             func.count(func.distinct(Incident.rule_id)).label("covered_rules"),
@@ -274,9 +371,12 @@ async def get_rule_stats(
     rules_with_incidents = inc_row.covered_rules or 0
     total_linked_incidents = inc_row.total_incidents or 0
 
-    # 4. Prompt Studio Governance
-    prompt_q = await db.execute(select(func.count(func.distinct(RulePrompt.rule_id))))
-    rules_with_prompts = prompt_q.scalar_one() or 0
+    tot_inc = (await db.execute(select(func.count(Incident.id)))).scalar_one() or 0
+    mapping_cov = await RuleMappingService(db).get_coverage_metrics()
+    mapped_inc_cnt = mapping_cov["total_incident_mapping"]["numerator"]
+    cov_pct = mapping_cov["total_incident_mapping"]["pct"]
+
+    rules_with_prompts = (await db.execute(select(func.count(func.distinct(RulePrompt.rule_id))))).scalar_one() or 0
 
     return RuleStatsResponse(
         total_rules=total_rules,
@@ -289,7 +389,362 @@ async def get_rule_stats(
         rules_with_incidents=rules_with_incidents,
         total_linked_incidents=total_linked_incidents,
         rules_with_prompt_templates=rules_with_prompts,
+        executable_rules=executable_rules,
+        needs_attention_rules=needs_attention_rules,
+        authoritative_xml_rules=authoritative_xml_rules,
+        dependency_blocked_rules=dependency_blocked_rules,
+        unsupported_rules=unsupported_rules,
+        metadata_only_rules=metadata_only_rules,
+        mapped_incidents_count=mapped_inc_cnt,
+        total_incidents_count=tot_inc,
+        incident_mapping_coverage_pct=cov_pct,
     )
+
+
+@router.post("/xml/preview")
+async def preview_xml_rules_upload(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    bundle_text: Optional[str] = Form(None),
+    filename: Optional[str] = Form(None),
+    siem_instance_id: str = Form("default"),
+    organization_scope: str = Form("GLOBAL"),
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: non-mutating preview of FortiSIEM XML file or text payload."""
+    raw_bytes: bytes | str
+    eff_filename = filename or "upload.xml"
+    eff_instance = siem_instance_id
+    eff_scope = organization_scope
+
+    if file is not None:
+        eff_filename = _sanitize_upload_filename(file.filename)
+        raw_bytes = await file.read()
+    elif bundle_text is not None:
+        eff_filename = _sanitize_upload_filename(eff_filename)
+        raw_bytes = bundle_text
+    else:
+        try:
+            body = await request.json()
+            req_obj = XmlPreviewJsonRequest(**body)
+            raw_bytes = req_obj.bundle_text
+            eff_filename = _sanitize_upload_filename(req_obj.filename)
+            eff_instance = req_obj.siem_instance_id
+            eff_scope = req_obj.organization_scope
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid XML preview request: {exc}")
+
+    _enforce_org_scope_access(current_user, eff_scope)
+    try:
+        return await FortiSIEMXmlImportService(db).preview_xml_import(
+            raw_bytes,
+            filename=eff_filename,
+            siem_instance_id=eff_instance,
+            organization_scope=eff_scope,
+            user_id=current_user.id,
+            username=current_user.username,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/xml/confirm")
+async def confirm_xml_rules_import(
+    request: Request,
+    req: XmlConfirmRequest,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: confirms and commits an immutable staged XML preview payload."""
+    if req.organization_scope:
+        _enforce_org_scope_access(current_user, req.organization_scope)
+    try:
+        return await FortiSIEMXmlImportService(db).confirm_staged_import(
+            req.preview_token,
+            expected_file_sha256=req.expected_file_sha256,
+            organization_scope=req.organization_scope,
+            user_id=current_user.id,
+            username=current_user.username,
+            ip_address=request.client.host if request.client else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/xml/import")
+async def import_xml_rules_direct(
+    request: Request,
+    req: XmlPreviewJsonRequest,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: direct transactional FortiSIEM XML import."""
+    eff_filename = _sanitize_upload_filename(req.filename)
+    eff_scope = _enforce_org_scope_access(current_user, req.organization_scope)
+    try:
+        return await FortiSIEMXmlImportService(db).commit_xml_bundle(
+            req.bundle_text,
+            filename=eff_filename,
+            siem_instance_id=req.siem_instance_id,
+            organization_scope=eff_scope,
+            user_id=current_user.id,
+            username=current_user.username,
+            ip_address=request.client.host if request.client else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/xml/import-history")
+async def list_xml_import_history(
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    allowed_scopes = _allowed_org_scopes(current_user)
+    q = select(RuleImportBatch).order_by(desc(RuleImportBatch.upload_timestamp)).limit(limit)
+    if allowed_scopes is not None:
+        q = q.where(RuleImportBatch.organization_scope.in_(allowed_scopes))
+    batches = (await db.execute(q)).scalars().all()
+    return {
+        "total": len(batches),
+        "items": [
+            {
+                "id": b.id,
+                "batch_code": b.batch_code,
+                "filename": b.filename,
+                "file_sha256": b.file_sha256,
+                "siem_instance_id": b.siem_instance_id,
+                "organization_scope": b.organization_scope,
+                "upload_timestamp": b.upload_timestamp.isoformat() if b.upload_timestamp else None,
+                "committed_at": b.committed_at.isoformat() if b.committed_at else None,
+                "imported_by_username": b.imported_by_username,
+                "total_detected": b.total_detected,
+                "new_count": b.new_count,
+                "unchanged_count": b.unchanged_count,
+                "updated_count": b.updated_count,
+                "metadata_upgrade_count": b.metadata_upgrade_count,
+                "invalid_count": b.invalid_count,
+                "unsupported_count": b.unsupported_count,
+                "conflict_count": b.conflict_count,
+                "dependency_warning_count": b.dependency_warning_count,
+                "import_status": b.import_status,
+                "summary": b.summary_json,
+            }
+            for b in batches
+        ],
+    }
+
+
+@router.get("/xml/import-history/{batch_id}")
+async def get_xml_import_batch_detail(
+    batch_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    batch = (
+        await db.execute(
+            select(RuleImportBatch).where(
+                or_(RuleImportBatch.id == batch_id, RuleImportBatch.batch_code == batch_id)
+            )
+        )
+    ).scalar_one_or_none()
+    if not batch:
+        raise HTTPException(status_code=404, detail="Import batch not found.")
+    _enforce_org_scope_access(current_user, batch.organization_scope)
+    return {
+        "id": batch.id,
+        "batch_code": batch.batch_code,
+        "filename": batch.filename,
+        "file_sha256": batch.file_sha256,
+        "staged_payload_sha256": batch.staged_payload_sha256,
+        "siem_instance_id": batch.siem_instance_id,
+        "organization_scope": batch.organization_scope,
+        "upload_timestamp": batch.upload_timestamp.isoformat() if batch.upload_timestamp else None,
+        "committed_at": batch.committed_at.isoformat() if batch.committed_at else None,
+        "imported_by_username": batch.imported_by_username,
+        "total_detected": batch.total_detected,
+        "new_count": batch.new_count,
+        "unchanged_count": batch.unchanged_count,
+        "updated_count": batch.updated_count,
+        "metadata_upgrade_count": batch.metadata_upgrade_count,
+        "invalid_count": batch.invalid_count,
+        "unsupported_count": batch.unsupported_count,
+        "conflict_count": batch.conflict_count,
+        "dependency_warning_count": batch.dependency_warning_count,
+        "import_status": batch.import_status,
+        "summary": batch.summary_json,
+    }
+
+
+@router.get("/dependencies")
+async def list_rule_dependencies(
+    resolution_status: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    allowed_scopes = _allowed_org_scopes(current_user)
+    q = select(RuleDependency).order_by(desc(RuleDependency.referencing_rule_count), RuleDependency.dependency_identifier)
+    if allowed_scopes is not None:
+        q = q.where(RuleDependency.organization_scope.in_(allowed_scopes))
+    if resolution_status:
+        q = q.where(RuleDependency.resolution_status == resolution_status.upper())
+    deps = (await db.execute(q)).scalars().all()
+    return {
+        "total": len(deps),
+        "unresolved_input_count": sum(1 for d in deps if d.resolution_status == "UNRESOLVED"),
+        "resolved_count": sum(1 for d in deps if d.resolution_status == "RESOLVED"),
+        "output_only_count": sum(1 for d in deps if d.resolution_status == "OUTPUT_ONLY"),
+        "items": [
+            {
+                "id": d.id,
+                "dependency_identifier": d.dependency_identifier,
+                "dependency_type": d.dependency_type,
+                "siem_instance_id": d.siem_instance_id,
+                "organization_scope": d.organization_scope,
+                "source": d.source,
+                "membership_available": d.membership_available,
+                "members_count": len(d.members_json or []),
+                "members": d.members_json,
+                "version_or_snapshot": d.version_or_snapshot,
+                "provenance": d.provenance,
+                "last_verified_at": d.last_verified_at.isoformat() if d.last_verified_at else None,
+                "resolution_status": d.resolution_status,
+                "referencing_rule_count": d.referencing_rule_count,
+                "referencing_event_types": d.referencing_event_types_json,
+            }
+            for d in deps
+        ],
+    }
+
+
+@router.post("/dependencies/{dep_id}/resolve")
+async def resolve_rule_dependency(
+    dep_id: str,
+    req: DependencyResolveRequest,
+    request: Request,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: supplies verified group/watchlist members and refreshes affected rules."""
+    dep = (
+        await db.execute(
+            select(RuleDependency).where(
+                or_(RuleDependency.id == dep_id, RuleDependency.dependency_identifier == dep_id)
+            )
+        )
+    ).scalars().first()
+    if not dep:
+        raise HTTPException(status_code=404, detail="Dependency record not found.")
+    _enforce_org_scope_access(current_user, dep.organization_scope)
+
+    clean_members = sorted({str(m).strip() for m in req.members if str(m).strip()})
+    if not clean_members:
+        raise HTTPException(status_code=400, detail="At least one verified member value is required.")
+
+    now = utc_now()
+    dep.members_json = clean_members
+    dep.membership_available = True
+    dep.resolution_status = "RESOLVED"
+    dep.version_or_snapshot = req.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
+    dep.provenance = req.provenance
+    dep.last_verified_at = now
+    dep.updated_at = now
+    await db.flush()
+
+    # Re-evaluate referencing rules' dependency_status & parse_status
+    from app.services.deterministic_rule_engine import RuleExpressionParser
+
+    all_resolved = (
+        await db.execute(
+            select(RuleDependency).where(
+                RuleDependency.siem_instance_id == dep.siem_instance_id,
+                RuleDependency.organization_scope.in_(["GLOBAL", dep.organization_scope]),
+                RuleDependency.membership_available == True,
+            )
+        )
+    ).scalars().all()
+    resolved_map = {d.dependency_identifier: list(d.members_json or []) for d in all_resolved}
+
+    updated_rules = 0
+    for et in (dep.referencing_event_types_json or []):
+        r_obj = (
+            await db.execute(
+                select(Rule).where(
+                    Rule.event_type == et,
+                    Rule.siem_instance_id == dep.siem_instance_id,
+                )
+            )
+        ).scalars().first()
+        if not r_obj or not r_obj.pattern_logic:
+            continue
+        ast = RuleExpressionParser.parse(et, r_obj.pattern_logic, resolved_dependencies=resolved_map)
+        if not ast.unsupported_operators and not ast.parse_errors and not ast.unresolved_dependencies:
+            r_obj.parse_status = "EXECUTABLE"
+            r_obj.dependency_status = "RESOLVED"
+            r_obj.execution_eligibility = "ELIGIBLE"
+            updated_rules += 1
+        elif not ast.unresolved_dependencies:
+            r_obj.dependency_status = "RESOLVED"
+
+    await db.commit()
+
+    await AuditService(db).log(
+        action="RULE_DEPENDENCY_RESOLVED",
+        user_id=current_user.id,
+        username=current_user.username,
+        entity_type="RULE_DEPENDENCY",
+        entity_id=dep.id,
+        details={
+            "dependency_identifier": dep.dependency_identifier,
+            "members_count": len(clean_members),
+            "rules_updated": updated_rules,
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+
+    return {
+        "success": True,
+        "dependency_id": dep.id,
+        "dependency_identifier": dep.dependency_identifier,
+        "resolution_status": dep.resolution_status,
+        "members_count": len(clean_members),
+        "rules_updated": updated_rules,
+    }
+
+
+@router.get("/mapping/coverage")
+async def get_rule_mapping_coverage(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    cov = await RuleMappingService(db).get_coverage_metrics()
+    mappings = (await db.execute(select(IncidentRuleMapping).order_by(desc(IncidentRuleMapping.updated_at)).limit(100))).scalars().all()
+    return {
+        "coverage": cov,
+        "recent_mappings": [
+            {
+                "incident_db_id": m.incident_db_id,
+                "fortisiem_incident_id": m.fortisiem_incident_id,
+                "incident_event_type": m.incident_event_type,
+                "resolved_rule_db_id": m.resolved_rule_db_id,
+                "resolved_rule_version_number": m.resolved_rule_version_number,
+                "mapping_status": m.mapping_status,
+                "historical_version_status": m.historical_version_status,
+                "mapping_rationale": m.mapping_rationale,
+            }
+            for m in mappings
+        ],
+    }
+
+
+@router.post("/mapping/reconcile")
+async def reconcile_incident_rule_mappings(
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return await RuleMappingService(db).reconcile_incidents()
 
 
 @router.post("/sync/fortisiem", response_model=FortiSIEMRuleSyncResponse)
@@ -298,13 +753,101 @@ async def sync_rules_from_fortisiem(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Route alias matching documented specification: POST /api/rules/sync/fortisiem (REQ-08 / AV-015).
-    Synchronizes detection rules from FortiSIEM Supervisor.
+    Legacy compatibility route: synchronizes metadata from recent incidents.
+    Authoritative rule definitions are managed through FortiSIEM XML imports.
     """
     from app.services.fortisiem_service import FortiSIEMService
     service = FortiSIEMService(db)
     result = await service.sync_all_rules_from_siem()
     return FortiSIEMRuleSyncResponse(**result)
+
+
+@router.get("/{identifier}/versions")
+async def get_rule_versions(
+    identifier: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rule = (
+        await db.execute(
+            select(Rule).where(or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier))
+        )
+    ).scalars().first()
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    _enforce_org_scope_access(current_user, rule.organization_scope)
+
+    vers = (
+        await db.execute(
+            select(RuleVersion)
+            .where(RuleVersion.rule_db_id == rule.id)
+            .order_by(desc(RuleVersion.version_number))
+        )
+    ).scalars().all()
+    return {
+        "rule_id": rule.id,
+        "event_type": rule.event_type,
+        "current_version_id": rule.current_version_id,
+        "current_version_number": rule.current_version_number,
+        "total_versions": len(vers),
+        "versions": [
+            {
+                "id": v.id,
+                "version_number": v.version_number,
+                "is_active": v.is_active,
+                "raw_artifact_sha256": v.raw_artifact_sha256,
+                "canonical_definition_sha256": v.canonical_definition_sha256,
+                "parse_status": v.parse_status,
+                "dependency_status": v.dependency_status,
+                "execution_eligibility": v.execution_eligibility,
+                "severity": v.severity,
+                "correlation_window_seconds": v.correlation_window_seconds,
+                "mandatory_event_filters": v.mandatory_event_filters_json,
+                "aggregation_conditions": v.aggregation_conditions_json,
+                "grouping_attributes": v.grouping_attributes_json,
+                "correlation_operators": v.correlation_operators_json,
+                "global_constraints": v.global_constraints,
+                "clear_conditions": v.clear_conditions_json,
+                "mitre_mappings": v.mitre_mappings_json,
+                "source_provenance": v.source_provenance,
+                "import_timestamp": v.import_timestamp.isoformat() if v.import_timestamp else None,
+                "verified_effective_timestamp": v.verified_effective_timestamp.isoformat() if v.verified_effective_timestamp else None,
+                "imported_by": v.imported_by,
+                "parser_version": v.parser_version,
+                "original_xml": v.original_xml,
+            }
+            for v in vers
+        ],
+    }
+
+
+@router.post("/{identifier}/versions/{version_id}/activate")
+async def activate_rule_version_endpoint(
+    identifier: str,
+    version_id: str,
+    request: Request,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    rule = (
+        await db.execute(
+            select(Rule).where(or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier))
+        )
+    ).scalars().first()
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    _enforce_org_scope_access(current_user, rule.organization_scope)
+
+    try:
+        return await FortiSIEMXmlImportService(db).activate_rule_version(
+            identifier,
+            version_id,
+            user_id=current_user.id,
+            username=current_user.username,
+            ip_address=request.client.host if request.client else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/{identifier}", response_model=RuleDetailResponse)
@@ -316,20 +859,57 @@ async def get_rule_detail(
     stmt = select(Rule).where(
         or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier)
     )
-    res = await db.execute(stmt)
-    rule = res.scalar_one_or_none()
+    rule = (await db.execute(stmt)).scalars().first()
     if not rule:
         raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    _enforce_org_scope_access(current_user, rule.organization_scope)
 
-    # Get incident count
     inc_stmt = select(func.count(Incident.id)).where(
         or_(Incident.rule_id == rule.id, Incident.event_type == rule.event_type)
     )
     inc_count = (await db.execute(inc_stmt)).scalar_one()
 
+    vers = (
+        await db.execute(
+            select(RuleVersion)
+            .where(RuleVersion.rule_db_id == rule.id)
+            .order_by(desc(RuleVersion.version_number))
+        )
+    ).scalars().all()
+    active_ver = next((v for v in vers if v.id == rule.current_version_id), None) or (vers[0] if vers else None)
+
+    all_deps = (
+        await db.execute(
+            select(RuleDependency).where(RuleDependency.siem_instance_id == rule.siem_instance_id)
+        )
+    ).scalars().all()
+    rule_deps = [
+        {
+            "id": d.id,
+            "dependency_identifier": d.dependency_identifier,
+            "dependency_type": d.dependency_type,
+            "resolution_status": d.resolution_status,
+            "membership_available": d.membership_available,
+            "members_count": len(d.members_json or []),
+        }
+        for d in all_deps
+        if rule.event_type in (d.referencing_event_types_json or [])
+    ]
+
     return RuleDetailResponse(
         id=rule.id,
         rule_id=rule.rule_id,
+        siem_instance_id=rule.siem_instance_id,
+        organization_scope=rule.organization_scope,
+        native_rule_id=rule.native_rule_id,
+        source_type=rule.source_type,
+        current_version_id=rule.current_version_id,
+        current_version_number=rule.current_version_number,
+        lifecycle_status=rule.lifecycle_status,
+        parse_status=rule.parse_status,
+        dependency_status=rule.dependency_status,
+        execution_eligibility=rule.execution_eligibility,
+        last_imported_at=rule.last_imported_at,
         name=rule.name,
         event_type=rule.event_type,
         description=rule.description,
@@ -345,6 +925,34 @@ async def get_rule_detail(
         incident_count=inc_count,
         created_at=rule.created_at,
         updated_at=rule.updated_at,
+        versions_count=len(vers),
+        dependencies=rule_deps,
+        active_version=(
+            {
+                "id": active_ver.id,
+                "version_number": active_ver.version_number,
+                "raw_artifact_sha256": active_ver.raw_artifact_sha256,
+                "canonical_definition_sha256": active_ver.canonical_definition_sha256,
+                "parse_status": active_ver.parse_status,
+                "dependency_status": active_ver.dependency_status,
+                "execution_eligibility": active_ver.execution_eligibility,
+                "correlation_window_seconds": active_ver.correlation_window_seconds,
+                "mandatory_event_filters": active_ver.mandatory_event_filters_json,
+                "aggregation_conditions": active_ver.aggregation_conditions_json,
+                "grouping_attributes": active_ver.grouping_attributes_json,
+                "correlation_operators": active_ver.correlation_operators_json,
+                "global_constraints": active_ver.global_constraints,
+                "clear_conditions": active_ver.clear_conditions_json,
+                "mitre_mappings": active_ver.mitre_mappings_json,
+                "parsed_representation": active_ver.parsed_representation_json,
+                "original_xml": active_ver.original_xml,
+                "import_timestamp": active_ver.import_timestamp.isoformat() if active_ver.import_timestamp else None,
+                "verified_effective_timestamp": active_ver.verified_effective_timestamp.isoformat() if active_ver.verified_effective_timestamp else None,
+                "imported_by": active_ver.imported_by,
+            }
+            if active_ver
+            else None
+        ),
     )
 
 
@@ -355,16 +963,14 @@ async def get_rule_compiled_policy(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Returns the unified nine-section compiled investigation policy (P3-REQ-01).
-    """
+    """Returns the unified nine-section compiled investigation policy (P3-REQ-01)."""
     stmt = select(Rule).where(
         or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier)
     )
-    res = await db.execute(stmt)
-    rule = res.scalar_one_or_none()
+    rule = (await db.execute(stmt)).scalars().first()
     if not rule:
         raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    _enforce_org_scope_access(current_user, rule.organization_scope)
 
     from app.services.prompt_studio_service import PromptStudioService
     svc = PromptStudioService(db)
@@ -378,16 +984,14 @@ async def get_rule_calibration_report(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Returns the empirical evaluation and honest calibration report for a rule (P3-REQ-07).
-    """
+    """Returns the empirical evaluation and honest calibration report for a rule (P3-REQ-07)."""
     stmt = select(Rule).where(
         or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier)
     )
-    res = await db.execute(stmt)
-    rule = res.scalar_one_or_none()
+    rule = (await db.execute(stmt)).scalars().first()
     if not rule:
         raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    _enforce_org_scope_access(current_user, rule.organization_scope)
 
     from app.services.calibration_evaluation_service import CalibrationEvaluationService
     report = await CalibrationEvaluationService.generate_rule_calibration_report(db, rule.id)
@@ -403,22 +1007,20 @@ class RuleDefinitionImportRequest(BaseModel):
 async def import_rule_definition(
     identifier: str,
     payload: RuleDefinitionImportRequest,
-    current_user: User = Depends(require_role(["Administrator", "SOC Analyst"])),
+    request: Request,
+    current_user: User = Depends(_require_rule_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Imports authoritative FortiSIEM XML/JSON rule definition (P3-REQ-01 / Root Cause Remediation).
-    Updates definition_status to VERIFIED and stores authoritative detection conditions.
-    """
+    """Administrator-only: imports authoritative FortiSIEM XML/JSON rule definition."""
     from app.services.fortisiem_service import FortiSIEMService
     svc = FortiSIEMService(db)
     result = await svc.import_authoritative_rule_definition(
         rule_identifier=identifier,
         definition_text=payload.definition_text,
         format_type=payload.format_type,
+        user_id=current_user.id,
+        username=current_user.username,
     )
     if not result or not result.get("success"):
         raise HTTPException(status_code=400, detail="Failed to import authoritative rule definition.")
     return result
-
-

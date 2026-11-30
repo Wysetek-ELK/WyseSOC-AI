@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.4 Cycle 2 + FSI 0.1b Closeout
+- **Revision:** AIS 3.4 Cycle 2 + FSI 1.0 Authoritative XML Acquisition
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 3.4 Cycle 2 App Deployed at `1080e2d3` in `/opt/wysesoc-ai` via `upla-20261130-075724-439a51`; FSI 0.1b Existing Connector Audit & Live Feasibility Audited — `LIVE_DISCOVERY_BLOCKED` on `172.26.26.31` Self-Signed `CN=localhost` TLS, S1 Remote Access/Auth, and FNDN; AIS 3.3a Human Gates Open)
+- **Status:** Maintained (AIS 3.4 Cycle 2 Deployed at `1080e2d3` in `/opt/wysesoc-ai` via `upla-20261130-075724-439a51`; FSI 1.0 Authoritative XML Acquisition, Immutable Rule Versioning, Dependency Tracking, Incident-Rule Mapping & Rule Management UI Implemented & Stage-1 Verified — Awaiting UPLA Gate 1/2 Deployment)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-11-30T19:35:00+05:30
+- **Last Verified:** 2026-11-30T21:15:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -20,7 +20,7 @@
 Verdictum AI is an evidence-grounded, independently governed Security Operations Center (SOC) alert triage and detection-engineering platform designed for FortiSIEM incident workflows. Its primary architectural goal is separating deterministic evidence measurement, three-valued SIEM correlation execution, local LLM security reasoning, and independent application-level verdict publication governance so that no model hallucination, stale cache, or missing telemetry can silently issue an unsafe True Positive (TP) or False Positive (FP) verdict.
 
 The platform operates across a two-server native Linux topology:
-1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (54 SQLAlchemy models at Alembic head `020_ais32a_hybrid_governance`), Redis broker/cache, Celery workers, FortiSIEM scheduler, Deterministic Evidence & Rule Engines, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine`.
+1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (59 SQLAlchemy models at Alembic head `021_fsi10_xml_versioning_and_mapping`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine`.
 2. **Verdictum Cortex (`verdictum-cortex-01`, `13.204.214.64:8000/v1`)**: Hosts the local `Qwen/Qwen3-14B-AWQ` model served via an OpenAI-compatible vLLM endpoint with an effective `max_model_len=8192`, firewalled strictly to accept ingress from Server 1.
 
 ---
@@ -120,29 +120,37 @@ Implemented in `backend/app/services/deterministic_evidence_engine.py` (`ENGINE_
 
 ## 5. Correlation Execution Architecture
 
-Implemented in `backend/app/services/deterministic_rule_engine.py` (`EVALUATOR_VERSION = "3.2a.1"`) and `backend/app/services/fortisiem_service.py`:
-- **Single-Source Rule Support Classification (`has_executable_rule_syntax()` / `classify_rule_support()`) [`IMPLEMENTED_AND_VERIFIED`]**: Unified 8-state readiness classification across `DeterministicRuleEngine`, `IntelligencePackageBuilder`, `DynamicRuleContract`, and `/api/ais32/overview`, resolving the previous 3-vs-4 executable rule discrepancy and preventing metadata-only stubs from false-matching bare `IF` prose.
-- **Actual Existing Rule Retrieval Call Flow (`PARTIALLY_IMPLEMENTED` / `BROKEN_IMPLEMENTATION`)**: `sync_all_rules_from_siem()` (exposed via duplicate routes `POST /api/fortisiem/sync-rules` and `POST /api/rules/sync/fortisiem`), `pull_rule_and_register()`, and `IngestionService._auto_create_rule_from_incident()` all call `FortiSIEMService.fetch_rule_from_siem()`, which probes 8 unverified GET URLs (`/phoenix/rest/pub/rule*`, `/phoenix/rest/config/rule*`, `/phoenix/rest/incident/ruleDetail`), swallows `401/403` errors, and on cache-miss fallback in `_auto_create_rule_from_incident()` still writes runtime `incidentDetail` JSON into `Rule.pattern_logic`. Meanwhile, `POST /api/fortisiem/import-rules-bundle` + `_parse_xml_rule()` [`IMPLEMENTED_AND_VERIFIED`] handles authoritative XML exports with `_validate_safe_xml_payload()` XXE guards (though `<Exception>`, `<WatchList>`, `<CustomerScope>`, and cross-subpattern temporal operators are not yet parsed).
+Implemented in `backend/app/services/deterministic_rule_engine.py`, `backend/app/services/fortisiem_xml_importer.py`, `backend/app/services/rule_mapping_service.py`, and `backend/app/services/fortisiem_service.py`:
+- **ADR — FortiSIEM XML Export as Primary Authoritative Rule Acquisition Method (`IMPLEMENTED_AND_VERIFIED` Stage-1)**:
+  - **Existing Connector Reused (`FortiSIEMService`)**: Continues using FortiSIEM APIs strictly for incident polling and associated raw event retrieval without duplicating the connector. Speculative `fetch_rule_from_siem()` probes are disabled by default behind `FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False` (with FSI 0.1c native API rule retrieval explicitly `DEFERRED / SUPERSEDED_BY_XML_ADR`), unconditional `fixtures/Incident json.zip` fallback is removed from `sync_all_rules_from_siem()`, `_auto_create_rule_from_incident()` creates `METADATA_ONLY` stubs without ever writing runtime `incidentDetail` JSON into `Rule.pattern_logic`, and authoritative XML rules are protected against overwrite.
+  - **Hardened XML Ingestion (`FortiSIEMXmlImportService`)**: Parses both native `<rules><DataRequest>` exports (e.g. `Rule (1).xml`: `200` rules) and `<Rule>`/`<rule>` bundles using `defusedxml` (`XML_IMPORT_MAX_BYTES=10MB`, `100,000` elements, depth `32`, rejecting XXE/DTD/ENTITY/null bytes/unsafe encodings), extracting only direct trigger `<PatternClause>` (preserving `<ClearCondition>`, `<DynWatchLists>`, `<GlobalConstr>`, correlation operators such as `FOLLOWED_BY`, and `<ArgList>` without conflating clear logic with trigger logic).
+  - **2-Step Staged Workflow & Concurrency Safety**: `/api/rules/xml/preview` stages an immutable `RuleImportStaging` payload with SHA-256 verification and classification diff (`new`, `unchanged`, `updated`, `metadata_upgrades`, `conflicts`, `dependency_warnings`, `unsupported`, `invalid`), while `/api/rules/xml/confirm` acquires a `DistributedLockManager` lock, commits immutable append-only `RuleVersion` rows (`v1`, `v2`, ... enforced by SQLAlchemy `before_update` guard), tracks external dependencies in `RuleDependency`, reconciles `IncidentRuleMapping`, and writes tamper-evident HMAC `AuditLog` entries.
+  - **Stage-1 `Rule (1).xml` (`200` Rules) Verified Classification**: `182` `EXECUTABLE` (`ELIGIBLE`), `15` `DEPENDENCY_REQUIRED` (`BLOCKED_MISSING_DEPENDENCY` due to unresolved `Group@...` or `DeviceToCMDBAttr:...` external dependencies, never guessed), `2` `PARTIALLY_SUPPORTED`, `1` `UNSUPPORTED` (`FOLLOWED_BY` / cross-subpattern operators), `0` `INVALID`; idempotency verified (`200 unchanged`, `0 versions_created` on repeat upload).
+- **Single-Source Rule Support Classification (`has_executable_rule_syntax()` / `classify_rule_support()`) [`IMPLEMENTED_AND_VERIFIED`]**: Unified 8-state readiness classification across `DeterministicRuleEngine`, `IntelligencePackageBuilder`, `DynamicRuleContract`, and `/api/ais32/overview`, aligned with `parse_status` (`EXECUTABLE`, `DEPENDENCY_REQUIRED`, `PARTIALLY_SUPPORTED`, `UNSUPPORTED`, `INVALID`, `METADATA_ONLY`).
 
 ```mermaid
 flowchart TD
-    INC["FortiSIEM Incident / Manual Sync"] --> CALL["sync_all_rules_from_siem / pull_rule_and_register / _auto_create_rule_from_incident"]
-    CALL --> FETCH["fetch_rule_from_siem() — 8 Unverified GET Probes"]
-    FETCH -->|200 XML/JSON| PARSE["_parse_xml_rule / _parse_json_rule"]
-    FETCH -->|401/404/Fail Swallowed| FALL["_auto_create_rule_from_incident: incidentDetail -> pattern_logic (BUG) | sync_all_rules: '' stub"]
-    IMP["Manual GUI XML Export -> POST /api/fortisiem/import-rules-bundle"] --> GUARD["XML XXE & 10MB Guard"]
-    GUARD --> PARSE
-    PARSE --> RULE["Mutable Rule Table (No rule_versions, global rule_id)"]
-    FALL --> RULE
-    RULE --> DRIFT["PolicyLifecycleMonitor & RuleContractRecord"]
-    DRIFT --> CLASS["classify_rule_support 8-State Classifier"]
+    EXP["FortiSIEM GUI XML Export (<rules><DataRequest>)"] --> PREV["POST /api/rules/xml/preview (defusedxml + SHA-256 Staging)"]
+    PREV --> CONF["POST /api/rules/xml/confirm (Admin RBAC + DistributedLock)"]
+    CONF --> PARSE["parse_rule_element() Direct PatternClause (Not ClearCondition)"]
+    PARSE --> VER["Immutable rule_versions (raw SHA-256 + canonical AST SHA-256)"]
+    PARSE --> DEP["rule_dependencies (Group@, DynWatchLists, DeviceToCMDBAttr)"]
+    INC["incidents + incident_events (Existing FortiSIEM Connector)"] --> MAP["RuleMappingService (incident_rule_mappings + 6 Historical States)"]
+    VER --> MAP
+    MAP --> PKG["IntelligencePackageBuilder.load_fsi_rule_context() + build_package()"]
+    DEP --> PKG
+    PKG --> DET["DeterministicRuleEngine (3VL AST + Fail-Closed UNRESOLVED_DEPENDENCY)"]
+    DET --> UPE["UniversalPromptEngine (Parity Mode B + Injection Guard)"]
+    UPE --> LLM["Server 2: Qwen/Qwen3-14B-AWQ"]
+    LLM --> GOV["VerdictGovernanceEngine (ACCEPT / REPAIR / REPLACE / HOLD)"]
+    GOV --> UI["Incident Triage & Rule Management UI (/detection-intelligence)"]
 ```
-- **Recursive-Descent Boolean AST Parser (`RuleExpressionParser`)**: Parses `IF` / `Expression:` / bare predicate expressions respecting `NOT > AND > OR` precedence, nested parentheses, and attribute operators (`=`, `!=`, `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`, `>`, `>=`, `<`, `<=`, `RANGE`, `CONTAINS`, `NOT CONTAINS`, `REGEXP`, `NOT REGEXP`, `MATCHES`).
-- **Aggregations, Grouping & Windows**: Parses `WHERE` aggregations (`COUNT`, `COUNT_DISTINCT`, `SUM`, `MIN`, `MAX`, `AVG`), `GROUP BY` keys (with attribute alias canonicalization via `_resolve_event_attr`), and time windows (`Time window:`, `Within`, and FortiSIEM `in any N second time window` patterns) using sliding-window membership checks.
+- **Recursive-Descent Boolean AST Parser (`RuleExpressionParser`)**: Parses `IF` / `Expression:` / bare predicate expressions respecting `NOT > AND > OR` precedence, nested parentheses, optional-whitespace symbolic predicates, `CONTAIN` / `NOT CONTAIN`, quoted `REGEXP ("...")` wrappers, and attribute operators (`=`, `!=`, `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`, `>`, `>=`, `<`, `<=`, `RANGE`, `CONTAINS`, `NOT CONTAINS`, `REGEXP`, `NOT REGEXP`, `MATCHES`).
+- **Aggregations, Grouping, External Dependencies & Windows**: Parses `WHERE` aggregations (`COUNT`, `COUNT_DISTINCT` using `_resolve_event_attr`, `SUM`, `MIN`, `MAX`, `AVG`), `GROUP BY` keys, time windows (`in any N second time window`), and `Group@...` / `DeviceToCMDBAttr:...` dependency references (expanding resolved `RuleDependency` members when verified or returning fail-closed `UNRESOLVED_DEPENDENCY` / `UNKNOWN` when unresolved).
 - **Three-Valued Logic (`ThreeValuedStatus`: `SATISFIED`, `NOT_SATISFIED`, `UNKNOWN`)**:
   - `UNKNOWN AND NOT_SATISFIED = NOT_SATISFIED`; `UNKNOWN OR SATISFIED = SATISFIED`; `NOT UNKNOWN = UNKNOWN`.
-  - Unsupported temporal operators (`FOLLOWED BY`, `BEFORE/AFTER`, `ABSENCE`, cross-`SubPattern` joins) or metadata-only definitions lacking executable syntax are classified `UNSUPPORTED` or `PARTIAL` rather than silently succeeding.
-- **Trigger vs Sample Distinction**: Outputs separate fields for `confirmed_normalized_event_filter`, `supplied_event_rule_reproduction`, and `original_fortisiem_trigger_validity`, plus `QualifyingCountBounds` (`minimum_possible_qualifying_sources`, `maximum_possible_qualifying_sources`, `minimum_threshold_deficit`).
+  - Unsupported temporal operators (`FOLLOWED_BY`, `BEFORE/AFTER`, `ABSENCE`, cross-`SubPattern` joins) or metadata-only definitions are classified explicitly rather than silently succeeding.
+- **Trigger vs Sample Distinction**: Outputs separate fields for `confirmed_normalized_event_filter`, `supplied_event_rule_reproduction`, and `original_fortisiem_trigger_validity`, `deterministic_status`, `unresolved_dependencies`, `historical_version_status`, plus `QualifyingCountBounds`.
 
 ---
 
@@ -182,7 +190,7 @@ Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_
 
 - **Production Database**: PostgreSQL 16+ on Verdictum Core (`verdictum-core-01`, `pool_size=20`, `max_overflow=10`, `pool_recycle=1800s`).
 - **Local Development / Test Database**: SQLite (`aiosqlite` / `sqlite3` at `backend/ai_verdict.db`; tests use isolated temporary SQLite databases migrated via Alembic).
-- **Schema Management**: Alembic (`backend/alembic/versions/001` through `020_ais32a_hybrid_governance`). Runtime DDL is strictly forbidden when `APP_ENV=production` (`AV-012`).
+- **Schema Management**: Alembic (`backend/alembic/versions/001` through `021_fsi10_xml_versioning_and_mapping`). Runtime DDL is strictly forbidden when `APP_ENV=production` (`AV-012`). Migration `021` extends `rules` (multi-instance/org scoping, `source_type`, `current_version_id`, `parse_status`, `dependency_status`, `execution_eligibility`) and adds `rule_import_batches`, `rule_import_staging`, append-only `rule_versions`, `rule_dependencies`, and `incident_rule_mappings`.
 - **Backup & Recovery**: Manual/scripted `deployment/scripts/backup_db.sh` and pre-deploy SHA markers in `/var/backups/ai-verdict`. Automated scheduled off-host `pg_dump -Fc` / WAL archiving remains open in `VAI-6`.
 
 ```mermaid
@@ -191,10 +199,16 @@ erDiagram
     users ||--o{ sentinel_conversations : owns
     sentinel_conversations ||--o{ sentinel_messages : contains
     rules ||--o{ incidents : classifies
+    rules ||--o{ rule_versions : versions
+    rule_import_batches ||--o{ rule_versions : imports
+    rule_import_batches ||--o| rule_import_staging : staged_from
+    rules ||--o{ incident_rule_mappings : mapped_rule
+    rule_versions ||--o{ incident_rule_mappings : version_ref
     rules ||--o{ rule_prompts : configures
     rules ||--o{ ais32_rule_contracts : contracts
     rules ||--o{ rule_learning_profiles : tracks
     rule_prompts ||--o{ prompt_versions : versions
+    incidents ||--|| incident_rule_mappings : resolved_mapping
     incidents ||--o{ incident_events : has_events
     incidents ||--|| historical_ground_truth : isolates_gt
     incidents ||--o{ investigations : reviewed_in
@@ -205,7 +219,7 @@ erDiagram
     ais31_benchmark_runs ||--o{ ais31_benchmark_results : records
 ```
 
-*(Complete 54-table inventory and column counts are documented in [DATABASE_AND_CACHE_ARCHITECTURE.md](DATABASE_AND_CACHE_ARCHITECTURE.md).)*
+*(Complete 59-table inventory and migration matrix are documented in [DATABASE_AND_CACHE_ARCHITECTURE.md](DATABASE_AND_CACHE_ARCHITECTURE.md) and `FSI_1_0/DATABASE_SCHEMA_CHANGE_MATRIX.json`.)*
 
 ---
 
@@ -230,7 +244,7 @@ erDiagram
 |---|---|
 | **Authentication & RBAC** | **IMPLEMENTED**: `bcrypt` (12 rounds), `HS256` JWT (8h TTL, `HttpOnly`/`SameSite=lax`), `get_current_active_user`/`require_analyst`/`require_admin` (`VAI-7` refresh rotation planned). |
 | **Tenant & GT Isolation** | **IMPLEMENTED**: `user.customer` enforced on incidents/org-context/learning; `HistoricalGroundTruth` & `sanitize_blind_review_payload()` strip leakage keys (`test_phase1_security_controls.py`). |
-| **Injection & XML Guards** | **IMPLEMENTED**: `<UNTRUSTED_INCIDENT_DATA>` delimiters, `detect_prompt_injection_signals()`, `IndependentClaimVerifier`, `ZipGuard` (50MB/2000 files), and `_validate_safe_xml_payload()` (blocks DTD/XXE/`<!ENTITY` & >10MB). |
+| **Injection & XML Guards** | **IMPLEMENTED**: `<UNTRUSTED_INCIDENT_DATA>` delimiters, `detect_prompt_injection_signals()` scanning both incident fields and untrusted imported XML rule text (`description`, `remediation`, `pattern_logic`), `IndependentClaimVerifier`, `ZipGuard`, and `defusedxml` XML ingestion (`decode_and_validate_xml` enforcing `<=10MB`, `<=100k` elements, `<=32` depth, blocking XXE/DTD/`<!ENTITY`/null bytes/unsafe encodings) + `_require_rule_admin` RBAC with `RULE_ACCESS_DENIED` audit logging. |
 | **Transport & Secrets** | **PARTIAL**: Nginx TLS on Server 1 ingress; Server 1↔2 HTTP firewall-restricted (`VAI-4` TLS planned); `.env` via `pydantic-settings` (`SECRET_KEY` validated, SIEM password not persisted). |
 | **Audit Logging** | **IMPLEMENTED**: `audit_logs` records auth, evaluations, contract approvals/rejections, org-context decisions, and governance overrides (`AUDIT_SIGNING_KEY` HMAC optional). |
 
@@ -284,7 +298,7 @@ Next.js 16.4.5 App Router (`frontend/src/app/`, 32 compiled routes) with Tailwin
 - **Triage & Investigation (`/incidents`, `/incidents/[id]`, `/ai-triage-workbench`, `/analyst-attention`)**: Displays governed verdicts, deterministic facts, correlation reproduction status, and evidence traces.
 - **Blind Review & Certification (`/human-review-queue`)**: Double-blind GT-2/GT-3 cohort certification UI.
 - **Copilot (`/soc-chatbot`)**: Verdictum Sentinel streaming copilot with context-aware token budgeting.
-- **Operations & Governance (`/infrastructure`, `/telemetry-hub`, `/governance-access`, `/evaluation-reports`, `/rules`, `/admin-guide`)**.
+- **Operations & Governance (`/infrastructure`, `/telemetry-hub`, `/governance-access`, `/evaluation-reports`, `/detection-intelligence`, `/rules`, `/admin-guide`)**: `/detection-intelligence` provides the FSI 1.0 **Rule Management** workbench with 4 live summary cards (`Total Rules`, `Executable Rules`, `Needs Attention`, `Incident Mapping Coverage`), readiness & search filters, sticky-right Studio navigation, a 5-tab Rule Details Drawer (`Overview`, `Detection Logic`, `Dependencies`, `Versions`, `Original XML`), 4-step Staged XML Import Wizard, and Import History modal.
 
 ---
 
@@ -329,40 +343,21 @@ flowchart LR
 
 ## 15. Architecture Limitations
 
-1. **Existing FortiSIEM Rule Fetcher & Live CMDB Validation (`PARTIALLY_IMPLEMENTED` / `BLOCKED` in FSI 0.1b)**:
-   - **Code Parity & Effective Config:** Server 1 (`/opt/wysesoc-ai`) runs `1080e2d3` with 100% byte parity to local connector/parser files, configured for FortiSIEM `https://172.26.26.31` (`super/test`, `25s` timeout, `mock_fallback=false`, `verify_ssl=false`, UI test `28ms` via `/incident/incidentDetail?incidentId=0`).
-   - **Existing Fetcher Defects:** `fetch_rule_from_siem()` probes 8 unverified GET URLs (`/pub/rule*`, `/config/rule*`, `/incident/ruleDetail`), swallows `401/403` errors, lacks CMDB Query (`/query/cmdb/schema`, `/query/cmdb`) or `/dataRequest/rule` support, and `_auto_create_rule_from_incident()` still falls back to writing runtime `incidentDetail` JSON into `Rule.pattern_logic`. `POST /api/rules/sync/fortisiem` duplicates `POST /api/fortisiem/sync-rules`, `sync_all_rules_from_siem()` unconditionally falls back to `fixtures/Incident json.zip` on empty incident results, `update_config()` leaves UI-entered passwords out of multi-worker/Celery `.env` sync, `ET.fromstring` lacks `_validate_safe_xml_payload()` on incident/event HTTP responses, and `Rule.rule_id` (`unique=True`) lacks org scoping and immutable `rule_versions`.
-   - **Live Discovery Blockers (`172.26.26.31`):** While `172.26.26.31:443` is TCP-reachable, live HTTPS discovery is `BLOCKED` because: (a) Supervisor presents a factory self-signed certificate (`CN=localhost, O=Fortinet`, zero SANs for `172.26.26.31`), failing strict TLS (`verify=False` prohibited); (b) Server 1 remote shell is blocked by the workstation UPLA Gate 2 hook and protected APIs return `401 Unauthorized` without an Admin JWT; and (c) FNDN `2627-fortisiem` requires authentication while supplied `CMDB+Query.json` has `{"paths": []}`.
-2. **Human Readiness Gates Open**: Cycle 2 resolved Mode B truncation (`0/6` in `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z`) and truncated `ACCEPT` defects (`106`), leaving human/owner operational blockers: rule XML imports (`43/47` lacking full AST on S1; `0/51` raw XML in local SQLite `ai_verdict.db`), contract approvals (`0/47`), org context (`0`), `AIS_3_3_PILOT_COHORT` blind `GT-3` reviews (`0/40`), and threshold sign-off.
-3. **Workstation Boundaries**: Direct remote shell is blocked by UPLA Gate 2 in `FULL_WORKFLOW`, and protected APIs require interactive admin auth.
-4. **Ground Truth Scale**: `LOCKED_TEST` (`29/29`: `0 TP, 29 FP`, `0` unexposed, `0` AST) & `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT-2`) remain frozen; unseen `AIS_3_3_PILOT_COHORT` (`40 GT0`) awaits `GT-3` before scale `N>=240`.
-5. **Infra & Catalog Gaps**: `47` Server 1 rules vs `51` local; GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
+1. **FortiSIEM Native Rule API Discovery (`FSI 0.1c` — `DEFERRED / SUPERSEDED_BY_XML_ADR`)**: Automated remote rule fetching via FortiSIEM Supervisor APIs is explicitly deferred/superseded under the FSI 1.0 ADR; `FORTISIEM_REMOTE_RULE_FETCH_ENABLED` remains `False`, and existing TLS (`CN=localhost` no SAN on `172.26.26.31`) / FNDN gaps remain tracked without being marked feasible.
+2. **Deployment & Live Smoke Verification Pending UPLA Gate 1/2 (`IMPLEMENTED_PENDING_DEPLOYMENT`)**: FSI 1.0 backend, Migration `021`, frontend Rule Management UI, and isolated Stage-1 validation (`Rule (1).xml` `200/200` imported: `182` executable, `15` dependency-blocked, `3` unsupported/partial) are complete locally; live PostgreSQL reconciliation, Server 1 `Rule (1).xml` acceptance import, and Server 2 (`Qwen/Qwen3-14B-AWQ`) live incident triage smoke testing await explicit UPLA Gate 1 (GitHub) and Gate 2 (Server 1 `/opt/wysesoc-ai`) human approvals. Additionally, `Rule (1).xml` (`200` rules) did not overlap the 20 CrowdStrike/Prisma event types in local `ai_verdict.db` (`EXPORT_COVERAGE_UNVERIFIED`), and `17` rules reference external `Group@`/`DeviceToCMDBAttr` dependencies awaiting manual or future lookup resolution.
+3. **Human Readiness Gates Open**: Contract approvals (`0/47`), org context (`0`), `AIS_3_3_PILOT_COHORT` blind `GT-3` reviews (`0/40`), and threshold sign-off remain open for AIS 3.3a/3.5.
+4. **Workstation Boundaries & Ground Truth Scale**: Direct remote shell is blocked by UPLA Gate 2 in `FULL_WORKFLOW`; `LOCKED_TEST` (`29/29`) & `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT-2`) remain frozen; `AIS_3_3_PILOT_COHORT` awaits `GT-3` before scale `N>=240`.
+5. **Infra & Catalog Gaps**: GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
 
 ---
 
 ## 16. Future Architecture Roadmap
 
 *(Classification: `PROPOSED` / `FUTURE` — NOT implemented)*
-1. **FSI 0.1 Unblock & Live CMDB Validation (`BLOCKED` -> `PROPOSED`)**: Obtain full FNDN `2627-fortisiem` 7.6.0 OpenAPI export and read-only FortiSIEM 7.6.0 Supervisor OAuth credentials + CA bundle to validate `/phoenix/rest/query/cmdb/schema`, `/phoenix/rest/query/cmdb` (`cmdbReportQueryRes`), and `/phoenix/rest/pub/security/oauth/token` against 10 representative GUI-exported XML rules.
-2. **AIS 3.3a Operational Onboarding (`VAI-31`, `VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: Export FortiSIEM XMLs via Option D (`POST /api/fortisiem/import-rules-bundle`), approve rule contracts, populate verified org context, complete blind `GT-3` pilot certification (`40/40`), and ratify thresholds.
-3. **Proposed FortiSIEM Native Connector & Versioned Rule Registry (`FSI 1.0` — `PROPOSED` / `FUTURE`)**:
-   - **Modular Connector (`PROPOSED`)**: Split `FortiSIEMService` on Server 1 (preserving two-server topology, zero K8s/microservices) into Auth Provider (OAuth2 + TLS CA verify + SSRF allowlist), Capability Discovery, Incident/Event Clients (`/pub/incident`, `/triggeringEvents`, `/pub/v2/query/events/structured`), Rule Sync Client, and CMDB/Watchlist/Lookup Context Client. LLM never handles SIEM API auth, sync, or rule matching.
-   - **Versioned Rule Registry (`PROPOSED`)**: Introduce `siem_instances`, `siem_organizations`, `rule_identities`, immutable append-only `rule_versions` (`content_hash`, `source_endpoint`, `retrieved_at`, `source_modified_at`), `parsed_rule_definitions`, and `incident_rule_mappings` enforcing 6 explicit historical states (`EXACT_HISTORICAL_VERSION`, `VERIFIED_UNCHANGED_VERSION`, `CURRENT_VERSION_ONLY`, `AMBIGUOUS_RULE_VERSION`, `MISSING_RULE_DEFINITION`, `INCOMPLETE_RULE_DEFINITION`).
-
-```mermaid
-flowchart TD
-    SUP["FortiSIEM 7.6.0 Supervisor (Read-Only OAuth2 + TLS)"] --> CONN["Proposed Modular FortiSIEM Connector"]
-    CONN --> REG["Proposed Versioned Rule Registry (Immutable rule_versions)"]
-    CONN --> INC["incidents & incident_events"]
-    REG --> MAP["incident_rule_mappings (6 Historical States)"]
-    INC --> MAP
-    MAP --> DET["DeterministicRuleEngine & RuleIntelligenceAnalyzer"]
-    DET --> LLM["Verdictum Cortex (Qwen3-14B-AWQ)"]
-    LLM --> GOV["VerdictGovernanceEngine"]
-```
-
-4. **AIS 3.5 Human-Certified Evaluation (`VAI-23`, `VAI-24` — `FUTURE`)**: Run live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & fresh holdout (`N >= 240`, `>= 60` TPs) only after AIS 3.3a gates pass.
-5. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7` — `FUTURE`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
+1. **FSI 0.1c Native Remote Rule API Discovery (`DEFERRED / SUPERSEDED_BY_XML_ADR` — NOT verified)**: If an authorized CA-signed Supervisor cert + read-only OAuth2 credential + FNDN `2627-fortisiem` schema are supplied in a future phase, `FORTISIEM_REMOTE_RULE_FETCH_ENABLED` could optionally supplement XML acquisition; XML GUI export remains the authoritative source.
+2. **Server 1 XML Onboarding, Dependency Resolution & AIS 3.3a Operational Gates (`VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: Deploy FSI 1.0 via Gate 1/2, upload full FortiSIEM XML rule bundles via `/detection-intelligence`, resolve external `Group@`/`DynWatchLists` dependencies, approve rule contracts, populate verified org context, complete blind `GT-3` pilot certification (`40/40`), and ratify thresholds.
+3. **AIS 3.5 Human-Certified Evaluation (`VAI-23`, `VAI-24` — `FUTURE`)**: Run live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & fresh holdout (`N >= 240`, `>= 60` TPs) only after AIS 3.3a gates pass.
+4. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7` — `FUTURE`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
 
 ---
 
@@ -381,7 +376,8 @@ flowchart TD
 | **AIS 3.4 C1** | 2026-11-30 | `deterministic_evidence_*`, `universal_prompt_*`, `ais32_*`, `historical_eligibility_*` | Deployed `9a2856b3`: fixed `106` bloat (`5,874`), failure acctg, GT provenance (`VAI-33`) [`IMPLEMENTED_AND_VERIFIED`]. |
 | **AIS 3.4 C2** | 2026-11-30 | `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_*`, `universal_prompt_*`, `llm_config_service.py`, `openai_compatible.py`, `Ais32IntelligencePanel.tsx` | Deployed `1080e2d3` (`upla-20261130-075724-439a51`): `HOLD` on truncated/overflow/dropped, shared `7424/768` allocator, concise Mode B contract (`0/6` truncations live in `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z`) [`IMPLEMENTED_AND_VERIFIED`]. |
 | **FSI 0.1** | 2026-11-30 | `fortisiem_service.py` (audited), Docs & Backlog `VAI-34` (`FSI_0_1/`) | Feasibility & discovery phase (`NO ARCHITECTURAL CODE CHANGE`, `278643d1`): audited connector, empty Swagger stub, OAuth2/CMDB/7.6.0 APIs, designed `PROPOSED` Registry & Connector (`DISCOVERY_BLOCKED`). |
-| **FSI 0.1b** | 2026-11-30 | `fortisiem_service.py`, `ingestion_service.py`, `rules.py`, `fortisiem.py` (audited), `VAI-35` (`FSI_0_1b/`) | Existing fetcher audit + live `172.26.26.31` TLS/parity check (`NO ARCHITECTURAL CODE CHANGE`): confirmed `1080e2d3` == `HEAD` in `/opt/wysesoc-ai`, identified `fetch_rule_from_siem()` 8 unverified probes & `_auto_create_rule_from_incident()` `incidentDetail` bug, verified `172.26.26.31:443` TCP connected but self-signed `CN=localhost` no-SAN TLS (`LIVE_DISCOVERY_BLOCKED`). |
+| **FSI 0.1b** | 2026-11-30 | `fortisiem_service.py`, `ingestion_service.py`, `rules.py`, `fortisiem.py` (audited), `VAI-35` (`FSI_0_1b/`) | Existing fetcher audit + live `172.26.26.31` TLS/parity check (`NO ARCHITECTURAL CODE CHANGE`): confirmed `1080e2d3` == `HEAD` in `/opt/wysesoc-ai`, identified `fetch_rule_from_siem()` 8 unverified probes & `_auto_create_rule_from_incident()` `incidentDetail` bug (`LIVE_DISCOVERY_BLOCKED`). |
+| **FSI 1.0** | 2026-11-30 | `fortisiem_xml_importer.py`, `rule_mapping_service.py`, `rule_versioning.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `ingestion_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `rules.py`, `detection-intelligence/page.tsx`, Mig `021` | **ADR Adopted (Authoritative FortiSIEM XML Acquisition; FSI 0.1c Deferred/Superseded)**: Reused `FortiSIEMService` connector, disabled speculative `fetch_rule_from_siem()` probes (`FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False`), fixed `_auto_create_rule_from_incident()` stub bug, added `defusedxml` staged XML import (`/api/rules/xml/*`), immutable `rule_versions`, `rule_dependencies`, `incident_rule_mappings`, `Group@`/`CONTAIN`/`REGEXP` engine extensions, and Rule Management UI [`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy]. |
 
 ---
 
@@ -392,11 +388,9 @@ flowchart TD
 | Independent Gov Hardening (3.4 C2) | `IMPLEMENTED_AND_VERIFIED` | `1080e2d3`: Reconciled Cycle 1 `106` (`invalid_assessments_published=1`), Cycle 2 `0` invalid pub (`106` `VALIDATED`). |
 | Mode B Schema & Budget Parity | `IMPLEMENTED_AND_VERIFIED` | `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z` `6/6` Mode A & B/C, `100%` 1st-try valid, `0` trunc/overflow (`425–552` ctok). |
 | Failure Acct & GT Provenance | `IMPLEMENTED_AND_VERIFIED` | `AIS34-DEV-BASE-20261130` & `CYCLE1` preserved; accuracy `0/0 (UNDEFINED)` on `N/A — insufficient certified ground truth`. |
-| FortiSIEM Incident/XML Connector | `IMPLEMENTED_AND_VERIFIED` | `fortisiem_service.py`: `20/20` pull/multiworker tests pass; `POST /import-rules-bundle` XXE-guarded; incident/event XML parsers need `defusedxml`. |
-| Existing Automated Rule Fetcher (`fetch_rule_from_siem`) | `PARTIALLY_IMPLEMENTED` / `BLOCKED` | Probes 8 unverified URLs, swallows `401/403`, `_auto_create_rule_from_incident` writes `incidentDetail` to `pattern_logic`; live test blocked on TLS/auth. |
-| FortiSIEM `172.26.26.31` Live CMDB/TLS | `BLOCKED` | `172.26.26.31:443` TCP connected; self-signed `CN=localhost` cert (no SAN) fails TLS verify; S1 remote shell blocked by UPLA hook & APIs `401`; FNDN gated. |
-| Proposed Versioned Rule Registry & Native Connector | `PROPOSED` | Minimal reuse plan in `FSI_0_1b/20_*` & `21_*` (not implemented; awaits live CMDB unblock & FSI 1.0 approval). |
-| Correlation, Rules & XML | `BLOCKED` (Human Approval Req.) | `4/47` AST on Server 1; `51` rules in local SQLite (`0` XML, `40` AST); `AIS_3_3_PILOT_COHORT` `2/4` missing `pattern_logic` (`VAI-8`, `VAI-15.2`). |
+| FSI 1.0 Authoritative XML Importer & Versioning | `IMPLEMENTED_AND_VERIFIED` (Stage-1 Local) / `IMPLEMENTED_NOT_VERIFIED` (Server 1 Pending Deploy) | `defusedxml` `<rules><DataRequest>` staged import, `rule_versions`, `rule_dependencies`, `incident_rule_mappings` (`Mig 021`), `Rule (1).xml` (`200/200`: `182` executable, `15` dep-blocked, `3` partial/unsupported), idempotent re-import verified, `4/4` lifecycle tests + `144/145` regression (`1` pre-existing `DRAFT_NOT_APPROVED`) + frontend build/tests pass. |
+| FortiSIEM Native Rule Fetcher (`FSI 0.1c`) | `DEFERRED / SUPERSEDED_BY_XML_ADR` | `FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False`; native API discovery not marked feasible; `_auto_create_rule_from_incident()` `incidentDetail` bug fixed. |
+| Correlation, Rules & XML (Live Server 1) | `BLOCKED` (Pending Gate 1/2 Deploy + Human Approval) | Server 1 live XML onboarding (`VAI-8`) and contract approvals (`VAI-15.2`) await UPLA Gate 1/2 deploy & admin XML upload. |
 | Org Context & Thresholds | `BLOCKED` (Human Approval Req.) | `AuditLog` threshold API (`PROPOSED_PENDING_OWNER_APPROVAL`); `0` org records (`VAI-15.3`). |
-| Local LLM (`Qwen3-14B-AWQ`) | `IMPLEMENTED_NOT_VERIFIED` (Telemetry) | `/api/health` `ONLINE` (verified via Server 1 `http://172.26.41.240/api/health` `200 OK`); Server 2 untouched; `gpu_telemetry_verified=false` (`VAI-5`). |
-| Blind Audits, Security & UI | `IMPLEMENTED_AND_VERIFIED` | `15/15` security/readiness + `20/20` FortiSIEM pull/multiworker suites verified; Server 1 UI `:3000/login` `200 OK`. |
+| Local LLM (`Qwen3-14B-AWQ`) | `IMPLEMENTED_NOT_VERIFIED` (Telemetry) | `/api/health` `ONLINE` via Server 1 (`200 OK`); Server 2 untouched; `gpu_telemetry_verified=false` (`VAI-5`); post-deploy live FSI 1.0 smoke awaits Gate 2. |
+| Blind Audits, Security & UI | `IMPLEMENTED_AND_VERIFIED` | Frontend `19/19` test suites & `32/32` Next.js build routes + XML security/RBAC/injection guards verified. |

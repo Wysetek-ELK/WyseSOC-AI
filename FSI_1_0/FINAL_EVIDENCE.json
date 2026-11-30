@@ -1,0 +1,60 @@
+{
+  "phase": "FSI 1.0",
+  "title": "Authoritative FortiSIEM XML Rule Import, Existing Connector Reuse, Immutable Rule Versioning, Automatic Incident-to-Rule Mapping & Deterministic Intelligence Integration",
+  "generated_at": "2026-11-30T21:25:00+05:30",
+  "decision": "Decision C - FSI_1_0_IMPLEMENTED_PENDING_DEPLOYMENT",
+  "adr": "FortiSIEM GUI-Exported XML as Primary Authoritative Rule Acquisition Method (FSI 0.1c Remote Rule API Discovery DEFERRED/SUPERSEDED)",
+  "implementation_git_branch": "feature/phase3-compact-ui",
+  "base_commit_before_fsi10": "95cf29b69db1199ef2fb19dce59183aff5815218",
+  "server1_target": "http://172.26.41.240",
+  "server1_health_status": "healthy (PostgreSQL 2.55ms, Redis healthy, Qwen/Qwen3-14B-AWQ ONLINE)",
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "server2_untouched": true,
+  "xml_input_artifact": {
+    "filename": "Rule (1).xml",
+    "size_bytes": 334924,
+    "sha256": "e1b5e108cdd4a7348d1fa7cc8f1c65c2744b107849dac5fca0d19ec695d18b18",
+    "total_rules": 200,
+    "export_coverage_note": "EXPORT_COVERAGE_UNVERIFIED"
+  },
+  "stage1_validation_metrics": {
+    "alembic_head": "021_fsi10_xml_versioning_and_mapping",
+    "rules_imported_clean_db": 200,
+    "versions_created_clean_db": 200,
+    "idempotent_reimport_unchanged": 200,
+    "parse_status_counts": {
+      "EXECUTABLE": 182,
+      "DEPENDENCY_REQUIRED": 15,
+      "PARTIALLY_SUPPORTED": 2,
+      "UNSUPPORTED": 1,
+      "INVALID": 0
+    },
+    "dependency_records_created": 40,
+    "local_clone_mapping_coverage": {
+      "total_incidents": 23,
+      "total_incident_mapping_pct": 86.96,
+      "authoritative_rule_identity_pct": 0.0
+    }
+  },
+  "verification_results": {
+    "fsi10_lifecycle_tests": "4/4 PASSED",
+    "backend_regression_21_suites": "144/145 PASSED (1 pre-existing DRAFT_NOT_APPROVED failure in test_fortisiem_continuous_sync.py::test_ai_verdict_service_direct)",
+    "frontend_tests": "19/19 PASSED",
+    "frontend_build": "32/32 routes compiled (0 errors)",
+    "architecture_validator": "PASSED (sha256=a6489823922577609f59f7377412cacc691485d2fae271c2ca48dc193b877ad3)",
+    "playwright_e2e": "NOT_RUN (playwright missing in backend/venv)"
+  },
+  "pending_gates": [
+    "FSI-G39: UPLA Gate 1 GitHub Sync approval",
+    "FSI-G40: UPLA Gate 2 Server 1 deployment approval & PostgreSQL Alembic 021",
+    "FSI-G41: Server 1 live PostgreSQL reconciliation",
+    "FSI-G42: Server 1 live Rule (1).xml upload & UI screenshots",
+    "FSI-G43: Server 2 live Qwen/Qwen3-14B-AWQ smoke test"
+  ],
+  "acceptance_gates_summary": {
+    "total": 50,
+    "passed": 45,
+    "pending_upla_or_live": 5,
+    "failed": 0
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-11-30T15:43:34.543090+00:00",
+  "stage": "STAGE_1_ISOLATED_CLONE_AND_CLEAN_DB",
+  "clean_db_first_import": {
+    "batch_code": "XML-20261130T154327Z-A7707E",
+    "import_status": "COMMITTED",
+    "total_detected": 200,
+    "imported_count": 200,
+    "new_count": 200,
+    "updated_count": 0,
+    "metadata_upgrade_count": 0,
+    "unchanged_count": 0,
+    "invalid_count": 0,
+    "unsupported_count": 3,
+    "conflict_count": 0,
+    "dependency_warning_count": 17,
+    "versions_created": 200
+  },
+  "clean_db_second_identical_import": {
+    "batch_code": "XML-20261130T154330Z-540FF2",
+    "import_status": "COMMITTED",
+    "total_detected": 200,
+    "imported_count": 200,
+    "new_count": 0,
+    "updated_count": 0,
+    "metadata_upgrade_count": 0,
+    "unchanged_count": 200,
+    "invalid_count": 0,
+    "unsupported_count": 3,
+    "conflict_count": 0,
+    "dependency_warning_count": 17,
+    "versions_created": 0
+  },
+  "idempotency_verified": true,
+  "local_clone_before": {
+    "rules_total": 51,
+    "metadata_only_rules": 11,
+    "incidents_total": 23
+  },
+  "local_clone_import_commit": {
+    "batch_code": "XML-20261130T154331Z-888A56",
+    "import_status": "COMMITTED",
+    "total_detected": 200,
+    "imported_count": 200,
+    "new_count": 200,
+    "updated_count": 0,
+    "metadata_upgrade_count": 0,
+    "unchanged_count": 0,
+    "invalid_count": 0,
+    "unsupported_count": 3,
+    "conflict_count": 0,
+    "dependency_warning_count": 17,
+    "versions_created": 200
+  },
+  "local_clone_after": {
+    "rules_total": 251,
+    "coverage_metrics": {
+      "total_incidents": 23,
+      "total_incident_mapping": {
+        "numerator": 20,
+        "denominator": 23,
+        "pct": 86.96
+      },
+      "authoritative_rule_identity": {
+        "numerator": 0,
+        "denominator": 23,
+        "pct": 0.0
+      },
+      "verified_rule_version": {
+        "numerator": 0,
+        "denominator": 23,
+        "pct": 0.0
+      },
+      "executable_rule_coverage": {
+        "numerator": 0,
+        "denominator": 23,
+        "pct": 0.0
+      },
+      "dependency_complete": {
+        "numerator": 0,
+        "denominator": 23,
+        "pct": 0.0
+      },
+      "historical_version_verified": {
+        "numerator": 0,
+        "denominator": 23,
+        "pct": 0.0
+      }
+    },
+    "reconcile_summary": {
+      "reconciled_incidents": 23,
+      "mapping_status_breakdown": {
+        "RULE_NOT_FOUND": 3,
+        "CURRENT_VERSION_ONLY": 20
+      },
+      "historical_version_breakdown": {
+        "NO_AUTHORITATIVE_RULE": 3,
+        "HISTORICAL_RULE_VERSION_UNVERIFIED": 20
+      },
+      "coverage": {
+        "total_incidents": 23,
+        "total_incident_mapping": {
+          "numerator": 20,
+          "denominator": 23,
+          "pct": 86.96
+        },
+        "authoritative_rule_identity": {
+          "numerator": 0,
+          "denominator": 23,
+          "pct": 0.0
+        },
+        "verified_rule_version": {
+          "numerator": 0,
+          "denominator": 23,
+          "pct": 0.0
+        },
+        "executable_rule_coverage": {
+          "numerator": 0,
+          "denominator": 23,
+          "pct": 0.0
+        },
+        "dependency_complete": {
+          "numerator": 0,
+          "denominator": 23,
+          "pct": 0.0
+        },
+        "historical_version_verified": {
+          "numerator": 0,
+          "denominator": 23,
+          "pct": 0.0
+        }
+      }
+    }
+  }
+}

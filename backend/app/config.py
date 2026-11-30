@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     FORTISIEM_AUTO_POLL_ENABLED: bool = os.getenv("FORTISIEM_AUTO_POLL_ENABLED", "false").lower() == "true"
     FORTISIEM_POLL_INTERVAL_SECONDS: int = int(os.getenv("FORTISIEM_POLL_INTERVAL_SECONDS", "180"))
     FORTISIEM_AUTO_AI_VERDICT: bool = os.getenv("FORTISIEM_AUTO_AI_VERDICT", "true").lower() == "true"
+    # FSI 1.0: Speculative remote rule-fetching endpoints are disabled by default; XML export is primary.
+    FORTISIEM_REMOTE_RULE_FETCH_ENABLED: bool = os.getenv("FORTISIEM_REMOTE_RULE_FETCH_ENABLED", "false").lower() == "true"
+    XML_IMPORT_MAX_BYTES: int = int(os.getenv("XML_IMPORT_MAX_BYTES", "10485760"))
+    XML_IMPORT_MAX_ELEMENTS: int = int(os.getenv("XML_IMPORT_MAX_ELEMENTS", "100000"))
+    XML_IMPORT_MAX_DEPTH: int = int(os.getenv("XML_IMPORT_MAX_DEPTH", "32"))
 
     # Local LLM Server 2 Integration (vLLM / OpenAI-Compatible)
     LOCAL_LLM_BASE_URL: str = os.getenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:8000/v1")

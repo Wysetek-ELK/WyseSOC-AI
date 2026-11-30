@@ -371,7 +371,12 @@ async def import_fortisiem_rule_bundle(
     """Administrator-only: imports an authoritative multi-rule FortiSIEM XML or JSON export bundle."""
     service = FortiSIEMService(db)
     try:
-        return await service.import_authoritative_rule_bundle(req.bundle_text, format_type=req.format_type)
+        return await service.import_authoritative_rule_bundle(
+            req.bundle_text,
+            format_type=req.format_type,
+            user_id=current_user.id,
+            username=current_user.username,
+        )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Rule bundle import failed: {exc}")
 

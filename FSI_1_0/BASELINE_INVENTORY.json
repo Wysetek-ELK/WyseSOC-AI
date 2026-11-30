@@ -1,0 +1,97 @@
+{
+  "generated_at_utc": "2026-11-30T14:57:08.127999+00:00",
+  "git_branch": "feature/phase3-compact-ui",
+  "git_commit": "95cf29b69db1199ef2fb19dce59183aff5815218",
+  "server1_runtime": {
+    "url": "http://172.26.41.240",
+    "health": {
+      "status": "healthy",
+      "environment": "production",
+      "test_environment": null,
+      "version": "1.0.0",
+      "timestamp": 1796050629.665278,
+      "components": {
+        "database": {
+          "status": "healthy",
+          "database_type": "postgresql",
+          "latency_ms": 2.55,
+          "connected": true,
+          "pool": {
+            "pool_size": 20,
+            "checked_in": 3,
+            "checked_out": 1,
+            "overflow": -16
+          }
+        },
+        "redis_celery": {
+          "status": "healthy",
+          "reachable": true,
+          "broker_url_redacted": "redis://127.0.0.1:6379/0",
+          "live_triage_queue_depth": 0
+        },
+        "local_llm": {
+          "status": "healthy",
+          "reachable": true,
+          "endpoint_configured": true,
+          "base_url_redacted": "http://<configured>:8000/v1",
+          "model_name": "Qwen/Qwen3-14B-AWQ",
+          "server_name": "Verdictum Cortex",
+          "logical_hostname": "verdictum-cortex-01",
+          "configured_provider": "OPENAI_COMPATIBLE",
+          "endpoint_provenance": "LIVE_PROVIDER",
+          "current_s2_health": "ONLINE",
+          "gpu_telemetry_verified": false,
+          "circuit_breaker_state": "CLOSED",
+          "active_concurrent_slots": 0,
+          "max_concurrent_slots": 4
+        },
+        "system": {
+          "server_name": "Verdictum Core",
+          "logical_hostname": "verdictum-core-01",
+          "cpu_percent": 0.3,
+          "memory_percent": 53.2,
+          "memory_used_gb": 8.18,
+          "memory_total_gb": 15.36,
+          "disk_percent": 9.8
+        }
+      }
+    },
+    "postgresql_inventory_status": "LIVE_QUERY_BLOCKED",
+    "postgresql_inventory_blocker": "Direct Server 1 SSH blocked by UPLA Gate 2 PreToolUse hook prior to Gate 1+Gate 2 approval; protected APIs (/api/rules/stats, /api/ais32/overview) require Admin JWT (401 Unauthorized without credentials).",
+    "historical_fsi_0_1b_reference": {
+      "total_rules": 47,
+      "executable_rules": 4,
+      "metadata_only_or_incomplete": 43,
+      "source_ref": "FSI_0_1b/CURRENT_RULE_INVENTORY.json + VAI-8",
+      "note": "Historical observation only; pending post-deployment reconciliation on Server 1 PostgreSQL."
+    }
+  },
+  "local_sqlite_development_inventory": {
+    "database_path": "backend/ai_verdict.db",
+    "alembic_version": "016_ground_truth_certification_and_cohort_isolation",
+    "total_incidents": 23,
+    "incidents_with_rule_id": 20,
+    "incidents_missing_rule_id": 3,
+    "total_rules": 51,
+    "authoritative_xml_rules": 1,
+    "rules_with_non_empty_pattern_logic": 40,
+    "rules_with_empty_pattern_logic": 11,
+    "metadata_only_or_incomplete": 11,
+    "rule_versions_table_exists": false,
+    "rule_import_batches_table_exists": false,
+    "rule_dependencies_table_exists": false,
+    "incident_rule_mappings_table_exists": false
+  },
+  "server2_llm_runtime": {
+    "model_name": "Qwen/Qwen3-14B-AWQ",
+    "status": "ONLINE",
+    "circuit_breaker_state": "CLOSED",
+    "server_name": "Verdictum Cortex"
+  },
+  "input_xml_artifact": {
+    "path": "C:\\Users\\amits\\Downloads\\Rule (1).xml",
+    "exists": true,
+    "size_bytes": 334924,
+    "sha256": "e1b5e108cdd4a7348d1fa7cc8f1c65c2744b107849dac5fca0d19ec695d18b18"
+  }
+}

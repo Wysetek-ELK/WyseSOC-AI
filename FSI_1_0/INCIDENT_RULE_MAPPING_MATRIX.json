@@ -1,0 +1,291 @@
+{
+  "generated_at": "2026-11-30T15:43:34.543926+00:00",
+  "coverage": {
+    "total_incidents": 23,
+    "total_incident_mapping": {
+      "numerator": 20,
+      "denominator": 23,
+      "pct": 86.96
+    },
+    "authoritative_rule_identity": {
+      "numerator": 0,
+      "denominator": 23,
+      "pct": 0.0
+    },
+    "verified_rule_version": {
+      "numerator": 0,
+      "denominator": 23,
+      "pct": 0.0
+    },
+    "executable_rule_coverage": {
+      "numerator": 0,
+      "denominator": 23,
+      "pct": 0.0
+    },
+    "dependency_complete": {
+      "numerator": 0,
+      "denominator": 23,
+      "pct": 0.0
+    },
+    "historical_version_verified": {
+      "numerator": 0,
+      "denominator": 23,
+      "pct": 0.0
+    }
+  },
+  "incidents": [
+    {
+      "incident_db_id": "c4baae8b-9dba-4c09-b8d7-c5c19e84b7a7",
+      "fortisiem_incident_id": "inc-legacy-default-901",
+      "event_type": "LEGACY_UNASSIGNED_EVENT",
+      "mapping_status": "RULE_NOT_FOUND",
+      "matched_rule_db_id": "93c3ace6-d84e-4770-950c-a16d222607bd",
+      "matched_rule_name": "Legacy Unassigned Platform Incident",
+      "matched_rule_version": null,
+      "historical_version_status": "NO_AUTHORITATIVE_RULE",
+      "event_count": 0
+    },
+    {
+      "incident_db_id": "1dc03f10-99f2-49f1-b137-f73d28ffdbda",
+      "fortisiem_incident_id": "inc-tenant-b-isolated-202",
+      "event_type": "TENANT_B_ISOLATED_EVENT",
+      "mapping_status": "RULE_NOT_FOUND",
+      "matched_rule_db_id": "0f2f2346-b34e-4898-97b2-db01ce3228b1",
+      "matched_rule_name": "Tenant B Sensitive Incident",
+      "matched_rule_version": null,
+      "historical_version_status": "NO_AUTHORITATIVE_RULE",
+      "event_count": 0
+    },
+    {
+      "incident_db_id": "0ca59fc8-6970-488e-ade9-27d287c25ec7",
+      "fortisiem_incident_id": "132438483",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 25
+    },
+    {
+      "incident_db_id": "5019c46c-eb3d-411a-9bcd-7652f6966023",
+      "fortisiem_incident_id": "132439932",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 8
+    },
+    {
+      "incident_db_id": "bc91751c-4536-41f5-beab-5aaf913eff8e",
+      "fortisiem_incident_id": "132441815",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 16
+    },
+    {
+      "incident_db_id": "497adb1a-cd5c-4288-af94-76b061e0c269",
+      "fortisiem_incident_id": "132461358",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 34
+    },
+    {
+      "incident_db_id": "6c2dbe63-0271-4b48-93b6-fb81dc77b013",
+      "fortisiem_incident_id": "inc-test-immutability-101",
+      "event_type": "TEST_IMMUTABILITY",
+      "mapping_status": "RULE_NOT_FOUND",
+      "matched_rule_db_id": "f1aab212-8cb2-44bd-a9da-9d5d9b1bff16",
+      "matched_rule_name": "Immutability Verification Alert",
+      "matched_rule_version": null,
+      "historical_version_status": "NO_AUTHORITATIVE_RULE",
+      "event_count": 0
+    },
+    {
+      "incident_db_id": "e05a5d8e-f34c-424b-b338-923546d7e6f1",
+      "fortisiem_incident_id": "132461368",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 19
+    },
+    {
+      "incident_db_id": "2d667197-6733-4c14-bf9b-9921737f078a",
+      "fortisiem_incident_id": "132472498",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 30
+    },
+    {
+      "incident_db_id": "4a575b5f-965c-4026-8d6b-321eee34a5f9",
+      "fortisiem_incident_id": "132474210",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 13
+    },
+    {
+      "incident_db_id": "e9b0ab37-4ce5-4056-864c-3237352e604d",
+      "fortisiem_incident_id": "132501348",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 2
+    },
+    {
+      "incident_db_id": "2ed5d3e8-575a-4734-9bf7-23f87010a9ce",
+      "fortisiem_incident_id": "132502453",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 24
+    },
+    {
+      "incident_db_id": "9ccef344-d210-42bb-8455-17ba058a135e",
+      "fortisiem_incident_id": "132527297",
+      "event_type": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "271b0831-f6f5-4d86-9e0b-d53aee948cf0",
+      "matched_rule_name": "Crowdstrike: Suspicious Activity",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 2
+    },
+    {
+      "incident_db_id": "8cb05b4a-0429-4f31-a20b-bc866e80a0db",
+      "fortisiem_incident_id": "132499009",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "92d70e13-e9bb-4be0-aeb7-f031a8f7ab3b",
+      "fortisiem_incident_id": "132499023",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "d5560b05-ba76-4f60-87fb-980393bc838e",
+      "fortisiem_incident_id": "132499745",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "9c8ba231-c228-4fb6-9b18-55aa455b0caf",
+      "fortisiem_incident_id": "132578774",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "db2d18a1-c873-41a8-92f7-185a3e2a825f",
+      "fortisiem_incident_id": "132591888",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 3
+    },
+    {
+      "incident_db_id": "306d5c0d-f17a-4123-a101-d2b6ea5b1a64",
+      "fortisiem_incident_id": "132595592",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "2387afb1-8f85-41a9-a867-15035f468ae2",
+      "fortisiem_incident_id": "132596403",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 1
+    },
+    {
+      "incident_db_id": "4cf8a5a6-1fc4-4825-9bab-187767ddfdd3",
+      "fortisiem_incident_id": "132599145",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 2
+    },
+    {
+      "incident_db_id": "d38aabd2-ffdb-4f47-ba96-08ad40947d52",
+      "fortisiem_incident_id": "132599146",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 11
+    },
+    {
+      "incident_db_id": "9b874e06-ab3e-4515-91b3-c9395d9ec1df",
+      "fortisiem_incident_id": "132599330",
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "mapping_status": "CURRENT_VERSION_ONLY",
+      "matched_rule_db_id": "b2f1f1e4-117b-4b0e-87ca-65869898630b",
+      "matched_rule_name": "Prisma SASE: Suspicious File Threat Detection",
+      "matched_rule_version": null,
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "event_count": 2
+    }
+  ]
+}

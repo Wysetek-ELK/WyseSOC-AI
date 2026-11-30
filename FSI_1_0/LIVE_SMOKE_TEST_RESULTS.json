@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-30T21:20:00+05:30",
+  "status": "NOT_EXECUTED_PENDING_UPLA_GATES",
+  "server1_target": "http://172.26.41.240",
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "reason": "Requires UPLA Gate 1 (GitHub push) and UPLA Gate 2 (Server 1 /opt/wysesoc-ai deployment + Alembic 021 + live Rule (1).xml upload) before running targeted live incident triage smoke tests against Qwen/Qwen3-14B-AWQ.",
+  "server2_pre_check_via_server1_health": {
+    "endpoint": "http://172.26.41.240/api/health",
+    "status": "200 OK",
+    "model_name": "Qwen/Qwen3-14B-AWQ",
+    "current_s2_health": "ONLINE",
+    "circuit_breaker_state": "CLOSED"
+  },
+  "server2_untouched_verified": true,
+  "incidents_evaluated_live_post_fsi10": 0
+}

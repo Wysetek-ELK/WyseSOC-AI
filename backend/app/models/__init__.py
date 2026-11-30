@@ -49,6 +49,13 @@ from app.models.ais32_intelligence import (
     GovernanceDecisionRecord,
 )
 from app.models.chat import SentinelConversation, SentinelMessage
+from app.models.rule_versioning import (
+    RuleImportBatch,
+    RuleVersion,
+    RuleImportStaging,
+    RuleDependency,
+    IncidentRuleMapping,
+)
 
 __all__ = [
     "Base",
@@ -105,4 +112,9 @@ __all__ = [
     "IntelligenceExecutionRecord",
     "SentinelConversation",
     "SentinelMessage",
+    "RuleImportBatch",
+    "RuleVersion",
+    "RuleImportStaging",
+    "RuleDependency",
+    "IncidentRuleMapping",
 ]

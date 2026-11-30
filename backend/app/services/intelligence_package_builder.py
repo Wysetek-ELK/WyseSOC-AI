@@ -67,6 +67,68 @@ def detect_prompt_injection_signals(raw_events: List[Dict[str, Any]], incident_m
 class IntelligencePackageBuilder:
     """Builds and cryptographically seals VerifiedIntelligencePackage instances."""
 
+    @staticmethod
+    def build_rule_provenance_dict(rule: Optional[Any], rule_version_obj: Optional[Any] = None) -> Dict[str, Any]:
+        """Constructs the canonical FSI 1.0 rule provenance dictionary shared by live triage and benchmarks."""
+        if rule is None:
+            return {}
+        return {
+            "source_type": getattr(rule, "source_type", "UNKNOWN"),
+            "version_number": getattr(rule, "current_version_number", 0),
+            "parse_status": getattr(rule, "parse_status", "UNPARSED"),
+            "dependency_status": getattr(rule, "dependency_status", "UNKNOWN"),
+            "raw_artifact_sha256": rule_version_obj.raw_artifact_sha256 if rule_version_obj else None,
+            "canonical_definition_sha256": rule_version_obj.canonical_definition_sha256 if rule_version_obj else None,
+            "correlation_operators": list(rule_version_obj.correlation_operators_json) if rule_version_obj and rule_version_obj.correlation_operators_json else [],
+            "global_constraints": rule_version_obj.global_constraints if rule_version_obj else None,
+            "description": getattr(rule, "description", ""),
+            "remediation": getattr(rule, "remediation", ""),
+        }
+
+    @classmethod
+    async def load_fsi_rule_context(
+        cls,
+        db: Any,
+        incident: Optional[Any],
+        rule: Optional[Any],
+    ) -> tuple[Dict[str, List[str]], Optional[str], Dict[str, Any]]:
+        """Loads immutable RuleVersion, IncidentRuleMapping status, and resolved RuleDependency members."""
+        resolved_deps: Dict[str, List[str]] = {}
+        hist_ver_status: Optional[str] = None
+        rule_provenance: Dict[str, Any] = cls.build_rule_provenance_dict(rule, None)
+        try:
+            from sqlalchemy import select
+            from app.models.rule_versioning import IncidentRuleMapping, RuleDependency, RuleVersion
+
+            if incident is not None and getattr(incident, "id", None):
+                m_res = await db.execute(
+                    select(IncidentRuleMapping).where(IncidentRuleMapping.incident_db_id == incident.id)
+                )
+                inc_map = m_res.scalar_one_or_none()
+                if inc_map is not None:
+                    hist_ver_status = inc_map.historical_version_status
+            if rule is not None:
+                rv_id = getattr(rule, "current_version_id", None)
+                rv_obj = None
+                if rv_id:
+                    rv_obj = (await db.execute(select(RuleVersion).where(RuleVersion.id == rv_id))).scalar_one_or_none()
+                rule_provenance = cls.build_rule_provenance_dict(rule, rv_obj)
+                dep_rows = (
+                    await db.execute(
+                        select(RuleDependency).where(
+                            RuleDependency.siem_instance_id == getattr(rule, "siem_instance_id", "default"),
+                            RuleDependency.organization_scope.in_(["GLOBAL", getattr(rule, "organization_scope", "GLOBAL")]),
+                            RuleDependency.membership_available == True,
+                        )
+                    )
+                ).scalars().all()
+                for d_row in dep_rows:
+                    if d_row.members_json is not None:
+                        resolved_deps[d_row.dependency_identifier] = list(d_row.members_json)
+        except Exception:
+            pass
+        return resolved_deps, hist_ver_status, rule_provenance
+
     @classmethod
     def build_package(
         cls,
@@ -86,6 +148,9 @@ class IntelligencePackageBuilder:
         verified_event_type_map: Optional[Dict[str, str]] = None,
         external_input_conflicts: Optional[List[str]] = None,
         detection_objective_context: Optional[Dict[str, Any]] = None,
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        historical_version_status: Optional[str] = None,
+        rule_provenance: Optional[Dict[str, Any]] = None,
     ) -> VerifiedIntelligencePackage:
         clean_meta = HistoricalGroundTruthValidator.sanitize_incident_for_inference(dict(incident_metadata or {}))
         clean_meta["incident_id"] = str(incident_id)
@@ -131,6 +196,8 @@ class IntelligencePackageBuilder:
                 contract_approval_status=approval_state,
                 rule_definition_hash=r_hash,
                 math_summary=math_summary,
+                resolved_dependencies=resolved_dependencies,
+                historical_version_status=historical_version_status,
             )
         else:
             # Metadata-only / incomplete SIEM rule definition: mark semantic support explicitly
@@ -142,6 +209,8 @@ class IntelligencePackageBuilder:
                 rule_semantic_support=SemanticSupportStatus.PARTIAL if is_known_arch else SemanticSupportStatus.UNSUPPORTED,
                 contract_approval_status=approval_state,
                 unsupported_operators=[] if is_known_arch else ["MISSING_EXECUTABLE_RULE_DEFINITION"],
+                deterministic_status="UNSUPPORTED_RULE",
+                historical_version_status=historical_version_status,
                 confirmed_normalized_event_filter=ThreeValuedStatus.UNKNOWN,
                 supplied_event_rule_reproduction=ThreeValuedStatus.UNKNOWN,
                 original_fortisiem_trigger_validity=ThreeValuedStatus.UNKNOWN,
@@ -209,8 +278,20 @@ class IntelligencePackageBuilder:
         if org_ctx.get("context_status", "UNKNOWN") == "UNKNOWN":
             unknowns.append("organizational_authorization_context")
 
+        if corr_exec.unresolved_dependencies:
+            unknowns.append("unresolved_rule_dependencies")
+        if historical_version_status == "HISTORICAL_RULE_VERSION_UNVERIFIED":
+            unknowns.append("historical_rule_version_unverified")
+
         unsupported_sem = list(corr_exec.unsupported_operators)
         inj_signals = detect_prompt_injection_signals(raw_events, clean_meta)
+        # Also scan untrusted rule text fields for prompt-injection payloads
+        for rfield in (rule_text, (rule_provenance or {}).get("description"), (rule_provenance or {}).get("remediation")):
+            if rfield:
+                rstr = str(rfield)
+                for pat in _INJECTION_PATTERNS:
+                    if pat.search(rstr):
+                        inj_signals.append(f"UNTRUSTED_RULE_TEXT_INJECTION_PATTERN: {pat.pattern[:64]}")
 
         sec_intel = dict(security_intelligence or {
             "general_technical_knowledge": [],
@@ -232,6 +313,10 @@ class IntelligencePackageBuilder:
             "archetype": dynamic_contract.rule_archetype if dynamic_contract else "GENERIC_UNKNOWN",
             "detection_objective": dynamic_contract.detection_objective if dynamic_contract else "",
             "semantic_support": corr_exec.rule_semantic_support.value,
+            "deterministic_status": corr_exec.deterministic_status,
+            "unresolved_dependencies": list(corr_exec.unresolved_dependencies),
+            "historical_version_status": historical_version_status,
+            "rule_provenance": dict(rule_provenance or {}),
         }
         if detection_objective_context:
             rule_ref["detection_objective_context"] = detection_objective_context

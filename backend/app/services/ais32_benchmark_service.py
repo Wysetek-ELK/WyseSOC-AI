@@ -33,6 +33,7 @@ from app.models.audit import AuditLog
 from app.models.incident import HistoricalGroundTruth, Incident
 from app.models.learning import LearningRecord
 from app.models.rule import Rule
+from app.services.intelligence_package_builder import IntelligencePackageBuilder
 from app.services.ais27_benchmark_runner import AIS27BenchmarkRunner
 from app.services.blind_review_guard import AIS_3_0_HOLDOUT_COHORT_ID, FROZEN_AIS_2_6E_COHORT_ID
 from app.services.empirical_accuracy_evaluator import EmpiricalAccuracyEvaluator
@@ -514,6 +515,11 @@ class AIS32BenchmarkService:
                 else {"context_status": "DISABLED_IN_MODE_A", "matched_records": [], "authorizes_activity": False}
             )
 
+            fsi_deps, fsi_hist_ver_status, fsi_rule_prov = (
+                await IntelligencePackageBuilder.load_fsi_rule_context(db, inc, rule)
+                if mode_u == "MODE_B"
+                else ({}, None, None)
+            )
             composed = await UniversalPromptEngine.compose_prompt(
                 mode=mode_u,
                 incident=inc,
@@ -526,6 +532,9 @@ class AIS32BenchmarkService:
                 target_input_budget=eff_target_input,
                 verify_remote_tokenize=(transport_override is None),
                 timeout_seconds=timeout_seconds,
+                resolved_dependencies=fsi_deps,
+                historical_version_status=fsi_hist_ver_status,
+                rule_provenance=fsi_rule_prov,
             )
 
             if composed["overflow_error"]:

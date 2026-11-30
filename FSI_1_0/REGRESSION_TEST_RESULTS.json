@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-30T21:20:00+05:30",
+  "fsi10_targeted_suite": {
+    "command": "pytest backend/tests/test_fsi_1_0_xml_lifecycle.py -v",
+    "passed": 4,
+    "failed": 0,
+    "exit_code": 0
+  },
+  "backend_regression_run": {
+    "suites_count": 21,
+    "suites": [
+      "test_fsi_1_0_xml_lifecycle.py",
+      "test_fortisiem_pull.py",
+      "test_fortisiem_continuous_sync.py",
+      "test_fortisiem_multiworker_sync.py",
+      "test_rule_parser.py",
+      "test_ingestion.py",
+      "test_auth.py",
+      "test_phase1_security_controls.py",
+      "test_structured_output_and_injection.py",
+      "test_zip_guard.py",
+      "test_independent_verdict_validator.py",
+      "test_ais_3_2a_hybrid_governance.py",
+      "test_ais_3_2b_validation.py",
+      "test_ais_3_2_universal_intelligence.py",
+      "test_ais_3_3a_readiness.py",
+      "test_ais_3_3_closeout.py",
+      "test_ais_3_4_fasttrack.py",
+      "test_policy_remediation_and_ground_truth.py",
+      "test_policy_version_governance.py",
+      "test_production_readiness_engine.py",
+      "test_database_migrations.py"
+    ],
+    "total_collected": 145,
+    "passed": 144,
+    "failed": 1,
+    "failures": [
+      {
+        "test": "backend/tests/test_fortisiem_continuous_sync.py::test_ai_verdict_service_direct",
+        "classification": "PRE_EXISTING_UNRELATED",
+        "notes": "Pre-existing DRAFT_NOT_APPROVED failure already recorded in ARCHITECTURE_CHANGELOG.md since AIS 3.3."
+      }
+    ],
+    "new_fsi10_regressions": 0
+  },
+  "frontend_unit_tests": {
+    "command": "npm.cmd --prefix frontend test",
+    "test_files_run": 19,
+    "passed_files": 19,
+    "failed_files": 0,
+    "exit_code": 0
+  },
+  "frontend_production_build": {
+    "command": "npm.cmd --prefix frontend run build",
+    "routes_compiled": 32,
+    "typescript_errors": 0,
+    "exit_code": 0
+  },
+  "playwright_e2e_note": "backend/tests/e2e_browser not executed locally because playwright is not installed in backend/venv."
+}

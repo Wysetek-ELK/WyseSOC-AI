@@ -1,0 +1,96 @@
+{
+  "generated_at_utc": "2026-11-30T14:57:08.144372+00:00",
+  "source_file": "C:\\Users\\amits\\Downloads\\Rule (1).xml",
+  "constructs": [
+    {
+      "construct": "<rules><DataRequest>",
+      "count": 200,
+      "pre_fsi10_support": "UNSUPPORTED (importer looked for .//Rule only)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "DataRequest@mode=Streaming",
+      "count": 199,
+      "pre_fsi10_support": "IGNORED",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "DataRequest@mode=Scheduled",
+      "count": 1,
+      "pre_fsi10_support": "IGNORED",
+      "fsi10_target_support": "PARSED_FAIL_CLOSED_IF_TEMPORAL"
+    },
+    {
+      "construct": "DataRequest@tactic / @technique / @techniqueName",
+      "count": 97,
+      "pre_fsi10_support": "IGNORED (only checked child tags)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "IncidentDef@eventType / @severity / @fireFreq / @eventTypeGroup",
+      "count": 200,
+      "pre_fsi10_support": "PARTIAL (only eventType, severity)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "PatternClause@window",
+      "count": 200,
+      "pre_fsi10_support": "SUPPORTED (direct child)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "Single SubPattern (SingleEvtConstr, GroupEvtConstr, GroupByAttr)",
+      "count": 197,
+      "pre_fsi10_support": "PARTIAL (CONTAIN & Group@ broken)",
+      "fsi10_target_support": "SUPPORTED (except unresolved Group@/CMDB)"
+    },
+    {
+      "construct": "Multiple SubPatterns + Operator(FOLLOWED_BY/OR) + GlobalConstr",
+      "count": 3,
+      "pre_fsi10_support": "BROKEN (collapsed to AND)",
+      "fsi10_target_support": "PRESERVED_AND_FAIL_CLOSED_UNSUPPORTED"
+    },
+    {
+      "construct": "CONTAIN / NOT CONTAIN",
+      "count": 36,
+      "pre_fsi10_support": "UNSUPPORTED (only CONTAINS)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "REGEXP / REGEXP (\"...\")",
+      "count": 4,
+      "pre_fsi10_support": "PARTIAL (outer parens broke pattern)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "COUNT(*) / COUNT(DISTINCT ...)",
+      "count": 203,
+      "pre_fsi10_support": "PARTIAL (COUNT_DISTINCT used getattr not raw_attributes)",
+      "fsi10_target_support": "SUPPORTED"
+    },
+    {
+      "construct": "AVG(...) + DeviceToCMDBAttr(...)",
+      "count": 6,
+      "pre_fsi10_support": "UNSUPPORTED",
+      "fsi10_target_support": "DEPENDENCY_REQUIRED (FAIL_CLOSED)"
+    },
+    {
+      "construct": "Group@... external references",
+      "count": 34,
+      "pre_fsi10_support": "BROKEN (treated as literal string)",
+      "fsi10_target_support": "DEPENDENCY_REQUIRED (FAIL_CLOSED unless resolved)"
+    },
+    {
+      "construct": "ClearCondition (Auto|patternbased, Auto|timebased)",
+      "count": 17,
+      "pre_fsi10_support": "IGNORED",
+      "fsi10_target_support": "EXTRACTED_SEPARATELY_NEVER_TRIGGER"
+    },
+    {
+      "construct": "DynWatchLists / DynWatchListDef",
+      "count": 19,
+      "pre_fsi10_support": "IGNORED",
+      "fsi10_target_support": "EXTRACTED_AS_OUTPUT_ACTION"
+    }
+  ]
+}

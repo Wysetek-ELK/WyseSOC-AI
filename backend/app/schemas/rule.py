@@ -25,6 +25,17 @@ class RuleCreate(RuleBase):
 
 class RuleResponse(RuleBase):
     id: str
+    siem_instance_id: Optional[str] = "default"
+    organization_scope: Optional[str] = "GLOBAL"
+    native_rule_id: Optional[str] = None
+    source_type: Optional[str] = "UNKNOWN"
+    current_version_id: Optional[str] = None
+    current_version_number: Optional[int] = 0
+    lifecycle_status: Optional[str] = "ACTIVE"
+    parse_status: Optional[str] = "UNPARSED"
+    dependency_status: Optional[str] = "UNKNOWN"
+    execution_eligibility: Optional[str] = "NOT_ELIGIBLE"
+    last_imported_at: Optional[datetime] = None
     incident_count: Optional[int] = 0
     production_readiness_status: Optional[str] = "INCOMPLETE"
     gates_passed_count: Optional[int] = 0
@@ -36,7 +47,9 @@ class RuleResponse(RuleBase):
 
 
 class RuleDetailResponse(RuleResponse):
-    pass
+    active_version: Optional[Dict[str, Any]] = None
+    dependencies: Optional[List[Dict[str, Any]]] = None
+    versions_count: Optional[int] = 0
 
 
 class RuleListResponse(BaseModel):
@@ -58,3 +71,12 @@ class RuleStatsResponse(BaseModel):
     rules_with_incidents: int = 0
     total_linked_incidents: int = 0
     rules_with_prompt_templates: int = 0
+    executable_rules: int = 0
+    needs_attention_rules: int = 0
+    authoritative_xml_rules: int = 0
+    dependency_blocked_rules: int = 0
+    unsupported_rules: int = 0
+    metadata_only_rules: int = 0
+    mapped_incidents_count: int = 0
+    total_incidents_count: int = 0
+    incident_mapping_coverage_pct: float = 0.0

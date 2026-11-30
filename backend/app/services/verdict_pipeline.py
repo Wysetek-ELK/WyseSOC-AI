@@ -743,7 +743,17 @@ async def run_shared_verdict_pipeline(
             else str(getattr(rule, "name", None) or incident.title or r_id_str)
         )
         r_hash_key = dynamic_contract.rule_definition_hash if dynamic_contract else canonical_sha256(r_text_src or r_id_str)
-        ctx_ver = canonical_sha256(org_context)
+        # FSI 1.0: Load authoritative RuleVersion, IncidentRuleMapping, and resolved RuleDependency members
+        fsi_resolved_deps, fsi_hist_ver_status, fsi_rule_provenance = (
+            await IntelligencePackageBuilder.load_fsi_rule_context(db, incident, rule)
+        )
+
+        ctx_ver = canonical_sha256({
+            "org_context": org_context,
+            "resolved_deps": sorted(fsi_resolved_deps.keys()),
+            "hist_ver": fsi_hist_ver_status,
+            "rule_ver": fsi_rule_provenance.get("version_number"),
+        })
         comp_meta_hash = canonical_sha256({
             "incidentCount": canonical_pkg_payload.get("incidentCount"),
             "first_seen_epoch": getattr(incident, "first_seen_epoch", None),
@@ -771,11 +781,14 @@ async def run_shared_verdict_pipeline(
                 raw_events=raw_ev_list,
                 rule_id=r_id_str,
                 rule_name=r_name_str,
-                rule_version=str(dynamic_contract.contract_version if dynamic_contract else 1),
+                rule_version=str(fsi_rule_provenance.get("version_number") or (dynamic_contract.contract_version if dynamic_contract else 1)),
                 rule_text=r_text_src,
                 rule_definition_hash=r_hash_key,
                 dynamic_contract=dynamic_contract,
                 organizational_context=org_context,
+                resolved_dependencies=fsi_resolved_deps or None,
+                historical_version_status=fsi_hist_ver_status,
+                rule_provenance=fsi_rule_provenance or None,
             )
             DeterministicCacheService.set_package(cache_key, intel_package)
         payload_dict["deterministic_facts_summary"] = {

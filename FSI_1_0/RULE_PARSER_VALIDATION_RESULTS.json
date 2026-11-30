@@ -1,0 +1,297 @@
+{
+  "generated_at": "2026-11-30T15:43:30.733891+00:00",
+  "xml_file": "Rule (1).xml",
+  "xml_sha256": "e1b5e108cdd4a7348d1fa7cc8f1c65c2744b107849dac5fca0d19ec695d18b18",
+  "total_rules_imported": 200,
+  "total_versions_created": 200,
+  "parse_status_counts": {
+    "DEPENDENCY_REQUIRED": 15,
+    "EXECUTABLE": 182,
+    "UNSUPPORTED": 1,
+    "PARTIALLY_SUPPORTED": 2
+  },
+  "dependency_status_counts": {
+    "UNRESOLVED_DEPENDENCIES": 17,
+    "NONE_REQUIRED": 183
+  },
+  "execution_eligibility_counts": {
+    "BLOCKED_MISSING_DEPENDENCY": 15,
+    "ELIGIBLE": 182,
+    "BLOCKED_UNSUPPORTED_SYNTAX": 3
+  },
+  "classify_rule_support_tiers": {
+    "DEPENDENCY_REQUIRED": 15,
+    "COMPLETE_AND_EXECUTABLE": 182,
+    "COMPLETE_UNSUPPORTED": 1,
+    "COMPLETE_PARTIALLY_SUPPORTED": 2
+  },
+  "non_executable_or_dependency_blocked_rules": [
+    {
+      "event_type": "PH_RULE_ACCOUNT_LOCKOUT_DOMAIN",
+      "name": "Account Locked: Domain",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DomainAccountLocked"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_ACCOUNT_LOCKOUT_NET_DEV",
+      "name": "Account Locked: Network Device",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostAccountLocked",
+        "Group@PH_SYS_DEVICE_Network"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_ACCOUNT_LOCKOUT_SERVER",
+      "name": "Account Locked: Server",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostAccountLocked",
+        "Group@PH_SYS_DEVICE_Server"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_ADWARE_PROCESS",
+      "name": "Adware process found",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_MAL_PROC_ADWARE"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_ARP_ATTACK",
+      "name": "ARP Exploit",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_NETWORK_IPS",
+        "Group@PH_SYS_EVENT_ARPExploit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_SCH_ATTACK_CHAIN",
+      "name": "Attack Kill Chain Completion",
+      "parse_status": "UNSUPPORTED",
+      "dependency_status": "NONE_REQUIRED",
+      "execution_eligibility": "BLOCKED_UNSUPPORTED_SYNTAX",
+      "support_classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "TEMPORAL_SEQUENCE_FOLLOWED_BY",
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": []
+    },
+    {
+      "event_type": "PH_RULE_BACKDOOR_FOUND",
+      "name": "Backdoor Found by Network IPS",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_NETWORK_IPS",
+        "Group@PH_SYS_EVENT_Backdoor_Found"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_BLOCKED_FILE_EXEC",
+      "name": "Blocked File Execution",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_BlockedFileExec"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_MALWARE_USER_AGENT",
+      "name": "Blocklist User Agent Match",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "Group@PH_SYS_HTTP_UA_BLACKLIST"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS",
+      "name": "Brute Force App Login Success",
+      "parse_status": "PARTIALLY_SUPPORTED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_UNSUPPORTED_SYNTAX",
+      "support_classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "TEMPORAL_SEQUENCE_FOLLOWED_BY",
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_VPNLogonFailure",
+        "Group@PH_SYS_EVENT_DBLogonFailure",
+        "Group@PH_SYS_EVENT_WebLogonFailure",
+        "Group@PH_SYS_EVENT_AppLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleVPNLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleDBLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleWebLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleAppLogonFailure",
+        "Group@PH_SYS_EVENT_VPNLogonSuccess",
+        "Group@PH_SYS_EVENT_DBLogonSuccess",
+        "Group@PH_SYS_EVENT_WebLogonSuccess",
+        "Group@PH_SYS_EVENT_AppLogonSuccess"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_BRUTEFORCE_LOGON_SUCCESS",
+      "name": "Brute Force Host Login Success",
+      "parse_status": "PARTIALLY_SUPPORTED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_UNSUPPORTED_SYNTAX",
+      "support_classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "TEMPORAL_SEQUENCE_FOLLOWED_BY",
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostLogonFailure",
+        "Group@PH_SYS_EVENT_VMware_LogonFailure",
+        "Group@PH_SYS_EVENT_DomainLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleHostLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleDomainLogonFailure",
+        "Group@PH_SYS_EVENT_HostLogonSuccess",
+        "Group@PH_SYS_EVENT_VMware_LogonSuccess",
+        "Group@PH_SYS_EVENT_DomainLogonSuccess"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_BIT9_FATAL_ERROR",
+      "name": "Carbon Black Fatal Errors",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_Fatal"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_NODE_HEALTH_CRIT",
+      "name": "Cisco ACI Node Health Critical",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_NODE_HEALTH_WARN",
+      "name": "Cisco ACI Node Health Warning",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshWarn",
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_SYS_HEALTH_CRIT",
+      "name": "Cisco ACI System Health Critical",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_SYS_HEALTH_WARN",
+      "name": "Cisco ACI System Health Warning",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshWarn",
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_TENANT_HEALTH_CRIT",
+      "name": "Cisco ACI Tenant Health Critical",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    },
+    {
+      "event_type": "PH_RULE_CISCO_ACI_TENANT_HEALTH_WARN",
+      "name": "Cisco ACI Tenant Health Warning",
+      "parse_status": "DEPENDENCY_REQUIRED",
+      "dependency_status": "UNRESOLVED_DEPENDENCIES",
+      "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+      "support_classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "DeviceToCMDBAttr:ACIHealthScoreThreshWarn",
+        "DeviceToCMDBAttr:ACIHealthScoreThreshCrit"
+      ]
+    }
+  ]
+}

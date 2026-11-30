@@ -1413,6 +1413,17 @@ export interface SimilarCaseMatch {
 export interface RuleItem {
   id: string;
   rule_id: string;
+  siem_instance_id?: string;
+  organization_scope?: string;
+  native_rule_id?: string | null;
+  source_type?: string;
+  current_version_id?: string | null;
+  current_version_number?: number;
+  lifecycle_status?: string;
+  parse_status?: string;
+  dependency_status?: string;
+  execution_eligibility?: string;
+  last_imported_at?: string | null;
   name: string;
   event_type: string;
   description: string;
@@ -1432,6 +1443,9 @@ export interface RuleItem {
   missing_requirements_count?: number;
   created_at: string;
   updated_at: string;
+  active_version?: Record<string, any> | null;
+  dependencies?: Array<Record<string, any>> | null;
+  versions_count?: number;
 }
 
 export interface RuleStatsResponse {
@@ -1445,6 +1459,97 @@ export interface RuleStatsResponse {
   rules_with_incidents: number;
   total_linked_incidents: number;
   rules_with_prompt_templates: number;
+  executable_rules?: number;
+  needs_attention_rules?: number;
+  authoritative_xml_rules?: number;
+  dependency_blocked_rules?: number;
+  unsupported_rules?: number;
+  metadata_only_rules?: number;
+  mapped_incidents_count?: number;
+  total_incidents_count?: number;
+  incident_mapping_coverage_pct?: number;
+}
+
+export interface RuleXmlPreviewResponse {
+  success: boolean;
+  preview_token: string;
+  filename: string;
+  file_sha256: string;
+  siem_instance_id: string;
+  organization_scope: string;
+  counts: {
+    total_detected: number;
+    new: number;
+    unchanged: number;
+    updated: number;
+    metadata_upgrades: number;
+    invalid: number;
+    unsupported: number;
+    conflicts: number;
+    dependency_warnings: number;
+    deduplicated?: number;
+  };
+  items: Array<{
+    event_type: string;
+    name: string;
+    action: string;
+    severity?: string;
+    parse_status?: string;
+    dependency_status?: string;
+    unresolved_dependencies?: string[];
+    canonical_definition_sha256?: string;
+    reason?: string;
+  }>;
+  expires_at: string;
+}
+
+export interface RuleXmlImportBatchItem {
+  id: string;
+  batch_code: string;
+  filename: string;
+  file_sha256: string;
+  siem_instance_id: string;
+  organization_scope: string;
+  upload_timestamp: string | null;
+  committed_at: string | null;
+  imported_by_username: string;
+  total_detected: number;
+  new_count: number;
+  unchanged_count: number;
+  updated_count: number;
+  metadata_upgrade_count: number;
+  invalid_count: number;
+  unsupported_count: number;
+  conflict_count: number;
+  dependency_warning_count: number;
+  import_status: string;
+  summary?: Record<string, any>;
+}
+
+export interface RuleVersionItem {
+  id: string;
+  version_number: number;
+  is_active: boolean;
+  raw_artifact_sha256: string;
+  canonical_definition_sha256: string;
+  parse_status: string;
+  dependency_status: string;
+  execution_eligibility: string;
+  severity: string;
+  correlation_window_seconds?: number | null;
+  mandatory_event_filters?: Array<Record<string, any>>;
+  aggregation_conditions?: Array<Record<string, any>>;
+  grouping_attributes?: string[];
+  correlation_operators?: Array<Record<string, any>>;
+  global_constraints?: string | null;
+  clear_conditions?: Record<string, any> | null;
+  mitre_mappings?: Record<string, any>;
+  source_provenance: string;
+  import_timestamp?: string | null;
+  verified_effective_timestamp?: string | null;
+  imported_by: string;
+  parser_version: string;
+  original_xml: string;
 }
 
 export interface DashboardMetrics {
@@ -1999,13 +2104,15 @@ export const api = {
   },
 
   // Rules
-  async getRules(params: { page?: number; page_size?: number; search?: string; severity?: string; status?: string; readiness?: string } = {}) {
+  async getRules(params: { page?: number; page_size?: number; search?: string; severity?: string; status?: string; category?: string; parse_status?: string; readiness?: string } = {}) {
     const q = new URLSearchParams();
     if (params.page) q.set("page", params.page.toString());
     if (params.page_size) q.set("page_size", params.page_size.toString());
     if (params.search) q.set("search", params.search);
     if (params.severity) q.set("severity", params.severity);
     if (params.status) q.set("status", params.status);
+    if (params.category) q.set("category", params.category);
+    if (params.parse_status) q.set("parse_status", params.parse_status);
     if (params.readiness) q.set("readiness", params.readiness);
 
     const res = await fetchWithAuth(`${API_BASE}/rules?${q.toString()}`);
@@ -2022,6 +2129,73 @@ export const api = {
   async getRuleDetail(id: string): Promise<RuleItem> {
     const res = await fetchWithAuth(`${API_BASE}/rules/${id}`);
     if (!res.ok) throw new Error("Rule not found");
+    return res.json();
+  },
+
+  async previewRuleXml(file: File, organizationScope: string = "GLOBAL"): Promise<RuleXmlPreviewResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("organization_scope", organizationScope);
+    const res = await fetchWithAuth(`${API_BASE}/rules/xml/preview`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "XML preview failed" }));
+      throw new Error(formatApiErrorMessage(err, "XML preview failed"));
+    }
+    return res.json();
+  },
+
+  async confirmRuleXmlImport(previewToken: string, expectedFileSha256?: string): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/rules/xml/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        preview_token: previewToken,
+        expected_file_sha256: expectedFileSha256,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "XML import commit failed" }));
+      throw new Error(formatApiErrorMessage(err, "XML import commit failed"));
+    }
+    return res.json();
+  },
+
+  async getRuleImportHistory(limit: number = 50): Promise<{ total: number; items: RuleXmlImportBatchItem[] }> {
+    const res = await fetchWithAuth(`${API_BASE}/rules/xml/import-history?limit=${limit}`);
+    if (!res.ok) throw new Error("Failed to fetch XML import history");
+    return res.json();
+  },
+
+  async getRuleVersions(identifier: string): Promise<{ rule_id: string; event_type: string; current_version_number: number; total_versions: number; versions: RuleVersionItem[] }> {
+    const res = await fetchWithAuth(`${API_BASE}/rules/${encodeURIComponent(identifier)}/versions`);
+    if (!res.ok) throw new Error("Failed to fetch rule versions");
+    return res.json();
+  },
+
+  async activateRuleVersion(identifier: string, versionId: string): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/rules/${encodeURIComponent(identifier)}/versions/${encodeURIComponent(versionId)}/activate`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to activate rule version" }));
+      throw new Error(formatApiErrorMessage(err, "Failed to activate rule version"));
+    }
+    return res.json();
+  },
+
+  async getRuleDependencies(resolutionStatus?: string): Promise<{ total: number; unresolved_input_count: number; resolved_count: number; output_only_count: number; items: Array<Record<string, any>> }> {
+    const q = resolutionStatus ? `?resolution_status=${encodeURIComponent(resolutionStatus)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/rules/dependencies${q}`);
+    if (!res.ok) throw new Error("Failed to fetch rule dependencies");
+    return res.json();
+  },
+
+  async getRuleMappingCoverage(): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/rules/mapping/coverage`);
+    if (!res.ok) throw new Error("Failed to fetch rule mapping coverage");
     return res.json();
   },
 

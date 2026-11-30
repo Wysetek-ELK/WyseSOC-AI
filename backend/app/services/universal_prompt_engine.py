@@ -357,6 +357,9 @@ class UniversalPromptEngine:
         timeout_seconds: float = 15.0,
         prebuilt_intel_package: Optional[Any] = None,
         rag_block: str = "",
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        historical_version_status: Optional[str] = None,
+        rule_provenance: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Builds the canonical budgeted prompt for MODE_A (neutral baseline) or MODE_B (universal rule-aware),
@@ -423,11 +426,18 @@ class UniversalPromptEngine:
                     raw_events=raw_events,
                     rule_id=contract.fortisiem_rule_id,
                     rule_name=contract.rule_name,
-                    rule_version=str(contract.contract_version),
+                    rule_version=str((rule_provenance or {}).get("version_number") or getattr(rule, "current_version_number", 0) or contract.contract_version),
                     rule_text=rule_txt,
                     rule_definition_hash=contract.rule_definition_hash,
                     dynamic_contract=contract,
                     organizational_context=org_context,
+                    resolved_dependencies=resolved_dependencies or None,
+                    historical_version_status=historical_version_status,
+                    rule_provenance=(
+                        rule_provenance
+                        if rule_provenance is not None
+                        else IntelligencePackageBuilder.build_rule_provenance_dict(rule, None) or None
+                    ),
                 )
 
             arch_def = DetectionArchetypeRegistry.get_archetype_definition(
@@ -506,10 +516,12 @@ class UniversalPromptEngine:
                 "## SECTION 4: VERIFIED RULE EXECUTION RESULTS",
                 f"Rule: {contract.rule_name} (ID: {contract.fortisiem_rule_id}, Contract: {contract.contract_id} v{contract.contract_version}, Approval: {contract.approval_state.value})",
                 f"- Rule Semantic Support: {supp_label}",
+                f"- Deterministic Status: {corr_exec.deterministic_status}" + (f" | Historical Version: {corr_exec.historical_version_status}" if corr_exec.historical_version_status else ""),
                 f"- Supplied-Event Rule Reproduction: {corr_exec.supplied_event_rule_reproduction.value}",
                 f"- Original FortiSIEM Trigger Validity: {corr_exec.original_fortisiem_trigger_validity.value}",
                 f"- Population Completeness: {pop_label}",
                 f"- Qualifying Count Bounds: observed_distinct={corr_exec.qualifying_bounds.observed_distinct_source_count}, max_possible={corr_exec.qualifying_bounds.maximum_possible_qualifying_sources}, required={corr_exec.qualifying_bounds.required_threshold}",
+                *([f"- Unresolved Rule Dependencies (FAIL CLOSED): {', '.join(corr_exec.unresolved_dependencies)}"] if corr_exec.unresolved_dependencies else []),
                 "",
                 "## SECTION 5: VERIFIED ORGANIZATIONAL CONTEXT",
                 *org_lines,
@@ -559,6 +571,12 @@ class UniversalPromptEngine:
                 "name": contract.rule_name,
                 "event_type": rule_interp.get("event_type"),
                 "severity": rule_interp.get("severity"),
+                "rule_version": getattr(rule, "current_version_number", 0) if rule else 0,
+                "source_type": getattr(rule, "source_type", "UNKNOWN") if rule else "UNKNOWN",
+                "parse_status": getattr(rule, "parse_status", "UNPARSED") if rule else "UNPARSED",
+                "dependency_status": getattr(rule, "dependency_status", "UNKNOWN") if rule else "UNKNOWN",
+                "unresolved_dependencies": list(corr_exec.unresolved_dependencies),
+                "historical_version_status": corr_exec.historical_version_status,
                 "description": (rule_interp.get("description") or "")[:600],
                 "pattern_logic": (rule_interp.get("pattern_logic") or "")[:900],
                 "aggregation_logic": rule_interp.get("aggregation_logic"),

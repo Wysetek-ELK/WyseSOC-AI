@@ -158,6 +158,9 @@ class CorrelationExecutionResult(BaseModel):
     rule_semantic_support: SemanticSupportStatus = SemanticSupportStatus.SUPPORTED
     contract_approval_status: str = "PROVISIONAL"
     unsupported_operators: List[str] = Field(default_factory=list)
+    unresolved_dependencies: List[str] = Field(default_factory=list)
+    deterministic_status: str = "INSUFFICIENT_EVIDENCE"
+    historical_version_status: Optional[str] = None
     branch_evaluations: Dict[str, ThreeValuedStatus] = Field(default_factory=dict)
     raw_compatibility_evaluations: Dict[str, ThreeValuedStatus] = Field(default_factory=dict)
     confirmed_normalized_event_filter: ThreeValuedStatus = ThreeValuedStatus.UNKNOWN

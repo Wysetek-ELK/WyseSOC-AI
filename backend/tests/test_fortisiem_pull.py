@@ -292,10 +292,11 @@ async def test_fortisiem_test_connection(client: AsyncClient, admin_token: str, 
 
 
 @pytest.mark.asyncio
-async def test_fortisiem_sync_rules(client: AsyncClient, admin_token: str, db_session: AsyncSession):
+async def test_fortisiem_sync_rules(client: AsyncClient, admin_token: str, db_session: AsyncSession, monkeypatch):
     """Test bulk synchronization of detection rules from FortiSIEM/fixtures into local database."""
     from app.models.rule import Rule
 
+    monkeypatch.setattr(settings, "FORTISIEM_MOCK_FALLBACK", True)
     res = await client.post(
         "/api/fortisiem/sync-rules",
         headers={"Authorization": f"Bearer {admin_token}"}
@@ -363,6 +364,7 @@ async def test_fortisiem_pull_rule_endpoint(client: AsyncClient, admin_token: st
     monkeypatch.setattr(settings, "FORTISIEM_HOST", "https://192.0.2.10")
     monkeypatch.setattr(settings, "FORTISIEM_USERNAME", "api_user")
     monkeypatch.setattr(settings, "FORTISIEM_PASSWORD", "api_pass")
+    monkeypatch.setattr(settings, "FORTISIEM_REMOTE_RULE_FETCH_ENABLED", True)
 
     mock_rule = {
         "ruleId": "PH_RULE_LIVE_PULL_CUSTOM_TEST",
@@ -406,6 +408,7 @@ async def test_fortisiem_live_rule_enrichment_on_incident_cache_miss(client: Asy
     monkeypatch.setattr(settings, "FORTISIEM_HOST", "https://192.0.2.10")
     monkeypatch.setattr(settings, "FORTISIEM_USERNAME", "api_user")
     monkeypatch.setattr(settings, "FORTISIEM_PASSWORD", "api_pass")
+    monkeypatch.setattr(settings, "FORTISIEM_REMOTE_RULE_FETCH_ENABLED", True)
 
     unseen_event_type = "PH_RULE_LIVE_DISCOVERED_PRIV_ESC"
     mock_siem_rule = {

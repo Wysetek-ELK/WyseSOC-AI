@@ -38,10 +38,10 @@ _RAW_DENIED_WEB_COMPAT = frozenset({"ftgd_blk", "webfilter_block", "url_block", 
 _RAW_PERMITTED_WEB_COMPAT = frozenset({"ftgd_allow", "webfilter_pass", "allowed", "permitted", "permit", "allow", "pass", "accept"})
 
 _UNSUPPORTED_OPERATOR_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
-    ("TEMPORAL_SEQUENCE_FOLLOWED_BY", re.compile(r"\bFOLLOWED\s+BY\b", re.IGNORECASE)),
+    ("TEMPORAL_SEQUENCE_FOLLOWED_BY", re.compile(r"\bFOLLOWED[_\s]+BY\b", re.IGNORECASE)),
     ("TEMPORAL_BEFORE_AFTER", re.compile(r"\b(?:BEFORE|AFTER)\s+\d+", re.IGNORECASE)),
-    ("ABSENCE_NOT_FOLLOWED_BY", re.compile(r"\bNOT\s+FOLLOWED\s+BY\b|\bABSENCE\b", re.IGNORECASE)),
-    ("CROSS_SUBPATTERN_JOIN", re.compile(r"\bSubPattern\b.*\bAND\b.*\bSubPattern\b", re.IGNORECASE | re.DOTALL)),
+    ("ABSENCE_NOT_FOLLOWED_BY", re.compile(r"\bNOT\s+FOLLOWED[_\s]+BY\b|\bABSENCE\b", re.IGNORECASE)),
+    ("CROSS_SUBPATTERN_JOIN", re.compile(r"(?:\bSubPattern\b.*\bAND\b.*\bSubPattern\b|\bGlobalConstr\s*:|\b[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\s*(?:=|!=)\s*[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*)", re.IGNORECASE | re.DOTALL)),
 )
 
 _ATTR_ALIAS_MAP: Dict[str, str] = {
@@ -84,6 +84,7 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "action": "firewall_action",
     "firewall action": "firewall_action",
     "firewall_action": "firewall_action",
+    "fwaction": "firewall_action",
     "direction": "direction",
     "sent bytes": "bytes_sent",
     "sent_bytes": "bytes_sent",
@@ -95,7 +96,45 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "rcvdbyte": "bytes_received",
     "severity": "severity",
     "event severity": "severity",
+    "eventseverity": "severity",
+    "phEventCategory": "phEventCategory",
+    "pheventcategory": "phEventCategory",
 }
+
+
+_GROUP_REF_RE = re.compile(r"Group@[A-Za-z0-9_.\-]+")
+_CMDB_ATTR_REF_RE = re.compile(r"DeviceToCMDBAttr\s*\(\s*[^,)]+\s*,\s*([A-Za-z0-9_.\-]+)\s*\)")
+
+
+def classify_dependency_identifier(dep_id: str) -> str:
+    upper = dep_id.upper()
+    if upper.startswith("DEVICETOCMDBATTR:"):
+        return "CMDB_THRESHOLD_ATTR"
+    if upper.startswith("GROUP@PH_SYS_DEVICE_"):
+        return "DEVICE_GROUP"
+    if upper.startswith("GROUP@PH_SYS_EVENT_"):
+        return "EVENT_GROUP"
+    if "BLACKLIST" in upper or "PROC_" in upper or "UA_" in upper:
+        return "REGEX_LIST_GROUP"
+    if upper.startswith("GROUP@"):
+        return "REFERENCE_LIST"
+    if upper.startswith("PH_DYNLIST_") or upper.startswith("WATCHLIST@"):
+        return "STATIC_WATCHLIST"
+    return "REFERENCE_LIST"
+
+
+def extract_rule_dependencies(text: str) -> List[Dict[str, str]]:
+    """Extracts external Group@ and DeviceToCMDBAttr dependencies from rule condition text."""
+    seen: Dict[str, str] = {}
+    for m in _GROUP_REF_RE.finditer(text or ""):
+        ident = m.group(0)
+        if ident not in seen:
+            seen[ident] = classify_dependency_identifier(ident)
+    for m in _CMDB_ATTR_REF_RE.finditer(text or ""):
+        ident = f"DeviceToCMDBAttr:{m.group(1)}"
+        if ident not in seen:
+            seen[ident] = "CMDB_THRESHOLD_ATTR"
+    return [{"identifier": k, "dependency_type": v} for k, v in seen.items()]
 
 
 def canonicalize_rule_attribute(name: str) -> str:
@@ -140,6 +179,7 @@ class BoolNode:
     attribute: Optional[str] = None
     operator: Optional[str] = None
     values: List[str] = field(default_factory=list)
+    dependency_ref: Optional[str] = None
     raw_text: str = ""
 
 
@@ -162,6 +202,8 @@ class ExecutableRuleAST:
     unsupported_operators: List[str] = field(default_factory=list)
     parse_errors: List[str] = field(default_factory=list)
     branches: List[BoolNode] = field(default_factory=list)
+    dependency_refs: List[Dict[str, str]] = field(default_factory=list)
+    unresolved_dependencies: List[str] = field(default_factory=list)
 
     @property
     def semantic_support(self) -> SemanticSupportStatus:
@@ -169,6 +211,8 @@ class ExecutableRuleAST:
             return SemanticSupportStatus.UNSUPPORTED
         if self.if_root is None and not self.where_aggs:
             return SemanticSupportStatus.UNSUPPORTED
+        if self.unresolved_dependencies:
+            return SemanticSupportStatus.PARTIAL
         return SemanticSupportStatus.SUPPORTED
 
 
@@ -220,12 +264,12 @@ def _split_top_level_commas(s: str) -> List[str]:
 
 
 _BARE_PREDICATE_EXPR_RE = re.compile(
-    r"\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S",
+    r"\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS?|CONTAINS?|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S",
     re.IGNORECASE,
 )
 
 _EXECUTABLE_SYNTAX_RE = re.compile(
-    r"(?:^\s*IF\s*[:=]?\s*\S|^\s*WHERE\s*[:=]?\s*\S|\b(?:COUNT|SUM|MIN|MAX|AVG)\s*\(|\bExpression\s*:\s*\S|\bIF\s+(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS|REGEXP|MATCHES|RANGE|>=|<=|>|<))|\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S)",
+    r"(?:^\s*IF\s*[:=]?\s*\S|^\s*WHERE\s*[:=]?\s*\S|\b(?:COUNT|SUM|MIN|MAX|AVG)\s*\(|\bExpression\s*:\s*\S|\bIF\s+(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS?|REGEXP|MATCHES|RANGE|>=|<=|>|<))|\b[A-Za-z][A-Za-z0-9_.]+\s+(?:NOT\s+CONTAINS?|CONTAINS?|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==)\s+\S)",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -244,19 +288,33 @@ class RuleExpressionParser:
     """Safe recursive-descent parser for FortiSIEM IF / WHERE / GROUP BY / Time window rules."""
 
     _OP_PATTERN = re.compile(
-        r"^(?P<attr>[A-Za-z0-9_.\s/\-]+?)\s+"
-        r"(?P<op>IS\s+NOT\s+NULL|IS\s+NULL|NOT\s+IN|IN|NOT\s+CONTAINS|CONTAINS|NOT\s+REGEXP|REGEXP|MATCHES|RANGE|>=|<=|!=|==|=|>|<)"
-        r"(?:\s+(?P<rhs>.+))?$",
+        r"^(?P<attr>[A-Za-z0-9_.\s/\-]+?)"
+        r"(?:\s+(?P<op_word>IS\s+NOT\s+NULL|IS\s+NULL|NOT\s+IN|IN|NOT\s+CONTAINS?|CONTAINS?|NOT\s+REGEXP|REGEXP|MATCHES|RANGE)(?:\s+(?P<rhs_word>.+))?"
+        r"|\s*(?P<op_sym>>=|<=|!=|==|=|>|<)\s*(?P<rhs_sym>.+))$",
         re.IGNORECASE | re.DOTALL,
     )
 
     @classmethod
-    def parse(cls, rule_id: str, rule_text: str) -> ExecutableRuleAST:
+    def parse(
+        cls,
+        rule_id: str,
+        rule_text: str,
+        *,
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+    ) -> ExecutableRuleAST:
         text = str(rule_text or "").strip()
         ast = ExecutableRuleAST(rule_id=rule_id)
         if not text:
             ast.parse_errors.append("EMPTY_RULE_DEFINITION")
             return ast
+
+        ast.dependency_refs = extract_rule_dependencies(text)
+        res_map = resolved_dependencies or {}
+        ast.unresolved_dependencies = [
+            d["identifier"]
+            for d in ast.dependency_refs
+            if d["identifier"] not in res_map or res_map.get(d["identifier"]) is None
+        ]
 
         for op_label, pat in _UNSUPPORTED_OPERATOR_PATTERNS:
             if pat.search(text):
@@ -319,7 +377,7 @@ class RuleExpressionParser:
         )
         if not if_match:
             if_match = re.search(
-                r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
+                r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS?|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
                 text,
                 re.IGNORECASE | re.DOTALL,
             )
@@ -451,7 +509,7 @@ class RuleExpressionParser:
                     kw_m = re.match(r"^(AND|OR|NOT)(?=\s|\(|$)", rem, re.IGNORECASE)
                     if kw_m and (i == 0 or expr[i - 1].isspace() or expr[i - 1] in ("(", ")")):
                         kw = kw_m.group(1).upper()
-                        if kw == "NOT" and re.match(r"^NOT\s+(?:IN|REGEXP|CONTAINS)\b", rem, re.IGNORECASE):
+                        if kw == "NOT" and re.match(r"^NOT\s+(?:IN|REGEXP|CONTAINS?)\b", rem, re.IGNORECASE):
                             buf.append(rem[:3])
                             i += 3
                             continue
@@ -538,7 +596,8 @@ class RuleExpressionParser:
         if not m:
             raise ValueError(f"Unparseable predicate '{raw_pred}'")
         attr = canonicalize_rule_attribute(m.group("attr"))
-        op_raw = re.sub(r"\s+", " ", m.group("op").upper().strip())
+        op_token = m.group("op_word") or m.group("op_sym") or ""
+        op_raw = re.sub(r"\s+", " ", op_token.upper().strip())
         op_map = {
             "=": "EQUALS",
             "==": "EQUALS",
@@ -551,7 +610,9 @@ class RuleExpressionParser:
             "IS NOT NULL": "IS_NOT_NULL",
             "IN": "IN",
             "NOT IN": "NOT_IN",
+            "CONTAIN": "CONTAINS",
             "CONTAINS": "CONTAINS",
+            "NOT CONTAIN": "NOT_CONTAINS",
             "NOT CONTAINS": "NOT_CONTAINS",
             "REGEXP": "REGEXP",
             "NOT REGEXP": "NOT_REGEXP",
@@ -559,13 +620,32 @@ class RuleExpressionParser:
             "RANGE": "RANGE",
         }
         op_norm = op_map.get(op_raw, op_raw)
-        rhs = (m.group("rhs") or "").strip()
+        rhs = (m.group("rhs_word") if m.group("op_word") else m.group("rhs_sym")) or ""
+        rhs = rhs.strip()
+        dep_refs_found = [gm.group(0) for gm in _GROUP_REF_RE.finditer(rhs)]
+        dep_ref: Optional[str] = dep_refs_found[0] if dep_refs_found else None
         if op_norm in ("IS_NULL", "IS_NOT_NULL"):
             vals: List[str] = []
         elif op_norm in ("IN", "NOT_IN"):
             vals = _split_top_level_commas(rhs.strip("()[]"))
         elif op_norm == "RANGE":
             vals = [x.strip() for x in re.split(r"\s+TO\s+|,", rhs.strip("()[]"), flags=re.IGNORECASE) if x.strip()]
+        elif op_norm in ("REGEXP", "NOT_REGEXP"):
+            inner = rhs.strip()
+            if inner.startswith("(") and inner.endswith(")") and not inner.startswith("(?"):
+                depth = 0
+                wrapped_single = True
+                for idx, ch in enumerate(inner):
+                    if ch == "(":
+                        depth += 1
+                    elif ch == ")":
+                        depth -= 1
+                        if depth == 0 and idx < len(inner) - 1:
+                            wrapped_single = False
+                            break
+                if wrapped_single and depth == 0:
+                    inner = inner[1:-1].strip()
+            vals = [inner.strip("\"'")]
         else:
             vals = [rhs.strip("\"'")]
         return BoolNode(
@@ -573,8 +653,46 @@ class RuleExpressionParser:
             attribute=attr,
             operator=op_norm,
             values=vals,
+            dependency_ref=dep_ref,
             raw_text=raw_pred.strip(),
         )
+
+    @classmethod
+    def to_ast_dict(cls, ast: ExecutableRuleAST) -> Dict[str, Any]:
+        def _node_to_dict(n: Optional[BoolNode]) -> Optional[Dict[str, Any]]:
+            if n is None:
+                return None
+            return {
+                "op": n.op,
+                "attribute": n.attribute,
+                "operator": n.operator,
+                "values": list(n.values),
+                "dependency_ref": n.dependency_ref,
+                "raw_text": n.raw_text,
+                "children": [_node_to_dict(c) for c in n.children],
+            }
+
+        return {
+            "rule_id": ast.rule_id,
+            "semantic_support": ast.semantic_support.value,
+            "time_window_seconds": ast.time_window_seconds,
+            "group_by": list(ast.group_by),
+            "where_aggs": [
+                {
+                    "func": a.func,
+                    "attribute": a.attribute,
+                    "operator": a.operator,
+                    "threshold": a.threshold,
+                    "raw_text": a.raw_text,
+                }
+                for a in ast.where_aggs
+            ],
+            "if_root": _node_to_dict(ast.if_root),
+            "unsupported_operators": list(ast.unsupported_operators),
+            "parse_errors": list(ast.parse_errors),
+            "dependency_refs": list(ast.dependency_refs),
+            "unresolved_dependencies": list(ast.unresolved_dependencies),
+        }
 
 
 def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
@@ -594,10 +712,26 @@ def _eval_predicate_3vl(
     event: NormalizedEventEvidence,
     *,
     raw_compatibility_mode: bool = False,
+    resolved_dependencies: Optional[Dict[str, List[str]]] = None,
 ) -> ThreeValuedStatus:
     attr = node.attribute or ""
     op = node.operator or ""
     expected_vals = node.values
+
+    # External Group@ dependency: NEVER treat literal Group@PH_SYS_* name as a matchable string!
+    if node.dependency_ref or any(_GROUP_REF_RE.search(v) for v in expected_vals):
+        expanded: List[str] = []
+        for v in expected_vals:
+            gm = _GROUP_REF_RE.search(v)
+            if gm:
+                dep_id = gm.group(0)
+                dep_members = (resolved_dependencies or {}).get(dep_id)
+                if dep_members is None or not dep_members:
+                    return ThreeValuedStatus.UNKNOWN
+                expanded.extend(str(x) for x in dep_members)
+            else:
+                expanded.append(v)
+        expected_vals = expanded
 
     val = _resolve_event_attr(event, attr)
     # Check normalized_event_type vs raw compatibility
@@ -697,20 +831,49 @@ def eval_ast_3vl(
     event: NormalizedEventEvidence,
     *,
     raw_compatibility_mode: bool = False,
+    resolved_dependencies: Optional[Dict[str, List[str]]] = None,
 ) -> ThreeValuedStatus:
     if node.op == "PREDICATE":
-        return _eval_predicate_3vl(node, event, raw_compatibility_mode=raw_compatibility_mode)
+        return _eval_predicate_3vl(
+            node,
+            event,
+            raw_compatibility_mode=raw_compatibility_mode,
+            resolved_dependencies=resolved_dependencies,
+        )
     if node.op == "NOT":
-        return three_val_not(eval_ast_3vl(node.children[0], event, raw_compatibility_mode=raw_compatibility_mode))
+        return three_val_not(
+            eval_ast_3vl(
+                node.children[0],
+                event,
+                raw_compatibility_mode=raw_compatibility_mode,
+                resolved_dependencies=resolved_dependencies,
+            )
+        )
     if node.op == "AND":
         acc = ThreeValuedStatus.SATISFIED
         for ch in node.children:
-            acc = three_val_and(acc, eval_ast_3vl(ch, event, raw_compatibility_mode=raw_compatibility_mode))
+            acc = three_val_and(
+                acc,
+                eval_ast_3vl(
+                    ch,
+                    event,
+                    raw_compatibility_mode=raw_compatibility_mode,
+                    resolved_dependencies=resolved_dependencies,
+                ),
+            )
         return acc
     if node.op == "OR":
         acc = ThreeValuedStatus.NOT_SATISFIED
         for ch in node.children:
-            acc = three_val_or(acc, eval_ast_3vl(ch, event, raw_compatibility_mode=raw_compatibility_mode))
+            acc = three_val_or(
+                acc,
+                eval_ast_3vl(
+                    ch,
+                    event,
+                    raw_compatibility_mode=raw_compatibility_mode,
+                    resolved_dependencies=resolved_dependencies,
+                ),
+            )
         return acc
     return ThreeValuedStatus.UNKNOWN
 
@@ -750,12 +913,18 @@ class DeterministicRuleEngine:
         contract_approval_status: str = "PROVISIONAL",
         rule_definition_hash: Optional[str] = None,
         math_summary: Optional[Dict[str, Any]] = None,
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        historical_version_status: Optional[str] = None,
     ) -> CorrelationExecutionResult:
-        ast = RuleExpressionParser.parse(rule_id=rule_id, rule_text=rule_text)
+        ast = RuleExpressionParser.parse(
+            rule_id=rule_id,
+            rule_text=rule_text,
+            resolved_dependencies=resolved_dependencies,
+        )
         r_hash = rule_definition_hash or canonical_sha256(rule_text or rule_id)
         ms = math_summary or {}
 
-        if ast.semantic_support == SemanticSupportStatus.UNSUPPORTED:
+        if ast.unsupported_operators or ast.parse_errors or (ast.if_root is None and not ast.where_aggs):
             return CorrelationExecutionResult(
                 evaluator_version=EVALUATOR_VERSION,
                 rule_id=rule_id,
@@ -764,6 +933,9 @@ class DeterministicRuleEngine:
                 rule_semantic_support=SemanticSupportStatus.UNSUPPORTED,
                 contract_approval_status=contract_approval_status,
                 unsupported_operators=list(ast.unsupported_operators or ast.parse_errors),
+                unresolved_dependencies=list(ast.unresolved_dependencies),
+                deterministic_status="UNSUPPORTED_RULE",
+                historical_version_status=historical_version_status,
                 confirmed_normalized_event_filter=ThreeValuedStatus.UNKNOWN,
                 supplied_event_rule_reproduction=ThreeValuedStatus.UNKNOWN,
                 original_fortisiem_trigger_validity=ThreeValuedStatus.UNKNOWN,
@@ -777,6 +949,34 @@ class DeterministicRuleEngine:
                 deterministic_summary=ms,
             )
 
+        if ast.unresolved_dependencies:
+            return CorrelationExecutionResult(
+                evaluator_version=EVALUATOR_VERSION,
+                rule_id=rule_id,
+                rule_version=rule_version,
+                rule_definition_hash=r_hash,
+                rule_semantic_support=SemanticSupportStatus.PARTIAL,
+                contract_approval_status=contract_approval_status,
+                unsupported_operators=[],
+                unresolved_dependencies=list(ast.unresolved_dependencies),
+                deterministic_status="UNRESOLVED_DEPENDENCY",
+                historical_version_status=historical_version_status,
+                confirmed_normalized_event_filter=ThreeValuedStatus.UNKNOWN,
+                supplied_event_rule_reproduction=ThreeValuedStatus.UNKNOWN,
+                original_fortisiem_trigger_validity=ThreeValuedStatus.UNKNOWN,
+                detection_objective_assessment="UNRESOLVED_EXTERNAL_DEPENDENCIES",
+                evidence_population_completeness=population_completeness.status,
+                qualifying_bounds=QualifyingCountBounds(
+                    observed_event_count=len(events),
+                    observed_distinct_source_count=len({e.source_ip for e in events if e.source_ip is not None}),
+                ),
+                time_window_seconds=ast.time_window_seconds,
+                deterministic_summary={
+                    **ms,
+                    "unresolved_dependencies": list(ast.unresolved_dependencies),
+                },
+            )
+
         # 1. Event-level predicate evaluation (strict normalized + raw compatibility)
         branch_labels = [f"branch_{chr(97 + idx)}" for idx in range(len(ast.branches))]
         branch_statuses: Dict[str, List[ThreeValuedStatus]] = {lbl: [] for lbl in branch_labels}
@@ -788,11 +988,23 @@ class DeterministicRuleEngine:
 
         for ev in events:
             for lbl, bnode in zip(branch_labels, ast.branches):
-                branch_statuses[lbl].append(eval_ast_3vl(bnode, ev, raw_compatibility_mode=False))
-                raw_branch_statuses[lbl].append(eval_ast_3vl(bnode, ev, raw_compatibility_mode=True))
+                branch_statuses[lbl].append(
+                    eval_ast_3vl(bnode, ev, raw_compatibility_mode=False, resolved_dependencies=resolved_dependencies)
+                )
+                raw_branch_statuses[lbl].append(
+                    eval_ast_3vl(bnode, ev, raw_compatibility_mode=True, resolved_dependencies=resolved_dependencies)
+                )
 
-            strict_res = eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=False) if ast.if_root else ThreeValuedStatus.SATISFIED
-            raw_res = eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=True) if ast.if_root else ThreeValuedStatus.SATISFIED
+            strict_res = (
+                eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=False, resolved_dependencies=resolved_dependencies)
+                if ast.if_root
+                else ThreeValuedStatus.SATISFIED
+            )
+            raw_res = (
+                eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=True, resolved_dependencies=resolved_dependencies)
+                if ast.if_root
+                else ThreeValuedStatus.SATISFIED
+            )
             strict_filter_results.append(strict_res)
 
             if strict_res == ThreeValuedStatus.SATISFIED:
@@ -902,11 +1114,11 @@ class DeterministicRuleEngine:
             # Distinct sources in window
             agg_attr = primary_agg.attribute if primary_agg else "source_ip"
             if primary_agg and primary_agg.func == "COUNT_DISTINCT":
-                pot_vals = {getattr(e, agg_attr, None) for e in win_events if getattr(e, agg_attr, None) is not None}
+                pot_vals = {_resolve_event_attr(e, agg_attr) for e in win_events if _resolve_event_attr(e, agg_attr) is not None}
                 conf_vals = {
-                    getattr(e, agg_attr, None)
+                    _resolve_event_attr(e, agg_attr)
                     for e in win_events
-                    if e in confirmed_qualifying and getattr(e, agg_attr, None) is not None
+                    if e in confirmed_qualifying and _resolve_event_attr(e, agg_attr) is not None
                 }
                 pot_count = len(pot_vals)
                 conf_count = len(conf_vals) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
@@ -1020,6 +1232,15 @@ class DeterministicRuleEngine:
             "original_fortisiem_trigger_validity": orig_validity.value,
         }
 
+        if historical_version_status == "HISTORICAL_RULE_VERSION_UNVERIFIED" and orig_validity != ThreeValuedStatus.SATISFIED:
+            det_status = "HISTORICAL_VERSION_UNVERIFIED"
+        elif supplied_repro == ThreeValuedStatus.SATISFIED:
+            det_status = "RULE_SATISFIED"
+        elif supplied_repro == ThreeValuedStatus.NOT_SATISFIED:
+            det_status = "RULE_NOT_SATISFIED" if population_completeness.status == PopulationStatus.COMPLETE else "INSUFFICIENT_EVIDENCE"
+        else:
+            det_status = "INSUFFICIENT_EVIDENCE"
+
         return CorrelationExecutionResult(
             evaluator_version=EVALUATOR_VERSION,
             rule_id=rule_id,
@@ -1028,6 +1249,9 @@ class DeterministicRuleEngine:
             rule_semantic_support=SemanticSupportStatus.SUPPORTED,
             contract_approval_status=contract_approval_status,
             unsupported_operators=[],
+            unresolved_dependencies=[],
+            deterministic_status=det_status,
+            historical_version_status=historical_version_status,
             branch_evaluations=branch_evals,
             raw_compatibility_evaluations=raw_compat_evals,
             confirmed_normalized_event_filter=confirmed_filter_overall,
@@ -1104,31 +1328,46 @@ def classify_rule_support(
 
     if is_synthetic:
         classification = "SYNTHETIC_TEST"
+        parse_status = "EXECUTABLE" if executable else "METADATA_ONLY"
     elif status_str in ("INACTIVE", "DISABLED", "ARCHIVED", "LEGACY") and not has_exec_text:
         classification = "LEGACY"
+        parse_status = "METADATA_ONLY"
     elif not rtxt:
         classification = "MISSING"
+        parse_status = "METADATA_ONLY"
     elif is_stub:
         classification = "METADATA_ONLY"
-    elif retrieved and executable:
-        classification = "COMPLETE_AND_EXECUTABLE"
+        parse_status = "METADATA_ONLY"
     elif retrieved and has_unsupported_ops and (ast.if_root is not None or ast.where_aggs):
         classification = "COMPLETE_PARTIALLY_SUPPORTED"
+        parse_status = "PARTIALLY_SUPPORTED"
     elif retrieved and (has_unsupported_ops or ast.parse_errors):
         classification = "COMPLETE_UNSUPPORTED"
+        parse_status = "UNSUPPORTED"
+    elif ast.unresolved_dependencies:
+        classification = "DEPENDENCY_REQUIRED"
+        parse_status = "DEPENDENCY_REQUIRED"
+    elif retrieved and executable:
+        classification = "COMPLETE_AND_EXECUTABLE"
+        parse_status = "EXECUTABLE"
     elif has_exec_text and executable:
         classification = "COMPLETE_AND_EXECUTABLE"
+        parse_status = "EXECUTABLE"
     else:
         classification = "INCOMPLETE_DEFINITION"
+        parse_status = "INVALID" if ast.parse_errors else "METADATA_ONLY"
 
     return {
         "rule_id": rid,
         "classification": classification,
+        "parse_status": parse_status,
         "original_definition_retrieved": retrieved,
         "successfully_parsed": parsed_ok,
         "semantically_validated": bool(semantic_tests_passed) if semantic_tests_passed is not None else executable,
         "executable": executable,
         "approved_for_operational_use": approved,
         "unsupported_operators": list(ast.unsupported_operators),
+        "unresolved_dependencies": list(ast.unresolved_dependencies),
+        "dependency_refs": list(ast.dependency_refs),
         "parse_errors": list(ast.parse_errors),
     }

@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-30T21:20:00+05:30",
+  "test_suite": "backend/tests/test_fsi_1_0_xml_lifecycle.py + Stage-1 Security & RBAC Suite",
+  "controls_verified": [
+    {
+      "control": "XXE / DOCTYPE / ENTITY / Element Bomb Rejection (defusedxml)",
+      "status": "PASSED",
+      "evidence": "test_fsi10_security_xml_attacks_rbac_org_isolation_and_audit"
+    },
+    {
+      "control": "Null Byte, Unsupported Encoding & Oversize Payload Limits (10MB / 100k elems / 32 depth)",
+      "status": "PASSED",
+      "evidence": "decode_and_validate_xml() rejects malformed/oversized/DTD inputs cleanly"
+    },
+    {
+      "control": "Non-Admin RBAC Enforcement + RULE_ACCESS_DENIED Audit Logging",
+      "status": "PASSED",
+      "evidence": "Analyst blocked HTTP 403 on /api/rules/xml/preview, /confirm, /import, /dependencies/{id}/resolve, /versions/{id}/activate, /mapping/reconcile with signed AuditLog record"
+    },
+    {
+      "control": "Cross-Organization Isolation & Preview Scope Mismatch Rejection",
+      "status": "PASSED",
+      "evidence": "Org-A XML preview cannot be confirmed into Org-B; _require_rule_admin & org-scope queries enforced"
+    },
+    {
+      "control": "Prompt Injection Guard on Untrusted XML Rule Text",
+      "status": "PASSED",
+      "evidence": "detect_prompt_injection_signals() scans imported Description/Remediation/pattern_logic inside IntelligencePackageBuilder"
+    },
+    {
+      "control": "Immutable RuleVersion Append-Only Protection",
+      "status": "PASSED",
+      "evidence": "SQLAlchemy before_update listener raises ValueError on in-place mutation of immutable RuleVersion fields"
+    },
+    {
+      "control": "Speculative Remote Rule API Fetch Disabled + _auto_create_rule_from_incident Bug Fixed",
+      "status": "PASSED",
+      "evidence": "FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False default; _auto_create_rule_from_incident writes empty pattern_logic & METADATA_ONLY instead of runtime incidentDetail JSON"
+    }
+  ],
+  "overall_status": "PASSED_STAGE_1"
+}

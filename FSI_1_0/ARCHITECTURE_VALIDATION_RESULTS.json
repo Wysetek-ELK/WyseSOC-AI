@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-30T21:17:00+05:30",
+  "validator_script": "scripts/validate_architecture_docs.py",
+  "exit_code": 0,
+  "status": "PASSED",
+  "canonical_document": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "document_sha256": "a6489823922577609f59f7377412cacc691485d2fae271c2ca48dc193b877ad3",
+  "architecture_changelog_updated": true,
+  "architecture_manifest_updated": true,
+  "kanban_doc_9_synced": true,
+  "kanban_tasks_updated": ["VAI-8", "VAI-35"]
+}
