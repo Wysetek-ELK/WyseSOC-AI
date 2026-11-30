@@ -742,6 +742,7 @@ class AgentPolicyEngine:
         rule: Rule,
         semantics: DetectionSemantics,
         assessment: Optional[Any] = None,
+        auto_commit: bool = True,
     ) -> None:
         """Persists or updates the RuleIntelligenceSnapshot for the rule."""
         q = select(RuleIntelligenceSnapshot).where(RuleIntelligenceSnapshot.rule_id == rule.id)
@@ -776,7 +777,10 @@ class AgentPolicyEngine:
             snap.semantics_payload = semantics.model_dump(mode="json")
             snap.updated_at = utc_now()
 
-        await self.db.commit()
+        if auto_commit:
+            await self.db.commit()
+        else:
+            await self.db.flush()
 
     def _version_to_dict(self, v: PromptVersion) -> Dict[str, Any]:
         return {

@@ -1082,13 +1082,15 @@ class FortiSIEMXmlImportService:
                     }
                     try:
                         from app.services.policy_lifecycle_monitor import PolicyLifecycleMonitor
-                        await PolicyLifecycleMonitor(self.db).detect_and_handle_rule_drift(
-                            rule=existing,
-                            updated_rule_dict=drift_payload,
-                            user_id=user_id,
-                        )
-                    except Exception:
-                        pass
+                        async with self.db.begin_nested():
+                            await PolicyLifecycleMonitor(self.db).detect_and_handle_rule_drift(
+                                rule=existing,
+                                updated_rule_dict=drift_payload,
+                                user_id=user_id,
+                                auto_commit=False,
+                            )
+                    except Exception as drift_exc:
+                        logger.warning(f"Policy drift detection warning for {et}: {drift_exc}")
 
                     # Deactivate prior active versions (allowed field: is_active only)
                     prior_vers = (
@@ -1165,15 +1167,18 @@ class FortiSIEMXmlImportService:
                 versions_created += 1
                 touched_rule_ids.append(target_rule.id)
 
-                # Sync RuleIntelligenceSnapshot & DynamicRuleContract drift invalidation
+                # Sync RuleIntelligenceSnapshot & DynamicRuleContract drift invalidation in a savepoint
                 try:
                     from app.services.rule_intelligence_analyzer import RuleIntelligenceAnalyzer
                     from app.services.prompt_studio_service import PromptStudioService
                     from app.services.rule_intelligence_engine import RuleIntelligenceEngine
 
-                    sem = RuleIntelligenceAnalyzer.analyze_rule(target_rule)
-                    await PromptStudioService(self.db)._persist_rule_intelligence_snapshot(target_rule, sem)
-                    await RuleIntelligenceEngine.get_or_build_contract_for_rule(self.db, target_rule)
+                    async with self.db.begin_nested():
+                        sem = RuleIntelligenceAnalyzer.analyze_rule(target_rule)
+                        await PromptStudioService(self.db)._persist_rule_intelligence_snapshot(
+                            target_rule, sem, auto_commit=False
+                        )
+                        await RuleIntelligenceEngine.get_or_build_contract_for_rule(self.db, target_rule)
                 except Exception as snap_exc:
                     logger.warning(f"Snapshot/contract sync warning for {et}: {snap_exc}")
 

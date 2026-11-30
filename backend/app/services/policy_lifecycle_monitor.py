@@ -35,6 +35,7 @@ class PolicyLifecycleMonitor:
         rule: Rule,
         updated_rule_dict: Dict[str, Any],
         user_id: Optional[str] = None,
+        auto_commit: bool = True,
     ) -> List[PolicyDriftEvent]:
         """
         Compares existing rule logic with updated SIEM rule definition.
@@ -97,8 +98,11 @@ class PolicyLifecycleMonitor:
             if active_pv:
                 active_pv.quality_status = "REVIEW_REQUIRED"
 
-        await self.db.commit()
-        await self.db.refresh(event)
+        if auto_commit:
+            await self.db.commit()
+            await self.db.refresh(event)
+        else:
+            await self.db.flush()
         drift_events.append(event)
         return drift_events
 

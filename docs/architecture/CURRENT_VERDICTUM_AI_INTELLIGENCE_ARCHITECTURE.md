@@ -20,7 +20,7 @@
 Verdictum AI is an evidence-grounded, independently governed Security Operations Center (SOC) alert triage and detection-engineering platform designed for FortiSIEM incident workflows. Its primary architectural goal is separating deterministic evidence measurement, three-valued SIEM correlation execution, local LLM security reasoning, and independent application-level verdict publication governance so that no model hallucination, stale cache, or missing telemetry can silently issue an unsafe True Positive (TP) or False Positive (FP) verdict.
 
 The platform operates across a two-server native Linux topology:
-1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (59 SQLAlchemy models at Alembic head `021_fsi10_xml_versioning_and_mapping`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine`.
+1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (59 SQLAlchemy models at Alembic head `022_fsi10_pg_widen_datasource`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine`.
 2. **Verdictum Cortex (`verdictum-cortex-01`, `13.204.214.64:8000/v1`)**: Hosts the local `Qwen/Qwen3-14B-AWQ` model served via an OpenAI-compatible vLLM endpoint with an effective `max_model_len=8192`, firewalled strictly to accept ingress from Server 1.
 
 ---
@@ -190,7 +190,7 @@ Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_
 
 - **Production Database**: PostgreSQL 16+ on Verdictum Core (`verdictum-core-01`, `pool_size=20`, `max_overflow=10`, `pool_recycle=1800s`).
 - **Local Development / Test Database**: SQLite (`aiosqlite` / `sqlite3` at `backend/ai_verdict.db`; tests use isolated temporary SQLite databases migrated via Alembic).
-- **Schema Management**: Alembic (`backend/alembic/versions/001` through `021_fsi10_xml_versioning_and_mapping`). Runtime DDL is strictly forbidden when `APP_ENV=production` (`AV-012`). Migration `021` extends `rules` (multi-instance/org scoping, `source_type`, `current_version_id`, `parse_status`, `dependency_status`, `execution_eligibility`) and adds `rule_import_batches`, `rule_import_staging`, append-only `rule_versions`, `rule_dependencies`, and `incident_rule_mappings`.
+- **Schema Management**: Alembic (`backend/alembic/versions/001` through `022_fsi10_pg_widen_datasource`). Runtime DDL is strictly forbidden when `APP_ENV=production` (`AV-012`). Migration `021` extends `rules` (multi-instance/org scoping, `source_type`, `current_version_id`, `parse_status`, `dependency_status`, `execution_eligibility`) and adds `rule_import_batches`, `rule_import_staging`, append-only `rule_versions`, `rule_dependencies`, and `incident_rule_mappings`; Migration `022` widens `rules.data_source` from `VARCHAR(256)` to `TEXT` for multi-device FortiSIEM bundles (`>256` chars).
 - **Backup & Recovery**: Manual/scripted `deployment/scripts/backup_db.sh` and pre-deploy SHA markers in `/var/backups/ai-verdict`. Automated scheduled off-host `pg_dump -Fc` / WAL archiving remains open in `VAI-6`.
 
 ```mermaid

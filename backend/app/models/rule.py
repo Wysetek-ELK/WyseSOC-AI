@@ -31,7 +31,7 @@ class Rule(Base):
     dependency_status: Mapped[str] = mapped_column(String(32), default="UNKNOWN", nullable=False)
     execution_eligibility: Mapped[str] = mapped_column(String(40), default="NOT_ELIGIBLE", nullable=False)
     last_imported_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    data_source: Mapped[str] = mapped_column(String(256), default="")
+    data_source: Mapped[str] = mapped_column(Text, default="")
     detection_tech: Mapped[str] = mapped_column(String(128), default="")
     evaluation_mode: Mapped[str] = mapped_column(String(64), default="")
     pattern_logic: Mapped[str] = mapped_column(Text, default="")
