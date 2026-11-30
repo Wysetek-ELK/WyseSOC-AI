@@ -1,0 +1,17 @@
+{
+  "matrix_status": "NOT_TESTED_BLOCKED",
+  "generated_at_utc": "2026-11-30T14:08:00Z",
+  "blocker": "Live FortiSIEM 7.6.0 API discovery blocked on 172.26.26.31 self-signed CN=localhost no-SAN TLS certificate, Server 1 credential isolation (UPLA hook + 401), and missing GUI XML reference exports.",
+  "samples": [
+    {"slot": "R01", "characteristic": "Single-event rule", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "DIRECTLY_COMPATIBLE"},
+    {"slot": "R02", "characteristic": "Aggregation and threshold", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "DIRECTLY_COMPATIBLE"},
+    {"slot": "R03", "characteristic": "Multiple sub-patterns", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "PARSER_EXTENSION_REQUIRED"},
+    {"slot": "R04", "characteristic": "Time-window correlation", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "DIRECTLY_COMPATIBLE"},
+    {"slot": "R05", "characteristic": "Nested mandatory WHERE conditions", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "DIRECTLY_COMPATIBLE"},
+    {"slot": "R06", "characteristic": "Exception or exclusion", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "PARSER_EXTENSION_REQUIRED"},
+    {"slot": "R07", "characteristic": "Watchlist dependency", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "EXTERNAL_DEPENDENCY_REQUIRED"},
+    {"slot": "R08", "characteristic": "Lookup-table dependency", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "EXTERNAL_DEPENDENCY_REQUIRED"},
+    {"slot": "R09", "characteristic": "Built-in rule", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "NOT_TESTED"},
+    {"slot": "R10", "characteristic": "Custom or organization-scoped rule", "api_status": "NOT_TESTED", "gui_reference_available": false, "comparison_result": "NOT_TESTED", "deterministic_compatibility_offline": "PARSER_EXTENSION_REQUIRED"}
+  ]
+}

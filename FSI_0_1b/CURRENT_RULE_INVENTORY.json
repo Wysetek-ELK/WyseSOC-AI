@@ -1,0 +1,31 @@
+{
+  "generated_at_utc": "2026-11-30T14:07:00Z",
+  "local_sqlite_inventory": {
+    "database_path": "backend/ai_verdict.db",
+    "size_bytes": 5246976,
+    "total_rules": 51,
+    "rules_with_original_xml": 0,
+    "rules_with_parsed_pattern_logic": 40,
+    "metadata_only_or_empty_rules": 11,
+    "executable_ast_rules": 40,
+    "duplicate_native_rule_ids": 0,
+    "by_source": {
+      "UNKNOWN": 41,
+      "CANONICAL_FORTISIEM_DEFINITION": 5,
+      "DYNAMIC_TELEMETRY_DISCOVERY": 4,
+      "AUTHORITATIVE_XML_IMPORT": 1
+    },
+    "by_definition_status": {
+      "UNKNOWN": 50,
+      "VERIFIED": 1
+    },
+    "total_incidents": 23,
+    "unmapped_incidents": 3,
+    "rules_linked_to_incidents": 2
+  },
+  "server1_postgresql_inventory": {
+    "status": "LIVE_QUERY_BLOCKED",
+    "blocker": "Direct Server 1 remote shell blocked by UPLA Gate 2 PreToolUse hook; /api/rules/stats and /api/ais32/overview return 401 Unauthorized without interactive Admin JWT.",
+    "last_reconciled_baseline_ref": "VAI-8 / CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md (47 total rules: 4 COMPLETE_AND_EXECUTABLE, 43 METADATA_ONLY/INCOMPLETE_DEFINITION)"
+  }
+}

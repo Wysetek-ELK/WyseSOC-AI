@@ -1,0 +1,13 @@
+{
+  "schema_status": "UNAVAILABLE_BLOCKED",
+  "target_host": "https://172.26.26.31",
+  "target_endpoint": "/phoenix/rest/query/cmdb/schema",
+  "tcp_reachability": "CONNECTED (172.26.26.31:443)",
+  "synthetic_data_generated": false,
+  "blockers": [
+    "TLS trust failed: 172.26.26.31:443 presents self-signed certificate CN=localhost (O=Fortinet) with zero SAN entries (SSLCertVerificationError). curl -k / verify=False prohibited.",
+    "Credential reuse blocked: Stored super/test password on Server 1 inaccessible due to UPLA Gate 2 remote shell hook and 401 on protected APIs.",
+    "FNDN 2627-fortisiem OpenAPI schema gated behind authentication; supplied CMDB+Query.json contains paths: []."
+  ],
+  "schema": null
+}

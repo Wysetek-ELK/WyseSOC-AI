@@ -1,0 +1,194 @@
+{
+  "phase": "FSI 0.1b",
+  "title": "Remote Server Live CMDB Schema Discovery, Existing Connector Reuse, Complete Rule XML Retrieval & Native API Feasibility Closeout",
+  "generated_at_utc": "2026-11-30T14:10:23.463746+00:00",
+  "git_branch": "feature/phase3-compact-ui",
+  "git_base_commit": "278643d18d503e784539d9256d4765d97bb66a8e",
+  "deployed_server1_commit": "1080e2d33021085866c5a0692706e9534d04ad46",
+  "deployed_server1_dir": "/opt/wysesoc-ai",
+  "code_parity_with_deployed": "100_PERCENT_IDENTICAL (0 diff in backend/, frontend/, deployment/, scripts/)",
+  "contains_rule_fetching_code": "PARTIALLY (FortiSIEMService.fetch_rule_from_siem probes 8 unverified GET URLs)",
+  "existing_fetcher_classification": "EXISTING_RULE_FETCHER_NOT_WORKING",
+  "feasibility_decision": "LIVE_DISCOVERY_BLOCKED",
+  "decision_code": "DECISION_G",
+  "kanban_cards": [
+    "VAI-34",
+    "VAI-35"
+  ],
+  "kanban_doc_id": "doc-9",
+  "canonical_architecture_sha256": "1d36869391443cdc284836d76314b6e621ee021fcf5022f6bda2389a24f7fdb3",
+  "upla_governance": {
+    "fsi_0_1_execution_id": "upla-20261130-133817-1c2544",
+    "fsi_0_1b_execution_id": "upla-20261130-140858-7c0056",
+    "status": "WARNING (security PASS, blocked=false)"
+  },
+  "live_probes": {
+    "fortisiem_172_26_26_31_tcp_443": "CONNECTED",
+    "fortisiem_172_26_26_31_tls_verify": "FAILED (self-signed CN=localhost, zero SANs)",
+    "server1_api_health": "200 OK (healthy, postgresql latency 1.92ms, redis reachable)",
+    "server1_frontend_login": "200 OK",
+    "server1_protected_apis": "401 Unauthorized (no Admin JWT)",
+    "server1_remote_shell": "BLOCKED (UPLA Gate 2 PreToolUse hook)",
+    "server2_llm_via_s1": "ONLINE (Qwen/Qwen3-14B-AWQ, circuit_breaker_state=CLOSED)",
+    "kanban_board_ui": "200 OK (http://127.0.0.1:6420)"
+  },
+  "verification_tests": {
+    "validate_architecture_docs": "PASS",
+    "pytest_suite": "37 passed in 23.99s (test_fortisiem_pull.py, test_fortisiem_multiworker_sync.py, test_phase1_security_controls.py, test_ais_3_3a_readiness.py, test_rule_parser.py)"
+  },
+  "secrets_excluded": true,
+  "artifact_manifest": {
+    "01_EXISTING_RULE_FETCHING_CODE_AUDIT.md": {
+      "bytes": 8469,
+      "sha256": "415b3e633ddeea19bd1d24c220a62ad71a0f31fc960befd5e6dffe0bc5121670"
+    },
+    "02_EXISTING_RULE_ENDPOINT_AND_CALL_FLOW_AUDIT.md": {
+      "bytes": 4819,
+      "sha256": "b12dd7765639cc864dbc2784e6e64dd7173bef13a5fa9dc62b8bed2de5363399"
+    },
+    "03_EXISTING_RULE_RETRIEVAL_CALL_FLOW.md": {
+      "bytes": 5070,
+      "sha256": "956d9b8c9c14c8ccb6119d7fcd7ca6fe1c669a1c5d5374321d8a5a3a2a77535c"
+    },
+    "04_EXISTING_RULE_PARSER_AND_STORAGE_AUDIT.md": {
+      "bytes": 4950,
+      "sha256": "624a3fae09a24bc0b682ec5bc21c4d08c7966247e99788c3fe42d2a9bee3c1ee"
+    },
+    "05_EXISTING_RULE_FETCHER_CAPABILITY_DECISION.md": {
+      "bytes": 3498,
+      "sha256": "59bb99c27223078b84ca1c7058d304bd666c22e8fac00db01ab458c37e743a8d"
+    },
+    "06_REMOTE_SERVER_ACCESS_AND_DEPLOYMENT_TRUTH.md": {
+      "bytes": 2442,
+      "sha256": "ac9b92880381e030927e1ec1a2f7ecb7ea426da50cac4d5b8c1c77a01fdf6674"
+    },
+    "07_LOCAL_AND_DEPLOYED_CONNECTOR_PARITY.md": {
+      "bytes": 2410,
+      "sha256": "ff1d20ab90bc627267a9850c61ebafe89a2e0dd64300c10f479fd0b880f7519e"
+    },
+    "08_EFFECTIVE_CONFIGURATION_AND_SECURE_CREDENTIAL_REUSE.md": {
+      "bytes": 2249,
+      "sha256": "33989df31739aad14fb420cd0c26ef322f5f381530038999afa543d2e219b2fb"
+    },
+    "09_TLS_TRUST_AND_LIVE_CONNECTIVITY_VALIDATION.md": {
+      "bytes": 2632,
+      "sha256": "ab60c7ed110af948fbd9b77d6160c1c86386dabacdc4aae15149b2cfeff9cc45"
+    },
+    "10_FORTISIEM_NATIVE_API_CONTRACT_VERIFICATION.md": {
+      "bytes": 1665,
+      "sha256": "04a5d8a7cd81f2595096740efbf560188a948e057528b3e18b45fcef81ecdd4a"
+    },
+    "11_LIVE_CMDB_SCHEMA_DISCOVERY.md": {
+      "bytes": 1537,
+      "sha256": "92f41e5c3155cb46e4b6c83d48007253514405fe450fa7f42eb13e87dae641d7"
+    },
+    "12_LIVE_CMDB_REPORT_QUERY_VALIDATION.md": {
+      "bytes": 1016,
+      "sha256": "553aedcbf42f585b669c77ba955ed8a6b5a9c1edf5d13748dc37d7df89ac43a2"
+    },
+    "13_EXISTING_RULE_FETCHER_LIVE_EXECUTION.md": {
+      "bytes": 1759,
+      "sha256": "bb2c86526ccfe916a441218aa5e20634a89c70af6ec11922e444269ae6f56f4b"
+    },
+    "14_ALTERNATIVE_RULE_ENDPOINT_LIVE_VALIDATION.md": {
+      "bytes": 1789,
+      "sha256": "b48ed5eaee9eb42081284bd7c20fbdab4021264f757139e1ac9d8e7b94a0bc69"
+    },
+    "15_REPRESENTATIVE_RULE_SAMPLE_MANIFEST.md": {
+      "bytes": 1305,
+      "sha256": "2a364e9351be098ca69f34bbbe9118f7e11b94e042b1784c105e04efb0c74286"
+    },
+    "16_COMPLETE_RULE_XML_VALIDATION.md": {
+      "bytes": 1554,
+      "sha256": "647dec9c90b9448231d8818f23d61dc4fb69c0f86ba777822cef8015a89342ce"
+    },
+    "17_API_TO_GUI_RULE_XML_COMPARISON.md": {
+      "bytes": 450,
+      "sha256": "1d804105886d42acccf1e992c5b6719b6ad905d6d95a1ff88ced0eaa41835097"
+    },
+    "18_EXISTING_INTELLIGENCE_COMPATIBILITY_ASSESSMENT.md": {
+      "bytes": 3046,
+      "sha256": "8b08ecf219682f1f938d78711642e0cf3cda4114711e9fcc2c2e84e82dd61088"
+    },
+    "19_INCIDENT_TO_RULE_MAPPING_VALIDATION.md": {
+      "bytes": 1272,
+      "sha256": "4bc88018fe55fa9da6101f1549fb2785e29f5fed470dd97c7c92e3b489794faf"
+    },
+    "20_MINIMAL_EXISTING_CONNECTOR_REUSE_PLAN.md": {
+      "bytes": 4514,
+      "sha256": "22faa849694ebc8cb59e015787fc5e60d41e838b24151164f4d0283b878f1c29"
+    },
+    "21_VERIFIED_FUTURE_RULE_SYNCHRONIZATION_ARCHITECTURE.md": {
+      "bytes": 2041,
+      "sha256": "3547ac396b1c9840d3a37e09b8ad918a7258cf958cfa3cb98bcbfe1557e988c2"
+    },
+    "22_SECURITY_AND_PRODUCTION_INTEGRATION_READINESS.md": {
+      "bytes": 5134,
+      "sha256": "b7f1e4a1df58f9b5fb157e814f594bad2a02758908356fa35b0fad3d1820cca9"
+    },
+    "23_KANBAN_BOARD_UPDATE.md": {
+      "bytes": 1420,
+      "sha256": "660295c1915c7834e61d4406b10db728eb8ac1a96ad8930424752b2bc9621a3b"
+    },
+    "24_ARCHITECTURE_DOCUMENTATION_CLOSEOUT.md": {
+      "bytes": 1208,
+      "sha256": "b52eecebc2f3fa613b0ac992ec90797b70967dae21c0328dee51948ad3e50e73"
+    },
+    "25_REGRESSION_AND_EXISTING_SYSTEM_INTEGRITY.md": {
+      "bytes": 2321,
+      "sha256": "0370082465a1e522344f6757103b8cbdb2cdbea43586b86ee8996fb40426d614"
+    },
+    "26_UPLA_GOVERNANCE_CLOSEOUT.md": {
+      "bytes": 2007,
+      "sha256": "585c1d54585cacb64a6313e5f0212c559768cceae4b8eff4ac7ee4ed8e840192"
+    },
+    "27_FINAL_FEASIBILITY_AND_NEXT_PHASE.md": {
+      "bytes": 3099,
+      "sha256": "05d1515d400a3c298ca4005a852105f63a724800d72fa16f9e42578fa8a5fcc2"
+    },
+    "ACCEPTANCE_GATE_MATRIX.json": {
+      "bytes": 4085,
+      "sha256": "f85422e17f62be37272e5c76fdabc9db1293336f72674c15039a7d7cd722549f"
+    },
+    "API_CAPABILITY_MATRIX.json": {
+      "bytes": 1803,
+      "sha256": "9dd567d020c8038e50e7cabece71b4bffb84919c30d359f9215eea1c27cc062b"
+    },
+    "CMDB_QUERY_TEST_RESULTS.json": {
+      "bytes": 869,
+      "sha256": "068b925f3b4cefb5fcb312c366bf8f162cc6aaa4d423d4bb4efbe08169cde9b6"
+    },
+    "CMDB_SCHEMA_SANITIZED.json": {
+      "bytes": 722,
+      "sha256": "eb937d69dc0aec7cef50d2b5e555ddf5352a4e328b93ff8897bdb8b8bd73d47c"
+    },
+    "CURRENT_RULE_INVENTORY.json": {
+      "bytes": 1140,
+      "sha256": "559883ffa71617224a30a19c4b16dca6c384e2028dc4b3cf1aaceb8b4d1a41bf"
+    },
+    "CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md": {
+      "bytes": 39229,
+      "sha256": "1d36869391443cdc284836d76314b6e621ee021fcf5022f6bda2389a24f7fdb3"
+    },
+    "RULE_COMPARISON_MATRIX.json": {
+      "bytes": 2599,
+      "sha256": "342dd90239231f787749819176168b137ce2efe515039ad26967b956d1e0acac"
+    },
+    "RULE_FETCHING_CODE_INVENTORY.json": {
+      "bytes": 4151,
+      "sha256": "03853b1121173c57d5f327efe06875c76c6438425fc79b50153a4c6686f82be6"
+    },
+    "RULE_RELATED_SCHEMA_INVENTORY.json": {
+      "bytes": 867,
+      "sha256": "9630d2701d44bfe550c61b2f642ce6467f1368afc7d82cd08808e73f4229b24a"
+    },
+    "SANITIZED_LIVE_API_EVIDENCE/01_fortisiem_tls_certificate_probe.json": {
+      "bytes": 1011,
+      "sha256": "d1671c8c7c5093e1a55b72b49e92b813b58afead28e08258acf2f16876b1d5bb"
+    },
+    "SANITIZED_LIVE_API_EVIDENCE/02_server1_access_and_endpoint_probe.json": {
+      "bytes": 965,
+      "sha256": "c4ee07f4aef6fa4f39d19225e1759b73b1f1441ead5f4d5bb8d5eb7c7d861274"
+    }
+  }
+}

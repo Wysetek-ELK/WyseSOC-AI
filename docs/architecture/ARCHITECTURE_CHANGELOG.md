@@ -1,5 +1,12 @@
 # Verdictum AI — Architecture Changelog
 
+## FSI 0.1b (2026-11-30 — Remote Server Live CMDB Schema Discovery, Existing Connector Reuse & Feasibility Closeout)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Code audit, Server 1 parity check, TLS certificate validation, security reconciliation, and `doc-9` / `VAI-35` sync only; zero code, schema, AIS, or Server 2 mutations).
+- **Part A Code Audit Findings:** Confirmed `FortiSIEMService.fetch_rule_from_siem()` (`fortisiem_service.py:829-889`) is live-wired into `sync_all_rules_from_siem()`, `pull_rule_and_register()`, and `IngestionService._auto_create_rule_from_incident()`, probing 8 unverified GET URLs (`/pub/rule*`, `/config/rule*`, `/incident/ruleDetail`), swallowing `401/403` errors, and falling back in `_auto_create_rule_from_incident()` to writing runtime `incidentDetail` JSON into `Rule.pattern_logic`. Confirmed duplicate `/api/rules/sync/fortisiem` route, unconditional fixture fallback in `sync_all_rules_from_siem()`, and `51` rules (`0` raw XML, `40` AST) in local SQLite `ai_verdict.db`.
+- **Part B Parity & TLS Findings:** Proved 100% file parity (`0` diff in `backend/`, `frontend/`, `deployment/`, `scripts/`) between Server 1's UPLA-deployed SHA `1080e2d3` in `/opt/wysesoc-ai` and local `HEAD` (`278643d1`). Verified `172.26.26.31:443` is TCP-reachable, but presents a factory self-signed certificate (`CN=localhost, O=Fortinet`, zero SANs -> `SSLCertVerificationError`). Server 1 remote shell blocked by UPLA Gate 2 PreToolUse hook and protected APIs return `401 Unauthorized` without Admin JWT.
+- **Feasibility Outcome:** `Decision G — LIVE_DISCOVERY_BLOCKED` on (1) FortiSIEM `172.26.26.31` CA-signed SAN certificate, (2) authorized Server 1 Admin API / read-only OAuth2 credential access, and (3) FNDN `2627-fortisiem` OpenAPI export. Minimal `FSI 1.0` reuse plan documented in `FSI_0_1b/20_*` & `21_*`.
+
 ## FSI 0.1 (2026-11-30 — FortiSIEM CMDB Schema Discovery, Native API Validation & Automated Rule Retrieval Feasibility)
 
 - **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Discovery, feasibility, and architecture-proposal phase only; zero application code, DB schema, AIS policy, prompt, or Server 2 changes).

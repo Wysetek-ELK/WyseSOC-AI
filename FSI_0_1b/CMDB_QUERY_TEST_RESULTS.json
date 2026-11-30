@@ -1,0 +1,17 @@
+{
+  "status": "BLOCKED",
+  "target_endpoint": "https://172.26.26.31/phoenix/rest/query/cmdb",
+  "tests_executed": 0,
+  "tests": [
+    {"test_id": "Test 1", "name": "Basic CMDB query", "status": "BLOCKED"},
+    {"test_id": "Test 2", "name": "Rule metadata query", "status": "BLOCKED"},
+    {"test_id": "Test 3", "name": "Complete rule_xml query", "status": "BLOCKED"},
+    {"test_id": "Test 4", "name": "Rule identity & org mapping", "status": "BLOCKED"},
+    {"test_id": "Test 5", "name": "Completeness validation", "status": "BLOCKED"}
+  ],
+  "blockers": [
+    "172.26.26.31:443 self-signed CN=localhost cert with zero SAN entries (SSLCertVerificationError).",
+    "Server 1 super/test credential unavailable from workstation (UPLA Gate 2 remote shell hook + 401 API auth).",
+    "FNDN 2627-fortisiem request schema unavailable (CMDB+Query.json has paths: [])."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "probe_id": "FSI01B-SERVER1-HTTP-AUTH-PROBE-20261130T1358Z",
+  "server1_host": "172.26.41.240",
+  "ssh_access_status": "BLOCKED_BY_UPLA_GATE2_PRETOOL_HOOK",
+  "endpoints": {
+    "/api/health": {"status_code": 200, "status": "healthy", "environment": "production", "local_llm_s2": "ONLINE", "model": "Qwen/Qwen3-14B-AWQ", "circuit_breaker": "CLOSED"},
+    "/api/fortisiem/status": {"status_code": 401, "detail": "Authentication required. Please log in."},
+    "/api/fortisiem/config": {"status_code": 401, "detail": "Authentication required. Please log in."},
+    "/api/rules/stats": {"status_code": 401, "detail": "Authentication required. Please log in."},
+    "/api/ais32/overview": {"status_code": 401, "detail": "Authentication required. Please log in."}
+  },
+  "deployed_commit_from_upla_report": {
+    "execution_id": "upla-20261130-075724-439a51",
+    "deploy_dir": "/opt/wysesoc-ai",
+    "deployed_sha": "1080e2d33021085866c5a0692706e9534d04ad46"
+  }
+}

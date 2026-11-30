@@ -1,0 +1,23 @@
+{
+  "probe_id": "FSI01B-FORTISIEM-TLS-PROBE-20261130T1359Z",
+  "target_host": "172.26.26.31",
+  "target_port": 443,
+  "tcp_connect_status": "CONNECTED",
+  "credentials_sent": false,
+  "http_requests_sent": false,
+  "verified_tls_handshake": "FAILED",
+  "verified_tls_error": "SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1032)",
+  "presented_certificate": {
+    "subject": "CN=localhost, O=Fortinet, L=SunnyVale, S=CA, C=US",
+    "issuer": "CN=localhost, O=Fortinet, L=SunnyVale, S=CA, C=US",
+    "self_signed": true,
+    "subject_alternative_names": "",
+    "not_before": "2026-11-17T16:55:56.0000000+05:30",
+    "not_after": "2036-11-14T16:55:56.0000000+05:30",
+    "thumbprint_sha1": "884C83FE9DC226413B0D309A5C973F3E195D2013",
+    "pem_sha256": "1d21fb033cf7ee90b88e054333729a46be7beb0ecf8b5a7515f52b0e0ee2d603",
+    "ssl_protocol": "Tls13",
+    "cipher_algorithm": "Aes256"
+  },
+  "tls_trust_verdict": "BLOCKED_SELF_SIGNED_NO_SAN"
+}

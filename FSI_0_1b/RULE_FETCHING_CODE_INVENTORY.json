@@ -1,0 +1,106 @@
+{
+  "phase": "FSI 0.1b",
+  "audit_date_utc": "2026-11-30T13:56:00Z",
+  "repository_commit": "278643d18d503e784539d9256d4765d97bb66a8e",
+  "contains_rule_fetching_code": "PARTIALLY",
+  "cmdb_api_implemented": false,
+  "data_request_rule_implemented": false,
+  "methods": [
+    {
+      "name": "FortiSIEMService.fetch_rule_from_siem",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "829-889",
+      "classification": "UNVERIFIED_ENDPOINT",
+      "endpoints": [
+        "/phoenix/rest/pub/rule/{rule_identifier}",
+        "/phoenix/rest/pub/rule?ruleId={rule_identifier}",
+        "/phoenix/rest/pub/rule?name={rule_identifier}",
+        "/phoenix/rest/config/rule/{rule_identifier}",
+        "/phoenix/rest/config/rule?name={rule_identifier}",
+        "/phoenix/rest/pub/rule?name={rule_name}",
+        "/phoenix/rest/config/rule?name={rule_name}",
+        "/phoenix/rest/incident/ruleDetail?incidentId={incident_id}"
+      ],
+      "http_method": "GET",
+      "auth": "HTTP Basic Auth",
+      "callers": [
+        "FortiSIEMService.sync_all_rules_from_siem",
+        "FortiSIEMService.pull_rule_and_register",
+        "IngestionService._auto_create_rule_from_incident"
+      ],
+      "live_validation_status": "PENDING_PART_C"
+    },
+    {
+      "name": "FortiSIEMService.sync_all_rules_from_siem",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "107-341",
+      "classification": "PARTIALLY_IMPLEMENTED",
+      "endpoints": ["/phoenix/rest/pub/incident", "calls fetch_rule_from_siem"],
+      "http_method": "GET",
+      "auth": "HTTP Basic Auth",
+      "callers": [
+        "POST /api/fortisiem/sync-rules",
+        "POST /api/rules/sync/fortisiem"
+      ],
+      "live_validation_status": "PENDING_PART_C"
+    },
+    {
+      "name": "FortiSIEMService.pull_rule_and_register",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "891-1006",
+      "classification": "UNVERIFIED_ENDPOINT",
+      "endpoints": ["calls fetch_rule_from_siem"],
+      "http_method": "GET",
+      "auth": "HTTP Basic Auth",
+      "callers": ["POST /api/fortisiem/pull-rule"],
+      "live_validation_status": "PENDING_PART_C"
+    },
+    {
+      "name": "IngestionService._auto_create_rule_from_incident",
+      "file": "backend/app/services/ingestion_service.py",
+      "lines": "712-831",
+      "classification": "BROKEN_IMPLEMENTATION",
+      "endpoints": ["calls fetch_rule_from_siem"],
+      "http_method": "GET",
+      "auth": "HTTP Basic Auth",
+      "callers": ["IngestionService._ingest_single_incident_dict"],
+      "defect_note": "Accepts metadata-only live_rule responses without pattern_logic check, and on fallback writes runtime incidentDetail JSON into Rule.pattern_logic."
+    },
+    {
+      "name": "FortiSIEMService.import_authoritative_rule_bundle & import_authoritative_rule_definition",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "572-756",
+      "classification": "IMPLEMENTED_AND_USED",
+      "endpoints": ["POST /api/fortisiem/import-rules-bundle", "POST /api/rules/{identifier}/import-definition"],
+      "http_method": "N/A (local import)",
+      "auth": "Verdictum JWT RBAC"
+    },
+    {
+      "name": "FortiSIEMService._parse_xml_rule & _parse_json_rule",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "343-570",
+      "classification": "PARTIALLY_IMPLEMENTED",
+      "endpoints": [],
+      "http_method": "N/A",
+      "auth": "N/A"
+    },
+    {
+      "name": "api.rules.sync_rules_from_fortisiem",
+      "file": "backend/app/api/rules.py",
+      "lines": "295-307",
+      "classification": "DUPLICATE_IMPLEMENTATION",
+      "endpoints": ["POST /api/rules/sync/fortisiem (duplicates POST /api/fortisiem/sync-rules)"],
+      "http_method": "POST",
+      "auth": "Verdictum JWT RBAC"
+    },
+    {
+      "name": "FortiSIEMService.pull_incidents_for_rule",
+      "file": "backend/app/services/fortisiem_service.py",
+      "lines": "758-827",
+      "classification": "IMPLEMENTED_BUT_NOT_USED",
+      "endpoints": ["/phoenix/rest/pub/incident"],
+      "http_method": "GET",
+      "auth": "HTTP Basic Auth"
+    }
+  ]
+}

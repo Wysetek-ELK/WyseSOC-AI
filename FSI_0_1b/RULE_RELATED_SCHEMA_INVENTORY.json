@@ -1,0 +1,20 @@
+{
+  "inventory_status": "OFFLINE_AUDIT_ONLY_LIVE_BLOCKED",
+  "live_cmdb_schema_retrieved": false,
+  "candidate_query_target": "com.ph.phoenix.model.query.Rule",
+  "candidate_internal_fields": [
+    "ph_drq_rule.name",
+    "ph_drq_rule.active",
+    "ph_drq_rule.ph_incident_category",
+    "ph_drq_rule.rule_xml",
+    "ph_sys_domain.name"
+  ],
+  "discovery_search_terms": [
+    "Rule", "CorrelationRule", "DetectionRule", "RuleDefinition", "RuleXML", "rule_xml",
+    "DataRequest", "IncidentCategory", "RuleId", "RuleName", "Pattern", "SubPattern",
+    "Condition", "EventFilter", "Aggregation", "GroupBy", "TimeWindow", "Exception",
+    "Watchlist", "Organization"
+  ],
+  "matched_public_cmdb_entities": [],
+  "blocker": "Live GET /phoenix/rest/query/cmdb/schema blocked on 172.26.26.31 self-signed CN=localhost TLS cert (no SAN) and Server 1 credential isolation."
+}

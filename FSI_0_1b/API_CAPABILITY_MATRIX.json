@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-11-30T14:08:00Z",
+  "target_supervisor": "https://172.26.26.31",
+  "tcp_reachability": "CONNECTED",
+  "tls_verification": "BLOCKED_SELF_SIGNED_NO_SAN",
+  "existing_code_endpoints": [
+    {"endpoint": "/phoenix/rest/pub/rule/{id}", "present_in_code": true, "doc_support": "UNVERIFIED", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/pub/rule", "present_in_code": true, "doc_support": "UNVERIFIED", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/config/rule/{id}", "present_in_code": true, "doc_support": "UNVERIFIED", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/config/rule", "present_in_code": true, "doc_support": "UNVERIFIED", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/incident/ruleDetail", "present_in_code": true, "doc_support": "UNVERIFIED", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/pub/incident", "present_in_code": true, "doc_support": "SUPPORTED_PUBLIC_API", "live_status": "NOT_TESTED"},
+    {"endpoint": "/phoenix/rest/incident/incidentDetail", "present_in_code": true, "doc_support": "LEGACY_API", "live_status": "UI_28MS_REPORTED_UNVERIFIED_TLS"}
+  ],
+  "target_discovery_endpoints": [
+    {"endpoint": "/phoenix/rest/query/cmdb/schema", "present_in_code": false, "doc_support": "SUPPORTED_PUBLIC_API", "live_status": "BLOCKED"},
+    {"endpoint": "/phoenix/rest/query/cmdb", "present_in_code": false, "doc_support": "SUPPORTED_PUBLIC_API", "live_status": "BLOCKED"},
+    {"endpoint": "/phoenix/rest/pub/security/oauth/token", "present_in_code": false, "doc_support": "SUPPORTED_PUBLIC_API", "live_status": "BLOCKED"},
+    {"endpoint": "/phoenix/rest/dataRequest/rule", "present_in_code": false, "doc_support": "INTERNAL_KB_UNSUPPORTED", "live_status": "NOT_TESTED"}
+  ]
+}

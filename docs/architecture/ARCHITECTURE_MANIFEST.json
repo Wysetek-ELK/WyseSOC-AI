@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 3.4 Cycle 2 + FSI 0.1 Discovery",
+  "architecture_revision": "AIS 3.4 Cycle 2 + FSI 0.1b Closeout",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/DEPLOYMENT_ARCHITECTURE.md",
@@ -8,13 +8,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "3b69b362dd8e20e910e17d211e5f9344e0fd3096f0c4cc9669a5780fd6480964",
+  "document_sha256": "34dccc5ac9256ee3b9ac9a6515799a9abe0a6eb9ec52983b33cc1773c8c88805",
   "source_git_branch": "feature/phase3-compact-ui",
-  "source_git_base_commit": "abc424a",
-  "last_verified_timestamp": "2026-11-30T19:00:00+05:30",
+  "source_git_base_commit": "278643d18d503e784539d9256d4765d97bb66a8e",
+  "last_verified_timestamp": "2026-11-30T19:35:00+05:30",
   "kanban_document_id": "doc-9",
-  "kanban_card_id": "VAI-34",
-  "implementation_task_id": "VAI-34",
-  "implementation_phase": "FSI_0_1_DISCOVERY",
+  "kanban_card_id": "VAI-35",
+  "implementation_task_id": "VAI-35",
+  "implementation_phase": "FSI_0_1B_CLOSEOUT",
   "permanent_standard_location": "AGENTS.md"
 }
