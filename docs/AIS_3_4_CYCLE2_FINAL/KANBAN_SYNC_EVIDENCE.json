@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-11-30T18:01:00+05:30",
+  "backlog_store_path": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "canonical_architecture_doc": {
+    "path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+    "length_chars": 31577,
+    "full_file_sha256": "ed9563c03df408e67abc19264854395d80d306f7f900a5c4216794fdfa3579ae",
+    "stripped_body_sha256": "1036c2341d2aeff687d9317cc722c6ccc0663f4121087d396b5bf59890c5e902",
+    "validate_architecture_docs_passed": true
+  },
+  "doc_9_sync": {
+    "doc_id": "doc-9",
+    "stored_path": "backlog/docs/architecture/doc-9 - Current-Verdictum-AI-Intelligence-Architecture.md",
+    "readback_stripped_sha256": "1036c2341d2aeff687d9317cc722c6ccc0663f4121087d396b5bf59890c5e902",
+    "exact_hash_match": true
+  },
+  "updated_tasks": [
+    { "id": "VAI-33", "status": "In Progress", "reason": "Cycle 2 engineering & dev closeout done; AIS 3.3 pilot/holdout gates blocked on VAI-8/15.2/15.3/22" },
+    { "id": "VAI-33.1", "status": "Blocked", "reason": "Awaiting VAI-8 XML exports, VAI-15.2 contracts, VAI-15.3 org context" },
+    { "id": "VAI-33.2", "status": "Testing", "reason": "Historical GT reconciled; LOCKED_TEST & AIS_3_3_PILOT_COHORT frozen; GT-3 at 0/40" },
+    { "id": "VAI-33.3", "status": "Testing", "reason": "Cycle 2 dev benchmark 6/6 passed (0 trunc/overflow); 2/2 optimization cycles completed; pilot blocked on GT-3/rules" },
+    { "id": "VAI-33.4", "status": "Awaiting Approval", "reason": "Cycle 2 evidence/doc-9/ZIP verified; final acceptance awaiting human AIS 3.5 sign-offs" },
+    { "id": "VAI-8", "status": "Pending", "reason": "4/47 COMPLETE_AND_EXECUTABLE, 36 METADATA_ONLY, 7 INCOMPLETE_DEFINITION, 2/4 pilot rules missing pattern_logic" }
+  ]
+}

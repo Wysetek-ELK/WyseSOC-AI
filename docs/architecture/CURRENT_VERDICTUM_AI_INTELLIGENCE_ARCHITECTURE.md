@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.4 Cycle 1
+- **Revision:** AIS 3.4 Cycle 2 (Final)
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 3.4 Cycle 1 Deployed at `9a2856b3` via `upla-20261130-063814-ad0be2`; Baseline `AIS34-DEV-BASE-20261130` Preserved & Reconciled; Cycle 1 `AIS34-DEV-CYCLE1-20261130` Verified Live 6/6 Zero Overflows; Cycle 2 Candidates & AIS 3.3a Human Gates Open)
+- **Status:** Maintained (AIS 3.4 Cycle 2 App Deployed at `1080e2d3` via `upla-20261130-075724-439a51`; Final `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z` Verified Live 6/6 Zero Truncations/Overflows; AIS 3.3a Human Gates Open)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-11-30T12:35:00+05:30
+- **Last Verified:** 2026-11-30T18:00:00+05:30
 
 ---
 
@@ -154,7 +154,7 @@ flowchart LR
     DEC --> CACHE[Redis Hash Invalidation context_version_hash]
     CACHE --> EVAL[Temporal Scope Match at incident_timestamp]
 ```
-- **Inference Parameters**: `temperature = 0.0`, `top_p = 1.0`, `enable_thinking = False` (disables Qwen3 hidden `<think>` reasoning drift), `max_completion_tokens = 768..1024`.
+- **Inference Parameters**: `temperature = 0.0`, `top_p = 1.0`, `enable_thinking = False` (verified via `attempt_audit`), frozen Cycle 2 runtime allocation via `LLMConfigService.resolve_runtime_token_budget()` (`max_context_tokens = 8192`, `target_input_budget = 7424`, `max_completion_tokens = 768`) paired with concise `_MODE_B_STRUCTURED_OUTPUT_CONTRACT` (`<=65`-word reason, `<=2` claims) and single headroom-bounded corrective retry.
 
 ---
 
@@ -165,8 +165,8 @@ Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_
 - **Four Governance Actions**:
   - `ACCEPT`: Proposed verdict is policy-eligible and all structured + narrative claims pass `IndependentClaimVerifier`.
   - `REPAIR`: Proposed verdict is policy-eligible, but unsupported high-risk claims (e.g., uncorroborated `malware_infection`, `endpoint_compromise`, `data_exfiltration`, `c2`, `organizational_authorization`, sent-bytes exfiltration fallacy) or numeric contradictions are replaced with a deterministic verified-fact summary.
-  - `REPLACE`: Proposed verdict violates deterministic policy/completeness/schema rules (e.g., definitive TP/FP when correlation failed under `UNKNOWN` population -> `ANALYST_REVIEW`; definitive TP when complete population fails mandatory rule -> `FALSE_POSITIVE`; invalid/truncated LLM output -> `ANALYST_REVIEW`).
-  - `HOLD` (`NOT_ISSUED`): Package integrity check fails, authoritative inputs conflict (`PopulationStatus.CONFLICTING`), rule semantics are `UNSUPPORTED`, or an unapproved contract is used where `enforce_approved_contract=True`.
+  - `REPLACE`: Proposed verdict violates deterministic policy/completeness/schema rules (e.g., definitive TP/FP when correlation failed under `UNKNOWN` population -> `ANALYST_REVIEW`; definitive TP when complete population fails mandatory rule -> `FALSE_POSITIVE`; `validator_result.validation_status == REJECTED` or ungrounded claim -> `ANALYST_REVIEW`).
+  - `HOLD` (`NOT_ISSUED`): Overflow/upstream failure, unverified provenance, `critical_evidence_dropped`, real truncated/schema-invalid LLM output (`finish_reason="length"` or `_truncated_output=True`), package integrity failure, conflicting population, `UNSUPPORTED` semantics, or unapproved contract when `enforce_approved_contract=True`.
 - **Principle 15 & 16 Enforcement**: Satisfying a correlation rule proves `detection_validity`, NOT maliciousness; when `detection_objective_established` is not deterministically settled (`None`), Governance preserves valid grounded LLM `TRUE_POSITIVE`, `FALSE_POSITIVE`, or `ANALYST_REVIEW` classifications instead of blindly forcing `TRUE_POSITIVE`. Similarly, unsatisfied reproduction under `UNKNOWN`/`INCOMPLETE` population never becomes `FALSE_POSITIVE`.
 
 ---
@@ -322,20 +322,19 @@ flowchart LR
 
 ## 15. Architecture Limitations
 
-1. **Cycle 1 Findings & Human Gates**: Commit `9a2856b3` live on Server 1 (`upla-20261130-063814-ad0be2`; Server 2 untouched); `AIS34-DEV-CYCLE1-20261130` passed `6/6` Mode A & Mode B/C with `0` overflows (`106`: `9,466->5,874` tokens). Cycle 2 findings: `4/6` Mode B truncations at `768` tokens (`TRUNCATED_OUTPUT`) and `ACCEPT/TP` on truncated `106`. Human gates: XMLs (`43/47`), contracts (`0/47`), org context (`0`), `GT-3` (`0/40`), threshold sign-off.
-2. **Workstation Boundaries**: Direct SSH is blocked by UPLA Gate 2 in `FULL_WORKFLOW` mode, and protected API routes return `401` without interactive credentials.
-3. **Ground Truth Scale & Provenance**: Blind `LOCKED_TEST` audit confirms `29/29` items (`0 TP, 29 FP`, `0` strictly unexposed, `0` executable AST); `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT2_SINGLE_REVIEW`, protected cohort) remains the largest frozen provisional GT-2 cohort (`AIS_3_3_PILOT_COHORT` is frozen at `40/40` `GT0_UNREVIEWED`, `0` prior exposure); scale certification awaits `AIS_3_3_INDEPENDENT_HOLDOUT` (`N >= 240`, `>= 60` TPs, `GT-3`).
-4. **Catalog & Infra Gaps**: Server 1 baseline (`47` rules: `4` executable AST, `36` metadata-only, `7` incomplete) vs local `51`; Server 2 GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and legacy `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
+1. **Human Readiness Gates Open**: Cycle 2 resolved Mode B truncation (`0/6` in `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z`) and truncated `ACCEPT` defects (`106`), leaving only human/owner operational blockers: rule XML imports (`43/47` lacking full AST; `2/4` pilot rules missing `pattern_logic`), contract approvals (`0/47`), org context (`0`), `AIS_3_3_PILOT_COHORT` blind `GT-3` reviews (`0/40`), and threshold sign-off.
+2. **Workstation Boundaries**: Direct SSH is blocked by UPLA Gate 2 in `FULL_WORKFLOW`, and protected APIs require interactive admin auth.
+3. **Ground Truth Scale**: `LOCKED_TEST` (`29/29`: `0 TP, 29 FP`, `0` unexposed, `0` AST) & `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT-2`) remain frozen; unseen `AIS_3_3_PILOT_COHORT` (`40 GT0`) awaits `GT-3` before scale `N>=240`.
+4. **Infra & Catalog Gaps**: `47` Server 1 rules vs `51` local; GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
 
 ---
 
 ## 16. Future Architecture Roadmap
 
 *(Planned / Proposed — NOT implemented)*
-1. **AIS 3.4 Cycle 2 Remediation**: Guard `VerdictGovernanceEngine` against accepting decisive verdicts on `TRUNCATED_OUTPUT`, and tune Mode B concise JSON output budget / completion ceiling so zero inferences truncate.
-2. **AIS 3.3a Operational Onboarding (`VAI-31`, `VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: FortiSIEM rule XMLs, contract approvals, verified org context, blind `GT-3` pilot certification, and owner threshold approval.
-3. **AIS 3.4 Live Qwen Certification (`VAI-24`)**: Execute live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & holdout benchmark once AIS 3.3a gates pass.
-4. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
+1. **AIS 3.3a Operational Onboarding (`VAI-31`, `VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: Export FortiSIEM XMLs, approve rule contracts, populate verified org context, complete blind `GT-3` pilot certification (`40/40`), and ratify thresholds.
+2. **AIS 3.5 Human-Certified Evaluation (`VAI-23`, `VAI-24`)**: Run live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & fresh holdout (`N >= 240`, `>= 60` TPs) only after AIS 3.3a gates pass.
+3. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
 
 ---
 
@@ -343,15 +342,16 @@ flowchart LR
 
 | Revision | Date | Affected Components | Summary of Architectural Decisions & Status |
 |---|---|---|---|
-| **Phases 0–4** | 2026-11-18 | Core FastAPI/Next.js, PostgreSQL, Redis, Celery, Auth/RBAC | Baseline two-server native architecture (`VAI-1`). |
-| **AIS 3.0–3.1** | 2026-11-24–26 | `ais31_benchmark_service.py`, `blind_review_guard.py`, `token_budget_service.py` | Frozen holdout isolation, raw payload leakage sanitization, `/tokenize` parity. |
-| **AIS 3.2** | 2026-11-28 | `rule_intelligence_engine.py`, `organizational_context_service.py`, `modular_verdict_validator.py` | 11 archetypes, `DynamicRuleContract`, tenant-isolated org context. |
-| **Sentinel T2b** | 2026-11-28 | `sentinel_token_budget.py`, `chat.py`, Migration `019` | Context-aware token budgeting, streaming integrity, chat persistence (`VAI-16`). |
-| **AIS 3.2a** | 2026-11-29 | `deterministic_*`, `intelligence_package_builder.py`, `verdict_governance_engine.py`, `universal_prompt_engine.py`, Mig `020` | Exact ns math, 3VL AST correlation, SHA-256 package, `ACCEPT`/`REPAIR`/`REPLACE`/`HOLD`, Mode A/B/C harness. |
-| **AIS 3.2b** | 2026-11-29 | `deterministic_*`, `universal_prompt_engine.py`, `verdict_governance_engine.py`, `ais32_benchmark_service.py`, `verdict_pipeline.py` | Deployed `0c81b12` & ran live `Qwen3-14B-AWQ` benchmark (`AIS32B-LIVE-CLEAN-20261129`, `20/20` Mode A/B/C); synced `doc-9` + `VAI-28`/`VAI-29`. |
-| **AIS 3.3** | 2026-11-29 | `verdict_pipeline.py`, `universal_prompt_engine.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `organizational_context_service.py`, `ais32_*` | Deployed `a0a0984` via `upla-20261129-083129-9b9b81`: unified `UniversalPromptEngine` parity, `classify_rule_support()`, native XML parser, org context hardening, `D/N` vs `DB/B`, `AIS_3_3_PILOT_COHORT` APIs. |
-| **AIS 3.3a** | 2026-11-29 | `fortisiem_service.py`, `schemas/fortisiem.py`, `dynamic_rule_contract.py`, `rule_intelligence_engine.py`, `ais32_*`, `Ais32IntelligencePanel.tsx` | XML XXE/DTD/10MB guard, drift invalidation, `REJECT`/`REQUEST_CORRECTION`, `/overview` readiness & gate (`VAI-31`). |
-| **AIS 3.4 C1** | 2026-11-30 | `deterministic_evidence_engine.py`, `universal_prompt_engine.py`, `ais32_*`, `historical_eligibility_service.py`, `verdict_intelligence.py`, `openai_compatible.py`, `Ais32IntelligencePanel.tsx` | Deployed `9a2856b3` (`upla-20261130-063814-ad0be2`): fixed `106` bloat (`9,466->5,874`), separated failures, excluded ML/unverified GT, persisted thresholds, `/status`, blind audits (`VAI-33`). |
+| **Phases 0–4** | 2026-11-18 | FastAPI/Next.js, PG, Redis, Celery, Auth | Two-server native architecture (`VAI-1`). |
+| **AIS 3.0–3.1** | 2026-11-24–26 | `ais31_*`, `blind_review_guard.py`, `token_budget_*` | Holdout isolation, raw leakage guard, `/tokenize` parity. |
+| **AIS 3.2** | 2026-11-28 | `rule_intelligence_*`, `organizational_context_*`, `modular_verdict_*` | 11 archetypes, dynamic contracts, org context. |
+| **Sentinel T2b** | 2026-11-28 | `sentinel_token_budget.py`, `chat.py`, Mig `019` | Context budgeting, stream integrity, chat persistence (`VAI-16`). |
+| **AIS 3.2a** | 2026-11-29 | `deterministic_*`, `intelligence_package_*`, `verdict_governance_*`, Mig `020` | Exact ns math, 3VL AST, SHA-256 package, `ACCEPT`/`REPAIR`/`REPLACE`/`HOLD`. |
+| **AIS 3.2b** | 2026-11-29 | `ais32_benchmark_service.py`, `verdict_pipeline.py` | Deployed `0c81b12`; live `AIS32B-LIVE-CLEAN-20261129` (`VAI-28`, `VAI-29`). |
+| **AIS 3.3** | 2026-11-29 | `verdict_pipeline.py`, `universal_prompt_*`, `fortisiem_service.py` | Deployed `a0a0984`: UPE parity, XML parser, `AIS_3_3_PILOT_COHORT`. |
+| **AIS 3.3a** | 2026-11-29 | `fortisiem_service.py`, `rule_intelligence_*`, `Ais32IntelligencePanel.tsx` | XXE guard, drift invalidation, `/overview` gate (`VAI-31`). |
+| **AIS 3.4 C1** | 2026-11-30 | `deterministic_evidence_*`, `universal_prompt_*`, `ais32_*`, `historical_eligibility_*` | Deployed `9a2856b3`: fixed `106` bloat (`5,874`), failure acctg, GT provenance (`VAI-33`). |
+| **AIS 3.4 C2** | 2026-11-30 | `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_*`, `universal_prompt_*`, `llm_config_service.py`, `openai_compatible.py`, `Ais32IntelligencePanel.tsx` | Deployed `1080e2d3` (`upla-20261130-075724-439a51`): `HOLD` on truncated/overflow/dropped, shared `7424/768` allocator, concise Mode B contract (`0/6` truncations live in `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z`). |
 
 ---
 
@@ -359,10 +359,10 @@ flowchart LR
 
 | Component | Classification | Evidence & Notes |
 |---|---|---|
-| Wire-Token Budgeting (3.4 C1) | **DEPLOYED / VERIFIED** | `9a2856b3`: `AIS34-DEV-CYCLE1-20261130` `6/6` zero overflows (`106`: `5,874/7,424`, `dropped=[]`). |
-| Failure Acct & GT Provenance | **DEPLOYED / VERIFIED** | `AIS34-DEV-BASE-20261130` reconciled (`106`: `NOT_EXECUTED_CONTEXT_OVERFLOW->NOT_ISSUED`); acc `UNDEFINED`. |
-| Truncated-Output Governance | **NEEDS CYCLE 2** | Cycle 1: `4/6` Mode B truncations at `768` tokens & `ACCEPT/TP` on truncated `106`. |
+| Independent Gov Hardening (3.4 C2) | **DEPLOYED / VERIFIED** | `1080e2d3`: Reconciled Cycle 1 `106` (`invalid_assessments_published=1`), Cycle 2 `0` invalid pub (`106` `VALIDATED`). |
+| Mode B Schema & Budget Parity | **DEPLOYED / VERIFIED** | `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z` `6/6` Mode A & B/C, `100%` 1st-try valid, `0` trunc/overflow (`425–552` ctok). |
+| Failure Acct & GT Provenance | **DEPLOYED / VERIFIED** | `AIS34-DEV-BASE-20261130` & `CYCLE1` preserved; accuracy `0/0 (UNDEFINED)` on `N/A — insufficient certified ground truth`. |
 | Correlation, Rules & XML | **HUMAN APPROVAL REQ.** | `4/47` AST on Server 1; `AIS_3_3_PILOT_COHORT` `2/4` missing `pattern_logic` (`VAI-8`, `VAI-15.2`). |
-| Org Context & Thresholds | **HUMAN APPROVAL REQ.** | `AuditLog` threshold API/UI (`PROPOSED_PENDING_OWNER_APPROVAL`); `0` org records (`VAI-15.3`). |
+| Org Context & Thresholds | **HUMAN APPROVAL REQ.** | `AuditLog` threshold API (`PROPOSED_PENDING_OWNER_APPROVAL`); `0` org records (`VAI-15.3`). |
 | Local LLM (`Qwen3-14B-AWQ`) | **PARTIALLY VERIFIED** | `/api/health` `ONLINE`; Server 2 untouched; `gpu_telemetry_verified=false` (`VAI-5`). |
-| Blind Audits, Tests & UI | **DEPLOYED / VERIFIED** | `locked-test-audit` (`29/29`), `freeze-audit` (`40/40`), `79/79` backend, `19/19` frontend, `32/32` routes pass. |
+| Blind Audits, Tests & UI | **DEPLOYED / VERIFIED** | `99/99` (16 backend suites), `19/19` frontend suites, `32/32` routes, live UI verified. |

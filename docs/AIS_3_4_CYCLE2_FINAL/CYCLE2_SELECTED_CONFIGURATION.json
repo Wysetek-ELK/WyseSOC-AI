@@ -1,0 +1,31 @@
+{
+  "frozen_at": "2026-11-30T08:25:00Z",
+  "cycle": "AIS_3_4_CYCLE2_FINAL",
+  "model_identifier": "Qwen/Qwen3-14B-AWQ",
+  "server_2_modified": false,
+  "max_context_tokens": 8192,
+  "target_input_budget": 7424,
+  "reserved_completion_tokens": 768,
+  "thinking_enabled": false,
+  "schema_contract": "Concise Cycle 2 _MODE_B_STRUCTURED_OUTPUT_CONTRACT (reason <= 65 words, rule_criteria_assessment <= 30 words, max 2 supporting_claims without duplicate cited_evidence_ids in prompt)",
+  "bounded_retry_policy": {
+    "enabled": true,
+    "max_retries_per_incident": 1,
+    "headroom_buffer_tokens": 96,
+    "max_adaptive_retry_completion_tokens": 1280,
+    "never_exceed_effective_context": true
+  },
+  "production_benchmark_parity": {
+    "shared_allocator": "LLMConfigService.resolve_runtime_token_budget",
+    "server1_live_config_max_tokens": 768,
+    "server1_live_config_context_budget": 8192,
+    "server1_live_config_target_input_budget": 7424,
+    "parity_status": "VERIFIED"
+  },
+  "selection_rationale": [
+    "Concise Mode B JSON contract lowered observed Mode B completions from 728-831 tokens to 472-552 tokens.",
+    "Trial 0 (7424/768) achieved 4/4 Attempt-1 VALIDATED (100% first-attempt validity, 0 truncations, 0 retries, grounding_ratio=1.0).",
+    "Maintains 271 tokens of input headroom on heaviest incident 21614 (7,153 wire tokens vs 15-token margin at 7168/1024).",
+    "Exact match with Server 1 live /api/llm/config and DEFAULT_MODEL_PROFILES (0 configuration drift)."
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-11-30T18:02:00+05:30",
+  "phase": "AIS 3.4 FAST-TRACK — Cycle 2 (Final)",
+  "deployed_app_commit": "1080e2d33021085866c5a0692706e9534d04ad46",
+  "upla_app_execution_id": "upla-20261130-075724-439a51",
+  "branch": "feature/phase3-compact-ui",
+  "server1_ip": "172.26.41.240",
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "server2_context_limit": 8192,
+  "server2_modified": false,
+  "selected_budget": {
+    "target_input_budget": 7424,
+    "reserved_completion_tokens": 768,
+    "thinking_enabled": false
+  },
+  "final_benchmark": {
+    "run_key": "AIS34-DEV-CYCLE2-FINAL-20261130T1150Z",
+    "cohort_key": "AIS_3_2_DEVELOPMENT",
+    "incidents": ["21614", "15991", "15580", "10", "15657", "106"],
+    "human_certified_sample_count": 0,
+    "mode_a": {
+      "completed": 6,
+      "valid_structured_outputs": 6,
+      "first_attempt_valid_outputs": 6,
+      "first_attempt_truncations": 0,
+      "final_truncations": 0,
+      "overflows": 0,
+      "true_positive_count": 0,
+      "false_positive_count": 1,
+      "analyst_review_count": 5,
+      "mean_latency_ms": 39013.53
+    },
+    "mode_b_and_c": {
+      "completed": 6,
+      "mode_c_extra_llm_executions": 0,
+      "valid_structured_outputs": 6,
+      "first_attempt_valid_outputs": 6,
+      "first_attempt_truncations": 0,
+      "final_truncations": 0,
+      "overflows": 0,
+      "unsupported_claim_total": 0,
+      "critical_evidence_loss_count": 0,
+      "invalid_assessments_published": 0,
+      "invalid_definitive_verdicts_published": 0,
+      "published_definitive_verdict_count": 5,
+      "published_analyst_review_count": 1,
+      "true_positive_count": 5,
+      "false_positive_count": 0,
+      "analyst_review_count": 1,
+      "mean_latency_ms": 51000.61,
+      "total_prompt_tokens": 29939,
+      "total_completion_tokens": 3025,
+      "certified_selective_binary_accuracy_pct": null
+    }
+  },
+  "reconciled_cycle1_invalid_published": {
+    "run_key": "AIS34-DEV-CYCLE1-20261130",
+    "invalid_assessments_published": 1,
+    "invalid_definitive_verdicts_published": 1,
+    "offending_incident_id": "106"
+  },
+  "automated_tests": {
+    "backend_suites": 16,
+    "backend_passed": 99,
+    "backend_failed": 0,
+    "frontend_test_files_passed": 19,
+    "frontend_build_routes": 32
+  },
+  "readiness_blockers": [
+    "Authoritative pilot rule definitions missing (2/4; 4/47 AST overall)",
+    "Pilot rule contracts awaiting approval (0/4; 0/47 overall)",
+    "No approved production organizational context records registered (0)",
+    "Blind GT-3 certification incomplete (0/40 certified)",
+    "Preregistered acceptance thresholds awaiting explicit owner approval"
+  ]
+}

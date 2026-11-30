@@ -1,0 +1,192 @@
+{
+  "generated_at": "2026-11-30T18:03:00+05:30",
+  "file_count": 37,
+  "secret_scan": "PASS (0 secret patterns detected)",
+  "files": [
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/01_CYCLE1_EVIDENCE_AND_ROOT_CAUSE_RECONCILIATION.md",
+      "bytes": 5663,
+      "sha256": "f679480f2f2d5c7f711ee9ada9fe3f5a9ce5f00d821439726b6c7be29afe7eb8"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/02_INDEPENDENT_GOVERNANCE_HARDENING.md",
+      "bytes": 2577,
+      "sha256": "ce86f0f4e25a7f5e73796e0b01ca52437118b51696aa95d2ee0d8f1e20953a36"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/03_VERDICT_PUBLICATION_SAFETY_MATRIX.json",
+      "bytes": 3504,
+      "sha256": "3f4f4a24a54d783eda39a2dc8aacdc03ff9f75e2d91fd9ea952a893377899503"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/04_STRUCTURED_OUTPUT_AND_QWEN3_ROOT_CAUSE.md",
+      "bytes": 4780,
+      "sha256": "02ea17f7dc27704b5dee480e0679d85df617c663ac2c484dc712994c4191d529"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/05_ADAPTIVE_TOKEN_BUDGET_AND_RETRY_OPTIMIZATION.md",
+      "bytes": 3503,
+      "sha256": "a2a19f409608919260f2dffbee670c3511ef199e934a7126cd1689d3ca99f311"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/06_BENCHMARK_METRIC_AND_GOVERNANCE_ACCOUNTING.md",
+      "bytes": 1803,
+      "sha256": "062c6c101f47ba4c38651c3ff9525b847657da1521424ed2086873e65f20ea53"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/07_PROTECTED_COHORT_AND_GROUND_TRUTH_INTEGRITY.md",
+      "bytes": 3094,
+      "sha256": "79a4d9cab77b1748f70847634a70da6df1f978fee0d22d8a04004b4c74e42585"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/08_AUTOMATED_REGRESSION_AND_SECURITY_TEST_RESULTS.md",
+      "bytes": 3849,
+      "sha256": "9f1a525b7e714ecc759299550359f8538fa7f50c35247e3c33faafda03752c87"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/09_LIVE_TARGETED_OPTIMIZATION_RESULTS.md",
+      "bytes": 2687,
+      "sha256": "31853ae383051a40cd4c464fe23a72f378118d8dda02ed01dace32efacc4326a"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/10_UPLA_DEPLOYMENT_AND_RUNTIME_VERIFICATION.md",
+      "bytes": 2197,
+      "sha256": "5fb6437df6cdaf96672d0069f007b6eb2db68f0108212cda7712be4606a878c5"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/11_FINAL_LIVE_SIX_INCIDENT_BENCHMARK.md",
+      "bytes": 4556,
+      "sha256": "9f10a7ada37dd660ec56680265d33cfd2b09a5f07760b268fbb007ba63f3bd00"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/12_BASELINE_CYCLE1_CYCLE2_COMPARISON.md",
+      "bytes": 2946,
+      "sha256": "f4c94a75a8b6067f159e0e7d74c62eb588b012de2f5d64cf2b56c446debc23e2"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/13_RULE_KNOWLEDGE_AND_HUMAN_CERTIFICATION_READINESS.md",
+      "bytes": 2541,
+      "sha256": "238f2ea43a6edc8ba03adf4752793df7c496c5b54cf11586ca0437b569ba507f"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/14_ARCHITECTURE_AND_KANBAN_SYNCHRONIZATION.md",
+      "bytes": 2548,
+      "sha256": "98c12f2ed277fba2028ba3609f3a57a0dca9fc60f2bcdea8ef48b597b8bf57e6"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/15_FINAL_ACCEPTANCE_AND_DEVELOPMENT_CLOSEOUT.md",
+      "bytes": 2751,
+      "sha256": "a3a0aeb356a9ef5020198f28a6b8616e93cadf3e442342ab1cf34f80c7c3f0ff"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/16_OWNER_HANDOFF_AND_NEXT_PHASE_READINESS.md",
+      "bytes": 2829,
+      "sha256": "7c50fd7197ae2915e6f556ef619eb049163eabc4f7e90b2b163c6775c7edb5b0"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/ACCEPTANCE_GATE_MATRIX.json",
+      "bytes": 8588,
+      "sha256": "79aa7b107926c9feb90fb2b8c34cd01938d6c4ea3bed16570496bad788646b83"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/CYCLE2_SELECTED_CONFIGURATION.json",
+      "bytes": 1500,
+      "sha256": "72ddbc7003299354f90c18ddc0372c8d375040aaa84697ded4dd2108e3ca7aff"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/evidence/ui_accuracy_tab_cycle2_final.png",
+      "bytes": 837774,
+      "sha256": "e2c53086da069fbb78fed4de50126a5a2e4e80284559fef13907d6ff9e895a5c"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/evidence/ui_overview_tab_cycle2_final.png",
+      "bytes": 860055,
+      "sha256": "447c56bf5ee26b426e3bac518a60535aaf7ca45e7a6a27894ea48ce04ec838e4"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/FINAL_DEVELOPMENT_BENCHMARK.json",
+      "bytes": 221070,
+      "sha256": "0871173f3ba3a92f38bfc4a94dfcf577db2b9419d2d95060128b545bf6fb5dc6"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/FINAL_EVIDENCE.json",
+      "bytes": 2665,
+      "sha256": "0256f89bd5edb45e031de0602637a8d03f5bbd2b937b7bfec472a2d8e9915ae3"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/KANBAN_SYNC_EVIDENCE.json",
+      "bytes": 1748,
+      "sha256": "03b294c0230a15465c5cadde1e85c9fcbfcd68f69a82047a86103b4841482b11"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/METRIC_DEFINITIONS.json",
+      "bytes": 1880,
+      "sha256": "7deff593e7f9dd007ad305f9176fd89a2883e131c9f409ec5156cb325937b82b"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/PROTECTED_COHORT_INTEGRITY.json",
+      "bytes": 5889,
+      "sha256": "6513161301c6fffba23ca2bbb6a8ac785ef34f1a4eb3e69cdc43517c7189ec3a"
+    },
+    {
+      "path": "docs/AIS_3_4_CYCLE2_FINAL/TOKEN_BUDGET_EXPERIMENTS.json",
+      "bytes": 6263,
+      "sha256": "439fb00848f443c7aeedbe88e3660a8ba15add4903391b13b45e4dcfca3004cf"
+    },
+    {
+      "path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+      "bytes": 31601,
+      "sha256": "ed9563c03df408e67abc19264854395d80d306f7f900a5c4216794fdfa3579ae"
+    },
+    {
+      "path": "docs/architecture/ARCHITECTURE_CHANGELOG.md",
+      "bytes": 18592,
+      "sha256": "8b03ac8ebc55764aaa25b0b8166727c158c9a5e3b33e0386af09625bcfb3b495"
+    },
+    {
+      "path": "docs/architecture/ARCHITECTURE_MANIFEST.json",
+      "bytes": 951,
+      "sha256": "c14131579655c072faadeccc2fab5eded9db5da909339bb650285216c7485476"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/APPROVAL_AUDIT.md",
+      "bytes": 605,
+      "sha256": "de6682f5417f223e8fc58080221ff15d473e341a3b3eb7002d91388ca51f7cd8"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/DEPLOYMENT_REPORT.md",
+      "bytes": 1772,
+      "sha256": "be9c2ffce642457ec260622ee762dc4f4a34d3a934fb50fd50d71b13eb56f98b"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/FINAL_EXECUTION_SUMMARY.md",
+      "bytes": 872,
+      "sha256": "021c58d63d7dc864787a6411fbc311d00d9c990ee60ecf6e1f39de19476f1d7b"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/GITHUB_SYNC_REPORT.md",
+      "bytes": 803,
+      "sha256": "4ed0437d6c8a7c82627754beaeecb351f6322241b3bd3c07fefd77f0ea92a51e"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/GOVERNANCE_REPORT.md",
+      "bytes": 2780,
+      "sha256": "dd0c3d83c07a486753a0a8cfcc6b6a22c7bc09e22936f788b8449d880801a2eb"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/PROJECT_CONFIGURATION.md",
+      "bytes": 455,
+      "sha256": "07075e85292382a6cd93b5ba3c0ac9edd1aabf1d1d831b9b86944cb5a6c51f91"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/QUALITY_TEST_RESULTS.md",
+      "bytes": 781,
+      "sha256": "1d9fbc9e7485591fd2549131bd4457a8141522096bb773f789ee4379b2a227a0"
+    },
+    {
+      "path": "docs/upla/upla-20261130-075724-439a51/VULNERABILITY_REPORT.md",
+      "bytes": 3770,
+      "sha256": "b9aca335a747eab5c889baa13d2452807a7cca9e25aeb14070ab04ff939edad8"
+    }
+  ]
+}
