@@ -977,29 +977,18 @@ async def run_shared_verdict_pipeline(
         except Exception:
             verified_model_len = None
 
-    effective_max_ctx = (
-        min(configured_ctx, int(verified_model_len))
-        if verified_model_len is not None and int(verified_model_len) > 0
-        else configured_ctx
+    shared_budget = LLMConfigService.resolve_runtime_token_budget(
+        model_name=getattr(settings, "LOCAL_LLM_MODEL_NAME", None),
+        max_context_override=configured_ctx,
+        verified_max_model_len=verified_model_len,
     )
-    reserved_comp_tokens = int(
-        getattr(settings, "LOCAL_LLM_MAX_TOKENS", None)
-        or model_profile.get("reserved_output_tokens")
-        or 768
-    )
-    if effective_max_ctx <= 8192 and reserved_comp_tokens > 768:
-        reserved_comp_tokens = 768
-    target_input = min(
-        max(512, effective_max_ctx - reserved_comp_tokens),
-        int(
-            getattr(settings, "LOCAL_LLM_TARGET_INPUT_BUDGET", None)
-            or model_profile.get("target_input_budget")
-            or 7424
-        ),
-    )
+    effective_max_ctx = shared_budget["effective_max_context"]
+    reserved_comp_tokens = shared_budget["reserved_completion_tokens"]
+    target_input = shared_budget["target_input_budget"]
 
     canonical_request_sha256: Optional[str] = None
     canonical_prompt_engine: str = "PolicyCompilerService"
+    composed: Optional[Dict[str, Any]] = None
 
     if dynamic_contract is not None and intel_package is not None:
         from app.services.universal_prompt_engine import UniversalPromptEngine
@@ -1526,6 +1515,16 @@ async def run_shared_verdict_pipeline(
             if isinstance(item, dict) and item.get("evidence_id"):
                 canonical_ev_ids.add(str(item["evidence_id"]))
 
+        fin_r = getattr(verdict_obj, "finish_reason", None)
+        v_stat_raw = str(getattr(verdict_obj, "validation_status", "") or "").upper()
+        pipeline_struct_chk = {
+            "truncated_output": bool(
+                str(fin_r or "").lower() == "length"
+                or raw_verdict_dict.get("_truncated_output")
+                or v_stat_raw == "TRUNCATED_OUTPUT"
+            ),
+            "schema_valid": v_stat_raw not in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA"),
+        }
         gov_audit = VerdictGovernanceEngine.govern(
             package=intel_package,
             llm_response={
@@ -1545,6 +1544,11 @@ async def run_shared_verdict_pipeline(
             requires_authorization_check=(False if det_obj_est is not None else None),
             detection_objective_established=det_obj_est,
             valid_canonical_evidence_ids=canonical_ev_ids,
+            finish_reason=fin_r,
+            structured_check=pipeline_struct_chk,
+            validator_result=val_res,
+            evidence_audit=(composed.get("evidence_audit") if composed else None),
+            overflow_error=(composed.get("overflow_error") if composed else None),
         )
         governance_audit_dict = gov_audit.model_dump(mode="json")
 
@@ -1557,7 +1561,7 @@ async def run_shared_verdict_pipeline(
             for rc in gov_audit.governance_reason_codes:
                 if rc not in final_reason_codes:
                     final_reason_codes.append(rc)
-        elif is_exec_supported:
+        elif is_exec_supported or gov_audit.governance_action == GovernanceAction.REPLACE:
             if gov_audit.governed_verdict == GovernedClassification.TRUE_POSITIVE:
                 final_auth_verdict = "TRUE_POSITIVE"
                 final_is_decisive = True

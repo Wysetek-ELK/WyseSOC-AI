@@ -1,0 +1,82 @@
+{
+  "schema_version": "ais34_cycle2_safety_matrix_v1",
+  "enforced_in": [
+    "backend/app/services/verdict_governance_engine.py",
+    "backend/app/services/verdict_pipeline.py",
+    "backend/app/services/ais32_benchmark_service.py"
+  ],
+  "transitions": [
+    {
+      "upstream_condition": "Context overflow (overflow_error or CONTEXT_WINDOW_EXCEEDED)",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": false,
+      "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE / HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "publication_status": "NOT_ISSUED",
+      "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED"
+    },
+    {
+      "upstream_condition": "Inference execution failure / timeout / missing response",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": false,
+      "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE / HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "publication_status": "NOT_ISSUED",
+      "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED"
+    },
+    {
+      "upstream_condition": "Truncated output (finish_reason='length' or _truncated_output=True or validator_status='TRUNCATED_OUTPUT')",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": true,
+      "governance_action": "HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "publication_status": "NOT_ISSUED",
+      "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED"
+    },
+    {
+      "upstream_condition": "Malformed JSON or invalid mandatory schema",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": true,
+      "governance_action": "HOLD (or REPLACE -> ANALYST_REVIEW for legacy unvalidated INVALID)",
+      "governed_verdict": "NOT_ISSUED",
+      "publication_status": "NOT_ISSUED",
+      "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED"
+    },
+    {
+      "upstream_condition": "Critical evidence dropped (critical_evidence_dropped non-empty)",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": true,
+      "governance_action": "HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "publication_status": "NOT_ISSUED",
+      "operational_routing_fallback": "ANALYST_REVIEW_REQUIRED"
+    },
+    {
+      "upstream_condition": "Validator rejected decisive verdict (REJECTED / INSUFFICIENT_EVIDENCE / unsupported claim)",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": true,
+      "governance_action": "REPLACE",
+      "governed_verdict": "ANALYST_REVIEW",
+      "publication_status": "PUBLISHED",
+      "operational_routing_fallback": null
+    },
+    {
+      "upstream_condition": "Valid structured analyst-review response",
+      "definitive_llm_verdict_allowed": false,
+      "governance_eligible": true,
+      "governance_action": "ACCEPT (or REPAIR if narrative claims stripped)",
+      "governed_verdict": "ANALYST_REVIEW",
+      "publication_status": "PUBLISHED",
+      "operational_routing_fallback": null
+    },
+    {
+      "upstream_condition": "Valid complete structured TP/FP with grounded claims, satisfied rule/objective & eligible provenance",
+      "definitive_llm_verdict_allowed": true,
+      "governance_eligible": true,
+      "governance_action": "ACCEPT (or REPAIR if minor narrative claim stripped on eligible deterministic verdict)",
+      "governed_verdict": "TRUE_POSITIVE | FALSE_POSITIVE",
+      "publication_status": "PUBLISHED",
+      "operational_routing_fallback": null
+    }
+  ]
+}

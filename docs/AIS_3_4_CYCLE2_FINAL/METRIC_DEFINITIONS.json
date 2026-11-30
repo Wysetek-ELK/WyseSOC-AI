@@ -1,0 +1,63 @@
+{
+  "schema_version": "ais34_metric_definitions_v2",
+  "execution_metrics": [
+    "total_eligible_incidents",
+    "successful_inference_requests",
+    "execution_completion_pct",
+    "context_budget_rejection_count",
+    "inference_execution_failure_count",
+    "retry_rate_pct",
+    "first_attempt_valid_outputs",
+    "first_attempt_validity_pct",
+    "first_attempt_truncations",
+    "final_truncations"
+  ],
+  "response_quality_metrics": [
+    "valid_structured_outputs",
+    "invalid_structured_outputs",
+    "structured_output_validity_pct",
+    "schema_rejection_count",
+    "unsupported_claim_total",
+    "critical_evidence_loss_count",
+    "evidence_completeness_distribution"
+  ],
+  "intelligence_metrics": [
+    "true_positive_count",
+    "false_positive_count",
+    "model_abstention_count",
+    "valid_raw_definitive_verdicts",
+    "invalid_raw_definitive_verdicts",
+    "valid_binary_coverage_pct"
+  ],
+  "governance_metrics": [
+    "completed_evaluated",
+    "accepted_assessments",
+    "rejected_definitive_assessments",
+    "verdicts_replaced",
+    "material_omissions_repaired",
+    "governance_abstention_count",
+    "assessments_held",
+    "published_verdicts",
+    "published_definitive_verdicts",
+    "published_analyst_review_assessments",
+    "not_issued_count",
+    "operational_failure_fallbacks",
+    "invalid_assessments_published",
+    "invalid_definitive_verdicts_published"
+  ],
+  "ground_truth_metrics": [
+    "human_certified_sample_count",
+    "binary_gt_incidents",
+    "human_tp_support",
+    "human_fp_support",
+    "tp",
+    "tn",
+    "fp",
+    "fn",
+    "selective_binary_accuracy_pct",
+    "full_cohort_decision_coverage_pct",
+    "tp_recall_all_tps_pct",
+    "fp_recall_all_fps_pct"
+  ],
+  "zero_denominator_policy": "Return null in JSON and '0/0 (UNDEFINED)' / 'N/A — insufficient certified ground truth' in UI; never fabricate 100%."
+}

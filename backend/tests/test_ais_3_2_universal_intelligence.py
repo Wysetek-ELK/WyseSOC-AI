@@ -739,9 +739,11 @@ async def test_ais32_cohort_isolation_benchmark_metrics_and_api_rbac():
             assert ev_resp.status_code == 200
             ev_data = ev_resp.json()
             assert ev_data["raw_llm_metrics"]["total_eligible_incidents"] == 2
-            assert ev_data["validated_app_metrics"]["decision_coverage_pct"] == 100.0, f"Unexpected metrics: {ev_data}"
-            assert ev_data["validated_app_metrics"]["end_to_end_correct_binary_rate_pct"] == 100.0
-            assert ev_data["baselines"]["always_abstain_end_to_end_pct"] == 0.0
+            assert ev_data["raw_llm_metrics"]["human_certified_sample_count"] == 0
+            assert ev_data["validated_app_metrics"]["full_cohort_decision_coverage_pct"] == 100.0, f"Unexpected metrics: {ev_data}"
+            assert ev_data["validated_app_metrics"]["decision_coverage_pct"] is None
+            assert ev_data["validated_app_metrics"]["end_to_end_correct_binary_rate_pct"] is None
+            assert ev_data["baselines"]["always_abstain_end_to_end_pct"] is None
 
             ov_resp = await client.get("/api/ais32/overview", headers={"Authorization": f"Bearer {adm_tok}"})
             assert ov_resp.status_code == 200

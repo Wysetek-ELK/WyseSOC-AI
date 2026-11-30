@@ -524,9 +524,14 @@ class AIS27BenchmarkRunner:
                 }
             env = res.json()
             choice0 = (env.get("choices") or [{}])[0]
-            raw_reply = str((choice0.get("message") or {}).get("content") or "")
+            msg0 = choice0.get("message") or {}
+            raw_reply = str(msg0.get("content") or "")
+            reasoning_content = msg0.get("reasoning_content")
             finish_reason = str(choice0.get("finish_reason") or "").lower().strip()
             usage = env.get("usage") or {}
+            comp_details = usage.get("completion_tokens_details") or {}
+            reasoning_tokens = comp_details.get("reasoning_tokens")
+            has_think_tags = "<think>" in raw_reply.lower()
             return {
                 "ok": True,
                 "http_status": 200,
@@ -542,6 +547,10 @@ class AIS27BenchmarkRunner:
                 "prompt_tokens": int(usage.get("prompt_tokens", 0)),
                 "completion_tokens": int(usage.get("completion_tokens", 0)),
                 "total_tokens": int(usage.get("total_tokens", 0)),
+                "reasoning_content": reasoning_content,
+                "reasoning_tokens": int(reasoning_tokens) if reasoning_tokens is not None else None,
+                "has_think_tags": has_think_tags,
+                "thinking_enabled": bool(enable_thinking),
                 "raw_response_text": raw_reply,
                 "raw_response_sha256": _sha256_text(raw_reply),
                 "raw_vllm_envelope": env,

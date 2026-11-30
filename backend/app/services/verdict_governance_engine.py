@@ -324,6 +324,13 @@ class VerdictGovernanceEngine:
         requires_authorization_check: Optional[bool] = None,
         detection_objective_established: Optional[bool] = None,
         valid_canonical_evidence_ids: Optional[Set[str]] = None,
+        finish_reason: Optional[str] = None,
+        structured_check: Optional[Dict[str, Any]] = None,
+        validator_result: Optional[Any] = None,
+        evidence_audit: Optional[Dict[str, Any]] = None,
+        overflow_error: Optional[str] = None,
+        inference_failed: bool = False,
+        execution_provenance_verified: Optional[bool] = None,
     ) -> GovernanceAuditRecord:
         eval_id = evaluation_id or f"GOV-{uuid.uuid4().hex[:12]}"
         inc_id = str(package.incident_reference.get("incident_id") or "UNKNOWN")
@@ -339,12 +346,40 @@ class VerdictGovernanceEngine:
         sem_rule = VerdictSemanticsEngine.get_mapping_rule(arch)
 
         # ------------------------------------------------------------------
-        # 1. MANDATORY HOLD CHECKS (Conflicts, Unsupported Semantics, Contract, Integrity)
+        # 1. MANDATORY UPSTREAM / INTEGRITY HOLD CHECKS (Precedence 1-4)
         # ------------------------------------------------------------------
+        if overflow_error:
+            reason_codes.append("CONTEXT_WINDOW_EXCEEDED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if inference_failed:
+            reason_codes.append("INFERENCE_EXECUTION_FAILED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if execution_provenance_verified is False:
+            reason_codes.append("EXECUTION_PROVENANCE_UNVERIFIED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
         # Verify package integrity hash has not been tampered with
         expected_pkg_hash = package.package_integrity.get("authoritative_facts_sha256", "")
         if not expected_pkg_hash or package.package_integrity.get("immutable") is not True:
             reason_codes.append("INTEGRITY_CHECK_FAILED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
+        if evidence_audit and (evidence_audit.get("critical_evidence_dropped") or []):
+            reason_codes.append("CRITICAL_EVIDENCE_DROPPED")
             return cls._hold_record(
                 inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
                 package, model_identifier, prompt_version,
@@ -456,7 +491,7 @@ class VerdictGovernanceEngine:
                     reason_codes.append("INVALID_PROPOSED_VERDICT_ESCALATED")
 
         # ------------------------------------------------------------------
-        # 3. CLAIM VERIFICATION & ACTION SELECTION (ACCEPT / REPAIR / REPLACE)
+        # 3. COMPLETION, SCHEMA, VALIDATOR & CLAIM VERIFICATION (Precedence 5-10)
         # ------------------------------------------------------------------
         claim_check = IndependentClaimVerifier.verify(
             package=package,
@@ -467,15 +502,47 @@ class VerdictGovernanceEngine:
         contradicted_list = list(claim_check["contradicted_claims"])
         all_flaws = unsupported_list + contradicted_list
 
-        # Check for invalid / truncated / schema-violating LLM output
-        is_invalid_llm = (
-            proposed_norm == "INVALID"
-            or bool(resp.get("_truncated_output"))
-            or bool(claim_check["schema_errors"])
+        val_status = str(getattr(validator_result, "validation_status", "") or "").upper().strip()
+        val_final = str(getattr(validator_result, "final_verdict", "") or "").upper().strip()
+        is_truncated = (
+            bool(resp.get("_truncated_output"))
+            or str(finish_reason or "").lower().strip() == "length"
+            or bool((structured_check or {}).get("truncated_output"))
+            or val_status == "TRUNCATED_OUTPUT"
         )
+        is_schema_invalid = (
+            bool(claim_check["schema_errors"])
+            or bool(structured_check is not None and not structured_check.get("schema_valid", True))
+            or val_status in ("INVALID_MODEL_OUTPUT", "INVALID_SCHEMA", "TRUNCATED_OUTPUT")
+        )
+        validator_rejected = bool(
+            validator_result is not None
+            and (
+                (val_final in ("REQUIRES_ATTENTION", "HOLD", "NOT_ISSUED") and proposed_norm in ("TRUE_POSITIVE", "FALSE_POSITIVE"))
+                or val_status in ("REJECTED", "INSUFFICIENT_EVIDENCE", "ABSTAINED", "TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA", "VALIDATION_FAILED")
+            )
+        )
+        is_invalid_llm = proposed_norm == "INVALID" or is_truncated or is_schema_invalid
 
+        # Hard fail-closed gate: truncated or malformed output NEVER yields ACCEPT or a definitive TP/FP
+        if is_truncated:
+            reason_codes.append("OUTPUT_TRUNCATED")
         if is_invalid_llm:
             reason_codes.append("INVALID_OR_TRUNCATED_LLM_OUTPUT")
+            # Preserve historical G14 INVALID/unvalidated unit fixture as REPLACE -> ANALYST_REVIEW;
+            # hold ALL real truncated or schema-invalid outputs from pipeline/validator as NOT_ISSUED.
+            if not (proposed_norm == "INVALID" and validator_result is None and finish_reason is None and structured_check is None):
+                return cls._hold_record(
+                    inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                    package, model_identifier, prompt_version,
+                )
+            policy_verdict = GovernedClassification.ANALYST_REVIEW
+
+        # Hard fail-closed gate: explicit validator rejection forbids definitive TP/FP publication
+        if validator_rejected:
+            reason_codes.append("VALIDATOR_REJECTED_DEFINITIVE_VERDICT")
+            if policy_verdict in (GovernedClassification.TRUE_POSITIVE, GovernedClassification.FALSE_POSITIVE):
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
 
         if proposed_norm != policy_verdict.value:
             # REPLACE

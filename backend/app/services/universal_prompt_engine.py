@@ -92,7 +92,7 @@ _MODE_A_SCHEMA_SUFFIX_CANONICAL = (
 )
 
 _MODE_B_STRUCTURED_OUTPUT_CONTRACT = """## SECTION 10: STRUCTURED OUTPUT REQUIREMENTS (JSON ONLY)
-Return ONLY ONE complete, valid JSON object (no markdown fences, no commentary outside JSON):
+Return ONLY ONE complete, compact valid JSON object (no markdown fences, no commentary outside JSON):
 {
   "verdict": "TRUE_POSITIVE" | "FALSE_POSITIVE" | "REQUIRES_ATTENTION",
   "detection_validity": "CONFIRMED" | "NOT_CONFIRMED" | "UNKNOWN",
@@ -101,26 +101,25 @@ Return ONLY ONE complete, valid JSON object (no markdown fences, no commentary o
   "operational_impact": "CONFIRMED" | "POSSIBLE" | "NOT_DETECTED" | "UNKNOWN" | "NOT_APPLICABLE",
   "confidence": <float 0-100>,
   "confidence_scale": "PERCENT_0_100",
-  "reason": "<concise evidence-grounded summary <= 110 words>",
-  "rule_criteria_assessment": "<concise assessment of SIEM rule criteria & verification level>",
+  "reason": "<concise evidence-grounded summary <= 65 words>",
+  "rule_criteria_assessment": "<concise rule & population verification summary <= 30 words>",
   "supporting_claims": [
     {
       "claim_type": "OBSERVED_FACT" | "TELEMETRY_OBSERVATION" | "PROCESS_EXECUTION" | "NETWORK_CONNECTION" | "FILE_HASH" | "USER_CONTEXT",
       "field": "<canonical source_field>",
       "asserted_value": "<exact observed value>",
-      "claim_text": "<short grounded factual claim>",
-      "cited_evidence_ids": ["<EV-id>"],
+      "claim_text": "<short grounded claim <= 18 words>",
       "evidence_ids": ["<EV-id>"]
     }
   ],
   "evidence_references": ["<EV-id>"],
-  "missing_decisive_evidence": ["<genuinely absent critical fact if any>"],
-  "contradictory_evidence": ["<any conflicting telemetry>"],
-  "recommended_action": "<concise SOC analyst action>",
-  "uncertainty_reasons": ["<uncertainty reason if abstaining>"],
-  "analyst_questions": ["<max 2 short questions>"]
+  "missing_decisive_evidence": ["<absent critical fact if any, max 2>"],
+  "contradictory_evidence": ["<conflicting fact if any, max 1>"],
+  "recommended_action": "<concise SOC action <= 25 words>",
+  "uncertainty_reasons": ["<uncertainty reason if abstaining, max 2>"],
+  "analyst_questions": ["<max 1 short question if abstaining, else []>"]
 }
-Limit supporting_claims to at most 3 items and keep strings concise so the complete JSON finishes cleanly within token budget."""
+Hard output budget rules: max 2 supporting_claims, concise strings only, no repeated telemetry dumps, close JSON cleanly well within max_tokens."""
 
 _ALLOWED_SCHEMA_KEYS = frozenset({
     "incident_id",

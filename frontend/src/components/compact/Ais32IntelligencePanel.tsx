@@ -192,8 +192,8 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const formatMetricPct = (val: any) =>
-    val === null || val === undefined ? "UNDEFINED" : `${val}%`;
+  const formatMetricPct = (val: unknown) =>
+    val === null || val === undefined ? "N/A — insufficient certified ground truth" : `${val}%`;
 
   const handleEvaluateRunKey = async () => {
     if (!runKeyInput.trim()) return;
@@ -545,11 +545,13 @@ export function Ais32IntelligencePanel({
                       </div>
                       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300 pt-1 border-t border-slate-800/70">
                         <div>Sample N: <span className="text-white">{displayMetrics?.human_certified_sample_count ?? displayMetrics?.total_eligible_incidents ?? "N/A"}</span></div>
-                        <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : "UNDEFINED"}</span></div>
+                        <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : "N/A — insufficient certified ground truth"}</span></div>
+                        <div>Valid Struct: <span className="text-cyan-300">{displayMetrics?.valid_structured_outputs ?? 0}/{displayMetrics?.successful_inference_requests ?? 0} (1st:{displayMetrics?.first_attempt_valid_outputs ?? 0}, Trunc:{displayMetrics?.final_truncations ?? 0})</span></div>
                         <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}% (Model:{displayMetrics?.model_abstention_count ?? 0}, Gov:{displayMetrics?.governance_abstention_count ?? 0})</span></div>
                         <div>Upstream Fail: <span className="text-rose-300">{displayMetrics?.failed_inference_requests ?? 0} (Ovfl:{displayMetrics?.context_budget_rejection_count ?? 0})</span></div>
                         <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}% (Held:{displayMetrics?.governance_hold_count ?? 0}, NotIssued:{displayMetrics?.not_issued_count ?? 0})</span></div>
-                        <div>Published: <span className="text-cyan-300">{displayMetrics?.published_verdict_count ?? "N/A"}</span></div>
+                        <div>Published: <span className="text-cyan-300">{displayMetrics?.published_verdict_count ?? "N/A"} (Def:{displayMetrics?.published_definitive_verdict_count ?? 0}, Rev:{displayMetrics?.published_analyst_review_count ?? 0})</span></div>
+                        <div>Unsupported Claims: <span className="text-slate-200">{displayMetrics?.unsupported_claim_total ?? 0}</span></div>
                       </div>
                     </div>
                   ) : (

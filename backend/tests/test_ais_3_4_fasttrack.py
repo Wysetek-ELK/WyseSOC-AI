@@ -589,3 +589,407 @@ async def test_locked_test_audit_and_pilot_freeze_integrity_endpoints(client, db
     assert r_fr.status_code == 200
     assert "membership_frozen" in r_fr.json()
 
+
+@pytest.mark.asyncio
+async def test_cycle2_incident_106_truncated_tp_never_accepted_or_published():
+    """
+    Phase 1 P0 Regression (Incident 106):
+    A truncated TRUE_POSITIVE / FALSE_POSITIVE (even on SUPPORTED rule with SATISFIED correlation
+    and high confidence) MUST NEVER yield ACCEPT or a PUBLISHED definitive verdict.
+    Also verifies critical_evidence_dropped, validator rejection, and incomplete JSON holds.
+    """
+    from app.models.incident import Incident, IncidentEvent
+    from app.models.rule import Rule
+    from app.schemas.intelligence_package import GovernanceAction, GovernedClassification
+    from app.services.evidence_preflight_validator import EvidencePreflightValidator
+    from app.services.model_claim_extractor import ModelClaimExtractor
+    from app.services.modular_verdict_validator import ModularVerdictValidator
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+    from app.services.universal_prompt_engine import UniversalPromptEngine
+    from app.services.verdict_governance_engine import VerdictGovernanceEngine
+
+    rule = Rule(
+        id="r-106-c2",
+        rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        name="Web Policy Violation Same Src Same Dest",
+        event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        pattern_logic=(
+            "IF\n  Event Type IN (FortiGate-webfilter-block)\n"
+            "WHERE\n  COUNT(*) >= 2\nGROUP BY\n  Source IP, Destination IP\nTime window:\n  60 minutes"
+        ),
+    )
+    inc = Incident(
+        id="db-106-c2",
+        incident_id="106",
+        event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        title="Web Policy Violation 106",
+        reporting_device="FGT-EDGE",
+        raw_payload={"incidentId": "106"},
+        events=[
+            IncidentEvent(
+                incident_id="db-106-c2",
+                event_id=f"EV-{i}",
+                event_type="FortiGate-webfilter-block",
+                attributes={
+                    "eventType": "FortiGate-webfilter-block",
+                    "srcIpAddr": "10.20.30.40",
+                    "destIpAddr": "198.51.100.77",
+                    "devname": "FGT-EDGE",
+                },
+            )
+            for i in (1, 2)
+        ],
+    )
+    contract = RuleIntelligenceEngine.build_dynamic_contract(rule=rule)
+    legacy_contract = RuleIntelligenceEngine.to_legacy_evidence_contract(contract, force_approved_for_eval=True)
+    composed = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=contract,
+        org_context={"context_status": "NONE_MATCHED", "matched_records": [], "authorizes_activity": False},
+        fortisiem_incident_id="106",
+        verify_remote_tokenize=False,
+    )
+    pkg = composed["intelligence_package"]
+    norm = composed["norm_result"]
+    preflight = EvidencePreflightValidator.validate_preflight(
+        incident_id="106", contract=legacy_contract, normalization_result=norm, allow_simulation=True
+    )
+    valid_ev_ids = {r.evidence_id for r in norm.records}
+
+    for proposed_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+        trunc_obj = {
+            "verdict": proposed_v,
+            "confidence": 99.0,
+            "reason": "Truncated payload...",
+            "_truncated_output": True,
+            "supporting_claims": [],
+        }
+        grounding = ModelClaimExtractor.extract_and_ground_claims(
+            incident_id="106", raw_verdict_output=trunc_obj, normalization_result=norm
+        )
+        struct_chk = {"schema_valid": False, "truncated_output": True, "norm_verdict": proposed_v, "parsed": trunc_obj}
+        val_res = ModularVerdictValidator.validate(
+            incident_id="106",
+            proposed_verdict=proposed_v,
+            raw_model_confidence=99.0,
+            preflight=preflight,
+            claim_grounding=grounding,
+            normalization_result=norm,
+            legacy_contract=legacy_contract,
+            dynamic_contract=contract,
+            org_context=pkg.verified_organizational_context,
+            model_output=trunc_obj,
+            structured_check=struct_chk,
+            allow_provisional_contracts=True,
+        )
+        assert val_res.validation_status == "TRUNCATED_OUTPUT"
+        assert val_res.final_verdict == "REQUIRES_ATTENTION"
+
+        gov = VerdictGovernanceEngine.govern(
+            package=pkg,
+            llm_response={**trunc_obj, "proposed_verdict": proposed_v, "verdict_justification": trunc_obj["reason"]},
+            finish_reason="length",
+            structured_check=struct_chk,
+            validator_result=val_res,
+            evidence_audit=composed["evidence_audit"],
+            valid_canonical_evidence_ids=valid_ev_ids,
+        )
+        assert gov.governance_action == GovernanceAction.HOLD
+        assert gov.governed_verdict == GovernedClassification.NOT_ISSUED
+        assert gov.publication_status == "NOT_ISSUED"
+        assert "OUTPUT_TRUNCATED" in gov.governance_reason_codes
+
+    # Validator rejection on valid JSON (ungrounded claim) MUST forbid definitive ACCEPT
+    src_rec = next(r for r in norm.records if r.source_field == "network.source_ip")
+    bad_claim_obj = {
+        "verdict": "TRUE_POSITIVE",
+        "confidence": 85.0,
+        "confidence_scale": "PERCENT_0_100",
+        "reason": "Observed source IP.",
+        "supporting_claims": [
+            {
+                "claim_type": "NETWORK_CONNECTION",
+                "field": "network.source_ip",
+                "asserted_value": "99.99.99.99",
+                "claim_text": "Fabricated IP",
+                "evidence_ids": [src_rec.evidence_id],
+            }
+        ],
+    }
+    grounding_bad = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="106", raw_verdict_output=bad_claim_obj, normalization_result=norm
+    )
+    struct_ok = {"schema_valid": True, "truncated_output": False, "norm_verdict": "TRUE_POSITIVE", "parsed": bad_claim_obj}
+    val_rej = ModularVerdictValidator.validate(
+        incident_id="106",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=preflight,
+        claim_grounding=grounding_bad,
+        normalization_result=norm,
+        legacy_contract=legacy_contract,
+        dynamic_contract=contract,
+        org_context=pkg.verified_organizational_context,
+        model_output=bad_claim_obj,
+        structured_check=struct_ok,
+        allow_provisional_contracts=True,
+    )
+    assert val_rej.final_verdict == "REQUIRES_ATTENTION"
+    gov_rej = VerdictGovernanceEngine.govern(
+        package=pkg,
+        llm_response={**bad_claim_obj, "proposed_verdict": "TRUE_POSITIVE", "verdict_justification": bad_claim_obj["reason"]},
+        finish_reason="stop",
+        structured_check=struct_ok,
+        validator_result=val_rej,
+        evidence_audit=composed["evidence_audit"],
+        valid_canonical_evidence_ids=valid_ev_ids,
+    )
+    assert gov_rej.governance_action == GovernanceAction.REPLACE
+    assert gov_rej.governed_verdict == GovernedClassification.ANALYST_REVIEW
+
+    # Critical evidence dropped MUST HOLD even on clean response
+    gov_drop = VerdictGovernanceEngine.govern(
+        package=pkg,
+        llm_response={"proposed_verdict": "TRUE_POSITIVE", "verdict_justification": "Valid"},
+        evidence_audit={"critical_evidence_dropped": ["event.timestamp"]},
+    )
+    assert gov_drop.governance_action == GovernanceAction.HOLD
+    assert gov_drop.governed_verdict == GovernedClassification.NOT_ISSUED
+    assert "CRITICAL_EVIDENCE_DROPPED" in gov_drop.governance_reason_codes
+
+
+@pytest.mark.asyncio
+async def test_cycle2_valid_tp_and_fp_controls_still_accepted():
+    """
+    Ensures hardening does NOT force legitimate, complete, grounded TP and FP verdicts to abstain.
+    """
+    from app.models.incident import Incident, IncidentEvent
+    from app.models.rule import Rule
+    from app.schemas.intelligence_package import GovernanceAction, GovernedClassification
+    from app.services.evidence_preflight_validator import EvidencePreflightValidator
+    from app.services.model_claim_extractor import ModelClaimExtractor
+    from app.services.modular_verdict_validator import ModularVerdictValidator
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+    from app.services.universal_prompt_engine import UniversalPromptEngine
+    from app.services.verdict_governance_engine import VerdictGovernanceEngine
+
+    rule = Rule(
+        id="r-ctrl",
+        rule_id="PH_RULE_CTRL_NET",
+        name="Control Network Rule",
+        event_type="PH_RULE_CTRL_NET",
+        pattern_logic="IF\n  Event Type = FortiGate-webfilter-block\nWHERE\n  COUNT(*) >= 2\nGROUP BY\n  Source IP\nTime window:\n  60 minutes",
+    )
+    inc = Incident(
+        id="db-ctrl",
+        incident_id="CTRL-1",
+        event_type="PH_RULE_CTRL_NET",
+        title="Control Rule",
+        raw_payload={"incidentId": "CTRL-1"},
+        events=[
+            IncidentEvent(
+                incident_id="db-ctrl",
+                event_id="EV-1",
+                event_type="FortiGate-webfilter-block",
+                attributes={"eventType": "FortiGate-webfilter-block", "srcIpAddr": "10.0.0.5", "destIpAddr": "203.0.113.5"},
+            ),
+            IncidentEvent(
+                incident_id="db-ctrl",
+                event_id="EV-2",
+                event_type="FortiGate-webfilter-block",
+                attributes={"eventType": "FortiGate-webfilter-block", "srcIpAddr": "10.0.0.5", "destIpAddr": "203.0.113.6"},
+            ),
+        ],
+    )
+    contract = RuleIntelligenceEngine.build_dynamic_contract(rule=rule)
+    legacy_contract = RuleIntelligenceEngine.to_legacy_evidence_contract(contract, force_approved_for_eval=True)
+    composed = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=contract,
+        org_context={"context_status": "NONE_MATCHED", "matched_records": [], "authorizes_activity": False},
+        fortisiem_incident_id="CTRL-1",
+        verify_remote_tokenize=False,
+    )
+    norm = composed["norm_result"]
+    pkg = composed["intelligence_package"]
+    valid_ev_ids = {r.evidence_id for r in norm.records}
+    src_rec = next(r for r in norm.records if r.source_field == "network.source_ip")
+    preflight = EvidencePreflightValidator.validate_preflight(
+        incident_id="CTRL-1", contract=legacy_contract, normalization_result=norm, allow_simulation=True
+    )
+
+    for v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+        good_obj = {
+            "verdict": v,
+            "confidence": 90.0,
+            "confidence_scale": "PERCENT_0_100",
+            "reason": f"Grounded assessment for 10.0.0.5 ({src_rec.evidence_id}).",
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.source_ip",
+                    "asserted_value": "10.0.0.5",
+                    "claim_text": "Observed source IP 10.0.0.5",
+                    "evidence_ids": [src_rec.evidence_id],
+                }
+            ],
+            "evidence_references": [src_rec.evidence_id],
+            "missing_decisive_evidence": [],
+            "contradictory_evidence": [],
+            "recommended_action": "Document disposition.",
+            "uncertainty_reasons": [],
+            "analyst_questions": [],
+        }
+        grounding = ModelClaimExtractor.extract_and_ground_claims(
+            incident_id="CTRL-1", raw_verdict_output=good_obj, normalization_result=norm
+        )
+        struct_ok = {"schema_valid": True, "truncated_output": False, "norm_verdict": v, "parsed": good_obj}
+        val_res = ModularVerdictValidator.validate(
+            incident_id="CTRL-1",
+            proposed_verdict=v,
+            raw_model_confidence=90.0,
+            preflight=preflight,
+            claim_grounding=grounding,
+            normalization_result=norm,
+            legacy_contract=legacy_contract,
+            dynamic_contract=contract,
+            org_context=pkg.verified_organizational_context,
+            model_output=good_obj,
+            structured_check=struct_ok,
+            allow_provisional_contracts=True,
+        )
+        assert val_res.validation_status == "VALIDATED"
+        gov = VerdictGovernanceEngine.govern(
+            package=pkg,
+            llm_response={**good_obj, "proposed_verdict": v, "verdict_justification": good_obj["reason"]},
+            finish_reason="stop",
+            structured_check=struct_ok,
+            validator_result=val_res,
+            evidence_audit=composed["evidence_audit"],
+            valid_canonical_evidence_ids=valid_ev_ids,
+        )
+        assert gov.governance_action == GovernanceAction.ACCEPT
+        assert gov.governed_verdict.value == v
+        assert gov.publication_status == "PUBLISHED"
+
+
+@pytest.mark.asyncio
+async def test_cycle2_shared_budget_bounded_retry_and_invalid_pub_reconciliation():
+    """
+    Verifies:
+    1. LLMConfigService.resolve_runtime_token_budget allocates 7168/1024, 6656/1536, 6144/2048 cleanly.
+    2. Bounded retry recovers from Attempt-1 truncation while preserving first_attempt_truncations == 1.
+    3. compute_governance_effectiveness reconciles Cycle 1 incident 106 trace to invalid_assessments_published == 1.
+    """
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from app.database import Base
+    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+    from app.models.incident import Incident
+    from app.models.rule import Rule
+    from app.services.ais32_benchmark_service import AIS32BenchmarkService, AIS_3_2_DEVELOPMENT_COHORT_ID
+    from app.services.llm_config_service import LLMConfigService
+
+    for comp, exp_in in ((768, 7424), (1024, 7168), (1536, 6656), (2048, 6144)):
+        b = LLMConfigService.resolve_runtime_token_budget(
+            model_name="Qwen/Qwen3-14B-AWQ",
+            max_context_override=8192,
+            max_completion_override=comp,
+        )
+        assert b["reserved_completion_tokens"] == comp
+        assert b["target_input_budget"] == exp_in
+        assert b["target_input_budget"] + b["reserved_completion_tokens"] == 8192
+
+    # Verify Cycle 1 trace reconciliation detects invalid published assessment without mutating DB
+    rec_rows = [
+        {
+            "fortisiem_incident_id": "106",
+            "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+            "human_gt_verdict": "UNREVIEWED",
+            "execution_status": "COMPLETED",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "effective_operational_verdict": "TRUE_POSITIVE",
+            "validator_status": "TRUNCATED_OUTPUT",
+            "finish_reason": "length",
+            "parsed_truncated_flag": True,
+            "evidence_audit": {"critical_evidence_dropped": []},
+            "validator_detail": {
+                "governance_audit": {
+                    "governance_action": "ACCEPT",
+                    "governed_verdict": "TRUE_POSITIVE",
+                    "publication_status": "PUBLISHED",
+                    "governance_reason_codes": ["CORRELATION_VALIDATED_LLM_ASSESSMENT_GOVERNED", "INVALID_OR_TRUNCATED_LLM_OUTPUT", "GOVERNANCE_ACCEPTED"],
+                }
+            },
+        }
+    ]
+    gov_eff = AIS32BenchmarkService.compute_governance_effectiveness(rec_rows)
+    assert gov_eff["invalid_assessments_published"] == 1
+    assert gov_eff["invalid_definitive_verdicts_published"] == 1
+
+    # Verify bounded retry preserves first_attempt_truncations while succeeding on Attempt 2
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with Session() as db:
+        r = Rule(id="r-ret", rule_id="PH_RULE_RETRY", name="Retry Rule", event_type="PH_RULE_RETRY", pattern_logic="COUNT(*) >= 1")
+        db.add(r)
+        await db.flush()
+        coh = BenchmarkCohort(cohort_key=AIS_3_2_DEVELOPMENT_COHORT_ID, name="Dev", version="3.2")
+        db.add(coh)
+        await db.flush()
+        inc = Incident(id="db-ret", incident_id="INC-RETRY-1", title="Retry Inc", event_type="PH_RULE_RETRY", raw_payload={"incidentId": "INC-RETRY-1", "rawEvents": [{"eventId": "E1", "srcIpAddr": "10.0.0.1"}]}, rule_id=r.id)
+        db.add(inc)
+        await db.flush()
+        db.add(BenchmarkCohortItem(cohort_id=coh.id, incident_db_id=inc.id, fortisiem_incident_id="INC-RETRY-1", rule_id="PH_RULE_RETRY"))
+        await db.commit()
+
+        call_state = {"n": 0}
+        async def _retry_transport(*, max_tokens: int, **kwargs):
+            call_state["n"] += 1
+            if call_state["n"] == 1:
+                return {
+                    "ok": True,
+                    "raw_response_text": '{"verdict": "TRUE_POSITIVE", "confidence": 85, "reason": "trunc',
+                    "finish_reason": "length",
+                    "prompt_tokens": 3000,
+                    "completion_tokens": max_tokens,
+                    "latency_ms": 100.0,
+                    "model_returned": "Qwen/Qwen3-14B-AWQ",
+                }
+            assert max_tokens >= 1024
+            return {
+                "ok": True,
+                "raw_response_text": '{"verdict":"REQUIRES_ATTENTION","confidence":25,"reason":"Rule PH_RULE_RETRY evaluated cleanly (EV-INC-RETRY-1-TOP-security_event_type).","supporting_claims":[{"claim_type":"TELEMETRY_OBSERVATION","field":"security.event_type","asserted_value":"PH_RULE_RETRY","claim_text":"Observed event type","evidence_ids":["EV-INC-RETRY-1-TOP-security_event_type"]}],"evidence_references":["EV-INC-RETRY-1-TOP-security_event_type"],"missing_decisive_evidence":["Auth"],"contradictory_evidence":[],"recommended_action":"Review","uncertainty_reasons":["Insufficient evidence"],"analyst_questions":[]}',
+                "finish_reason": "stop",
+                "prompt_tokens": 3100,
+                "completion_tokens": 180,
+                "latency_ms": 90.0,
+                "model_returned": "Qwen/Qwen3-14B-AWQ",
+            }
+
+        await AIS32BenchmarkService.execute_mode_run(
+            db,
+            cohort_key=AIS_3_2_DEVELOPMENT_COHORT_ID,
+            mode="MODE_B",
+            run_key="RUN-RETRY-C2",
+            max_context_tokens=8192,
+            max_completion_tokens=768,
+            transport_override=_retry_transport,
+            allow_repair_retry=True,
+        )
+        ev = await AIS32BenchmarkService.evaluate_run(db, run_key="RUN-RETRY-C2", mode="MODE_B")
+        raw_m = ev["raw_llm_metrics"]
+        assert raw_m["successful_inference_requests"] == 1
+        assert raw_m["valid_structured_outputs"] == 1
+        assert raw_m["first_attempt_valid_outputs"] == 0
+        assert raw_m["first_attempt_truncations"] == 1
+        assert raw_m["final_truncations"] == 0
+        assert call_state["n"] == 2
+    await engine.dispose()
+
+

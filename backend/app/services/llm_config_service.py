@@ -84,6 +84,75 @@ class LLMConfigService:
         }
 
     @classmethod
+    def resolve_runtime_token_budget(
+        cls,
+        *,
+        model_name: Optional[str] = None,
+        max_context_override: Optional[int] = None,
+        max_completion_override: Optional[int] = None,
+        target_input_override: Optional[int] = None,
+        verified_max_model_len: Optional[int] = None,
+    ) -> Dict[str, int]:
+        """
+        Single authoritative token-allocation resolver shared by production (verdict_pipeline)
+        and benchmark (ais32_benchmark_service). Enforces input + completion <= effective_context.
+        """
+        cls.sync_runtime_settings()
+        eff_model = str(model_name or getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
+        profile = cls.get_model_profile(eff_model)
+
+        configured_ctx = int(
+            max_context_override
+            if max_context_override is not None
+            else (getattr(settings, "LOCAL_LLM_CONTEXT_BUDGET", None) or profile.get("max_context_tokens", 8192) or 8192)
+        )
+        v_len = (
+            verified_max_model_len
+            if verified_max_model_len is not None
+            else getattr(settings, "LOCAL_LLM_VERIFIED_MAX_MODEL_LEN", None)
+        )
+        effective_max_context = (
+            min(configured_ctx, int(v_len))
+            if v_len is not None and int(v_len) > 0
+            else configured_ctx
+        )
+
+        if max_completion_override is not None:
+            reserved_completion = int(max_completion_override)
+        else:
+            reserved_completion = int(
+                getattr(settings, "LOCAL_LLM_MAX_TOKENS", None)
+                or profile.get("reserved_output_tokens", 768)
+                or 768
+            )
+        if effective_max_context <= 4096:
+            reserved_completion = min(768, max(256, effective_max_context - 512))
+            max_allowed_input = min(3328, effective_max_context - reserved_completion)
+        else:
+            reserved_completion = max(256, min(reserved_completion, effective_max_context - 512))
+            max_allowed_input = effective_max_context - reserved_completion
+
+        cfg_target = (
+            int(target_input_override)
+            if target_input_override is not None
+            else int(
+                max_allowed_input
+                if max_completion_override is not None
+                else (
+                    getattr(settings, "LOCAL_LLM_TARGET_INPUT_BUDGET", None)
+                    or profile.get("target_input_budget", max_allowed_input)
+                    or max_allowed_input
+                )
+            )
+        )
+        target_input_budget = max(512, min(max_allowed_input, cfg_target))
+        return {
+            "effective_max_context": int(effective_max_context),
+            "reserved_completion_tokens": int(reserved_completion),
+            "target_input_budget": int(target_input_budget),
+        }
+
+    @classmethod
     def get_all_model_profiles(cls) -> Dict[str, Dict[str, int]]:
         return {k: dict(v) for k, v in cls._model_profiles.items()}
 
@@ -530,7 +599,9 @@ class LLMConfigService:
             new_input_budget = int(data.target_input_budget)
             if new_input_budget < 512:
                 raise ValueError(f"Invalid target_input_budget ({new_input_budget}): must be at least 512 tokens.")
-            settings.LOCAL_LLM_TARGET_INPUT_BUDGET = new_input_budget
+            settings.LOCAL_LLM_TARGET_INPUT_BUDGET = min(new_input_budget, new_ctx - new_max_tok)
+        else:
+            settings.LOCAL_LLM_TARGET_INPUT_BUDGET = max(512, new_ctx - new_max_tok)
 
         if data.model_profiles and isinstance(data.model_profiles, dict):
             for m_key, m_prof in data.model_profiles.items():

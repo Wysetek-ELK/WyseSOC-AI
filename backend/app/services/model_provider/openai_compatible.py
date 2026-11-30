@@ -350,7 +350,7 @@ class OpenAICompatibleProvider(BaseModelProvider):
             except Exception:
                 pass
 
-        effective_max_tokens = 768
+        effective_max_tokens = max(768, int(getattr(self, "max_tokens", None) or getattr(settings, "LOCAL_LLM_MAX_TOKENS", 768)))
         max_tokens_override = kwargs.get("max_tokens_override")
         if max_tokens_override is not None:
             try:

@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-11-30T07:55:00Z",
+  "audit_source": "/api/verdict-intelligence/locked-test-audit + /api/ais32/cohorts/ais33-pilot/freeze-audit + /api/ais32/overview",
+  "protected_cohorts_modified": false,
+  "protected_cohorts_executed_in_cycle2": false,
+  "development_cohort": {
+    "cohort_key": "AIS_3_2_DEVELOPMENT",
+    "incident_count": 6,
+    "incident_ids": ["21614", "15991", "15580", "10", "15657", "106"],
+    "gt_provenance_breakdown": {
+      "ML_OR_HEURISTIC_CLOSURE": 4,
+      "DEV_DIAGNOSTIC": 2
+    },
+    "human_certified_sample_count": 0
+  },
+  "locked_test_partition": {
+    "total": 29,
+    "tp": 0,
+    "fp": 29,
+    "blind_isolation_enforced": true,
+    "truly_human_provenanced": 17,
+    "locked_blind_review": 1,
+    "related_cluster_overlap_with_non_locked": 0,
+    "strictly_unexposed": 0
+  },
+  "frozen_provisional_gt2_cohorts": [
+    {
+      "cohort_key": "AIS_2_6E_FROZEN_20",
+      "is_frozen": true,
+      "total_items": 20,
+      "gt2_count": 20,
+      "gt3_count": 0,
+      "historical_masked_count": 20
+    },
+    {
+      "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "is_frozen": true,
+      "total_items": 100,
+      "gt2_count": 100,
+      "gt3_count": 0,
+      "historical_masked_count": 100
+    }
+  ],
+  "ais33_pilot_cohort": {
+    "cohort_key": "AIS_3_3_PILOT_COHORT",
+    "membership_frozen": true,
+    "evidence_and_evaluation_ready": false,
+    "cohort_size": 40,
+    "membership_sha256": "301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a",
+    "prior_exposure": {
+      "benchmark_executions": 0,
+      "learning_records": 0,
+      "prompt_captures": 0,
+      "exposure_flagged_items": 0
+    },
+    "certification_breakdown": {
+      "GT0_UNREVIEWED": 40
+    },
+    "raw_event_hashes_matched": 40,
+    "rule_definition_hashes_matched": 40
+  }
+}

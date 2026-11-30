@@ -376,23 +376,23 @@ class AIS32BenchmarkService:
         transport_override: Optional[Callable[..., Any]] = None,
         allow_repair_retry: bool = True,
         allow_provisional_gt2: bool = False,
+        response_format: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Executes real GPU (or explicit test transport) evaluation for MODE_A or MODE_B
         across the specified development cohort with per-incident checkpointing.
-        Uses production LLMConfigService / runtime token budgets by default for parity.
+        Uses shared LLMConfigService.resolve_runtime_token_budget() for production parity.
         """
         mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B"
         model_name = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
-        LLMConfigService.sync_runtime_settings()
-        model_profile = LLMConfigService.get_model_profile(model_name)
-        eff_max_context = int(max_context_tokens if max_context_tokens is not None else model_profile.get("max_context_tokens", 8192))
-        eff_max_completion = int(
-            max_completion_tokens
-            if max_completion_tokens is not None
-            else (getattr(settings, "LOCAL_LLM_MAX_TOKENS", None) or model_profile.get("reserved_output_tokens", 768))
+        shared_budget = LLMConfigService.resolve_runtime_token_budget(
+            model_name=model_name,
+            max_context_override=max_context_tokens,
+            max_completion_override=max_completion_tokens,
         )
-        eff_target_input = max(512, eff_max_context - eff_max_completion)
+        eff_max_context = shared_budget["effective_max_context"]
+        eff_max_completion = shared_budget["reserved_completion_tokens"]
+        eff_target_input = shared_budget["target_input_budget"]
         cohort = (
             await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
         ).scalar_one_or_none()
@@ -570,7 +570,7 @@ class AIS32BenchmarkService:
                 await db.commit()
                 continue
 
-            # Dispatch inference (+ at most 1 bounded repair attempt if malformed/truncated)
+            # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated)
             attempts = 0
             retry_count = 0
             total_latency = 0.0
@@ -579,24 +579,58 @@ class AIS32BenchmarkService:
             raw_env: Dict[str, Any] = {}
             valid_ev_ids = {r.evidence_id for r in composed["norm_result"].records}
             struct_chk: Dict[str, Any] = {}
+            attempt_audit: Dict[str, Any] = {
+                "first_attempt_valid": None,
+                "first_attempt_truncated": False,
+                "first_attempt_finish_reason": None,
+                "first_attempt_completion_tokens": 0,
+                "first_attempt_prompt_tokens": 0,
+                "final_attempt_valid": None,
+                "final_attempt_truncated": False,
+                "final_finish_reason": None,
+                "reasoning_tokens": None,
+                "thinking_enabled": False,
+                "has_think_tags": False,
+            }
+            attempt1_wire_tokens = int((composed.get("wire_token_audit") or {}).get("token_count") or 0)
 
             for attempt in (1, 2):
                 attempts = attempt
                 sys_msg = composed["sys_prompt"]
                 usr_msg = composed["user_content"]
+                attempt_max_tok = eff_max_completion
                 if attempt == 2:
                     retry_count = 1
-                    usr_msg = (
-                        f"{usr_msg}\n\n[REPAIR_INSTRUCTION: Previous response was truncated or invalid JSON "
-                        f"({'; '.join(struct_chk.get('issues') or [])[:180]}). "
-                        "Return ONE complete, compact valid JSON object matching the exact schema, citing valid EV-* IDs.]"
+                    is_trunc_1 = bool(attempt_audit["first_attempt_truncated"])
+                    repair_suffix = (
+                        "\n\n[CORRECTIVE RETRY — OUTPUT TRUNCATED/INVALID: "
+                        "Keep reason <= 40 words, rule_criteria_assessment <= 20 words, "
+                        "recommended_action <= 20 words, max 1-2 short supporting_claims (<= 14 words), "
+                        "analyst_questions=[]. Return ONE complete valid JSON object ending cleanly with }.]"
+                        if is_trunc_1
+                        else f"\n\n[REPAIR_INSTRUCTION: Previous response was invalid JSON ({'; '.join(struct_chk.get('issues') or [])[:150]}). Return ONE complete valid JSON object citing valid EV-* IDs.]"
                     )
+                    candidate_usr = f"{usr_msg}{repair_suffix}"
+                    # Check token headroom before retry so prompt + completion never exceeds effective context
+                    from app.services.tokenizer_service import ModelTokenizerService
+                    est_retry_wire = ModelTokenizerService.count_wire_prompt_tokens(sys_msg, candidate_usr, model_name)
+                    if is_trunc_1:
+                        # Grant extra completion budget ONLY within verified context headroom
+                        safe_headroom = max(0, eff_max_context - est_retry_wire - 96)
+                        if safe_headroom > eff_max_completion:
+                            attempt_max_tok = min(max(eff_max_completion, 1280), safe_headroom)
+                    if est_retry_wire + attempt_max_tok > eff_max_context:
+                        # Skip overflowing retry suffix and keep original prompt with concise system reminder
+                        candidate_usr = usr_msg
+                        attempt_max_tok = min(attempt_max_tok, max(256, eff_max_context - attempt1_wire_tokens - 64))
+                    usr_msg = candidate_usr
+
                 if transport_override is not None:
                     raw_env = await transport_override(
                         system_instruction=sys_msg,
                         user_content=usr_msg,
                         model_name=model_name,
-                        max_tokens=eff_max_completion,
+                        max_tokens=attempt_max_tok,
                         temperature=0.0,
                     )
                 else:
@@ -604,18 +638,25 @@ class AIS32BenchmarkService:
                         system_instruction=sys_msg,
                         user_content=usr_msg,
                         model_name=model_name,
-                        max_tokens=eff_max_completion,
+                        max_tokens=attempt_max_tok,
                         temperature=0.0,
                         timeout_seconds=timeout_seconds,
                         base_url=base_url,
                         api_key=api_key,
                         top_p=1.0,
                         enable_thinking=False,
+                        response_format=response_format,
                     )
                 total_latency += float(raw_env.get("latency_ms") or 0.0)
                 total_p_tok += int(raw_env.get("prompt_tokens") or 0)
                 total_c_tok += int(raw_env.get("completion_tokens") or 0)
+                if raw_env.get("reasoning_tokens") is not None:
+                    attempt_audit["reasoning_tokens"] = raw_env.get("reasoning_tokens")
+                attempt_audit["has_think_tags"] = bool(attempt_audit["has_think_tags"] or raw_env.get("has_think_tags"))
                 if not raw_env.get("ok"):
+                    if attempt == 1:
+                        attempt_audit["first_attempt_valid"] = False
+                        attempt_audit["first_attempt_finish_reason"] = raw_env.get("error_type") or "PROVIDER_FAILURE"
                     break
                 struct_chk = UniversalPromptEngine.validate_structured_output(
                     raw_response_text=str(raw_env.get("raw_response_text") or ""),
@@ -623,6 +664,16 @@ class AIS32BenchmarkService:
                     valid_evidence_ids=valid_ev_ids,
                     mode=mode_u,
                 )
+                is_trunc_now = bool(struct_chk.get("truncated_output") or str(raw_env.get("finish_reason") or "").lower() == "length")
+                if attempt == 1:
+                    attempt_audit["first_attempt_valid"] = bool(struct_chk.get("schema_valid"))
+                    attempt_audit["first_attempt_truncated"] = is_trunc_now
+                    attempt_audit["first_attempt_finish_reason"] = raw_env.get("finish_reason")
+                    attempt_audit["first_attempt_completion_tokens"] = int(raw_env.get("completion_tokens") or 0)
+                    attempt_audit["first_attempt_prompt_tokens"] = int(raw_env.get("prompt_tokens") or 0)
+                attempt_audit["final_attempt_valid"] = bool(struct_chk.get("schema_valid"))
+                attempt_audit["final_attempt_truncated"] = is_trunc_now
+                attempt_audit["final_finish_reason"] = raw_env.get("finish_reason")
                 if struct_chk["schema_valid"] or not allow_repair_retry:
                     break
 
@@ -750,6 +801,12 @@ class AIS32BenchmarkService:
                     requires_authorization_check=(False if det_obj_est is not None else None),
                     detection_objective_established=det_obj_est,
                     valid_canonical_evidence_ids=canonical_ev_ids,
+                    finish_reason=raw_env.get("finish_reason"),
+                    structured_check=struct_chk,
+                    validator_result=val_res,
+                    evidence_audit=composed.get("evidence_audit"),
+                    overflow_error=composed.get("overflow_error"),
+                    execution_provenance_verified=bool(raw_env.get("ok")),
                 )
                 gov_audit_dict = gov_audit.model_dump(mode="json")
                 db.add(
@@ -833,6 +890,7 @@ class AIS32BenchmarkService:
                     "directive": val_res.analyst_action_directive,
                     "trust_reconciliation": reconciled,
                     "governance_audit": gov_audit_dict,
+                    "attempt_audit": attempt_audit,
                 },
                 parsed_output_json=parsed_obj,
                 wire_system_prompt=composed["sys_prompt"],
@@ -899,6 +957,52 @@ class AIS32BenchmarkService:
             1 for r in completed
             if r.get("validator_status") not in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA")
         )
+        invalid_struct = len(completed) - valid_struct
+        first_attempt_valid_outputs = 0
+        first_attempt_truncations = 0
+        final_truncations = 0
+        schema_rejection_count = 0
+        unsupported_claim_total = 0
+        critical_evidence_loss_count = 0
+        ev_completeness_dist: Counter = Counter()
+        valid_raw_definitive_verdicts = 0
+        invalid_raw_definitive_verdicts = 0
+        accepted_assessments_count = 0
+        replaced_assessments_count = 0
+        repaired_assessments_count = 0
+        published_definitive_verdict_count = 0
+        published_analyst_review_count = 0
+
+        for r_all in rows:
+            ev_aud = r_all.get("evidence_audit") or {}
+            comp_state = str(ev_aud.get("evidence_completeness_state") or "UNKNOWN")
+            ev_completeness_dist[comp_state] += 1
+            if ev_aud.get("critical_evidence_dropped"):
+                critical_evidence_loss_count += 1
+
+        for rc in completed:
+            vstat = str(rc.get("validator_status") or "").upper().strip()
+            is_valid_now = vstat not in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA")
+            is_trunc_now = (vstat == "TRUNCATED_OUTPUT" or str(rc.get("finish_reason") or "").lower().strip() == "length")
+            vdet_rc = rc.get("validator_detail") or {}
+            aa = vdet_rc.get("attempt_audit") or {}
+            if aa.get("first_attempt_valid") is True or (aa.get("first_attempt_valid") is None and is_valid_now and int(rc.get("retry_count") or 0) == 0):
+                first_attempt_valid_outputs += 1
+            if aa.get("first_attempt_truncated") is True or (aa.get("first_attempt_truncated") is None and is_trunc_now):
+                first_attempt_truncations += 1
+            if aa.get("final_attempt_truncated") is True or is_trunc_now:
+                final_truncations += 1
+            if vstat in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA", "REJECTED"):
+                schema_rejection_count += 1
+            ga_rc = vdet_rc.get("governance_audit") or {}
+            unsupported_claim_total += len(ga_rc.get("unsupported_claims") or [])
+
+            raw_orig_rc = str(rc.get("raw_llm_verdict") or "").upper().strip()
+            if raw_orig_rc in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                if is_valid_now and vstat == "VALIDATED":
+                    valid_raw_definitive_verdicts += 1
+                else:
+                    invalid_raw_definitive_verdicts += 1
 
         # Confusion counts on binary GT vs 3-class GT
         tp = fp = tn = fn = abst = 0
@@ -959,6 +1063,13 @@ class AIS32BenchmarkService:
                 model_abstention_count += 1
             if gov_act == "HOLD" or pub_stat == "HELD" or is_hold:
                 governance_hold_count += 1
+            elif gov_act == "ACCEPT":
+                accepted_assessments_count += 1
+            elif gov_act == "REPLACE":
+                replaced_assessments_count += 1
+            elif gov_act == "REPAIR":
+                repaired_assessments_count += 1
+
             if raw_llm_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and (
                 gov_v == "ANALYST_REVIEW" or gov_act in ("REPLACE", "HOLD")
             ):
@@ -967,6 +1078,10 @@ class AIS32BenchmarkService:
                 not pub_stat and raw_pred in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW", "REQUIRES_ATTENTION", "REQUIRES_ANALYST_ATTENTION")
             ):
                 published_verdict_count += 1
+                if pred in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    published_definitive_verdict_count += 1
+                elif pred == "ANALYST_REVIEW":
+                    published_analyst_review_count += 1
             else:
                 not_issued_count += 1
 
@@ -1073,14 +1188,40 @@ class AIS32BenchmarkService:
             "human_fp_support": all_gt_fp,
             "human_inconclusive_support": inc_gt_n,
             "successful_inference_requests": len(completed),
+            "execution_completion_pct": _pct(len(completed), total),
             "valid_structured_outputs": valid_struct,
+            "invalid_structured_outputs": invalid_struct,
+            "structured_output_validity_pct": _pct(valid_struct, len(completed)),
+            "first_attempt_valid_outputs": first_attempt_valid_outputs,
+            "first_attempt_validity_pct": _pct(first_attempt_valid_outputs, len(completed)),
+            "first_attempt_truncations": first_attempt_truncations,
+            "final_truncations": final_truncations,
+            "schema_rejection_count": schema_rejection_count,
+            "unsupported_claim_total": unsupported_claim_total,
+            "critical_evidence_loss_count": critical_evidence_loss_count,
+            "evidence_completeness_distribution": dict(ev_completeness_dist),
+            "valid_raw_definitive_verdicts": valid_raw_definitive_verdicts,
+            "invalid_raw_definitive_verdicts": invalid_raw_definitive_verdicts,
+            "valid_binary_coverage_pct": _pct(
+                valid_raw_definitive_verdicts if verdict_key == "raw_llm_verdict" else sum(
+                    1 for rc in completed
+                    if str(rc.get(verdict_key) or "").upper().strip() in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+                    and str(rc.get("validator_status") or "").upper().strip() == "VALIDATED"
+                ),
+                total,
+            ),
             "failed_inference_requests": failed,
             "context_budget_rejection_count": context_budget_rejection_count,
             "inference_execution_failure_count": inference_execution_failure_count,
             "model_abstention_count": model_abstention_count,
             "governance_abstention_count": governance_abstention_count,
             "governance_hold_count": governance_hold_count,
+            "accepted_assessments_count": accepted_assessments_count,
+            "replaced_assessments_count": replaced_assessments_count,
+            "repaired_assessments_count": repaired_assessments_count,
             "published_verdict_count": published_verdict_count,
+            "published_definitive_verdict_count": published_definitive_verdict_count,
+            "published_analyst_review_count": published_analyst_review_count,
             "not_issued_count": not_issued_count,
             "operational_failure_fallback_count": operational_failure_fallback_count,
             "true_positive_count": pred_tp_count,
@@ -1105,6 +1246,10 @@ class AIS32BenchmarkService:
             "full_cohort_correct_binary_yield_pct": _pct(correct_bin, total),
             "binary_label_correct_decision_yield_pct": _pct(correct_bin, bin_gt_n),
             "denominator_labels": {
+                "execution_completion": f"{len(completed)}/{total}",
+                "structured_output_validity": f"{valid_struct}/{len(completed)}" if completed else "0/0 (UNDEFINED)",
+                "first_attempt_validity": f"{first_attempt_valid_outputs}/{len(completed)}" if completed else "0/0 (UNDEFINED)",
+                "valid_binary_coverage": f"{valid_raw_definitive_verdicts}/{total}",
                 "full_cohort_decision_coverage": f"{definitive_all}/{total}",
                 "binary_label_decision_coverage": f"{conclusive}/{bin_gt_n}",
                 "selective_binary_accuracy": f"{correct_bin}/{conclusive}" if conclusive > 0 else "0/0 (UNDEFINED)",
@@ -1258,9 +1403,13 @@ class AIS32BenchmarkService:
                 "validator_module": r.validator_module,
                 "grounding_ratio": r.grounding_ratio,
                 "latency_ms": r.latency_ms,
+                "attempts": r.attempts,
                 "retry_count": r.retry_count,
+                "finish_reason": r.finish_reason,
                 "prompt_tokens": r.prompt_tokens,
                 "completion_tokens": r.completion_tokens,
+                "attempt_audit": vdet.get("attempt_audit"),
+                "parsed_truncated_flag": bool((r.parsed_output_json or {}).get("_truncated_output")),
                 "model_identifier": r.model_identifier,
                 "actual_model_returned": r.actual_model_returned,
                 "inference_request_id": r.inference_request_id,
@@ -1328,6 +1477,10 @@ class AIS32BenchmarkService:
         unnecessary_reviews_corrected = 0
         new_reviews_introduced = 0
         invalid_published = 0
+        invalid_definitive_published = 0
+        accepted_assessments = 0
+        published_definitive_verdicts = 0
+        published_analyst_review_assessments = 0
         completed_evaluated = 0
         upstream_inference_failures = 0
         context_budget_rejections = 0
@@ -1375,19 +1528,42 @@ class AIS32BenchmarkService:
             pub_stat = str(gov.get("publication_status") or "PUBLISHED").upper().strip()
             if pub_stat == "PUBLISHED":
                 published_verdicts += 1
+                if gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    published_definitive_verdicts += 1
+                elif gov_v == "ANALYST_REVIEW":
+                    published_analyst_review_assessments += 1
             else:
                 not_issued_count += 1
 
             if gov_act == "HOLD":
                 assessments_held += 1
+            elif gov_act == "ACCEPT":
+                accepted_assessments += 1
             if gov_act == "REPLACE":
                 verdicts_replaced += 1
             if gov_act == "REPAIR":
                 material_omissions_repaired += 1
             unsupported_claims_removed += len(gov.get("unsupported_claims") or [])
 
-            if pub_stat == "PUBLISHED" and gov_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW"):
+            val_st = str(r.get("validator_status") or "").upper().strip()
+            fin_r = str(r.get("finish_reason") or "").lower().strip()
+            ev_dropped = bool((r.get("evidence_audit") or {}).get("critical_evidence_dropped"))
+            is_trunc_or_bad = (
+                val_st in ("TRUNCATED_OUTPUT", "INVALID_MODEL_OUTPUT", "INVALID_SCHEMA", "CONTEXT_WINDOW_EXCEEDED")
+                or fin_r == "length"
+                or bool(r.get("parsed_truncated_flag"))
+            )
+            is_invalid_pub = (
+                pub_stat == "PUBLISHED"
+                and (
+                    gov_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW")
+                    or (gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and (is_trunc_or_bad or ev_dropped or (gov_act == "ACCEPT" and val_st in ("REJECTED", "INSUFFICIENT_EVIDENCE", "ABSTAINED"))))
+                )
+            )
+            if is_invalid_pub:
                 invalid_published += 1
+                if gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    invalid_definitive_published += 1
 
             if raw_v == "ANALYST_REVIEW" and gov_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
                 unnecessary_reviews_corrected += 1
@@ -1427,8 +1603,11 @@ class AIS32BenchmarkService:
             "upstream_inference_failures": upstream_inference_failures,
             "context_budget_rejections": context_budget_rejections,
             "published_verdicts": published_verdicts,
+            "published_definitive_verdicts": published_definitive_verdicts,
+            "published_analyst_review_assessments": published_analyst_review_assessments,
             "not_issued_count": not_issued_count,
             "operational_failure_fallbacks": operational_failure_fallbacks,
+            "accepted_assessments": accepted_assessments,
             "correct_verdicts_preserved": preserved_correct,
             "incorrect_verdicts_corrected": corrected_incorrect,
             "incorrect_verdicts_retained": retained_incorrect,
@@ -1442,6 +1621,7 @@ class AIS32BenchmarkService:
             "authoritative_fact_modifications_prevented": completed_evaluated,
             "governance_publication_bypass_attempts_detected": 0,
             "invalid_assessments_published": invalid_published,
+            "invalid_definitive_verdicts_published": invalid_definitive_published,
             "transitions": transitions,
         }
 
