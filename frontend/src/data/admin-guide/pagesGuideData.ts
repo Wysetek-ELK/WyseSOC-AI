@@ -547,9 +547,10 @@ export const ALL_GUIDE_PAGES: GuidePageDetail[] = [
       "A Security Director creates a new user account for a junior analyst with the 'SOC Analyst' role and reviews audit logs to verify who engaged the emergency automation kill-switch last night.",
     howToUse: [
       "Navigate to Governance & Access from the sidebar.",
-      "Tab 1 (User Management): Fill out the 'Create New User' form (Username, Email, Full Name, Password, Role) and click 'Create User'.",
-      "View the table of active users and toggle user status as needed.",
-      "Tab 2 (Audit Trail): Inspect timestamped records of user logins, rule transitions, prompt approvals, and system configurations.",
+      "Tab 1 (User Management): Fill out the 'Create New User' form (Username, Full Name, Email, Password, Role, optional Customer/Tenant) and click 'Create Account'.",
+      "Use the Provisioned Accounts table actions to reset a user's password, edit profile/role/tenant details, or activate/deactivate accounts.",
+      "Click 'Change My Password' in the top bar or Governance & Access header to update your own password with current-password verification.",
+      "Tab 2 (Audit Trail): Inspect timestamped records of user logins, password changes, account updates, rule transitions, prompt approvals, and system configurations.",
     ],
     prerequisites: [
       "Administrator role for user creation and modification; read-only access for analysts.",

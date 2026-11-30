@@ -41,24 +41,33 @@ async def create_user(
     if res.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")
 
+    customer_val = user_in.customer.strip() if user_in.customer else None
+    if customer_val == "":
+        customer_val = None
+
     new_user = User(
         username=user_in.username,
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name or "",
         role=user_in.role,
+        customer=customer_val,
         is_active=True,
     )
     db.add(new_user)
 
     # Audit
+    audit_details = {"role": new_user.role, "email": new_user.email}
+    if customer_val:
+        audit_details["customer"] = customer_val
+
     audit = AuditLog(
         user_id=current_admin.id,
         username=current_admin.username,
         action="USER_CREATE",
         resource_type="USER",
         resource_id=new_user.username,
-        details={"role": new_user.role, "email": new_user.email},
+        details=audit_details,
     )
     db.add(audit)
 
@@ -80,24 +89,67 @@ async def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    if user_update.email is not None:
+    fields_set = user_update.model_fields_set
+
+    # Self-lockout safeguards
+    if user.id == current_admin.id:
+        if "is_active" in fields_set and user_update.is_active is False:
+            raise HTTPException(
+                status_code=400,
+                detail="You cannot deactivate your own account",
+            )
+        if "role" in fields_set and user_update.role is not None and user_update.role != "Administrator":
+            raise HTTPException(
+                status_code=400,
+                detail="You cannot remove your own Administrator role",
+            )
+
+    # Last active Administrator safeguard
+    demoting_admin = "role" in fields_set and user_update.role is not None and user_update.role != "Administrator"
+    deactivating_admin = "is_active" in fields_set and user_update.is_active is False
+    if (demoting_admin or deactivating_admin) and user.role == "Administrator" and user.is_active:
+        other_admins_stmt = select(User.id).where(
+            User.role == "Administrator",
+            User.is_active.is_(True),
+            User.id != user.id,
+        )
+        other_admins = (await db.execute(other_admins_stmt)).scalars().all()
+        if not other_admins:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot deactivate or demote the last active Administrator",
+            )
+
+    # Email uniqueness check
+    if "email" in fields_set and user_update.email is not None and user_update.email != user.email:
+        email_stmt = select(User.id).where(User.email == user_update.email, User.id != user.id)
+        if (await db.execute(email_stmt)).scalar_one_or_none():
+            raise HTTPException(status_code=400, detail="Email already registered")
         user.email = user_update.email
-    if user_update.full_name is not None:
+
+    if "full_name" in fields_set and user_update.full_name is not None:
         user.full_name = user_update.full_name
-    if user_update.role is not None:
+    if "role" in fields_set and user_update.role is not None:
         user.role = user_update.role
-    if user_update.is_active is not None:
+    if "customer" in fields_set:
+        customer_val = user_update.customer.strip() if user_update.customer else None
+        user.customer = customer_val or None
+    if "is_active" in fields_set and user_update.is_active is not None:
         user.is_active = user_update.is_active
-    if user_update.password is not None:
+    if "password" in fields_set and user_update.password is not None:
         user.hashed_password = get_password_hash(user_update.password)
 
+    updated_fields = sorted(fields_set)
     audit = AuditLog(
         user_id=current_admin.id,
         username=current_admin.username,
         action="USER_UPDATE",
         resource_type="USER",
         resource_id=user.username,
-        details={"updated_fields": list(user_update.model_dump(exclude_unset=True).keys())},
+        details={
+            "updated_fields": updated_fields,
+            **({"password_reset_by_admin": True} if "password" in fields_set and user_update.password is not None else {}),
+        },
     )
     db.add(audit)
     await db.commit()

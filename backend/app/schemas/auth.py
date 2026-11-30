@@ -44,9 +44,15 @@ class UserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
     role: Optional[str] = Field(None, pattern="^(Administrator|SOC Analyst|Read-Only Viewer)$")
+    customer: Optional[str] = Field(None, max_length=128)
     is_active: Optional[bool] = None
     password: Optional[str] = Field(None, min_length=8, max_length=128)

@@ -8,8 +8,18 @@ export interface User {
   email: string;
   full_name: string;
   role: "Administrator" | "SOC Analyst" | "Read-Only Viewer";
+  customer?: string | null;
   is_active: boolean;
   created_at: string;
+}
+
+export interface UserUpdatePayload {
+  email?: string;
+  full_name?: string;
+  role?: "Administrator" | "SOC Analyst" | "Read-Only Viewer";
+  customer?: string | null;
+  is_active?: boolean;
+  password?: string;
 }
 
 export interface IncidentAiVerdictResponse {
@@ -1790,6 +1800,25 @@ export const api = {
     return res.json();
   },
 
+  async changeMyPassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE}/auth/change-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        current_password: currentPassword,
+        new_password: newPassword,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to update password" }));
+      const detail = Array.isArray(err.detail)
+        ? err.detail.map((d: any) => d?.msg || String(d)).join("; ")
+        : err.detail;
+      throw new Error(detail || "Failed to update password");
+    }
+    return res.json();
+  },
+
   // Dashboard
   async getDashboardMetrics(): Promise<DashboardMetrics> {
     const res = await fetchWithAuth(`${API_BASE}/dashboard/metrics`);
@@ -2259,7 +2288,26 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Failed to create user" }));
-      throw new Error(err.detail || "Failed to create user");
+      const detail = Array.isArray(err.detail)
+        ? err.detail.map((d: any) => d?.msg || String(d)).join("; ")
+        : err.detail;
+      throw new Error(detail || "Failed to create user");
+    }
+    return res.json();
+  },
+
+  async updateUser(userId: string, data: UserUpdatePayload): Promise<User> {
+    const res = await fetchWithAuth(`${API_BASE}/users/${encodeURIComponent(userId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to update user" }));
+      const detail = Array.isArray(err.detail)
+        ? err.detail.map((d: any) => d?.msg || String(d)).join("; ")
+        : err.detail;
+      throw new Error(detail || "Failed to update user");
     }
     return res.json();
   },

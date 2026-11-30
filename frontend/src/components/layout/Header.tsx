@@ -9,15 +9,18 @@ import {
   Sparkles,
   Layers,
   LogOut,
+  KeyRound,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { HeaderBranding } from "@/components/layout/HeaderBranding";
+import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 
 export function Header() {
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { user, isLoading, logout, blindReviewMode, setBlindReviewMode, theme, toggleTheme } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showChangePassword, setShowChangePassword] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -141,6 +144,19 @@ export function Header() {
             </span>
           </div>
 
+          {user && (
+            <button
+              type="button"
+              onClick={() => setShowChangePassword(true)}
+              data-testid="header-change-password-btn"
+              className="p-1 rounded-md theme-secondary-btn text-slate-400 hover:text-cyan-300 hover:border-cyan-800/60 transition-colors"
+              title="Change My Password"
+              aria-label="Change My Password"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+            </button>
+          )}
+
           <button
             onClick={logout}
             className="p-1 rounded-md theme-secondary-btn text-slate-400 hover:text-rose-400 hover:border-rose-900/60 transition-colors"
@@ -150,6 +166,12 @@ export function Header() {
           </button>
         </div>
       </div>
+
+      <ChangePasswordModal
+        isOpen={showChangePassword}
+        onClose={() => setShowChangePassword(false)}
+        username={user?.username}
+      />
     </header>
   );
 }

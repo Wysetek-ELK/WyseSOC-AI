@@ -1,5 +1,10 @@
 # Verdictum AI — Architecture Changelog
 
+## VAI-32 (2026-11-30 — Password Change & User Account Management UI/API)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Zero intelligence pipeline, DB schema, caching, or infrastructure architecture changes).
+- **Summary:** Added self-service `POST /api/auth/change-password` (`PASSWORD_CHANGED` audit event), hardened `PATCH /api/users/{user_id}` (duplicate-email, self-lockout, last-active-admin guards, and `customer` field updates), added `<ChangePasswordModal />` in `Header.tsx`, and added Reset Password, Edit Account, and Activate/Deactivate controls in `governance-access/page.tsx`.
+
 ## AIS 3.3a (2026-11-29 — Production Intelligence Readiness, Hardening & Human Checkpoint)
 
 - **Architecture Before Change:** AIS 3.3 (`a0a0984`) was deployed to Server 1 via `upla-20261129-083129-9b9b81`, unifying `UniversalPromptEngine.compose_prompt(MODE_B)`, `classify_rule_support()`, native XML parsing, org context scoping, and `AIS_3_3_PILOT_COHORT` APIs, but lacked DTD/XXE/size rejection in `import_authoritative_rule_bundle`, lacked stale contract invalidation when `rule_definition_hash` changes, lacked `REJECT`/`REQUEST_CORRECTION`/history in the Contract Inspector, and did not expose org-context/GT-3 readiness or gate live AIS 3.3 execution on readiness.

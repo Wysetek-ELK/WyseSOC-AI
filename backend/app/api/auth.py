@@ -6,8 +6,8 @@ from app.database import get_db
 from app.config import settings
 from app.models.user import User
 from app.models.audit import AuditLog
-from app.schemas.auth import Token, LoginRequest, UserResponse
-from app.utils.security import verify_password, create_access_token
+from app.schemas.auth import Token, LoginRequest, UserResponse, ChangePasswordRequest
+from app.utils.security import verify_password, get_password_hash, create_access_token
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -121,4 +121,41 @@ async def logout(
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return UserResponse.model_validate(current_user)
+
+
+@router.post("/change-password")
+async def change_my_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow an authenticated user to change their own password after verifying the current one."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from current password",
+        )
+
+    current_user.hashed_password = get_password_hash(payload.new_password)
+
+    audit = AuditLog(
+        user_id=current_user.id,
+        username=current_user.username,
+        action="PASSWORD_CHANGED",
+        resource_type="USER",
+        resource_id=current_user.id,
+        details={"self_service": True},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.add(audit)
+    await db.commit()
+
+    return {"message": "Password updated successfully"}
 
