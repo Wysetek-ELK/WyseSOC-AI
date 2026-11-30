@@ -1,16 +1,119 @@
 {
-  "generated_at": "2026-11-30T21:20:00+05:30",
-  "status": "NOT_EXECUTED_PENDING_UPLA_GATES",
-  "server1_target": "http://172.26.41.240",
-  "server2_model": "Qwen/Qwen3-14B-AWQ",
-  "reason": "Requires UPLA Gate 1 (GitHub push) and UPLA Gate 2 (Server 1 /opt/wysesoc-ai deployment + Alembic 021 + live Rule (1).xml upload) before running targeted live incident triage smoke tests against Qwen/Qwen3-14B-AWQ.",
-  "server2_pre_check_via_server1_health": {
-    "endpoint": "http://172.26.41.240/api/health",
-    "status": "200 OK",
-    "model_name": "Qwen/Qwen3-14B-AWQ",
-    "current_s2_health": "ONLINE",
-    "circuit_breaker_state": "CLOSED"
+  "generated_at": "2026-11-30T22:02:00+05:30",
+  "server1_url": "http://172.26.41.240",
+  "deployed_git_commit": "ee7c18528cca1a27fcc432ab80614cc6e8e37959",
+  "alembic_head": "022_fsi10_pg_widen_datasource",
+  "upla_deployments": [
+    {
+      "execution_id": "upla-20261130-155857-401fce",
+      "commit_sha": "e95788ee5da0353bec4ec6de0783312a6276f6aa",
+      "status": "DEPLOYED_AND_VERIFIED"
+    },
+    {
+      "execution_id": "upla-20261130-161742-2135cb",
+      "commit_sha": "ee7c18528cca1a27fcc432ab80614cc6e8e37959",
+      "status": "DEPLOYED_AND_VERIFIED"
+    }
+  ],
+  "live_server1_pre_import_baseline": {
+    "total_rules": 47,
+    "active_rules": 46,
+    "inactive_rules": 1,
+    "rules_with_incidents": 32,
+    "total_incidents": 13347,
+    "metadata_only_or_unparsed": 47,
+    "executable_rules": 0,
+    "authoritative_xml_rules": 0,
+    "non_empty_pattern_logic": 28
   },
-  "server2_untouched_verified": true,
-  "incidents_evaluated_live_post_fsi10": 0
+  "live_server1_post_import_state": {
+    "batch_code": "XML-20261130T162343Z-2B6879",
+    "file_sha256": "e1b5e108cdd4a7348d1fa7cc8f1c65c2744b107849dac5fca0d19ec695d18b18",
+    "total_rules": 245,
+    "active_rules": 244,
+    "inactive_rules": 1,
+    "authoritative_xml_rules": 200,
+    "executable_rules": 182,
+    "dependency_blocked_rules": 15,
+    "unsupported_rules": 3,
+    "metadata_only_rules": 45,
+    "needs_attention_rules": 63,
+    "idempotent_repreview_counts": {
+      "total_detected": 200,
+      "new": 0,
+      "updated": 0,
+      "unchanged": 200,
+      "invalid": 0
+    },
+    "dependencies_summary": {
+      "total": 40,
+      "by_type": {
+        "CMDB_THRESHOLD_ATTR": 2,
+        "DYNAMIC_WATCHLIST_OUTPUT": 6,
+        "DEVICE_GROUP": 3,
+        "EVENT_GROUP": 27,
+        "REGEX_LIST_GROUP": 2
+      },
+      "by_resolution_status": {
+        "UNRESOLVED": 34,
+        "OUTPUT_ONLY": 6
+      }
+    },
+    "mapping_coverage": {
+      "total_incidents": 13347,
+      "total_incident_mapping": {"numerator": 13060, "denominator": 13347, "pct": 97.85},
+      "authoritative_rule_identity": {"numerator": 1, "denominator": 13347, "pct": 0.01},
+      "verified_rule_version": {"numerator": 0, "denominator": 13347, "pct": 0.0},
+      "executable_rule_coverage": {"numerator": 1, "denominator": 13347, "pct": 0.01},
+      "dependency_complete": {"numerator": 1, "denominator": 13347, "pct": 0.01},
+      "historical_version_verified": {"numerator": 0, "denominator": 13347, "pct": 0.0}
+    },
+    "upgraded_preexisting_rules": [
+      {
+        "event_type": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+        "name": "Account Locked: FortiSIEM",
+        "parse_status": "EXECUTABLE",
+        "version_number": 1,
+        "incident_count": 1
+      },
+      {
+        "event_type": "PH_RULE_BRUTEFORCE_LOGON_SUCCESS",
+        "name": "Brute Force Host Login Success",
+        "parse_status": "PARTIALLY_SUPPORTED",
+        "version_number": 1,
+        "incident_count": 0
+      }
+    ]
+  },
+  "live_smoke_incident_triage": {
+    "incident_db_id": "38e2f5e6-b54c-4e07-a7fb-1cf3335c56df",
+    "fortisiem_incident_id": "7515",
+    "rule_event_type": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+    "rule_parse_status": "EXECUTABLE",
+    "endpoint": "POST /api/incidents/38e2f5e6-b54c-4e07-a7fb-1cf3335c56df/ai-verdict",
+    "http_status": 200,
+    "execution_provenance": "PREFLIGHT_ABSTENTION",
+    "validation_status": "DRAFT_NOT_APPROVED",
+    "model_identifier": "POLICY_GUARD",
+    "governed_verdict": "REQUIRES_ATTENTION",
+    "final_disposition": "DEFERRED_PENDING_POLICY_APPROVAL",
+    "governance_reasons": ["NO_ACTIVE_POLICY_VERSION"],
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "explanation": "Server 2 (Qwen/Qwen3-14B-AWQ) was correctly NOT called because PH_RULE_ACCOUNT_LOCKOUT_SYSTEM currently has policy_status=UNCONFIGURED (awaiting human policy/contract approval per VAI-15.2).",
+    "server2_health_verified_via_s1": {
+      "endpoint": "http://172.26.41.240/api/health",
+      "model_name": "Qwen/Qwen3-14B-AWQ",
+      "current_s2_health": "ONLINE",
+      "circuit_breaker_state": "CLOSED"
+    },
+    "server2_untouched_verified": true
+  },
+  "screenshots": [
+    "FSI_1_0/screenshots/01_xml_import_confirmation.png",
+    "FSI_1_0/screenshots/02_rule_management_updated.png",
+    "FSI_1_0/screenshots/03_rule_drawer_overview.png",
+    "FSI_1_0/screenshots/04_rule_drawer_versions.png",
+    "FSI_1_0/screenshots/05_incident_7515_xml_rule_context.png"
+  ]
 }
