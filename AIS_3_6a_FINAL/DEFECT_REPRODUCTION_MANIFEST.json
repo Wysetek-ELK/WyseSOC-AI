@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "reproduction_test_file": "backend/tests/test_ais_3_6a_defect_reproduction.py",
+  "pre_fix_status": "3 failed in 1.47s (all 3 defects reproduced)",
+  "post_fix_status": "3 passed (with strict CIDR 10.20.30.104/29; 10.20.30.100/29 verified as malformed CIDR failing closed to UNKNOWN)",
+  "defects": [
+    {
+      "id": "DEFECT_A",
+      "title": "Incorrect CIDR and IP-range membership evaluation",
+      "affected_module": "backend/app/services/deterministic_rule_engine.py",
+      "affected_lines_before": "832-844 (_eval_predicate_3vl IN / NOT_IN)",
+      "previous_behavior": "IN and NOT_IN compared lowercase string literals only (obs_l in exp_l). IPv4/IPv6 CIDRs and IP ranges never matched, and NOT_IN returned SATISFIED on excluded CIDRs.",
+      "root_cause": "Absence of IP-attribute detection and ipaddress network/range parsing in IN/NOT_IN.",
+      "correction": "Added is_ip_attribute(), parse_ip_member_matcher(), and _eval_ip_membership_3vl() with strict IPv4/IPv6/CIDR/range matching, EQUALS/NOT_EQUALS IP canonicalization, RANGE/NOT_RANGE reversed-range guard, and 3VL UNKNOWN preservation.",
+      "repro_test": "test_repro_defect_a_cidr_and_ip_range_membership",
+      "status": "CORRECTED_AND_VERIFIED"
+    },
+    {
+      "id": "DEFECT_B",
+      "title": "Incomplete nested group expansion",
+      "affected_module": "backend/app/services/deterministic_rule_engine.py",
+      "affected_lines_before": "342-348, 779-791",
+      "previous_behavior": "_eval_predicate_3vl expanded Group@ references for 1 hop only; RuleExpressionParser.parse only checked top-level dependencies, causing missing nested children in NOT_IN to return SATISFIED.",
+      "root_cause": "Single-level loop without recursive traversal, cycle detection, depth/member limits, or missing-child propagation.",
+      "correction": "Added bounded recursive expand_group_dependencies() (MAX_GROUP_EXPANSION_DEPTH=10, MAX_EXPANDED_GROUP_MEMBERS=10000, cycle detection, diamond DAG memoization, unsupported expression guard) integrated into both RuleExpressionParser.parse() and _eval_predicate_3vl().",
+      "repro_test": "test_repro_defect_b_nested_group_expansion",
+      "status": "CORRECTED_AND_VERIFIED"
+    },
+    {
+      "id": "DEFECT_C",
+      "title": "Incorrect tenant-specific dependency selection and cache key isolation",
+      "affected_modules": [
+        "backend/app/services/intelligence_package_builder.py",
+        "backend/app/services/deterministic_cache.py",
+        "backend/app/services/verdict_pipeline.py",
+        "backend/app/api/rules.py"
+      ],
+      "affected_lines_before": "intelligence_package_builder.py:116-127, verdict_pipeline.py:751-775, rules.py:712-769, 1056-1072",
+      "previous_behavior": "load_fsi_rule_context filtered by Rule.organization_scope (ignoring incident.customer), merged rows in arbitrary query order, get_rule_detail omitted tenant filtering on RuleDependency, and cache key hashed only sorted dependency keys.",
+      "root_cause": "Missing tenant resolution service, missing explicit scope_resolution_policy, and incomplete cache key identity.",
+      "correction": "Added dependency_resolution_service.py with normalize_tenant_scope(), resolve_tenant_dependencies_from_rows(), explicit inheritance policy enforcement, fail-closed ambiguity handling, get_rule_detail scope filtering, and tenant_scope + dependency_snapshot_hash cache binding.",
+      "repro_test": "test_repro_defect_c_tenant_dependency_and_cache_isolation",
+      "status": "CORRECTED_AND_VERIFIED"
+    }
+  ]
+}

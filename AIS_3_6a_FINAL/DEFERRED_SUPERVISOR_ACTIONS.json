@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "task_id": "VAI-45",
+  "related_task_id": "VAI-40",
+  "status": "BLOCKED_EXTERNAL_ACCESS",
+  "supervisor_host": "172.26.26.31",
+  "stage1_script": "C:\\Users\\amits\\fortisiem-secure-exports\\stage1_remote.sh",
+  "export_runbook": "AIS_3_6a_FINAL/FORTISIEM_FUTURE_IMPORT_RUNBOOK.md",
+  "import_template": "AIS_3_6a_FINAL/FORTISIEM_DEPENDENCY_IMPORT_TEMPLATE.json",
+  "eight_priority_dependencies": [
+    "PH_SYS_EVENT_DenyWebTraffic",
+    "PH_SYS_EVENT_WebsiteCategoryViolation",
+    "PH_SYS_EVENT_PermitWebTraffic",
+    "PH_SYS_EVENT_PermitNetTraffic",
+    "PH_SYS_EVENT_BiNetflowTraffic",
+    "PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+    "PH_SYS_APP_ACCELOPS",
+    "PH_SYS_DEVICE_FSM"
+  ],
+  "related_gates": [
+    "K03",
+    "K04",
+    "K20"
+  ]
+}

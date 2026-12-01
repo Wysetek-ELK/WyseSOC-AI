@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "total_incidents": 13347,
+  "rule_identity_mapped": 13347,
+  "authoritative_xml_mapped": 13337,
+  "executable_incident_coverage_before": 14,
+  "executable_incident_coverage_after": 14,
+  "executable_incident_pct": 0.1,
+  "historical_rule_validity_coverage": 0,
+  "projected_97_84_pct_achieved": false,
+  "note": "No operational count manipulation; 97.84% remains projected until genuine Supervisor extraction resolves the 8 PH_SYS_* dependencies."
+}

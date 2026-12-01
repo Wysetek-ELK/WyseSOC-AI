@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "tenants_tested": [
+    "GLOBAL",
+    "GDC_NOC",
+    "Demo-SOC"
+  ],
+  "policies_verified": [
+    "TENANT_OVERRIDE",
+    "TENANT_UNION_GLOBAL",
+    "GLOBAL_ONLY",
+    "TENANT_ONLY",
+    "GLOBAL_FALLBACK",
+    "UNSPECIFIED_FAIL_CLOSED"
+  ],
+  "checks": [
+    {
+      "check": "GLOBAL rule selects incident.customer tenant dependency",
+      "status": "PASS"
+    },
+    {
+      "check": "GDC_NOC and Demo-SOC isolated across load_fsi_rule_context",
+      "status": "PASS"
+    },
+    {
+      "check": "Ambiguous GLOBAL + tenant without explicit policy fails closed",
+      "status": "PASS"
+    },
+    {
+      "check": "Cross-tenant GET /api/rules/dependencies & GET /api/rules/{id} filtered",
+      "status": "PASS"
+    },
+    {
+      "check": "Cross-tenant POST /api/rules/dependencies/{id}/resolve returns HTTP 403",
+      "status": "PASS"
+    },
+    {
+      "check": "Cross-tenant nested Group@ child fails closed to UNKNOWN",
+      "status": "PASS"
+    },
+    {
+      "check": "GDC_NOC resolve does not flip GLOBAL rule parse_status to EXECUTABLE",
+      "status": "PASS"
+    },
+    {
+      "check": "Cache key differs across tenant_scope and dependency_snapshot_hash",
+      "status": "PASS"
+    }
+  ],
+  "overall_status": "PASS"
+}

@@ -709,6 +709,7 @@ async def run_shared_verdict_pipeline(
     intel_package = None
     try:
         from app.services.deterministic_cache import DeterministicCacheService
+        from app.services.deterministic_rule_engine import EVALUATOR_VERSION
         from app.services.intelligence_package_builder import IntelligencePackageBuilder
         from app.services.universal_prompt_engine import UniversalPromptEngine
         from app.schemas.intelligence_package import canonical_sha256
@@ -743,14 +744,25 @@ async def run_shared_verdict_pipeline(
             else str(getattr(rule, "name", None) or incident.title or r_id_str)
         )
         r_hash_key = dynamic_contract.rule_definition_hash if dynamic_contract else canonical_sha256(r_text_src or r_id_str)
-        # FSI 1.0: Load authoritative RuleVersion, IncidentRuleMapping, and resolved RuleDependency members
+        # FSI 1.0 / AIS 3.6a: Load authoritative RuleVersion, IncidentRuleMapping, and tenant-scoped RuleDependency members
         fsi_resolved_deps, fsi_hist_ver_status, fsi_rule_provenance = (
             await IntelligencePackageBuilder.load_fsi_rule_context(db, incident, rule)
+        )
+        dep_tenant_scope = str(
+            (fsi_rule_provenance or {}).get("dependency_tenant_scope")
+            or getattr(incident, "customer", None)
+            or "GLOBAL"
+        )
+        dep_snapshot_hash = str(
+            (fsi_rule_provenance or {}).get("dependency_snapshot_digest")
+            or canonical_sha256(fsi_resolved_deps)
         )
 
         ctx_ver = canonical_sha256({
             "org_context": org_context,
-            "resolved_deps": sorted(fsi_resolved_deps.keys()),
+            "tenant_scope": dep_tenant_scope,
+            "resolved_deps": fsi_resolved_deps,
+            "dep_snapshot_hash": dep_snapshot_hash,
             "hist_ver": fsi_hist_ver_status,
             "rule_ver": fsi_rule_provenance.get("version_number"),
         })
@@ -764,14 +776,16 @@ async def run_shared_verdict_pipeline(
             evidence_hash=canonical_sha256(raw_ev_list),
             rule_definition_hash=r_hash_key,
             normalization_version="3.2a.1",
-            evaluator_version="3.2a.1",
+            evaluator_version=EVALUATOR_VERSION,
             context_version=ctx_ver,
-            governance_policy_version="3.2a.1",
+            governance_policy_version="3.5.0",
             contract_hash=dynamic_contract.contract_hash if dynamic_contract else "",
             completeness_hash=comp_meta_hash,
             package_schema_version="3.2a.1",
             prompt_policy_hash=getattr(active_v, "compiled_digest", "") or "",
             model_config_hash=str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "") or ""),
+            tenant_scope=dep_tenant_scope,
+            dependency_snapshot_hash=dep_snapshot_hash,
         )
         intel_package = DeterministicCacheService.get_package(cache_key)
         if intel_package is None:

@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
 from pydantic import BaseModel, Field
@@ -100,9 +101,45 @@ class XmlConfirmRequest(BaseModel):
 
 
 class DependencyResolveRequest(BaseModel):
-    members: List[str] = Field(..., description="Verified list of member values (eventTypes, IPs, hostnames, etc.)")
+    members: List[str] = Field(..., description="Verified list of member values (eventTypes, IPs, CIDRs, ranges, or nested Group@ refs)")
     version_or_snapshot: Optional[str] = Field(None)
     provenance: str = Field("ADMIN_VERIFIED_EXPORT")
+    dependency_type: Optional[str] = Field(None)
+    group_type: Optional[str] = Field(None)
+    organization_scope: Optional[str] = Field(None)
+    scope_resolution_policy: str = Field("UNSPECIFIED")
+    source_revision: Optional[str] = Field(None)
+    effective_from: Optional[datetime] = Field(None)
+    effective_until: Optional[datetime] = Field(None)
+    extracted_at: Optional[datetime] = Field(None)
+    membership_expression: Optional[str] = Field(None)
+    membership_checksum: Optional[str] = Field(None)
+    approval_state: str = Field("APPROVED")
+    stage_only: bool = Field(False)
+
+
+class OfflineDependencyValidateRequest(BaseModel):
+    dependency_identifier: str
+    dependency_type: str = Field("REFERENCE_LIST")
+    group_type: Optional[str] = Field(None)
+    siem_instance_id: str = Field("default")
+    organization_scope: str = Field("GLOBAL")
+    scope_resolution_policy: str = Field("UNSPECIFIED")
+    provenance: str = Field(...)
+    source: Optional[str] = Field(None)
+    members: List[str] = Field(default_factory=list)
+    version_or_snapshot: Optional[str] = Field(None)
+    source_revision: Optional[str] = Field(None)
+    effective_from: Optional[datetime] = Field(None)
+    effective_until: Optional[datetime] = Field(None)
+    extracted_at: Optional[datetime] = Field(None)
+    membership_expression: Optional[str] = Field(None)
+    membership_checksum: Optional[str] = Field(None)
+    approval_state: str = Field("PENDING")
+    resolution_status: Optional[str] = Field(None)
+    target_attributes: Optional[List[str]] = Field(None)
+    strict_provenance: bool = Field(False)
+    known_groups: Optional[Dict[str, Optional[List[str]]]] = Field(None)
 
 
 def _compute_rule_production_readiness(
@@ -682,21 +719,58 @@ async def list_rule_dependencies(
                 "id": d.id,
                 "dependency_identifier": d.dependency_identifier,
                 "dependency_type": d.dependency_type,
+                "group_type": getattr(d, "group_type", None),
                 "siem_instance_id": d.siem_instance_id,
                 "organization_scope": d.organization_scope,
+                "scope_resolution_policy": getattr(d, "scope_resolution_policy", "UNSPECIFIED"),
                 "source": d.source,
                 "membership_available": d.membership_available,
                 "members_count": len(d.members_json or []),
                 "members": d.members_json,
+                "membership_expression": getattr(d, "membership_expression", None),
                 "version_or_snapshot": d.version_or_snapshot,
+                "source_revision": getattr(d, "source_revision", None),
                 "provenance": d.provenance,
+                "effective_from": d.effective_from.isoformat() if getattr(d, "effective_from", None) else None,
+                "effective_until": d.effective_until.isoformat() if getattr(d, "effective_until", None) else None,
+                "extracted_at": d.extracted_at.isoformat() if getattr(d, "extracted_at", None) else None,
                 "last_verified_at": d.last_verified_at.isoformat() if d.last_verified_at else None,
+                "validation_status": getattr(d, "validation_status", "UNVALIDATED"),
+                "approval_state": getattr(d, "approval_state", "PENDING"),
+                "membership_checksum": getattr(d, "membership_checksum", None),
                 "resolution_status": d.resolution_status,
                 "referencing_rule_count": d.referencing_rule_count,
                 "referencing_event_types": d.referencing_event_types_json,
             }
             for d in deps
         ],
+    }
+
+
+@router.post("/dependencies/validate-offline")
+async def validate_rule_dependency_offline(
+    req: OfflineDependencyValidateRequest,
+    current_user: User = Depends(_require_rule_admin),
+):
+    """
+    Administrator-only: validates a dependency payload offline without mutating the database
+    or marking any dependency resolved. Rejects synthetic test fixtures and invalid provenance/IPs/cycles.
+    """
+    from app.services.dependency_resolution_service import OfflineDependencyValidator
+
+    _enforce_org_scope_access(current_user, req.organization_scope)
+    allowed_scopes = _allowed_org_scopes(current_user)
+    result = OfflineDependencyValidator.validate_payload(
+        req.model_dump(),
+        known_groups=req.known_groups,
+        authorized_scopes=allowed_scopes,
+        allow_synthetic=False,
+        strict_provenance=req.strict_provenance,
+    )
+    return {
+        **result,
+        "persisted": False,
+        "resolution_status": "UNRESOLVED",
     }
 
 
@@ -708,47 +782,125 @@ async def resolve_rule_dependency(
     current_user: User = Depends(_require_rule_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """Administrator-only: supplies verified group/watchlist members and refreshes affected rules."""
+    """Administrator-only: validates and applies verified group/watchlist members with tenant isolation."""
+    from app.services.dependency_resolution_service import (
+        OfflineDependencyValidator,
+        load_tenant_dependency_resolution,
+    )
+    from app.services.deterministic_rule_engine import RuleExpressionParser
+
     dep = (
-        await db.execute(
-            select(RuleDependency).where(
-                or_(RuleDependency.id == dep_id, RuleDependency.dependency_identifier == dep_id)
+        await db.execute(select(RuleDependency).where(RuleDependency.id == dep_id))
+    ).scalar_one_or_none()
+    if not dep:
+        q_ident = select(RuleDependency).where(RuleDependency.dependency_identifier == dep_id)
+        if req.organization_scope:
+            q_ident = q_ident.where(RuleDependency.organization_scope == req.organization_scope.strip())
+        matches = (await db.execute(q_ident.order_by(RuleDependency.organization_scope.asc()))).scalars().all()
+        if len(matches) > 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Multiple tenant-scoped dependency records match this identifier; supply exact dependency UUID or organization_scope.",
             )
-        )
-    ).scalars().first()
+        dep = matches[0] if matches else None
+
     if not dep:
         raise HTTPException(status_code=404, detail="Dependency record not found.")
     _enforce_org_scope_access(current_user, dep.organization_scope)
 
-    clean_members = sorted({str(m).strip() for m in req.members if str(m).strip()})
-    if not clean_members:
-        raise HTTPException(status_code=400, detail="At least one verified member value is required.")
+    approval_u = str(req.approval_state or "APPROVED").upper().strip()
+    if not req.stage_only and approval_u != "APPROVED":
+        raise HTTPException(
+            status_code=400,
+            detail="Authoritative dependency resolution requires approval_state='APPROVED' (use stage_only=true to validate without resolving).",
+        )
 
+    # Load existing tenant-authorized resolved groups to detect nested cycles/missing children
+    existing_tenant_res = await load_tenant_dependency_resolution(
+        db,
+        siem_instance_id=dep.siem_instance_id,
+        tenant_scope=dep.organization_scope,
+    )
+    val_res = OfflineDependencyValidator.validate_payload(
+        {
+            "dependency_identifier": dep.dependency_identifier,
+            "dependency_type": req.dependency_type or dep.dependency_type,
+            "group_type": req.group_type or getattr(dep, "group_type", None) or dep.dependency_type,
+            "siem_instance_id": dep.siem_instance_id,
+            "organization_scope": dep.organization_scope,
+            "scope_resolution_policy": req.scope_resolution_policy,
+            "provenance": req.provenance,
+            "source": dep.source,
+            "members": req.members,
+            "version_or_snapshot": req.version_or_snapshot,
+            "source_revision": req.source_revision,
+            "effective_from": req.effective_from,
+            "effective_until": req.effective_until,
+            "extracted_at": req.extracted_at,
+            "membership_expression": req.membership_expression,
+            "membership_checksum": req.membership_checksum,
+            "approval_state": "PENDING" if req.stage_only else approval_u,
+        },
+        known_groups=existing_tenant_res.resolved_map if existing_tenant_res.resolved_map else None,
+        authorized_scopes=_allowed_org_scopes(current_user),
+        allow_synthetic=False,
+        strict_provenance=False,
+    )
+    if not val_res["valid"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Dependency validation failed: {'; '.join(val_res['errors'])}",
+        )
+
+    clean_members = val_res["canonical_members"]
     now = utc_now()
-    dep.members_json = clean_members
-    dep.membership_available = True
-    dep.resolution_status = "RESOLVED"
+    dep.scope_resolution_policy = val_res["scope_resolution_policy"]
+    dep.group_type = req.group_type or getattr(dep, "group_type", None) or dep.dependency_type
+    dep.membership_expression = req.membership_expression
+    dep.source_revision = req.source_revision
+    dep.effective_from = req.effective_from
+    dep.effective_until = req.effective_until
+    dep.extracted_at = req.extracted_at
+    dep.validation_status = val_res["validation_status"]
+    dep.membership_checksum = val_res["membership_checksum"]
     dep.version_or_snapshot = req.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
     dep.provenance = req.provenance
-    dep.last_verified_at = now
     dep.updated_at = now
+
+    if req.stage_only:
+        dep.approval_state = "PENDING"
+        dep.membership_available = False
+        dep.resolution_status = "UNRESOLVED"
+        dep.metadata_json = {
+            **(getattr(dep, "metadata_json", None) or {}),
+            "staged_members_count": len(clean_members),
+            "staged_checksum": val_res["membership_checksum"],
+            "warnings": val_res["warnings"],
+        }
+        await db.commit()
+        return {
+            "success": True,
+            "staged_only": True,
+            "dependency_id": dep.id,
+            "dependency_identifier": dep.dependency_identifier,
+            "organization_scope": dep.organization_scope,
+            "validation_status": dep.validation_status,
+            "approval_state": dep.approval_state,
+            "resolution_status": dep.resolution_status,
+            "membership_checksum": dep.membership_checksum,
+            "members_count": len(clean_members),
+            "rules_updated": 0,
+        }
+
+    dep.members_json = clean_members
+    dep.membership_available = True
+    dep.approval_state = "APPROVED"
+    dep.resolution_status = "RESOLVED"
+    dep.last_verified_at = now
     await db.flush()
 
-    # Re-evaluate referencing rules' dependency_status & parse_status
-    from app.services.deterministic_rule_engine import RuleExpressionParser
-
-    all_resolved = (
-        await db.execute(
-            select(RuleDependency).where(
-                RuleDependency.siem_instance_id == dep.siem_instance_id,
-                RuleDependency.organization_scope.in_(["GLOBAL", dep.organization_scope]),
-                RuleDependency.membership_available == True,
-            )
-        )
-    ).scalars().all()
-    resolved_map = {d.dependency_identifier: list(d.members_json or []) for d in all_resolved}
-
     updated_rules = 0
+    scope_cache: Dict[str, Dict[str, List[str]]] = {}
     for et in (dep.referencing_event_types_json or []):
         r_obj = (
             await db.execute(
@@ -760,7 +912,15 @@ async def resolve_rule_dependency(
         ).scalars().first()
         if not r_obj or not r_obj.pattern_logic:
             continue
-        ast = RuleExpressionParser.parse(et, r_obj.pattern_logic, resolved_dependencies=resolved_map)
+        r_scope = (r_obj.organization_scope or "GLOBAL").strip() or "GLOBAL"
+        if r_scope not in scope_cache:
+            t_res = await load_tenant_dependency_resolution(
+                db,
+                siem_instance_id=dep.siem_instance_id,
+                tenant_scope=r_scope,
+            )
+            scope_cache[r_scope] = t_res.resolved_map
+        ast = RuleExpressionParser.parse(et, r_obj.pattern_logic, resolved_dependencies=scope_cache[r_scope])
         if not ast.unsupported_operators and not ast.parse_errors and not ast.unresolved_dependencies:
             r_obj.parse_status = "EXECUTABLE"
             r_obj.dependency_status = "RESOLVED"
@@ -779,6 +939,9 @@ async def resolve_rule_dependency(
         entity_id=dep.id,
         details={
             "dependency_identifier": dep.dependency_identifier,
+            "organization_scope": dep.organization_scope,
+            "scope_resolution_policy": dep.scope_resolution_policy,
+            "membership_checksum": dep.membership_checksum,
             "members_count": len(clean_members),
             "rules_updated": updated_rules,
         },
@@ -789,6 +952,11 @@ async def resolve_rule_dependency(
         "success": True,
         "dependency_id": dep.id,
         "dependency_identifier": dep.dependency_identifier,
+        "organization_scope": dep.organization_scope,
+        "scope_resolution_policy": dep.scope_resolution_policy,
+        "validation_status": dep.validation_status,
+        "approval_state": dep.approval_state,
+        "membership_checksum": dep.membership_checksum,
         "resolution_status": dep.resolution_status,
         "members_count": len(clean_members),
         "rules_updated": updated_rules,
@@ -806,15 +974,13 @@ async def reparse_authoritative_rules(
     and Rule.execution_eligibility for existing AUTHORITATIVE_XML rules using the current
     RuleExpressionParser and resolved RuleDependency memberships without mutating immutable RuleVersion rows.
     """
+    from app.services.dependency_resolution_service import resolve_tenant_dependencies_from_rows
     from app.services.deterministic_rule_engine import EVALUATOR_VERSION, RuleExpressionParser
 
     dep_rows = (
         await db.execute(select(RuleDependency).where(RuleDependency.membership_available == True))
     ).scalars().all()
-    resolved_by_scope: Dict[tuple[str, str], Dict[str, List[str]]] = {}
-    for d in dep_rows:
-        key = (d.siem_instance_id or "default", d.organization_scope or "GLOBAL")
-        resolved_by_scope.setdefault(key, {})[d.dependency_identifier] = list(d.members_json or [])
+    resolved_cache: Dict[tuple[str, str], Dict[str, List[str]]] = {}
 
     rules = (
         await db.execute(select(Rule).where(Rule.source_type == "AUTHORITATIVE_XML"))
@@ -825,9 +991,16 @@ async def reparse_authoritative_rules(
     for r in rules:
         pat = (r.pattern_logic or "").strip()
         et = (r.event_type or r.rule_id or "").strip()
-        scope_key = (r.siem_instance_id or "default", r.organization_scope or "GLOBAL")
-        global_key = (r.siem_instance_id or "default", "GLOBAL")
-        resolved_map = {**resolved_by_scope.get(global_key, {}), **resolved_by_scope.get(scope_key, {})}
+        siem_id = r.siem_instance_id or "default"
+        org_scope = r.organization_scope or "GLOBAL"
+        cache_k = (siem_id, org_scope)
+        if cache_k not in resolved_cache:
+            resolved_cache[cache_k] = resolve_tenant_dependencies_from_rows(
+                dep_rows,
+                siem_instance_id=siem_id,
+                tenant_scope=org_scope,
+            ).resolved_map
+        resolved_map = resolved_cache[cache_k]
 
         if not et or not pat:
             new_ps = "INVALID" if not et else "METADATA_ONLY"
@@ -1053,17 +1226,23 @@ async def get_rule_detail(
     ).scalars().all()
     active_ver = next((v for v in vers if v.id == rule.current_version_id), None) or (vers[0] if vers else None)
 
+    allowed_scopes = _allowed_org_scopes(current_user)
+    dep_stmt = select(RuleDependency).where(RuleDependency.siem_instance_id == rule.siem_instance_id)
+    if allowed_scopes is not None:
+        dep_stmt = dep_stmt.where(RuleDependency.organization_scope.in_(allowed_scopes))
     all_deps = (
-        await db.execute(
-            select(RuleDependency).where(RuleDependency.siem_instance_id == rule.siem_instance_id)
-        )
+        await db.execute(dep_stmt.order_by(RuleDependency.dependency_identifier.asc(), RuleDependency.organization_scope.asc()))
     ).scalars().all()
     rule_deps = [
         {
             "id": d.id,
             "dependency_identifier": d.dependency_identifier,
             "dependency_type": d.dependency_type,
+            "organization_scope": d.organization_scope,
+            "scope_resolution_policy": getattr(d, "scope_resolution_policy", "UNSPECIFIED"),
             "resolution_status": d.resolution_status,
+            "validation_status": getattr(d, "validation_status", "UNVALIDATED"),
+            "approval_state": getattr(d, "approval_state", "PENDING"),
             "membership_available": d.membership_available,
             "members_count": len(d.members_json or []),
         }

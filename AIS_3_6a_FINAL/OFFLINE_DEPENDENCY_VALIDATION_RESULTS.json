@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "synthetic_fixture_file": "backend/tests/fixtures/ais_3_6a_synthetic_dependencies.json",
+  "synthetic_marker": "SYNTHETIC_TEST_ONLY",
+  "operational_db_mutated": false,
+  "checks": [
+    {
+      "check": "Valid offline synthetic fixture passes allow_synthetic=True validation",
+      "status": "PASS"
+    },
+    {
+      "check": "Production OfflineDependencyValidator rejects SYNTHETIC_TEST_ONLY",
+      "status": "PASS"
+    },
+    {
+      "check": "Production POST /api/rules/dependencies/{id}/resolve rejects SYNTHETIC_TEST_ONLY (HTTP 400 + rollback)",
+      "status": "PASS"
+    },
+    {
+      "check": "Runtime resolver rejects SYNTHETIC_TEST_ONLY rows",
+      "status": "PASS"
+    },
+    {
+      "check": "POST /api/rules/dependencies/validate-offline never persists or resolves DB rows",
+      "status": "PASS"
+    },
+    {
+      "check": "stage_only=true keeps resolution_status=UNRESOLVED",
+      "status": "PASS"
+    },
+    {
+      "check": "Invalid IPs, host-bit CIDRs, reversed ranges, mixed-family ranges, cycles, missing provenance, bad checksums detected",
+      "status": "PASS"
+    }
+  ],
+  "overall_status": "PASS"
+}

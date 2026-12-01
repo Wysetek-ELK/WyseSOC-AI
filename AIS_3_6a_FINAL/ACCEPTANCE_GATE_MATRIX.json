@@ -1,0 +1,334 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "ais_3_6a_engineering_gates": {
+    "summary": {
+      "pass": 19,
+      "fail": 0,
+      "blocked": 1,
+      "not_applicable": 0
+    },
+    "gates": [
+      {
+        "gate": "E01",
+        "requirement": "Existing implementation inspected",
+        "status": "PASS",
+        "supporting_evidence": "Inspected deterministic_rule_engine.py, intelligence_package_builder.py, rules.py, rule_versioning.py, deterministic_cache.py, verdict_pipeline.py, ais32_intelligence.py, ais32_benchmark_service.py.",
+        "actual_test_result": "100% inspected",
+        "remaining_limitation": "None",
+        "operational_impact": "Full baseline recovered"
+      },
+      {
+        "gate": "E02",
+        "requirement": "CIDR/IP-range defect reproduced and corrected",
+        "status": "PASS",
+        "supporting_evidence": "Reproduced in test_ais_3_6a_defect_reproduction.py (FAIL before fix) -> PASS after fix with strict CIDR/range/IPv4/IPv6.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "Source-specific FortiSIEM range format nuances subject to Supervisor verification",
+        "operational_impact": "Fixes PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT IP evaluation"
+      },
+      {
+        "gate": "E03",
+        "requirement": "Nested group defect reproduced and corrected",
+        "status": "PASS",
+        "supporting_evidence": "Reproduced 1-hop & NOT_IN missing-child defect -> fixed via bounded expand_group_dependencies().",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "FortiSIEM cross-tenant inheritance rules subject to Supervisor verification",
+        "operational_impact": "Prevents silent unexpanded Group@ false matches"
+      },
+      {
+        "gate": "E04",
+        "requirement": "Tenant-specific resolution defect corrected",
+        "status": "PASS",
+        "supporting_evidence": "load_fsi_rule_context & rules.py updated to resolve via incident.customer and explicit policy precedence.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "Default policy fails closed on coexisting GLOBAL+tenant without verified policy",
+        "operational_impact": "Isolates GLOBAL, GDC_NOC, Demo-SOC"
+      },
+      {
+        "gate": "E05",
+        "requirement": "Typed membership evaluation tests passed",
+        "status": "PASS",
+        "supporting_evidence": "test_ip_membership_ipv4_ipv6_cidr_ranges_and_boundaries & invalid/reversed/string-compat tests pass.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Preserves exact string semantics for eventType"
+      },
+      {
+        "gate": "E06",
+        "requirement": "Nested group safety tests passed",
+        "status": "PASS",
+        "supporting_evidence": "test_nested_group_expansion_levels_cycles_bounds_and_expressions passes (depth<=10, members<=10000, cycles, unsupported exprs).",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Bounded O(V+E) safe execution"
+      },
+      {
+        "gate": "E07",
+        "requirement": "Tenant isolation tests passed",
+        "status": "PASS",
+        "supporting_evidence": "test_tenant_scope_resolution_precedence_and_unknown_inheritance & test_api_tenant_isolation_and_readiness_consistency pass.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Zero cross-tenant leakage"
+      },
+      {
+        "gate": "E08",
+        "requirement": "Offline dependency validation passed",
+        "status": "PASS",
+        "supporting_evidence": "test_offline_dependency_validation_synthetic_rejection_and_rollback passes.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "Requires genuine Supervisor export for live resolution",
+        "operational_impact": "Safe pre-import validation ready"
+      },
+      {
+        "gate": "E09",
+        "requirement": "Synthetic fixtures isolated from operational data",
+        "status": "PASS",
+        "supporting_evidence": "ais_3_6a_synthetic_dependencies.json marked SYNTHETIC_TEST_ONLY; rejected by OfflineDependencyValidator, /resolve, and runtime resolver.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Zero operational DB pollution"
+      },
+      {
+        "gate": "E10",
+        "requirement": "Existing XML and immutable rule versions preserved",
+        "status": "PASS",
+        "supporting_evidence": "test_fsi_1_0_xml_lifecycle.py & test_reparse_updates_stale_parse_status_without_mutating_rule_version pass; Mig 023 only adds nullable/defaulted columns to rule_dependencies.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Immutable RuleVersion intact"
+      },
+      {
+        "gate": "E11",
+        "requirement": "Existing intelligence governance preserved",
+        "status": "PASS",
+        "supporting_evidence": "test_ais_3_5_readiness.py, test_ais_3_6_readiness.py, test_ais_3_2a_hybrid_governance.py pass.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Mode C fail-closed preserved"
+      },
+      {
+        "gate": "E12",
+        "requirement": "Protected ground truth remains isolated",
+        "status": "PASS",
+        "supporting_evidence": "test_ground_truth_isolation.py & test_ais_2_6f_certification_and_blind_review.py pass.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Zero GT leakage"
+      },
+      {
+        "gate": "E13",
+        "requirement": "Protected pilot membership remains unchanged",
+        "status": "PASS",
+        "supporting_evidence": "AIS_3_3_PILOT_COHORT untouched (40 incidents, 0 benchmark runs, 0 exposures).",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "Pilot remains NO-GO pending K03-K08, K13, K20",
+        "operational_impact": "Pilot integrity preserved"
+      },
+      {
+        "gate": "E14",
+        "requirement": "Relevant backend regression tests passed",
+        "status": "PASS",
+        "supporting_evidence": "132 passed, 0 failed, 0 skipped across 21 backend suites.",
+        "actual_test_result": "132/132 PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Engineering regression verified"
+      },
+      {
+        "gate": "E15",
+        "requirement": "Relevant frontend regression tests passed",
+        "status": "PASS",
+        "supporting_evidence": "19/19 frontend test suites & 32/32 Next.js build routes pass.",
+        "actual_test_result": "19/19 PASS",
+        "remaining_limitation": "Pre-existing 694 ESLint problems (VAI-19) unchanged",
+        "operational_impact": "Zero frontend regressions"
+      },
+      {
+        "gate": "E16",
+        "requirement": "Targeted security verification completed",
+        "status": "PASS",
+        "supporting_evidence": "Tenant isolation, RBAC, synthetic rejection, XML XXE, GT isolation, cache key isolation verified; ruff/pip-audit NOT_VERIFIED (not installed).",
+        "actual_test_result": "PASS (static tools NOT_VERIFIED)",
+        "remaining_limitation": "Install ruff & pip-audit in VAI-3",
+        "operational_impact": "Security invariants verified"
+      },
+      {
+        "gate": "E17",
+        "requirement": "Server 1 deployment verified, if required",
+        "status": "BLOCKED",
+        "supporting_evidence": "Awaiting explicit UPLA Gate 1 (GitHub) and Gate 2 (Server 1 deploy) owner approvals after engineering closeout.",
+        "actual_test_result": "NOT_EXECUTED (Pending Gate 1/2)",
+        "remaining_limitation": "Server 1 currently runs pre-3.6a commit 8a82eef4; Mig 023 + new code pending deploy",
+        "operational_impact": "Controlled UPLA Gate 1/2 prompt follows"
+      },
+      {
+        "gate": "E18",
+        "requirement": "Server 2 remains running and unchanged",
+        "status": "PASS",
+        "supporting_evidence": "Server 1 /api/health confirms Qwen/Qwen3-14B-AWQ ONLINE; zero Server 2 config/model/service changes.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Inference tier untouched"
+      },
+      {
+        "gate": "E19",
+        "requirement": "Original UPLA restrictions preserved",
+        "status": "PASS",
+        "supporting_evidence": "FULL_WORKFLOW, protectedFiles, Gate 1/2 requirements, and zero Supervisor SSH/TLS-bypass rules preserved.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Governance integrity intact"
+      },
+      {
+        "gate": "E20",
+        "requirement": "Intelligence baseline and architecture synchronized",
+        "status": "PASS",
+        "supporting_evidence": "CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md, CHANGELOG, MANIFEST, doc-9, VAI-44/VAI-45 synced; validate_architecture_docs.py PASS.",
+        "actual_test_result": "PASS",
+        "remaining_limitation": "None",
+        "operational_impact": "Canonical baseline frozen"
+      }
+    ]
+  },
+  "protected_pilot_acceptance_gates": {
+    "generated_at": "2026-12-01T13:32:00+05:30",
+    "overall_go_no_go": "NO-GO",
+    "passed": 11,
+    "partial_warning": 1,
+    "failed": 8,
+    "not_executed": 0,
+    "changes_since_ais36_final": {
+      "K03": "PASS -> FAIL (corrected to require historical rule version provenance / owner attestation)",
+      "K14": "NOT_EXECUTED -> PASS (live GPU regression AIS36-DEV-20261201073348Z executed cleanly)"
+    },
+    "gates": [
+      {
+        "gate": "K01",
+        "requirement": "AIS 3.5 deployed baseline verified",
+        "status": "PASS",
+        "evidence": "Server 1 deployed & verified on code 8a82eef45c + evidence 1d09734eba (upla-20261201-060857-77aa4b / upla-20261201-062042-d05fee)."
+      },
+      {
+        "gate": "K02",
+        "requirement": "Live XML import integrity verified",
+        "status": "PARTIAL_WARNING",
+        "evidence": "POST /api/rules/reparse executed live (3,859 reparsed, 64 updated; stats 3,263 executable / 599 needs attention); 5 non-pilot eventType conflicts & 3 missing custom rules (10 Prisma SASE inc) still open."
+      },
+      {
+        "gate": "K03",
+        "requirement": "Historical rule identity & version integrity established",
+        "status": "FAIL",
+        "evidence": "REASSESSED FAIL: 4/4 pilot rules have current XML v1 imported at 2026-12-01T03:19:19Z, but frozen_rule_sha_matches_live=0/40 vs 2026-11-30 freeze stubs and verified_rule_version=0/13,347 (verified_effective_timestamp=null)."
+      },
+      {
+        "gate": "K04",
+        "requirement": "Dependency readiness meets preregistered requirements",
+        "status": "FAIL",
+        "evidence": "0/4 pilot rules executable; all 8 pilot dependencies UNRESOLVED (215/215 unresolved input deps across 244 total; resolving 8 pilot deps unlocks 13,059/13,347 = 97.84% incidents)."
+      },
+      {
+        "gate": "K05",
+        "requirement": "Required rule contracts approved",
+        "status": "FAIL",
+        "evidence": "0/4 pilot rule contracts approved (all PROVISIONAL in live DB)."
+      },
+      {
+        "gate": "K06",
+        "requirement": "Required organizational context verified or handled",
+        "status": "FAIL",
+        "evidence": "0/0 approved records in ais32_organizational_contexts; Excel template generated cleanly without fabrication."
+      },
+      {
+        "gate": "K07",
+        "requirement": "Independent human certification complete",
+        "status": "FAIL",
+        "evidence": "0/40 AIS_3_3_PILOT_COHORT items GT-3 certified (40 GT0_UNREVIEWED across 29 GDC_NOC + 11 Demo-SOC)."
+      },
+      {
+        "gate": "K08",
+        "requirement": "Certified ground truth frozen",
+        "status": "FAIL",
+        "evidence": "Blocked on K07 (requires 40/40 GT-3 certification + evaluation snapshot freeze)."
+      },
+      {
+        "gate": "K09",
+        "requirement": "Protected cohort membership and checksum verified",
+        "status": "PASS",
+        "evidence": "40/40 membership & raw_event_hashes matched (40/40); membership_sha256=301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a."
+      },
+      {
+        "gate": "K10",
+        "requirement": "Protected exposure history acceptable",
+        "status": "PASS",
+        "evidence": "0 benchmark executions, 0 LearningRecord, 0 PromptCapture on AIS_3_3_PILOT_COHORT."
+      },
+      {
+        "gate": "K11",
+        "requirement": "Blind review integrity verified",
+        "status": "PASS",
+        "evidence": "test_ais_2_6f_certification_and_blind_review.py + /human-review-queue blind masking verified."
+      },
+      {
+        "gate": "K12",
+        "requirement": "Ground-truth isolation verified",
+        "status": "PASS",
+        "evidence": "test_ground_truth_isolation.py & test_phase1_security_controls.py pass (included in 87/87 pytest run)."
+      },
+      {
+        "gate": "K13",
+        "requirement": "Acceptance thresholds approved",
+        "status": "FAIL",
+        "evidence": "Status PROPOSED_PENDING_OWNER_APPROVAL (persisted_in_db=false); threshold reconciliation prepared."
+      },
+      {
+        "gate": "K14",
+        "requirement": "Six-incident live GPU regression completed post-AIS 3.5",
+        "status": "PASS",
+        "evidence": "COMPLETED LIVE: run_key=AIS36-DEV-20261201073348Z on Server 2 Qwen/Qwen3-14B-AWQ (6/6 Mode A + 6/6 Mode B + Mode C derived; 0 truncations; 0 unsafe definitive publications). GT accuracy UNDEFINED pending GT-3."
+      },
+      {
+        "gate": "K15",
+        "requirement": "Structured output reliability verified",
+        "status": "PASS",
+        "evidence": "Live AIS36-DEV-20261201073348Z achieved 6/6 (100%) first-attempt structured output validity in both Mode A and Mode B (0 truncations, 0 repairs)."
+      },
+      {
+        "gate": "K16",
+        "requirement": "Independent governance regression passed",
+        "status": "PASS",
+        "evidence": "87/87 backend tests pass + live Mode C held 4 UNSUPPORTED_RULE_SEMANTICS incidents, accepted 1 ANALYST_REVIEW, and replaced 1 ungrounded raw TRUE_POSITIVE (inc 106) with ANALYST_REVIEW."
+      },
+      {
+        "gate": "K17",
+        "requirement": "Live GPU model identity verified",
+        "status": "PASS",
+        "evidence": "Qwen/Qwen3-14B-AWQ ONLINE on verdictum-cortex-01 (http://13.204.214.64:8000/v1, max_model_len=8192, allow_mock_fallback=false)."
+      },
+      {
+        "gate": "K18",
+        "requirement": "Operational publication isolation verified",
+        "status": "PASS",
+        "evidence": "Pilot operating mode remains isolated (ANALYST_ASSISTED / manual-review-only; zero auto-closure or external SOC writeback)."
+      },
+      {
+        "gate": "K19",
+        "requirement": "Benchmark configuration frozen",
+        "status": "PASS",
+        "evidence": "max_context=8192, target_input_budget=7424, reserved_completion_budget=768, enable_thinking=false, has_think_tags=false verified live."
+      },
+      {
+        "gate": "K20",
+        "requirement": "Required owner authorization recorded",
+        "status": "FAIL",
+        "evidence": "Explicit owner authorization for protected AIS_3_3_PILOT_COHORT execution pending K03\u2013K08 & K13."
+      }
+    ]
+  },
+  "overall_decisions": {
+    "ais_3_6a_engineering_acceptance": "PASS_WITH_PENDING_DEPLOY_GATE_E17",
+    "operational_intelligence_readiness": "BLOCKED (0/8 authoritative dependencies, 0/40 GT-3, 0/4 contracts, 0 org context)",
+    "protected_pilot_go_no_go": "NO-GO",
+    "ais_4_0_engineering_readiness": "READY_FOR_PARALLEL_DEVELOPMENT",
+    "production_release_readiness": "BLOCKED"
+  }
+}

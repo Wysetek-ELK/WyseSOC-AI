@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 3.6 — Operational Onboarding, Live Reconciliation & Protected Pilot Acceptance (Supervisor Read-Only Dependency Extraction Audit)",
+  "architecture_revision": "AIS 3.6a \u2014 Supervisor-Independent Deterministic Engine Corrections, Tenant Isolation & Offline Dependency Validation",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/DEPLOYMENT_ARCHITECTURE.md",
@@ -8,13 +8,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "df7795d5e47dbcaba90209d2e103856f1efc00755cee88124edaf7219dcd2130",
+  "document_sha256": "be99c27f0712ae648ab9dcbc201a58a2b5a30cb2766e34841b05a1d2a3fed5c1",
   "source_git_branch": "feature/phase3-compact-ui",
   "source_git_base_commit": "7bd5c582c2bc05f4517abaae8f314ebae99a1473",
-  "last_verified_timestamp": "2026-12-01T15:32:00+05:30",
+  "last_verified_timestamp": "2026-12-01T18:18:00+05:30",
   "kanban_document_id": "doc-9",
-  "kanban_card_id": "VAI-38",
-  "implementation_task_id": "VAI-38",
-  "implementation_phase": "AIS_3_6_IMPLEMENTED_AND_AUDITED",
+  "kanban_card_id": "VAI-44",
+  "implementation_task_id": "VAI-44",
+  "implementation_phase": "AIS_3_6a_IMPLEMENTED_AND_VERIFIED",
   "permanent_standard_location": "AGENTS.md"
 }

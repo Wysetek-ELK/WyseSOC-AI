@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "baseline_id": "AIS_3_6a_FROZEN_ENGINEERING_BASELINE",
+  "base_git_commit": "89a100da143d327f800043bd8ac49bbac19ce636",
+  "server1_live_code_commit_pre_deploy": "8a82eef45c2e37a37e58d7840a00555269190473",
+  "rule_evaluator_version": "3.6.0",
+  "dependency_resolver_version": "3.6a.1",
+  "governance_policy_version": "3.5.0",
+  "validator_version": "3.5.0",
+  "prompt_engine_version": "v3.2a.1",
+  "package_schema_version": "3.2a.1",
+  "benchmark_protocol_version": "3.3",
+  "database_schema_revision": "023_ais36a_dependency_governance_fields",
+  "model_identifier": "Qwen/Qwen3-14B-AWQ",
+  "regression_test_manifest": {
+    "backend_suites": 21,
+    "backend_tests_passed": 132,
+    "frontend_suites_passed": 19,
+    "nextjs_build_routes": 32
+  },
+  "canonical_architecture_document": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "canonical_architecture_sha256": "be99c27f0712ae648ab9dcbc201a58a2b5a30cb2766e34841b05a1d2a3fed5c1"
+}

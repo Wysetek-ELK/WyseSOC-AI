@@ -17,7 +17,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 from app.schemas.intelligence_package import (
     CorrelationExecutionResult,
@@ -31,7 +31,9 @@ from app.schemas.intelligence_package import (
     canonical_sha256,
 )
 
-EVALUATOR_VERSION = "3.5.0"
+EVALUATOR_VERSION = "3.6.0"
+MAX_GROUP_EXPANSION_DEPTH = 10
+MAX_EXPANDED_GROUP_MEMBERS = 10_000
 
 # Explicit raw -> normalized compatibility hints (used ONLY for raw_compatibility_evaluations,
 # NEVER to promote an unverified raw event type to confirmed_normalized_event_filter!)
@@ -111,6 +113,275 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
 
 _GROUP_REF_RE = re.compile(r"Group@[A-Za-z0-9_.\-]+")
 _CMDB_ATTR_REF_RE = re.compile(r"DeviceToCMDBAttr\s*\(\s*[^,)]+\s*,\s*([A-Za-z0-9_.\-]+)\s*\)")
+_UNSUPPORTED_GROUP_EXPR_RE = re.compile(
+    r"(?:^\s*(?:NOT|EXCLUDE)\b|^\s*!|\b(?:AND|OR)\b|\s-\s|\bSTAT_|\bLookupTableHas\b)",
+    re.IGNORECASE,
+)
+
+_IP_CANONICAL_ATTRS = frozenset({
+    "source_ip",
+    "destination_ip",
+    "reporting_ip",
+    "srcipaddr",
+    "destipaddr",
+    "reptdevipaddr",
+    "hostipaddr",
+    "relayipaddr",
+})
+
+IPAddrType = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
+IPNetType = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
+IPMatcherType = Union[IPAddrType, IPNetType, Tuple[IPAddrType, IPAddrType]]
+
+
+def is_ip_attribute(attr: str) -> bool:
+    """Returns True only for canonical IP-typed event attributes."""
+    clean = str(attr or "").strip().lower()
+    if not clean:
+        return False
+    return clean in _IP_CANONICAL_ATTRS or clean.endswith(("_ip", "_ip_addr", "ipaddr"))
+
+
+def parse_ip_member_matcher(raw_entry: str) -> Tuple[Optional[IPMatcherType], Optional[str]]:
+    """
+    Parses a single exact IP, strict CIDR network, or inclusive IP range ('lo-hi' or 'lo TO hi').
+    Rejects reversed ranges, mixed address families, non-canonical host-bit CIDRs, and invalid tokens.
+    """
+    s = str(raw_entry or "").strip()
+    if not s:
+        return None, "EMPTY_IP_ENTRY"
+
+    # Explicit inclusive range: 'lo TO hi' or 'lo-hi' (IPv6 contains ':' and never '-')
+    range_parts: Optional[List[str]] = None
+    if re.search(r"\s+TO\s+", s, re.IGNORECASE):
+        range_parts = re.split(r"\s+TO\s+", s, maxsplit=1, flags=re.IGNORECASE)
+    elif "-" in s:
+        parts = [p.strip() for p in s.split("-", 1)]
+        if len(parts) == 2:
+            range_parts = parts
+
+    if range_parts is not None:
+        if len(range_parts) != 2 or not range_parts[0] or not range_parts[1]:
+            return None, f"MALFORMED_IP_RANGE:{s}"
+        try:
+            lo_ip = ipaddress.ip_address(range_parts[0].strip())
+            hi_ip = ipaddress.ip_address(range_parts[1].strip())
+        except ValueError:
+            return None, f"INVALID_IP_RANGE_BOUND:{s}"
+        if lo_ip.version != hi_ip.version:
+            return None, f"MIXED_FAMILY_IP_RANGE:{s}"
+        if int(lo_ip) > int(hi_ip):
+            return None, f"REVERSED_IP_RANGE:{s}"
+        return (lo_ip, hi_ip), None
+
+    if "/" in s:
+        try:
+            net = ipaddress.ip_network(s, strict=True)
+            return net, None
+        except ValueError:
+            return None, f"INVALID_CIDR:{s}"
+
+    try:
+        addr = ipaddress.ip_address(s)
+        return addr, None
+    except ValueError:
+        return None, f"INVALID_IP:{s}"
+
+
+def _ip_matches_parsed(obs_ip: IPAddrType, matcher: IPMatcherType) -> bool:
+    if isinstance(matcher, tuple):
+        lo_ip, hi_ip = matcher
+        return obs_ip.version == lo_ip.version and int(lo_ip) <= int(obs_ip) <= int(hi_ip)
+    if isinstance(matcher, (ipaddress.IPv4Network, ipaddress.IPv6Network)):
+        return obs_ip.version == matcher.version and obs_ip in matcher
+    return obs_ip.version == matcher.version and obs_ip == matcher
+
+
+@dataclass
+class GroupExpansionResult:
+    """Bounded deterministic result of expanding direct and nested Group@ references."""
+
+    members: List[str] = field(default_factory=list)
+    has_unknown: bool = False
+    missing_groups: List[str] = field(default_factory=list)
+    cycles: List[str] = field(default_factory=list)
+    depth_exceeded: bool = False
+    member_limit_exceeded: bool = False
+    unsupported_expressions: List[str] = field(default_factory=list)
+    traversed_groups: List[str] = field(default_factory=list)
+
+    @property
+    def is_complete(self) -> bool:
+        return not (
+            self.has_unknown
+            or self.missing_groups
+            or self.cycles
+            or self.depth_exceeded
+            or self.member_limit_exceeded
+            or self.unsupported_expressions
+        )
+
+
+def expand_group_dependencies(
+    items: List[str],
+    resolved_dependencies: Optional[Dict[str, Optional[List[str]]]],
+    *,
+    max_depth: int = MAX_GROUP_EXPANSION_DEPTH,
+    max_members: int = MAX_EXPANDED_GROUP_MEMBERS,
+) -> GroupExpansionResult:
+    """
+    Recursively expands Group@ references with cycle detection, depth & member limits,
+    duplicate elimination, deterministic ordering, and fail-closed incomplete reporting.
+    """
+    res_map = resolved_dependencies or {}
+    out_members: List[str] = []
+    seen_members: Set[str] = set()
+    missing: List[str] = []
+    missing_seen: Set[str] = set()
+    cycles: List[str] = []
+    unsupported: List[str] = []
+    traversed: List[str] = []
+    traversed_seen: Set[str] = set()
+    state = {
+        "has_unknown": False,
+        "depth_exceeded": False,
+        "member_limit_exceeded": False,
+    }
+    # Memoize completed non-cyclic subgraphs keyed by (group_id, remaining_depth) -> List[str]
+    memo: Dict[Tuple[str, int], Tuple[List[str], bool]] = {}
+
+    def _add_member(val: str) -> bool:
+        if val in seen_members:
+            return True
+        if len(out_members) >= max_members:
+            state["member_limit_exceeded"] = True
+            state["has_unknown"] = True
+            return False
+        seen_members.add(val)
+        out_members.append(val)
+        return True
+
+    def _record_missing(gid: str) -> None:
+        state["has_unknown"] = True
+        if gid not in missing_seen:
+            missing_seen.add(gid)
+            missing.append(gid)
+
+    def _expand_group(gid: str, depth: int, ancestors: Tuple[str, ...]) -> None:
+        if state["member_limit_exceeded"]:
+            return
+        if gid in ancestors:
+            state["has_unknown"] = True
+            cycles.append(" -> ".join((*ancestors, gid)))
+            return
+        if depth > max_depth:
+            state["has_unknown"] = True
+            state["depth_exceeded"] = True
+            return
+        if gid not in traversed_seen:
+            traversed_seen.add(gid)
+            traversed.append(gid)
+        if gid not in res_map or res_map.get(gid) is None:
+            _record_missing(gid)
+            return
+
+        rem_depth = max_depth - depth
+        memo_key = (gid, rem_depth)
+        if memo_key in memo:
+            cached_vals, cached_unknown = memo[memo_key]
+            if cached_unknown:
+                state["has_unknown"] = True
+            for cv in cached_vals:
+                if not _add_member(cv):
+                    break
+            return
+
+        raw_list = res_map.get(gid)
+        if not isinstance(raw_list, list):
+            state["has_unknown"] = True
+            unsupported.append(f"{gid}:NON_LIST_MEMBERSHIP")
+            return
+
+        local_members: List[str] = []
+        local_seen: Set[str] = set()
+        prev_unknown = state["has_unknown"]
+        prev_cycles = len(cycles)
+        prev_missing = len(missing)
+        prev_unsup = len(unsupported)
+        prev_depth = state["depth_exceeded"]
+        prev_limit = state["member_limit_exceeded"]
+
+        before_len = len(out_members)
+        next_ancestors = (*ancestors, gid)
+        for raw_entry in raw_list:
+            if state["member_limit_exceeded"]:
+                break
+            entry = str(raw_entry or "").strip()
+            if not entry:
+                continue
+            if _UNSUPPORTED_GROUP_EXPR_RE.search(entry):
+                state["has_unknown"] = True
+                unsupported.append(entry)
+                continue
+            gm = _GROUP_REF_RE.search(entry)
+            if gm:
+                if gm.group(0) != entry:
+                    state["has_unknown"] = True
+                    unsupported.append(entry)
+                    continue
+                _expand_group(entry, depth + 1, next_ancestors)
+            else:
+                if entry not in local_seen:
+                    local_seen.add(entry)
+                    local_members.append(entry)
+                if not _add_member(entry):
+                    break
+
+        subtree_had_issue = (
+            len(cycles) > prev_cycles
+            or len(missing) > prev_missing
+            or len(unsupported) > prev_unsup
+            or (state["depth_exceeded"] and not prev_depth)
+            or (state["member_limit_exceeded"] and not prev_limit)
+            or (state["has_unknown"] and not prev_unknown)
+        )
+        if not subtree_had_issue:
+            # Capture full deduplicated subtree members added or already present
+            sub_vals = out_members[before_len:]
+            if sub_vals or not raw_list:
+                # Recompute deterministic subtree order if needed
+                memo[memo_key] = (list(dict.fromkeys(sub_vals if len(local_members) == 0 else out_members[before_len:])), False)
+
+    for raw_item in items:
+        if state["member_limit_exceeded"]:
+            break
+        item = str(raw_item or "").strip()
+        if not item:
+            continue
+        if _UNSUPPORTED_GROUP_EXPR_RE.search(item):
+            state["has_unknown"] = True
+            unsupported.append(item)
+            continue
+        gm = _GROUP_REF_RE.search(item)
+        if gm:
+            if gm.group(0) != item:
+                state["has_unknown"] = True
+                unsupported.append(item)
+                continue
+            _expand_group(item, 0, ())
+        else:
+            _add_member(item)
+
+    return GroupExpansionResult(
+        members=out_members,
+        has_unknown=state["has_unknown"],
+        missing_groups=missing,
+        cycles=cycles,
+        depth_exceeded=state["depth_exceeded"],
+        member_limit_exceeded=state["member_limit_exceeded"],
+        unsupported_expressions=unsupported,
+        traversed_groups=traversed,
+    )
 
 
 def classify_dependency_identifier(dep_id: str) -> str:
@@ -212,6 +483,7 @@ class ExecutableRuleAST:
     branches: List[BoolNode] = field(default_factory=list)
     dependency_refs: List[Dict[str, str]] = field(default_factory=list)
     unresolved_dependencies: List[str] = field(default_factory=list)
+    dependency_issues: List[str] = field(default_factory=list)
 
     @property
     def semantic_support(self) -> SemanticSupportStatus:
@@ -341,11 +613,43 @@ class RuleExpressionParser:
 
         ast.dependency_refs = extract_rule_dependencies(text)
         res_map = resolved_dependencies or {}
-        ast.unresolved_dependencies = [
-            d["identifier"]
-            for d in ast.dependency_refs
-            if d["identifier"] not in res_map or res_map.get(d["identifier"]) is None
-        ]
+        top_refs = [d["identifier"] for d in ast.dependency_refs]
+        unresolved_list: List[str] = []
+        unresolved_seen: Set[str] = set()
+        issues: List[str] = []
+
+        def _add_unresolved(dep_ident: str) -> None:
+            if dep_ident not in unresolved_seen:
+                unresolved_seen.add(dep_ident)
+                unresolved_list.append(dep_ident)
+
+        for d in ast.dependency_refs:
+            ident = d["identifier"]
+            if ident not in res_map or res_map.get(ident) is None:
+                _add_unresolved(ident)
+                continue
+            if ident.startswith("Group@"):
+                exp = expand_group_dependencies([ident], res_map)
+                for m_ref in exp.missing_groups:
+                    _add_unresolved(m_ref)
+                    issues.append(f"MISSING_CHILD_GROUP:{ident}->{m_ref}")
+                if exp.cycles:
+                    _add_unresolved(ident)
+                    for cyc in exp.cycles:
+                        issues.append(f"CYCLIC_GROUP:{cyc}")
+                if exp.depth_exceeded:
+                    _add_unresolved(ident)
+                    issues.append(f"MAX_GROUP_DEPTH_EXCEEDED:{ident}")
+                if exp.member_limit_exceeded:
+                    _add_unresolved(ident)
+                    issues.append(f"MAX_GROUP_MEMBERS_EXCEEDED:{ident}")
+                if exp.unsupported_expressions:
+                    _add_unresolved(ident)
+                    for uexpr in exp.unsupported_expressions:
+                        issues.append(f"UNSUPPORTED_GROUP_EXPRESSION:{ident}:{uexpr}")
+
+        ast.unresolved_dependencies = unresolved_list
+        ast.dependency_issues = issues
 
         masked = _mask_quoted_literals(text)
 
@@ -764,6 +1068,45 @@ def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
     return None
 
 
+def _eval_ip_membership_3vl(
+    obs_str: str,
+    expected_items: List[str],
+    *,
+    has_unknown_item: bool,
+    negate: bool,
+) -> ThreeValuedStatus:
+    """
+    Typed IPv4/IPv6/CIDR/IP-range membership evaluation under strict 3VL semantics.
+    If observed IP is malformed -> UNKNOWN (for both IN and NOT_IN).
+    If any item matches -> SATISFIED (IN) / NOT_SATISFIED (NOT_IN) even with partial unknowns.
+    If no item matches and any entry is malformed or an unexpanded group exists -> UNKNOWN.
+    """
+    try:
+        obs_ip = ipaddress.ip_address(obs_str)
+    except ValueError:
+        return ThreeValuedStatus.UNKNOWN
+
+    matched = False
+    any_invalid = False
+    for raw_entry in expected_items:
+        matcher, err = parse_ip_member_matcher(raw_entry)
+        if err is not None or matcher is None:
+            any_invalid = True
+            continue
+        if _ip_matches_parsed(obs_ip, matcher):
+            matched = True
+            break
+
+    if matched:
+        in_status = ThreeValuedStatus.SATISFIED
+    elif any_invalid or has_unknown_item:
+        in_status = ThreeValuedStatus.UNKNOWN
+    else:
+        in_status = ThreeValuedStatus.NOT_SATISFIED
+
+    return three_val_not(in_status) if negate else in_status
+
+
 def _eval_predicate_3vl(
     node: BoolNode,
     event: NormalizedEventEvidence,
@@ -773,27 +1116,21 @@ def _eval_predicate_3vl(
 ) -> ThreeValuedStatus:
     attr = node.attribute or ""
     op = node.operator or ""
-    expected_vals = node.values
+    expected_vals = list(node.values)
+    has_unknown_dep = False
 
     # External Group@ dependency: NEVER treat literal Group@PH_SYS_* name as a matchable string!
     if node.dependency_ref or any(_GROUP_REF_RE.search(v) for v in expected_vals):
-        expanded: List[str] = []
-        for v in expected_vals:
-            gm = _GROUP_REF_RE.search(v)
-            if gm:
-                dep_id = gm.group(0)
-                dep_members = (resolved_dependencies or {}).get(dep_id)
-                if dep_members is None or not dep_members:
-                    return ThreeValuedStatus.UNKNOWN
-                expanded.extend(str(x) for x in dep_members)
-            else:
-                expanded.append(v)
-        expected_vals = expanded
+        expansion = expand_group_dependencies(expected_vals, resolved_dependencies)
+        expected_vals = expansion.members
+        has_unknown_dep = expansion.has_unknown
 
     val = _resolve_event_attr(event, attr)
     # Check normalized_event_type vs raw compatibility
     if attr == "normalized_event_type" and val is None:
         if not raw_compatibility_mode:
+            return ThreeValuedStatus.UNKNOWN
+        if has_unknown_dep and not expected_vals:
             return ThreeValuedStatus.UNKNOWN
         # In raw compatibility mode: check whether raw_event_type / firewall_action contradicts or aligns
         raw_et = str(event.raw_event_type or "").strip().lower()
@@ -833,21 +1170,52 @@ def _eval_predicate_3vl(
     obs_l = obs_str.lower()
     exp_l = [e.strip().lower() for e in expected_vals]
 
-    if op == "EQUALS":
-        return ThreeValuedStatus.SATISFIED if obs_l == exp_l[0] else ThreeValuedStatus.NOT_SATISFIED
-    if op == "NOT_EQUALS":
-        return ThreeValuedStatus.NOT_SATISFIED if obs_l == exp_l[0] else ThreeValuedStatus.SATISFIED
-    if op == "IN":
-        return ThreeValuedStatus.SATISFIED if obs_l in exp_l else ThreeValuedStatus.NOT_SATISFIED
-    if op == "NOT_IN":
-        return ThreeValuedStatus.NOT_SATISFIED if obs_l in exp_l else ThreeValuedStatus.SATISFIED
+    if op in ("IN", "NOT_IN"):
+        if is_ip_attribute(attr):
+            return _eval_ip_membership_3vl(
+                obs_str,
+                expected_vals,
+                has_unknown_item=has_unknown_dep,
+                negate=(op == "NOT_IN"),
+            )
+        matched = obs_l in exp_l
+        if matched:
+            in_status = ThreeValuedStatus.SATISFIED
+        elif has_unknown_dep:
+            in_status = ThreeValuedStatus.UNKNOWN
+        else:
+            in_status = ThreeValuedStatus.NOT_SATISFIED
+        return three_val_not(in_status) if op == "NOT_IN" else in_status
+
+    if op in ("EQUALS", "NOT_EQUALS"):
+        if has_unknown_dep or not exp_l:
+            return ThreeValuedStatus.UNKNOWN
+        if is_ip_attribute(attr):
+            try:
+                obs_ip = ipaddress.ip_address(obs_str)
+                exp_ip = ipaddress.ip_address(expected_vals[0].strip())
+                eq = obs_ip.version == exp_ip.version and obs_ip == exp_ip
+                return ThreeValuedStatus.SATISFIED if (eq if op == "EQUALS" else not eq) else ThreeValuedStatus.NOT_SATISFIED
+            except ValueError:
+                return ThreeValuedStatus.UNKNOWN
+        eq = obs_l == exp_l[0]
+        return ThreeValuedStatus.SATISFIED if (eq if op == "EQUALS" else not eq) else ThreeValuedStatus.NOT_SATISFIED
+
     if op == "CONTAINS":
-        return ThreeValuedStatus.SATISFIED if any(e in obs_l for e in exp_l) else ThreeValuedStatus.NOT_SATISFIED
+        if not exp_l:
+            return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.NOT_SATISFIED
+        if any(e in obs_l for e in exp_l):
+            return ThreeValuedStatus.SATISFIED
+        return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.NOT_SATISFIED
     if op == "NOT_CONTAINS":
-        return ThreeValuedStatus.NOT_SATISFIED if any(e in obs_l for e in exp_l) else ThreeValuedStatus.SATISFIED
+        if not exp_l:
+            return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.SATISFIED
+        if any(e in obs_l for e in exp_l):
+            return ThreeValuedStatus.NOT_SATISFIED
+        return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.SATISFIED
     if op == "REGEXP":
         pat_str = expected_vals[0] if expected_vals else ""
-        if len(pat_str) > 512:
+        if not pat_str or len(pat_str) > 512:
             return ThreeValuedStatus.UNKNOWN
         try:
             return ThreeValuedStatus.SATISFIED if re.search(pat_str, obs_str, re.IGNORECASE) else ThreeValuedStatus.NOT_SATISFIED
@@ -855,7 +1223,7 @@ def _eval_predicate_3vl(
             return ThreeValuedStatus.UNKNOWN
     if op == "NOT_REGEXP":
         pat_str = expected_vals[0] if expected_vals else ""
-        if len(pat_str) > 512:
+        if not pat_str or len(pat_str) > 512:
             return ThreeValuedStatus.UNKNOWN
         try:
             return ThreeValuedStatus.NOT_SATISFIED if re.search(pat_str, obs_str, re.IGNORECASE) else ThreeValuedStatus.SATISFIED
@@ -864,19 +1232,33 @@ def _eval_predicate_3vl(
 
     # Numeric & IP range comparisons
     if op in ("RANGE", "NOT_RANGE") and len(expected_vals) >= 2:
+        if is_ip_attribute(attr):
+            try:
+                obs_ip = ipaddress.ip_address(obs_str)
+                lo_ip = ipaddress.ip_address(expected_vals[0].strip())
+                hi_ip = ipaddress.ip_address(expected_vals[1].strip())
+            except ValueError:
+                return ThreeValuedStatus.UNKNOWN
+            if not (obs_ip.version == lo_ip.version == hi_ip.version) or int(lo_ip) > int(hi_ip):
+                return ThreeValuedStatus.UNKNOWN
+            in_rng = int(lo_ip) <= int(obs_ip) <= int(hi_ip)
+            return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
         try:
             obs_ip = ipaddress.ip_address(obs_str)
-            lo_ip = ipaddress.ip_address(expected_vals[0])
-            hi_ip = ipaddress.ip_address(expected_vals[1])
-            if obs_ip.version == lo_ip.version == hi_ip.version:
-                in_rng = lo_ip <= obs_ip <= hi_ip
-                return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
+            lo_ip = ipaddress.ip_address(expected_vals[0].strip())
+            hi_ip = ipaddress.ip_address(expected_vals[1].strip())
+            if not (obs_ip.version == lo_ip.version == hi_ip.version) or int(lo_ip) > int(hi_ip):
+                return ThreeValuedStatus.UNKNOWN
+            in_rng = int(lo_ip) <= int(obs_ip) <= int(hi_ip)
+            return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
         except ValueError:
             pass
     try:
         num_obs = float(obs_str)
         if op in ("RANGE", "NOT_RANGE") and len(expected_vals) >= 2:
             lo, hi = float(expected_vals[0]), float(expected_vals[1])
+            if lo > hi:
+                return ThreeValuedStatus.UNKNOWN
             in_rng = lo <= num_obs <= hi
             return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
         num_exp = float(expected_vals[0])
@@ -1042,6 +1424,7 @@ class DeterministicRuleEngine:
                 deterministic_summary={
                     **ms,
                     "unresolved_dependencies": list(ast.unresolved_dependencies),
+                    **({"dependency_issues": list(ast.dependency_issues)} if ast.dependency_issues else {}),
                 },
             )
 
@@ -1403,6 +1786,7 @@ def classify_rule_support(
     *,
     contract_approval_state: Optional[str] = None,
     semantic_tests_passed: Optional[bool] = None,
+    resolved_dependencies: Optional[Dict[str, List[str]]] = None,
 ) -> Dict[str, Any]:
     """
     Canonical AIS 3.3 single-source-of-truth rule support classifier.
@@ -1444,7 +1828,11 @@ def classify_rule_support(
         )
     )
 
-    ast = RuleExpressionParser.parse(rid, rtxt) if rtxt else ExecutableRuleAST(rule_id=rid, parse_errors=["EMPTY_RULE_DEFINITION"])
+    ast = (
+        RuleExpressionParser.parse(rid, rtxt, resolved_dependencies=resolved_dependencies)
+        if rtxt
+        else ExecutableRuleAST(rule_id=rid, parse_errors=["EMPTY_RULE_DEFINITION"])
+    )
     parsed_ok = bool(has_exec_text and not ast.parse_errors and (ast.if_root is not None or ast.where_aggs))
     has_unsupported_ops = bool(ast.unsupported_operators)
     executable = bool(parsed_ok and ast.semantic_support == SemanticSupportStatus.SUPPORTED)
@@ -1493,6 +1881,7 @@ def classify_rule_support(
         "approved_for_operational_use": approved,
         "unsupported_operators": list(ast.unsupported_operators),
         "unresolved_dependencies": list(ast.unresolved_dependencies),
+        "dependency_issues": list(ast.dependency_issues),
         "dependency_refs": list(ast.dependency_refs),
         "parse_errors": list(ast.parse_errors),
     }

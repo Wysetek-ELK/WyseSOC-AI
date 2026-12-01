@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "backend": {
+    "batch_1_17_suites": {
+      "suites": [
+        "tests/test_ais_3_6a_defect_reproduction.py",
+        "tests/test_ais_3_6a_regression_matrix.py",
+        "tests/test_database_migrations.py",
+        "tests/test_ais_3_6_readiness.py",
+        "tests/test_ais_3_5_readiness.py",
+        "tests/test_ais_3_4_fasttrack.py",
+        "tests/test_ais_3_3a_readiness.py",
+        "tests/test_ais_3_2a_hybrid_governance.py",
+        "tests/test_production_readiness_engine.py",
+        "tests/test_fsi_1_0_xml_lifecycle.py",
+        "tests/test_structured_output_and_injection.py",
+        "tests/test_evidence_grounding.py",
+        "tests/test_ground_truth_isolation.py",
+        "tests/test_ais_2_6f_certification_and_blind_review.py",
+        "tests/test_phase1_security_controls.py",
+        "tests/test_auth.py",
+        "tests/test_zip_guard.py"
+      ],
+      "passed": 104,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 94.49,
+      "status": "PASS"
+    },
+    "batch_2_4_suites": {
+      "suites": [
+        "tests/test_ais_3_2b_validation.py",
+        "tests/test_ais_3_3_closeout.py",
+        "tests/test_ais_heavy_tcp_e2e.py",
+        "tests/test_rule_parser.py"
+      ],
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 38.73,
+      "status": "PASS"
+    },
+    "total_executed_suites": 21,
+    "total_passed": 132,
+    "total_failed": 0,
+    "total_skipped": 0
+  },
+  "frontend": {
+    "node_test_suites": {
+      "suites_executed": 19,
+      "suites_passed": 19,
+      "suites_failed": 0,
+      "status": "PASS"
+    },
+    "nextjs_production_build": {
+      "routes_compiled": 32,
+      "status": "PASS"
+    },
+    "eslint": {
+      "status": "PRE_EXISTING_DEBT",
+      "problems": 694,
+      "errors": 440,
+      "warnings": 254,
+      "note": "Pre-existing frontend ESLint debt tracked in VAI-19; 0 frontend files modified in AIS 3.6a."
+    }
+  },
+  "security_tools": {
+    "ruff": {
+      "status": "NOT_VERIFIED",
+      "reason": "Tool not installed in backend/venv"
+    },
+    "pip_audit": {
+      "status": "NOT_VERIFIED",
+      "reason": "Tool not installed in backend/venv"
+    },
+    "validate_architecture_docs": {
+      "status": "PASS",
+      "sha256": "be99c27f0712ae648ab9dcbc201a58a2b5a30cb2766e34841b05a1d2a3fed5c1"
+    }
+  }
+}

@@ -48,6 +48,8 @@ class DeterministicCacheService:
         package_schema_version: str = "3.2a.1",
         prompt_policy_hash: str = "",
         model_config_hash: str = "",
+        tenant_scope: str = "GLOBAL",
+        dependency_snapshot_hash: str = "",
     ) -> str:
         components = {
             "incident_id": str(incident_id),
@@ -62,6 +64,8 @@ class DeterministicCacheService:
             "package_schema_version": str(package_schema_version),
             "prompt_policy_hash": str(prompt_policy_hash),
             "model_config_hash": str(model_config_hash),
+            "tenant_scope": str(tenant_scope),
+            "dependency_snapshot_hash": str(dependency_snapshot_hash),
         }
         digest = canonical_sha256(components)
         return f"{cls._PREFIX}:{incident_id}:{digest}"

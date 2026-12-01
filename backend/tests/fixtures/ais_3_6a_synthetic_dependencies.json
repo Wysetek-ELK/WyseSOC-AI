@@ -1,0 +1,189 @@
+{
+  "fixture_classification": "SYNTHETIC_TEST_ONLY",
+  "warning": "SYNTHETIC_TEST_ONLY: Never import into operational PostgreSQL/SQLite databases or use as authoritative FortiSIEM memberships.",
+  "generated_at": "2026-12-01T18:10:00+05:30",
+  "siem_instance_id": "synth-siem-test-01",
+  "fixtures": {
+    "event_group_membership": {
+      "dependency_identifier": "Group@PH_SYS_EVENT_SYNTH_WEB_DENY",
+      "dependency_type": "EVENT_GROUP",
+      "group_type": "EVENT_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "scope_resolution_policy": "GLOBAL_FALLBACK",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-snap-20261201-v1",
+      "source_revision": "synth-rev-001",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "members": [
+        "SYNTH_EVT_WebProxy_Deny",
+        "SYNTH_EVT_URL_Category_Block"
+      ]
+    },
+    "network_group_membership": {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "NETWORK_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "scope_resolution_policy": "TENANT_OVERRIDE",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-snap-20261201-v1",
+      "source_revision": "synth-rev-002",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "192.0.2.0/24",
+        "198.51.100.10-198.51.100.50",
+        "2001:db8:100::/48",
+        "203.0.113.7"
+      ]
+    },
+    "application_ip_membership": {
+      "dependency_identifier": "Group@PH_SYS_APP_SYNTH_COLLECTOR",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "APPLICATION_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "scope_resolution_policy": "GLOBAL_FALLBACK",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-snap-20261201-v1",
+      "source_revision": "synth-rev-003",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "192.0.2.250/32",
+        "2001:db8:100::250"
+      ]
+    },
+    "device_ip_membership": {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_SYNTH_SIEM",
+      "dependency_type": "DEVICE_GROUP",
+      "group_type": "DEVICE_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "scope_resolution_policy": "GLOBAL_FALLBACK",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-snap-20261201-v1",
+      "source_revision": "synth-rev-004",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "192.0.2.251",
+        "198.51.100.240/28"
+      ]
+    },
+    "nested_group_parent": {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_CORP_ALL",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "NETWORK_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "scope_resolution_policy": "GLOBAL_FALLBACK",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-snap-20261201-v1",
+      "source_revision": "synth-rev-005",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "Group@PH_SYS_NETWORK_SYNTH_INTERNAL_NET",
+        "Group@PH_SYS_DEVICE_SYNTH_SIEM"
+      ]
+    },
+    "tenant_override_gdc_noc": {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "NETWORK_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GDC_NOC",
+      "scope_resolution_policy": "TENANT_OVERRIDE",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-gdc-20261201-v1",
+      "source_revision": "synth-gdc-001",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "198.51.100.0/24"
+      ]
+    },
+    "tenant_override_demo_soc": {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "NETWORK_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "Demo-SOC",
+      "scope_resolution_policy": "TENANT_OVERRIDE",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "source": "SYNTHETIC_TEST_ONLY_FIXTURE",
+      "version_or_snapshot": "synth-demo-20261201-v1",
+      "source_revision": "synth-demo-001",
+      "extracted_at": "2026-12-01T12:00:00Z",
+      "approval_state": "APPROVED",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "203.0.113.0/24"
+      ]
+    },
+    "missing_dependency_ref": {
+      "dependency_identifier": "Group@PH_SYS_EVENT_SYNTH_MISSING",
+      "dependency_type": "EVENT_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "resolution_status": "UNRESOLVED",
+      "members": []
+    },
+    "invalid_values_fixture": {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_INVALID",
+      "dependency_type": "REFERENCE_LIST",
+      "group_type": "NETWORK_GROUP",
+      "siem_instance_id": "synth-siem-test-01",
+      "organization_scope": "GLOBAL",
+      "provenance": "SYNTHETIC_TEST_ONLY",
+      "target_attributes": ["srcIpAddr"],
+      "members": [
+        "999.999.1.1",
+        "192.0.2.5/24",
+        "192.0.2.50-192.0.2.10",
+        "192.0.2.1-2001:db8::1"
+      ]
+    },
+    "historical_version_diff": {
+      "v1_expired": {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_HIST",
+        "dependency_type": "REFERENCE_LIST",
+        "group_type": "NETWORK_GROUP",
+        "siem_instance_id": "synth-siem-test-01",
+        "organization_scope": "GLOBAL",
+        "provenance": "SYNTHETIC_TEST_ONLY",
+        "version_or_snapshot": "synth-hist-v1",
+        "effective_from": "2026-01-01T00:00:00",
+        "effective_until": "2026-06-30T23:59:59",
+        "members": ["192.0.2.0/25"]
+      },
+      "v2_current": {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_SYNTH_HIST",
+        "dependency_type": "REFERENCE_LIST",
+        "group_type": "NETWORK_GROUP",
+        "siem_instance_id": "synth-siem-test-01",
+        "organization_scope": "GLOBAL",
+        "provenance": "SYNTHETIC_TEST_ONLY",
+        "version_or_snapshot": "synth-hist-v2",
+        "effective_from": "2026-07-01T00:00:00",
+        "members": ["192.0.2.0/24"]
+      }
+    }
+  }
+}

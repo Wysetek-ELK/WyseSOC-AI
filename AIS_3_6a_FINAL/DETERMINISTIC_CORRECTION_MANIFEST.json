@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "evaluator_version": "3.6.0",
+  "governance_policy_version": "3.5.0",
+  "alembic_head": "023_ais36a_dependency_governance_fields",
+  "modified_files": [
+    "backend/app/services/deterministic_rule_engine.py",
+    "backend/app/services/dependency_resolution_service.py",
+    "backend/app/services/intelligence_package_builder.py",
+    "backend/app/services/deterministic_cache.py",
+    "backend/app/services/verdict_pipeline.py",
+    "backend/app/services/fortisiem_xml_importer.py",
+    "backend/app/services/ais32_benchmark_service.py",
+    "backend/app/api/rules.py",
+    "backend/app/api/ais32_intelligence.py",
+    "backend/app/models/rule_versioning.py",
+    "backend/alembic/versions/023_ais36a_dependency_governance_fields.py"
+  ],
+  "new_test_files_and_fixtures": [
+    "backend/tests/test_ais_3_6a_defect_reproduction.py",
+    "backend/tests/test_ais_3_6a_regression_matrix.py",
+    "backend/tests/fixtures/ais_3_6a_synthetic_dependencies.json"
+  ],
+  "capabilities_verified": {
+    "typed_ip_cidr_range_membership": true,
+    "bounded_nested_group_expansion": true,
+    "tenant_aware_dependency_resolution": true,
+    "offline_dependency_validation": true,
+    "resource_limits_enforced": true,
+    "cache_tenant_snapshot_isolation": true
+  }
+}

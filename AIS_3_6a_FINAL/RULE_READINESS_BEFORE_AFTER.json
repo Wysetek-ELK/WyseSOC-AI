@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "operational_database_mutated": false,
+  "note": "Operational counts remain unchanged because 0/8 authoritative FortiSIEM dependencies have been extracted yet.",
+  "metrics": {
+    "total_rules": {
+      "before": 3862,
+      "after": 3862
+    },
+    "authoritative_xml_rules": {
+      "before": 3859,
+      "after": 3859
+    },
+    "executable_rules_stats": {
+      "before": 3263,
+      "after": 3263
+    },
+    "dependency_blocked_rules": {
+      "before": 510,
+      "after": 510
+    },
+    "unsupported_partial_rules": {
+      "before": 86,
+      "after": 86
+    },
+    "metadata_only_rules": {
+      "before": 3,
+      "after": 3
+    },
+    "priority_dependencies_resolved": {
+      "before": "0/8",
+      "after": "0/8"
+    },
+    "executable_pilot_rules": {
+      "before": "0/4",
+      "after": "0/4"
+    }
+  },
+  "engineering_readiness_capabilities": {
+    "typed_ip_cidr_range_supported": true,
+    "nested_group_resolution_supported": true,
+    "tenant_aware_resolution_supported": true,
+    "offline_import_validation_supported": true,
+    "resource_limits_enforced": true,
+    "readiness_overview_parity_with_dependencies": true
+  }
+}

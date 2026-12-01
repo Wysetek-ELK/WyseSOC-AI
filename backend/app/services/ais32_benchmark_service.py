@@ -1938,7 +1938,14 @@ class AIS32BenchmarkService:
         pilot_approved_contracts = 0
         pilot_rules_breakdown: List[Dict[str, Any]] = []
         if pilot_rule_ids:
+            from app.models.rule_versioning import RuleDependency
+            from app.services.dependency_resolution_service import resolve_tenant_dependencies_from_rows
+
             all_rules = (await db.execute(select(Rule))).scalars().all()
+            dep_rows = (
+                await db.execute(select(RuleDependency).where(RuleDependency.membership_available == True))
+            ).scalars().all()
+            deps_cache: Dict[tuple[str, str], Dict[str, List[str]]] = {}
             rule_by_key: Dict[str, Rule] = {}
             for r in all_rules:
                 if r.rule_id:
@@ -1953,7 +1960,22 @@ class AIS32BenchmarkService:
                     else (None, None)
                 )
                 c_state = (rec.approval_state if rec else None) or (contract.approval_state.value if contract else "PROVISIONAL")
-                sup = classify_rule_support(r_obj, contract_approval_state=c_state)
+                dk = (
+                    (getattr(r_obj, "siem_instance_id", None) or "default", getattr(r_obj, "organization_scope", None) or "GLOBAL")
+                    if r_obj is not None
+                    else ("default", "GLOBAL")
+                )
+                if dk not in deps_cache:
+                    deps_cache[dk] = resolve_tenant_dependencies_from_rows(
+                        dep_rows,
+                        siem_instance_id=dk[0],
+                        tenant_scope=dk[1],
+                    ).resolved_map
+                sup = classify_rule_support(
+                    r_obj,
+                    contract_approval_state=c_state,
+                    resolved_dependencies=deps_cache[dk],
+                )
                 if sup["executable"]:
                     pilot_exec += 1
                 if not sup["original_definition_retrieved"]:

@@ -98,7 +98,11 @@ class IntelligencePackageBuilder:
         rule_provenance: Dict[str, Any] = cls.build_rule_provenance_dict(rule, None)
         try:
             from sqlalchemy import select
-            from app.models.rule_versioning import IncidentRuleMapping, RuleDependency, RuleVersion
+            from app.models.rule_versioning import IncidentRuleMapping, RuleVersion
+            from app.services.dependency_resolution_service import (
+                load_tenant_dependency_resolution,
+                normalize_tenant_scope,
+            )
 
             if incident is not None and getattr(incident, "id", None):
                 m_res = await db.execute(
@@ -107,24 +111,32 @@ class IntelligencePackageBuilder:
                 inc_map = m_res.scalar_one_or_none()
                 if inc_map is not None:
                     hist_ver_status = inc_map.historical_version_status
+
+            eff_tenant = normalize_tenant_scope(
+                getattr(incident, "customer", None) if incident is not None else None
+            )
+            if eff_tenant == "GLOBAL" and rule is not None:
+                rule_scope = normalize_tenant_scope(getattr(rule, "organization_scope", None))
+                if rule_scope != "GLOBAL":
+                    eff_tenant = rule_scope
+
             if rule is not None:
                 rv_id = getattr(rule, "current_version_id", None)
                 rv_obj = None
                 if rv_id:
                     rv_obj = (await db.execute(select(RuleVersion).where(RuleVersion.id == rv_id))).scalar_one_or_none()
                 rule_provenance = cls.build_rule_provenance_dict(rule, rv_obj)
-                dep_rows = (
-                    await db.execute(
-                        select(RuleDependency).where(
-                            RuleDependency.siem_instance_id == getattr(rule, "siem_instance_id", "default"),
-                            RuleDependency.organization_scope.in_(["GLOBAL", getattr(rule, "organization_scope", "GLOBAL")]),
-                            RuleDependency.membership_available == True,
-                        )
-                    )
-                ).scalars().all()
-                for d_row in dep_rows:
-                    if d_row.members_json is not None:
-                        resolved_deps[d_row.dependency_identifier] = list(d_row.members_json)
+                dep_res = await load_tenant_dependency_resolution(
+                    db,
+                    siem_instance_id=getattr(rule, "siem_instance_id", "default"),
+                    tenant_scope=eff_tenant,
+                )
+                resolved_deps = dep_res.resolved_map
+                rule_provenance["dependency_tenant_scope"] = dep_res.tenant_scope
+                rule_provenance["dependency_snapshot_digest"] = dep_res.snapshot_digest
+                rule_provenance["dependency_provenance"] = dep_res.provenance_by_id
+                if dep_res.unresolved_conflicts:
+                    rule_provenance["dependency_conflicts"] = dep_res.unresolved_conflicts
         except Exception:
             pass
         return resolved_deps, hist_ver_status, rule_provenance

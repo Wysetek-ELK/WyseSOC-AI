@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "milestone_id": "m-9",
+  "ais_3_6a_task": "VAI-44",
+  "deferred_supervisor_task": "VAI-45",
+  "existing_blocked_task_preserved": "VAI-40",
+  "canonical_architecture_doc": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "canonical_architecture_sha256": "be99c27f0712ae648ab9dcbc201a58a2b5a30cb2766e34841b05a1d2a3fed5c1",
+  "kanban_doc_id": "doc-9",
+  "kanban_doc_synced": true
+}

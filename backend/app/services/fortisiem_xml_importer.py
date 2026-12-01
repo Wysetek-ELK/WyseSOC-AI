@@ -603,17 +603,14 @@ class FortiSIEMXmlImportService:
         siem_instance_id: str,
         organization_scope: str,
     ) -> Dict[str, List[str]]:
-        q = select(RuleDependency).where(
-            RuleDependency.siem_instance_id == siem_instance_id,
-            RuleDependency.organization_scope.in_(["GLOBAL", organization_scope]),
-            RuleDependency.membership_available == True,
+        from app.services.dependency_resolution_service import load_tenant_dependency_resolution
+
+        dep_res = await load_tenant_dependency_resolution(
+            self.db,
+            siem_instance_id=siem_instance_id,
+            tenant_scope=organization_scope,
         )
-        rows = (await self.db.execute(q)).scalars().all()
-        dep_map: Dict[str, List[str]] = {}
-        for row in rows:
-            if row.members_json is not None:
-                dep_map[row.dependency_identifier] = list(row.members_json)
-        return dep_map
+        return dep_res.resolved_map
 
     async def _find_existing_rule(
         self,

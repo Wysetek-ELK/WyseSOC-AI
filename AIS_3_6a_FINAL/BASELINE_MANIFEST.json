@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "phase": "AIS_3_6a",
+  "git_base_commit": "89a100da143d327f800043bd8ac49bbac19ce636",
+  "server1_live_code_commit": "8a82eef45c2e37a37e58d7840a00555269190473",
+  "server1_url": "http://172.26.41.240",
+  "server1_health_verified": {
+    "status": "healthy",
+    "environment": "production",
+    "version": "1.0.0",
+    "database_type": "postgresql",
+    "database_latency_ms": 16.19,
+    "redis_celery_status": "healthy",
+    "local_llm_model": "Qwen/Qwen3-14B-AWQ",
+    "local_llm_status": "ONLINE",
+    "circuit_breaker_state": "CLOSED"
+  },
+  "server2_unchanged": true,
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "fortisiem_supervisor_access": "BLOCKED_EXTERNAL_ACCESS",
+  "operational_metrics": {
+    "total_rules": 3862,
+    "authoritative_xml_rules": 3859,
+    "executable_rules_stats": 3263,
+    "dependency_blocked_rules": 510,
+    "unsupported_partial_rules": 86,
+    "metadata_only_rules": 3,
+    "total_incidents": 13347,
+    "executable_incident_coverage": 14,
+    "executable_incident_pct": 0.1,
+    "total_dependency_records": 244,
+    "unresolved_input_dependencies": 215,
+    "output_only_dependencies": 29,
+    "resolved_input_dependencies": 0,
+    "priority_dependencies_resolved": "0/8",
+    "executable_pilot_rules": "0/4",
+    "protected_pilot_incidents": 40,
+    "independent_human_certification": "0/40",
+    "protected_pilot_go_no_go": "NO-GO"
+  }
+}

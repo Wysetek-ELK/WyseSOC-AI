@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-12-01T18:22:00+05:30",
+  "reference_live_run_key": "AIS36-DEV-20261201073348Z",
+  "fresh_gpu_rerun_executed": false,
+  "rationale": "Real authoritative dependency inputs remain unchanged (0/8 resolved on Server 1). Per AIS 3.6a Phase K directive, GPU resources on Server 2 (Qwen/Qwen3-14B-AWQ) were not repeatedly consumed to reproduce the identical blocked readiness outcome.",
+  "server2_status": "ONLINE and UNCHANGED (Qwen/Qwen3-14B-AWQ)",
+  "previous_live_run_summary": {
+    "cohort": "AIS_3_2_DEVELOPMENT",
+    "incidents": 6,
+    "mode_a_completed": 6,
+    "mode_b_completed": 6,
+    "mode_c_derived": 6,
+    "governed_binary_verdicts": 0,
+    "analyst_review_outcomes": 2,
+    "not_issued_outcomes": 4,
+    "unsupported_material_claims": 0,
+    "invalid_structured_outputs": 0,
+    "truncations": 0,
+    "human_certified_accuracy": "UNDEFINED"
+  },
+  "offline_deterministic_and_governance_regression": {
+    "status": "PASS",
+    "note": "Verified via 132/132 backend regression tests including test_ais_3_5_readiness.py, test_ais_3_6_readiness.py, test_ais_3_6a_defect_reproduction.py, and test_ais_3_6a_regression_matrix.py."
+  }
+}

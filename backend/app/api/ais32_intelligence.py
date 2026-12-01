@@ -81,10 +81,17 @@ async def get_ais32_overview(
     """Returns compact Agent Intelligence Studio Overview metrics without leaking protected holdout answers."""
     import asyncio
     from app.config import settings
+    from app.models.rule_versioning import RuleDependency
     from app.services.ai_verdict_service import AIVerdictService
+    from app.services.dependency_resolution_service import resolve_tenant_dependencies_from_rows
     from app.services.deterministic_rule_engine import classify_rule_support
 
     rules = (await db.execute(select(Rule))).scalars().all()
+    dep_rows = (
+        await db.execute(select(RuleDependency).where(RuleDependency.membership_available == True))
+    ).scalars().all()
+    deps_cache: Dict[tuple[str, str], Dict[str, List[str]]] = {}
+
     contracts = [await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r) for r in rules]
     mapped_count = sum(1 for c, _ in contracts if c.rule_archetype != "GENERIC_UNKNOWN")
     approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state == "APPROVED")
@@ -93,14 +100,31 @@ async def get_ais32_overview(
     exec_ast_count = 0
     metadata_only_count = 0
     empty_def_count = 0
+    syntax_supported_count = 0
+    dep_blocked_count = 0
+    xml_auth_count = 0
     classification_breakdown: Dict[str, int] = {}
     for r, (c, rec) in zip(rules, contracts):
+        dk = (getattr(r, "siem_instance_id", None) or "default", getattr(r, "organization_scope", None) or "GLOBAL")
+        if dk not in deps_cache:
+            deps_cache[dk] = resolve_tenant_dependencies_from_rows(
+                dep_rows,
+                siem_instance_id=dk[0],
+                tenant_scope=dk[1],
+            ).resolved_map
         sup = classify_rule_support(
             r,
             contract_approval_state=(rec.approval_state if rec else c.approval_state.value),
+            resolved_dependencies=deps_cache[dk],
         )
         cls_lbl = sup["classification"]
         classification_breakdown[cls_lbl] = classification_breakdown.get(cls_lbl, 0) + 1
+        if str(getattr(r, "source_type", "") or "").upper() == "AUTHORITATIVE_XML":
+            xml_auth_count += 1
+        if sup["executable"] or cls_lbl == "DEPENDENCY_REQUIRED":
+            syntax_supported_count += 1
+        if cls_lbl == "DEPENDENCY_REQUIRED":
+            dep_blocked_count += 1
         if sup["executable"]:
             exec_ast_count += 1
         elif cls_lbl == "MISSING":
@@ -175,6 +199,15 @@ async def get_ais32_overview(
             "approved": approved_count,
             "provisional": provisional_count,
             "classification_breakdown": classification_breakdown,
+        },
+        "readiness_dimensions": {
+            "xml_authoritative_rules": xml_auth_count,
+            "supported_deterministic_syntax_rules": syntax_supported_count,
+            "dependency_representation_supported": True,
+            "executable_with_available_dependencies": exec_ast_count,
+            "dependency_blocked_rules": dep_blocked_count,
+            "approved_contracts": approved_count,
+            "resolved_dependency_records": len(dep_rows),
         },
         "live_model_status": {
             "online": llm_online,
@@ -256,13 +289,23 @@ async def get_rule_contract_detail(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    from app.services.dependency_resolution_service import load_tenant_dependency_resolution
     from app.services.deterministic_rule_engine import classify_rule_support
 
     rule = await resolve_canonical_rule(db, rule_identifier)
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
     contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
-    sup = classify_rule_support(rule, contract_approval_state=contract.approval_state.value)
+    dep_res = await load_tenant_dependency_resolution(
+        db,
+        siem_instance_id=getattr(rule, "siem_instance_id", "default"),
+        tenant_scope=getattr(rule, "organization_scope", "GLOBAL"),
+    )
+    sup = classify_rule_support(
+        rule,
+        contract_approval_state=contract.approval_state.value,
+        resolved_dependencies=dep_res.resolved_map,
+    )
     payload = contract.model_dump(mode="json")
     payload["authoritative_definition"] = {
         "pattern_logic": rule.pattern_logic or "",
