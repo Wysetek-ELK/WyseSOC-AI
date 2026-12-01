@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "phase": "AIS_3_6",
+  "baseline_commit_ais35": "e06ef07a125c81b7b0dabab48927e36c06043ca7",
+  "closeout_commit_ais35": "b48135f8ba894007f1a8d0a6ce7cc928b16ecbdb",
+  "local_head_pre_ais36": "b48135f8ba894007f1a8d0a6ce7cc928b16ecbdb",
+  "server1_url": "http://172.26.41.240",
+  "server1_deploy_dir_upla": "/opt/wysesoc-ai",
+  "server1_alembic_head": "022_fsi10_pg_widen_datasource",
+  "server1_health": {
+    "status": "healthy",
+    "environment": "production",
+    "database_type": "postgresql",
+    "database_latency_ms": 2.07,
+    "redis_reachable": true,
+    "local_llm_model": "Qwen/Qwen3-14B-AWQ",
+    "local_llm_status": "ONLINE",
+    "circuit_breaker_state": "CLOSED"
+  },
+  "server2": {
+    "logical_hostname": "verdictum-cortex-01",
+    "endpoint_redacted": "http://13.204.214.64:8000/v1",
+    "model_name": "Qwen/Qwen3-14B-AWQ",
+    "max_model_len": 8192,
+    "target_input_budget": 7424,
+    "max_completion_tokens": 768,
+    "modified": false
+  },
+  "discrepancies": [
+    {
+      "id": "DISC-01",
+      "classification": "Deployment drift / import timing drift",
+      "summary": "Owner bulk XML import XML-20261201T031919Z-60C53C executed at 2026-12-01T03:19:19Z on FSI 1.1 (d510ab4) before AIS 3.5 (e06ef07) was deployed at 04:50Z, leaving stale persisted Rule.parse_status (3,249 vs 3,260/3,263, including PH_RULE_ANOMALY_DECREASING_EPS falsely marked EXECUTABLE).",
+      "remediated_in_ais36": true,
+      "remediation": "Added Admin-only idempotent POST /api/rules/reparse in backend/app/api/rules.py"
+    },
+    {
+      "id": "DISC-02",
+      "classification": "Critical correctness defect (UI/API readiness mismatch)",
+      "summary": "Detection Intelligence displayed 'Blocked / Incomplete — Gates: 8/8 (0 missing)' for ACTIVE rules and DEPENDENCY_REQUIRED rules because frontend omitted ACTIVE and backend list_rules() ignored parse_status/dependency_status while get_rule_detail() returned defaults.",
+      "remediated_in_ais36": true,
+      "remediation": "Unified _compute_rule_production_readiness() in backend/app/api/rules.py with readiness_reason and updated frontend/src/app/detection-intelligence/page.tsx"
+    },
+    {
+      "id": "DISC-03",
+      "classification": "Critical correctness defect (Studio readiness Gate K04 & XML count)",
+      "summary": "get_ais33_benchmark_readiness() checked parsed_metadata['provenance'] instead of Rule.source_type=='AUTHORITATIVE_XML' (returning xml_imported_rules_count=0) and omitted unresolved pilot dependencies from rule_readiness_ok.",
+      "remediated_in_ais36": true,
+      "remediation": "Updated backend/app/services/ais32_benchmark_service.py to count AUTHORITATIVE_XML and enforce Gate K04 unresolved dependency blocking."
+    },
+    {
+      "id": "DISC-04",
+      "classification": "Critical correctness defect (GENERIC_UNKNOWN blocked-traffic policy)",
+      "summary": "VerdictSemanticsEngine DEFAULT_SEMANTIC_MAPPINGS['GENERIC_UNKNOWN'] set blocked_traffic_can_still_be_tp=False, permitting unmapped blocked traffic to be proposed as FALSE_POSITIVE without org authorization.",
+      "remediated_in_ais36": true,
+      "remediation": "Set GENERIC_UNKNOWN.blocked_traffic_can_still_be_tp=True in backend/app/services/verdict_semantics_engine.py."
+    },
+    {
+      "id": "DISC-05",
+      "classification": "Operational dependency",
+      "summary": "215/215 input dependencies unresolved, 3 custom rules missing XML, 0/4 pilot contracts approved, 0 approved org context records, 0/40 blind GT-3 reviews, thresholds pending owner approval.",
+      "remediated_in_ais36": false,
+      "remediation": "Owner action checklist generated in 21_OWNER_OPERATIONAL_ACTION_CHECKLIST.md"
+    }
+  ]
+}

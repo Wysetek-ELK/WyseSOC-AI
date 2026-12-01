@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "server1_live_stats": {
+    "total_rules": 3862,
+    "authoritative_xml_rules": 3859,
+    "executable_rules_persisted_pre_reparse": 3249,
+    "needs_attention_rules_persisted_pre_reparse": 613,
+    "dependency_blocked_rules_persisted_pre_reparse": 523,
+    "unsupported_rules_persisted_pre_reparse": 87,
+    "metadata_only_rules": 3,
+    "rules_with_incidents": 32,
+    "total_linked_incidents": 13347
+  },
+  "server1_live_ais32_overview_classification": {
+    "total": 3862,
+    "COMPLETE_AND_EXECUTABLE": 3261,
+    "DEPENDENCY_REQUIRED": 510,
+    "COMPLETE_PARTIALLY_SUPPORTED": 57,
+    "COMPLETE_UNSUPPORTED": 29,
+    "INCOMPLETE_DEFINITION": 4,
+    "METADATA_ONLY": 1
+  },
+  "local_21_xml_reconciliation_ais36": {
+    "xml_files": 21,
+    "total_xml_elements": 3920,
+    "unique_event_types": 3864,
+    "exact_duplicates": 50,
+    "intra_file_conflict_event_types": [
+      "PH_RULE_Invoke_Obfuscation_Obfuscated_IEX_Invocation",
+      "PH_RULE_Invoke_Obfuscation_STDIN_Launcher",
+      "PH_RULE_Invoke_Obfuscation_VAR_Launcher",
+      "PH_RULE_Rclone_Config_File_Creation",
+      "PH_RULE_WMI_Persistence"
+    ],
+    "non_conflict_committed_rules": 3859,
+    "parse_status_head_3_5_0": {
+      "DEPENDENCY_REQUIRED": 510,
+      "EXECUTABLE": 3263,
+      "UNSUPPORTED": 29,
+      "PARTIALLY_SUPPORTED": 57
+    },
+    "classify_rule_support_head_3_5_0": {
+      "DEPENDENCY_REQUIRED": 510,
+      "COMPLETE_AND_EXECUTABLE": 3260,
+      "COMPLETE_UNSUPPORTED": 29,
+      "COMPLETE_PARTIALLY_SUPPORTED": 57,
+      "INCOMPLETE_DEFINITION": 3
+    }
+  },
+  "reconciliation_explanations": {
+    "613_vs_610": "613 = 523 (DEPENDENCY_REQUIRED) + 87 (UNSUPPORTED + PARTIALLY_SUPPORTED + INVALID) + 3 (METADATA_ONLY/UNPARSED: the 3 missing custom rules).",
+    "3265_vs_3249": "Two factors: (1) 5 conflicting event_types in Rule (11/15/20).xml were skipped during Server 1 batch XML-20261201T031919Z-60C53C (leaving 3,859 XML rules vs 3,864 unique; 3,265 -> 3,260); (2) Server 1 imported XMLs at 03:19:19Z under FSI 1.1 (d510ab4) before AIS 3.5 (e06ef07) deployed at 04:50Z, leaving stale Rule.parse_status (3,249 EXECUTABLE, 523 DEPENDENCY_REQUIRED, 87 UNSUPPORTED/PARTIAL) including STAT_* rules falsely marked EXECUTABLE and BETWEEN/quoted-keyword rules misclassified as DEPENDENCY_REQUIRED."
+  },
+  "missing_custom_rules": [
+    {
+      "event_type": "No_logs_from_a_device_testing",
+      "incident_count": 0,
+      "parse_status": "UNPARSED"
+    },
+    {
+      "event_type": "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "incident_count": 0,
+      "parse_status": "UNPARSED"
+    },
+    {
+      "event_type": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "incident_count": 10,
+      "parse_status": "UNPARSED"
+    }
+  ]
+}

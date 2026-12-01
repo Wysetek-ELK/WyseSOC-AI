@@ -1441,6 +1441,7 @@ export interface RuleItem {
   production_readiness_status?: string;
   gates_passed_count?: number;
   missing_requirements_count?: number;
+  readiness_reason?: string | null;
   created_at: string;
   updated_at: string;
   active_version?: Record<string, any> | null;

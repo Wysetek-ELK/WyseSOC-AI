@@ -1974,18 +1974,31 @@ class AIS32BenchmarkService:
         try:
             from app.models.rule_versioning import RuleImportBatch
             xml_batches_count = len((await db.execute(select(RuleImportBatch.id))).scalars().all())
-            xml_imported_rules_count = sum(
-                1 for r in ((await db.execute(select(Rule))).scalars().all())
-                if isinstance(getattr(r, "parsed_metadata", None), dict)
-                and str((r.parsed_metadata or {}).get("provenance") or "").upper() in ("AUTHORITATIVE_XML_IMPORT", "FORTISIEM_XML_IMPORT", "XML_IMPORT")
-            )
+            for r in (await db.execute(select(Rule))).scalars().all():
+                meta = getattr(r, "parsed_metadata", None) or {}
+                src_type = str(getattr(r, "source_type", "") or "").upper()
+                meta_src = str(meta.get("source") or meta.get("provenance") or "").upper() if isinstance(meta, dict) else ""
+                if src_type == "AUTHORITATIVE_XML" or meta_src in (
+                    "AUTHORITATIVE_XML_IMPORT",
+                    "FORTISIEM_XML_IMPORT",
+                    "XML_IMPORT",
+                ):
+                    xml_imported_rules_count += 1
         except Exception:
             pass
 
         persisted_th = await cls.get_persisted_acceptance_thresholds(db)
         threshold_approved = str(persisted_th.get("status", "")).upper() == "APPROVED"
         evidence_frozen = bool(is_frozen and cohort_size >= 20)
-        pilot_rules_ok = bool(pilot_rule_ids and pilot_missing_def == 0 and pilot_approved_contracts == len(pilot_rule_ids))
+        pilot_unresolved_deps = sum(
+            1 for b in pilot_rules_breakdown if b["original_definition_retrieved"] and not b["executable"]
+        )
+        pilot_rules_ok = bool(
+            pilot_rule_ids
+            and pilot_missing_def == 0
+            and pilot_exec == len(pilot_rule_ids)
+            and pilot_approved_contracts == len(pilot_rule_ids)
+        )
         human_cert_ok = bool(cohort_size >= 20 and gt3_certified == cohort_size and disagreements == 0)
 
         blocking_reasons: List[str] = []
@@ -1993,6 +2006,10 @@ class AIS32BenchmarkService:
             blocking_reasons.append(f"{cohort_key} not frozen with >=20 incidents (current={cohort_size}, frozen={is_frozen})")
         if not pilot_rule_ids or pilot_missing_def > 0:
             blocking_reasons.append(f"Authoritative pilot rule definitions missing ({pilot_missing_def}/{len(pilot_rule_ids)})")
+        if pilot_unresolved_deps > 0:
+            blocking_reasons.append(
+                f"Pilot rules have unresolved dependencies or unsupported syntax ({pilot_exec}/{len(pilot_rule_ids)} executable)"
+            )
         if not pilot_rule_ids or pilot_approved_contracts < len(pilot_rule_ids):
             blocking_reasons.append(f"Pilot rule contracts awaiting approval ({pilot_approved_contracts}/{len(pilot_rule_ids)})")
         if org_approved == 0:

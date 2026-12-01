@@ -1,0 +1,7 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "execution_status": "NOT_EXECUTED",
+  "go_no_go_decision": "NO-GO",
+  "reason": "Mandatory Phase K gates failed (K04 dependencies, K05 pilot rule contracts, K06 org context, K07-K08 blind GT-3 certification, K13 threshold sign-off, K14 post-AIS 3.5/3.6 live dev GPU rerun, K20 owner pilot authorization). Zero protected inference executed."
+}

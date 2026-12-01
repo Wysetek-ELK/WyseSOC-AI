@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "benchmark_executions": 0,
+  "learning_records": 0,
+  "prompt_captures": 0,
+  "exposure_flagged_items": 0,
+  "verified_no_detected_exposure": 16,
+  "historical_label_exists_but_masked": 24,
+  "other_protected_cohorts": {
+    "AIS_2_6E_FROZEN_20": {
+      "item_count": 20,
+      "is_frozen": true,
+      "untouched": true
+    },
+    "AIS_3_0_INDEPENDENT_HOLDOUT_100": {
+      "item_count": 100,
+      "is_frozen": true,
+      "untouched": true
+    }
+  },
+  "contamination_detected": false
+}

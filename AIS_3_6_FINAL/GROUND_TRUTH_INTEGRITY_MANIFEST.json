@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "ground_truth_isolation_verified": true,
+  "blind_review_enforced": true,
+  "historical_labels_present_and_masked": 24,
+  "no_historical_label": 16,
+  "leakage_tests_passed": 34,
+  "protected_ground_truth_leakage": 0
+}

@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "cohort_key": "AIS_3_2_DEVELOPMENT",
+  "target_incident_ids": [
+    "21614",
+    "15991",
+    "15580",
+    "10",
+    "106",
+    "15657"
+  ],
+  "post_ais35_live_rerun_status": "NOT_EXECUTED_BROWSER_PERMISSION_TIMEOUT",
+  "post_ais35_live_rerun_reason": "Automated POST /api/ais32/runs/execute via chrome_devtools/evaluate_script timed out waiting 60s for user permission prompt; no fallback/bypass attempted.",
+  "latest_verified_live_gpu_run": {
+    "run_key": "AIS34-DEV-CYCLE2-FINAL-20261130T1150Z",
+    "executed_at": "2026-11-30T12:06:11.248989",
+    "model_identifier": "Qwen/Qwen3-14B-AWQ",
+    "gpu_provenance": "LIVE_SERVER2_VLLM",
+    "completed_mode_a": "6/6",
+    "completed_mode_b": "6/6",
+    "context_overflows": 0,
+    "truncations": 0,
+    "unsupported_claims": 0,
+    "invalid_assessments_published": 0,
+    "mode_a_mean_latency_ms": 39013.53,
+    "mode_b_mean_latency_ms": 51000.61,
+    "human_certified_sample_count": 0,
+    "selective_binary_accuracy_pct": null
+  }
+}

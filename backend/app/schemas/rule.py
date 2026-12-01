@@ -40,6 +40,7 @@ class RuleResponse(RuleBase):
     production_readiness_status: Optional[str] = "INCOMPLETE"
     gates_passed_count: Optional[int] = 0
     missing_requirements_count: Optional[int] = 0
+    readiness_reason: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

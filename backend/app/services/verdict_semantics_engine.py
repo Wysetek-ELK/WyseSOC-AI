@@ -216,7 +216,7 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         inconclusive_semantics="Rule semantics or telemetry are insufficient for safe classification.",
         operational_is_tp_when_confirmed=False,
         requires_authorization_for_fp=True,
-        blocked_traffic_can_still_be_tp=False,
+        blocked_traffic_can_still_be_tp=True,
         approval_state=SemanticPolicyApprovalState.PROVISIONAL,
     ),
 }

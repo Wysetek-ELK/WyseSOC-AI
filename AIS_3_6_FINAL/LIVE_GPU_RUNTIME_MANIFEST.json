@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "server2_logical_hostname": "verdictum-cortex-01",
+  "endpoint": "http://13.204.214.64:8000/v1",
+  "model_name": "Qwen/Qwen3-14B-AWQ",
+  "runtime_healthy": true,
+  "configured_model_available": true,
+  "model_mismatch": false,
+  "endpoint_provenance": "LIVE_PROVIDER",
+  "context_budget": 8192,
+  "verified_max_model_len": 8192,
+  "target_input_budget": 7424,
+  "max_completion_tokens": 768,
+  "health_check_latency_ms": 7.7,
+  "circuit_breaker_state": "CLOSED",
+  "server2_modified": false
+}

@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "protected_pilot_executed": false,
+  "status": "NOT_EXECUTED",
+  "metrics_status": "UNDEFINED_ZERO_PILOT_EXECUTIONS",
+  "selective_binary_accuracy_pct": null,
+  "full_cohort_decision_coverage_pct": null,
+  "end_to_end_tp_recall_pct": null,
+  "incorrect_fp_on_certified_tp": null,
+  "note": "Protected pilot was NOT executed because mandatory Phase K gates failed (NO-GO). Zero synthetic metrics fabricated."
+}

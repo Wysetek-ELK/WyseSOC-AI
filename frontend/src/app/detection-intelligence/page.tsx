@@ -521,7 +521,8 @@ export default function RuleManagementPage() {
                 rules
                   .filter((rule) => {
                     if (!readinessFilter) return true;
-                    const isReady = rule.production_readiness_status === "READY_FOR_APPROVAL" || rule.production_readiness_status === "APPROVED";
+                    const st = (rule.production_readiness_status || "").toUpperCase();
+                    const isReady = st === "READY_FOR_APPROVAL" || st === "APPROVED" || st === "ACTIVE";
                     return readinessFilter === "READY" ? isReady : !isReady;
                   })
                   .map((rule) => {
@@ -530,7 +531,29 @@ export default function RuleManagementPage() {
                   const isSiemActive = (rule.status || "").toUpperCase() !== "INACTIVE" && (rule.status || "").toUpperCase() !== "DISABLED";
                   const gatesPassed = rule.gates_passed_count ?? 0;
                   const missingCount = rule.missing_requirements_count ?? 0;
-                  const isReadyForApproval = rule.production_readiness_status === "READY_FOR_APPROVAL" || rule.production_readiness_status === "APPROVED";
+                  const prodStatus = (rule.production_readiness_status || "INCOMPLETE").toUpperCase();
+                  const prodLabel =
+                    prodStatus === "ACTIVE"
+                      ? "Active"
+                      : prodStatus === "APPROVED"
+                      ? "Approved"
+                      : prodStatus === "READY_FOR_APPROVAL"
+                      ? "Ready for Approval"
+                      : prodStatus === "BLOCKED"
+                      ? "Blocked"
+                      : prodStatus === "LEARNING"
+                      ? "Learning"
+                      : prodStatus === "VALIDATING"
+                      ? "Validating"
+                      : "Incomplete";
+                  const prodColor =
+                    prodStatus === "ACTIVE" || prodStatus === "APPROVED"
+                      ? "text-emerald-300"
+                      : prodStatus === "READY_FOR_APPROVAL"
+                      ? "text-cyan-300"
+                      : prodStatus === "BLOCKED"
+                      ? "text-rose-300"
+                      : "text-amber-300";
                   return (
                     <tr
                       key={rule.id}
@@ -570,12 +593,17 @@ export default function RuleManagementPage() {
                         </span>
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="text-[11px] font-medium text-slate-200">
-                          {isReadyForApproval ? "Ready for Approval" : "Blocked / Incomplete"}
+                        <div className={`text-[11px] font-medium ${prodColor}`}>
+                          {prodLabel}
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono">
                           Gates: {gatesPassed}/8 ({missingCount} missing)
                         </div>
+                        {rule.readiness_reason && prodStatus !== "ACTIVE" && prodStatus !== "APPROVED" && (
+                          <div className="text-[10px] text-slate-400 max-w-[220px] truncate" title={rule.readiness_reason}>
+                            {rule.readiness_reason}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 text-slate-400 text-[11px]">
                         {formatDate(rule.last_imported_at)}

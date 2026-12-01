@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "cohort_size": 40,
+  "certification_breakdown": {
+    "GT0_UNREVIEWED": 40
+  },
+  "gt3_certified": 0,
+  "first_reviews_completed": 0,
+  "second_reviews_completed": 0,
+  "disagreements": 0,
+  "customer_distribution": {
+    "GDC_NOC": 29,
+    "Demo-SOC": 11
+  },
+  "server1_users_inventory": [
+    {
+      "username": "admin",
+      "role": "Administrator",
+      "is_active": true,
+      "customer": null
+    },
+    {
+      "username": "analyst_a",
+      "role": "SOC Analyst",
+      "is_active": true,
+      "customer": "GDC_NOC"
+    },
+    {
+      "username": "analyst_b",
+      "role": "SOC Analyst",
+      "is_active": true,
+      "customer": "GDC_NOC"
+    },
+    {
+      "username": "viewer",
+      "role": "Read-Only Viewer",
+      "is_active": true,
+      "customer": "GDC_NOC"
+    },
+    {
+      "username": "tenant_b_user",
+      "role": "SOC Analyst",
+      "is_active": true,
+      "customer": "TENANT_BETA"
+    },
+    {
+      "username": "eval_admin",
+      "role": "Administrator",
+      "is_active": true,
+      "customer": "DEFAULT"
+    },
+    {
+      "username": "eval_analyst",
+      "role": "SOC Analyst",
+      "is_active": true,
+      "customer": "DEFAULT"
+    },
+    {
+      "username": "eval_other",
+      "role": "SOC Analyst",
+      "is_active": true,
+      "customer": "OTHER_TENANT"
+    }
+  ],
+  "status": "BLOCKED",
+  "blocking_reason": "0/40 pilot incidents certified; independent human reviewers must be onboarded/assigned and complete blind GT-3 reviews on /human-review-queue."
+}

@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "overall_go_no_go": "NO-GO",
+  "passed": 11,
+  "failed_or_blocked": 9,
+  "gates": [
+    {
+      "gate": "K01",
+      "requirement": "AIS 3.5 deployed baseline verified",
+      "status": "PASS",
+      "evidence": "Server 1 healthy on e06ef07a; AIS 3.6 fixes implemented & tested locally"
+    },
+    {
+      "gate": "K02",
+      "requirement": "Live XML import integrity verified",
+      "status": "PARTIAL_WARNING",
+      "evidence": "3,859 XML rules imported; 5 conflict event_types skipped; pre-3.5 parse_status drift fixed by /api/rules/reparse"
+    },
+    {
+      "gate": "K03",
+      "requirement": "Pilot rule identity & version integrity established",
+      "status": "PASS",
+      "evidence": "All 4 pilot rules have AUTHORITATIVE_XML v1 imported (0 missing pilot defs)"
+    },
+    {
+      "gate": "K04",
+      "requirement": "Dependency readiness meets preregistered requirements",
+      "status": "FAIL",
+      "evidence": "0/4 pilot rules executable; 8 distinct pilot Group@/REFERENCE_LIST/DEVICE_GROUP dependencies UNRESOLVED"
+    },
+    {
+      "gate": "K05",
+      "requirement": "Required rule contracts approved",
+      "status": "FAIL",
+      "evidence": "0/4 pilot rule contracts approved (all PROVISIONAL)"
+    },
+    {
+      "gate": "K06",
+      "requirement": "Required organizational context verified or handled",
+      "status": "FAIL",
+      "evidence": "0 approved organizational context records in DB"
+    },
+    {
+      "gate": "K07",
+      "requirement": "Independent human certification complete",
+      "status": "FAIL",
+      "evidence": "0/40 AIS_3_3_PILOT_COHORT items GT-3 certified (40 GT0_UNREVIEWED)"
+    },
+    {
+      "gate": "K08",
+      "requirement": "Certified ground truth frozen",
+      "status": "FAIL",
+      "evidence": "Pending K07 completion"
+    },
+    {
+      "gate": "K09",
+      "requirement": "Protected cohort membership and checksum verified",
+      "status": "PASS",
+      "evidence": "40/40 membership verified; membership_sha256=301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a"
+    },
+    {
+      "gate": "K10",
+      "requirement": "Protected exposure history acceptable",
+      "status": "PASS",
+      "evidence": "0 benchmark executions, 0 LearningRecord, 0 PromptCapture, 0 exposure flags"
+    },
+    {
+      "gate": "K11",
+      "requirement": "Blind review integrity verified",
+      "status": "PASS",
+      "evidence": "34/34 isolation & blind-review tests pass; historical_labels_masked=24"
+    },
+    {
+      "gate": "K12",
+      "requirement": "Ground-truth isolation verified",
+      "status": "PASS",
+      "evidence": "test_ground_truth_isolation.py & test_phase1_security_controls.py pass"
+    },
+    {
+      "gate": "K13",
+      "requirement": "Acceptance thresholds approved",
+      "status": "FAIL",
+      "evidence": "Status PROPOSED_PENDING_OWNER_APPROVAL (persisted_in_db=false)"
+    },
+    {
+      "gate": "K14",
+      "requirement": "Six-incident live GPU regression completed post-AIS 3.5",
+      "status": "NOT_EXECUTED",
+      "evidence": "Browser POST permission timed out; Cycle 2 historical run AIS34-DEV-CYCLE2-FINAL-20261130T1150Z preserved"
+    },
+    {
+      "gate": "K15",
+      "requirement": "Structured output reliability verified",
+      "status": "PASS",
+      "evidence": "Cycle 2 6/6 valid + unit tests pass"
+    },
+    {
+      "gate": "K16",
+      "requirement": "Independent governance regression passed",
+      "status": "PASS",
+      "evidence": "12/12 Phase J scenarios & 53/53 AIS/readiness tests pass"
+    },
+    {
+      "gate": "K17",
+      "requirement": "Live GPU model identity verified",
+      "status": "PASS",
+      "evidence": "Qwen/Qwen3-14B-AWQ ONLINE on Server 2 (max_model_len=8192)"
+    },
+    {
+      "gate": "K18",
+      "requirement": "Operational publication isolation verified",
+      "status": "PASS",
+      "evidence": "Pilot mode ANALYST_ASSISTED is_paused=true, auto_incident_closure=false, external_writeback=false"
+    },
+    {
+      "gate": "K19",
+      "requirement": "Benchmark configuration frozen",
+      "status": "PASS",
+      "evidence": "7424/768/8192 temperature=0.0 enable_thinking=false"
+    },
+    {
+      "gate": "K20",
+      "requirement": "Required owner authorization recorded",
+      "status": "FAIL",
+      "evidence": "Owner authorization not yet recorded"
+    }
+  ]
+}

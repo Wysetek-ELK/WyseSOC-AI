@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "milestone": "m-9 (M10 - AIS 3.6 Operational Onboarding and Protected Pilot Acceptance)",
+  "tasks": [
+    "VAI-38",
+    "VAI-39",
+    "VAI-40",
+    "VAI-41",
+    "VAI-42",
+    "VAI-43"
+  ],
+  "canonical_doc_repo": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "canonical_doc_kanban": "doc-9",
+  "canonical_doc_sha256": "f61ec9d29e8d992df9723c86fdd42821176dd9ee79e125a4ae3a3aae36888559",
+  "doc9_synchronized": true,
+  "validator_passed": true
+}

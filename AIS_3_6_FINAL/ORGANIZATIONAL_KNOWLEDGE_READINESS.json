@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "server1_live_counts": {
+    "total": 0,
+    "approved": 0,
+    "pending": 0,
+    "expired": 0
+  },
+  "status": "BLOCKED_OWNER_INPUT_REQUIRED",
+  "required_for_pilot": [
+    "Approved web destinations / SaaS / CDN allowlist for Demo-SOC & GDC_NOC",
+    "Authorized vulnerability scanners (relevant to PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT)",
+    "Internal IP ranges & network zones for Demo-SOC & GDC_NOC",
+    "Approved web filtering policy exceptions"
+  ]
+}

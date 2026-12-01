@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "actions": [
+    {
+      "priority": 1,
+      "gate": "K02/Deployment",
+      "page": "/detection-intelligence",
+      "action": "Deploy AIS 3.6 fixes via UPLA Gate 1/2, then run POST /api/rules/reparse (or re-verify) and export/upload the 3 missing custom rules + resolve 5 intra-file conflicts."
+    },
+    {
+      "priority": 2,
+      "gate": "K04",
+      "page": "/detection-intelligence",
+      "action": "Export 8 pilot dependency memberships from FortiSIEM CMDB/Groups (3 Web Event Groups + 5 Heavy TCP Host Scan Fixed Port groups) and resolve via Dependency drawer."
+    },
+    {
+      "priority": 3,
+      "gate": "K05",
+      "page": "/agent-intelligence-studio",
+      "action": "Review and click Approve on the 4 AIS_3_3_PILOT_COHORT Rule Contracts."
+    },
+    {
+      "priority": 4,
+      "gate": "K06",
+      "page": "/agent-intelligence-studio",
+      "action": "Import and approve verified Organizational Context records (scanners, internal IPs, approved web destinations, exceptions) for Demo-SOC and GDC_NOC."
+    },
+    {
+      "priority": 5,
+      "gate": "K07/K08",
+      "page": "/governance-access & /human-review-queue",
+      "action": "Onboard 2 distinct independent SOC analyst accounts with access to Demo-SOC and GDC_NOC, complete blind GT-3 reviews on all 40 AIS_3_3_PILOT_COHORT incidents, and adjudicate conflicts."
+    },
+    {
+      "priority": 6,
+      "gate": "K13",
+      "page": "/agent-intelligence-studio",
+      "action": "Reconcile and approve preregistered acceptance thresholds (click Approve Thresholds)."
+    },
+    {
+      "priority": 7,
+      "gate": "K14/K20",
+      "page": "/agent-intelligence-studio",
+      "action": "Execute post-AIS 3.6 6-incident live GPU development regression on AIS_3_2_DEVELOPMENT and authorize the 40-incident AIS_3_3_PILOT_COHORT benchmark."
+    }
+  ]
+}

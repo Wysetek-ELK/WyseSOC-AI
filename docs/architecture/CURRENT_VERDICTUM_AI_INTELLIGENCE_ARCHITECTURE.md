@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.5 — Consolidated Intelligence Readiness
+- **Revision:** AIS 3.6 — Operational Onboarding, Live Reconciliation & Protected Pilot Acceptance
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 3.4 Cycle 2 Deployed at `1080e2d3`; FSI 1.0 + AIS 3.5 Parser/Governance/Readiness Hardening Implemented & Stage-1 Verified — Awaiting UPLA Gate 1/2 Deployment & Owner Operational Onboarding)
+- **Status:** Maintained (AIS 3.5 Deployed on Server 1 at `e06ef07a`; Live 21-XML Import Reconciled [`3,859` XML rules / `13,347` incidents]; AIS 3.6 Detection Intelligence Readiness, `POST /api/rules/reparse`, Gate K04, and `GENERIC_UNKNOWN` Blocked-Traffic Hardening Implemented Locally; Protected Pilot `NO-GO` Pending Owner Operational Gates)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-12-01T10:17:00+05:30
+- **Last Verified:** 2026-12-01T11:35:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -175,7 +175,7 @@ flowchart LR
 
 ## 7. Independent Governance Architecture
 
-Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_POLICY_VERSION = "3.2a.1"`):
+Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_POLICY_VERSION = "3.5.0"`):
 - **LLM Proposal vs Published Verdict**: LLM outputs are treated strictly as untrusted *proposals* (`raw_llm_verdict`). Only `VerdictGovernanceEngine.govern()` determines `governed_verdict` and `publication_status` (`PUBLISHED` vs `NOT_ISSUED`).
 - **Four Governance Actions**:
   - `ACCEPT`: Proposed verdict is policy-eligible and all structured + narrative claims pass `IndependentClaimVerifier`.
@@ -298,7 +298,7 @@ Next.js 16.4.5 App Router (`frontend/src/app/`, 32 compiled routes) with Tailwin
 - **Triage & Investigation (`/incidents`, `/incidents/[id]`, `/ai-triage-workbench`, `/analyst-attention`)**: Displays governed verdicts, deterministic facts, correlation reproduction status, and evidence traces.
 - **Blind Review & Certification (`/human-review-queue`)**: Double-blind GT-2/GT-3 cohort certification UI.
 - **Copilot (`/soc-chatbot`)**: Verdictum Sentinel streaming copilot with context-aware token budgeting.
-- **Operations & Governance (`/infrastructure`, `/telemetry-hub`, `/governance-access`, `/evaluation-reports`, `/detection-intelligence`, `/rules`, `/admin-guide`)**: `/detection-intelligence` provides the FSI 1.0 **Rule Management** workbench with 4 live summary cards (`Total Rules`, `Executable Rules`, `Needs Attention`, `Incident Mapping Coverage`), readiness & search filters, sticky-right Studio navigation, a 5-tab Rule Details Drawer (`Overview`, `Detection Logic`, `Dependencies`, `Versions`, `Original XML`), 4-step Staged XML Import Wizard, and Import History modal.
+- **Operations & Governance (`/infrastructure`, `/telemetry-hub`, `/governance-access`, `/evaluation-reports`, `/detection-intelligence`, `/rules`, `/admin-guide`)**: `/detection-intelligence` provides the FSI 1.0 **Rule Management** workbench with 4 live summary cards (`Total Rules`, `Executable Rules`, `Needs Attention`, `Incident Mapping Coverage`), readiness & search filters, explicit `Production Readiness` status (`Active`, `Ready for Approval`, `Blocked`, `Incomplete`) with `readiness_reason` explanations, sticky-right Studio navigation, a 5-tab Rule Details Drawer (`Overview`, `Detection Logic`, `Dependencies`, `Versions`, `Original XML`), 4-step Staged XML Import Wizard, and Import History modal. In AIS 3.6, `POST /api/rules/reparse` idempotently refreshes `Rule.parse_status`, `dependency_status`, and `execution_eligibility` under `EVALUATOR_VERSION=3.5.0` without mutating immutable `rule_versions`.
 
 ---
 
@@ -344,10 +344,10 @@ flowchart LR
 ## 15. Architecture Limitations
 
 1. **FortiSIEM Native Rule API Discovery (`FSI 0.1c` — `DEFERRED / SUPERSEDED_BY_XML_ADR`)**: Automated remote rule fetching via FortiSIEM Supervisor APIs is explicitly deferred/superseded under the FSI 1.0 ADR; `FORTISIEM_REMOTE_RULE_FETCH_ENABLED` remains `False`, and existing TLS (`CN=localhost` no SAN on `172.26.26.31`) / FNDN gaps remain tracked without being marked feasible.
-2. **Deployment & Live Smoke Verification Pending UPLA Gate 1/2 (`IMPLEMENTED_PENDING_DEPLOYMENT`)**: FSI 1.0 backend, Migration `021`, frontend Rule Management UI, and isolated Stage-1 validation (`Rule (1).xml` `200/200` imported: `182` executable, `15` dependency-blocked, `3` unsupported/partial) are complete locally; live PostgreSQL reconciliation, Server 1 `Rule (1).xml` acceptance import, and Server 2 (`Qwen/Qwen3-14B-AWQ`) live incident triage smoke testing await explicit UPLA Gate 1 (GitHub) and Gate 2 (Server 1 `/opt/wysesoc-ai`) human approvals. Additionally, `Rule (1).xml` (`200` rules) did not overlap the 20 CrowdStrike/Prisma event types in local `ai_verdict.db` (`EXPORT_COVERAGE_UNVERIFIED`), and `17` rules reference external `Group@`/`DeviceToCMDBAttr` dependencies awaiting manual or future lookup resolution.
-3. **Human Readiness Gates Open**: Contract approvals (`0/47`), org context (`0`), `AIS_3_3_PILOT_COHORT` blind `GT-3` reviews (`0/40`), and threshold sign-off remain open for AIS 3.3a/3.5.
-4. **Workstation Boundaries & Ground Truth Scale**: Direct remote shell is blocked by UPLA Gate 2 in `FULL_WORKFLOW`; `LOCKED_TEST` (`29/29`) & `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT-2`) remain frozen; `AIS_3_3_PILOT_COHORT` awaits `GT-3` before scale `N>=240`.
-5. **Infra & Catalog Gaps**: GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), and `/opt/ai-verdict` paths in UPLA `protectedFiles` remain open.
+2. **Live Server 1 XML Import Timing Drift & Missing Custom/Conflict Rules (`OPERATIONALLY_AUDITED`)**: Owner imported 20 XML files (`XML-20261201T031919Z-60C53C`, `2026-12-01T03:19:19Z`) under FSI 1.1 (`d510ab4`) prior to AIS 3.5 (`e06ef07`) deployment, leaving `3,862` total rules (`3,859` XML + `3` missing custom rules: `No_logs_from_a_device_testing`, `Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026`, `Prisma_SASE_Suspicious_File_Threat_Detection_` affecting `10` incidents), `5` intra-file conflicting `eventType`s skipped (`11` elements in `Rule (11/15/20).xml`), and stale persisted `Rule.parse_status` (`3,249` vs `3,260`/`3,263` under `3.5.0`). Under `3.5.0`, `14 / 13,347` (`0.10%`) incidents map to fully executable dependency-complete rules while `13,233` (`99.15%`) require `Group@`/`CMDB` resolution and `0 / 13,347` have verified historical effective timestamps.
+3. **Human & Dependency Readiness Gates Open (`PILOT_NO_GO`)**: `215/215` input dependencies remain `UNRESOLVED` (all `4` `AIS_3_3_PILOT_COHORT` rules require `Group@` memberships), `0/4` pilot rule contracts approved (`VAI-15.2`), `0` approved org context records (`VAI-15.3`), `0/40` blind `GT-3` reviews completed (`VAI-22`), and acceptance thresholds remain `PROPOSED_PENDING_OWNER_APPROVAL`.
+4. **Workstation Boundaries & Ground Truth Scale**: Direct remote shell is blocked by UPLA Gate 2 in `FULL_WORKFLOW`; `LOCKED_TEST` (`29/29`), `AIS_2_6E_FROZEN_20` (`20`), `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`100 GT-2`), and `AIS_3_3_PILOT_COHORT` (`40`, `membership_sha256=301a7623...`, `0` prior exposure) remain frozen; `AIS_3_3_PILOT_COHORT` awaits `GT-3` before pilot execution or scale `N>=240`.
+5. **Infra & Catalog Gaps**: GPU telemetry (`VAI-5`), Server 1↔2 TLS (`VAI-4`), off-host `pg_dump` (`VAI-6`), `/opt/ai-verdict` paths in UPLA `protectedFiles`, and repo-wide ESLint/toolchain debt (`VAI-3`, `VAI-19`) remain deferred to `AIS 4.0`.
 
 ---
 
@@ -355,9 +355,8 @@ flowchart LR
 
 *(Classification: `PROPOSED` / `FUTURE` — NOT implemented)*
 1. **FSI 0.1c Native Remote Rule API Discovery (`DEFERRED / SUPERSEDED_BY_XML_ADR` — NOT verified)**: If an authorized CA-signed Supervisor cert + read-only OAuth2 credential + FNDN `2627-fortisiem` schema are supplied in a future phase, `FORTISIEM_REMOTE_RULE_FETCH_ENABLED` could optionally supplement XML acquisition; XML GUI export remains the authoritative source.
-2. **Server 1 XML Onboarding, Dependency Resolution & AIS 3.3a Operational Gates (`VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: Deploy FSI 1.0 via Gate 1/2, upload full FortiSIEM XML rule bundles via `/detection-intelligence`, resolve external `Group@`/`DynWatchLists` dependencies, approve rule contracts, populate verified org context, complete blind `GT-3` pilot certification (`40/40`), and ratify thresholds.
-3. **AIS 3.5 Human-Certified Evaluation (`VAI-23`, `VAI-24` — `FUTURE`)**: Run live `Qwen/Qwen3-14B-AWQ` Mode A/B/C pilot & fresh holdout (`N >= 240`, `>= 60` TPs) only after AIS 3.3a gates pass.
-4. **Infra & Auth Hardening (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7` — `FUTURE`)**: Server 1↔2 mTLS/VPC, NVML/DCGM GPU telemetry, automated `pg_dump`, JWT refresh rotation.
+2. **AIS 3.6 Owner Operational Gate Completion (`VAI-39`..`VAI-43`, `VAI-8`, `VAI-15.2`, `VAI-15.3`, `VAI-22`)**: Deploy AIS 3.6 fixes via UPLA Gate 1/2, execute `POST /api/rules/reparse`, export/resolve pilot `Group@` dependencies & 3 missing custom rules, approve 4 pilot rule contracts, onboard verified org context, onboard 2 independent human reviewers and complete 40/40 blind `GT-3` certification, approve acceptance thresholds, run post-3.6 6-incident dev GPU regression, and authorize the 40-incident protected pilot.
+3. **AIS 4.0 Production Architecture, Security Hardening, AAA, Performance & UI Simplification (`VAI-4`, `VAI-5`, `VAI-6`, `VAI-7`, `VAI-19`, `VAI-20`, `VAI-21`, `VAI-25` — `FUTURE`)**: Execute once AIS 3.6 empirical pilot acceptance passes.
 
 ---
 
@@ -377,8 +376,9 @@ flowchart LR
 | **AIS 3.4 C2** | 2026-11-30 | `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_*`, `universal_prompt_*`, `llm_config_service.py`, `openai_compatible.py`, `Ais32IntelligencePanel.tsx` | Deployed `1080e2d3` (`upla-20261130-075724-439a51`): `HOLD` on truncated/overflow/dropped, shared `7424/768` allocator, concise Mode B contract (`0/6` truncations live in `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z`) [`IMPLEMENTED_AND_VERIFIED`]. |
 | **FSI 0.1** | 2026-11-30 | `fortisiem_service.py` (audited), Docs & Backlog `VAI-34` (`FSI_0_1/`) | Feasibility & discovery phase (`NO ARCHITECTURAL CODE CHANGE`, `278643d1`): audited connector, empty Swagger stub, OAuth2/CMDB/7.6.0 APIs, designed `PROPOSED` Registry & Connector (`DISCOVERY_BLOCKED`). |
 | **FSI 0.1b** | 2026-11-30 | `fortisiem_service.py`, `ingestion_service.py`, `rules.py`, `fortisiem.py` (audited), `VAI-35` (`FSI_0_1b/`) | Existing fetcher audit + live `172.26.26.31` TLS/parity check (`NO ARCHITECTURAL CODE CHANGE`): confirmed `1080e2d3` == `HEAD` in `/opt/wysesoc-ai`, identified `fetch_rule_from_siem()` 8 unverified probes & `_auto_create_rule_from_incident()` `incidentDetail` bug (`LIVE_DISCOVERY_BLOCKED`). |
-| **FSI 1.0** | 2026-11-30 | `fortisiem_xml_importer.py`, `rule_mapping_service.py`, `rule_versioning.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `ingestion_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `rules.py`, `detection-intelligence/page.tsx`, Mig `021` | **ADR Adopted (Authoritative FortiSIEM XML Acquisition; FSI 0.1c Deferred/Superseded)**: Reused `FortiSIEMService` connector, disabled speculative `fetch_rule_from_siem()` probes (`FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False`), fixed `_auto_create_rule_from_incident()` stub bug, added `defusedxml` staged XML import (`/api/rules/xml/*`), immutable `rule_versions`, `rule_dependencies`, `incident_rule_mappings`, `Group@`/`CONTAIN`/`REGEXP` engine extensions, and Rule Management UI [`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy]. |
-| **AIS 3.5** | 2026-12-01 | `deterministic_rule_engine.py`, `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `Ais32IntelligencePanel.tsx`, `VAI-37` | Consolidated AIS 3.5 Readiness (`EVALUATOR_VERSION=3.5.0`, `GOVERNANCE_POLICY_VERSION=3.5.0`): verified all 21 manual XML exports (`3,920` elements, `3,864` unique, `0` parse errors, `44/47` historical matched), removed non-executable LLM bypass, blocked unverified blocked-traffic FP / unresolved-dep / unverified-history auto-publication, separated frozen vs proposed evaluation snapshots, tightened `allow_provisional_gt2`, and added 4-step Studio readiness UI [`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy]. |
+| **FSI 1.0** | 2026-11-30 | `fortisiem_xml_importer.py`, `rule_mapping_service.py`, `rule_versioning.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `ingestion_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `rules.py`, `detection-intelligence/page.tsx`, Mig `021`/`022` | **ADR Adopted (Authoritative FortiSIEM XML Acquisition; FSI 0.1c Deferred/Superseded)**: Deployed `ee7c185` + `d510ab4` (`FSI 1.1` multi-file upload) [`IMPLEMENTED_AND_VERIFIED`]. |
+| **AIS 3.5** | 2026-12-01 | `deterministic_rule_engine.py`, `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `Ais32IntelligencePanel.tsx`, `VAI-37` | Deployed `e06ef07a` (`upla-20261201-045045-fabc27`): `EVALUATOR_VERSION=3.5.0`, `GOVERNANCE_POLICY_VERSION=3.5.0`, 21-XML parser hardening, semantic governance hardening, snapshot separation, 4-step Studio readiness UI [`IMPLEMENTED_AND_VERIFIED`]. |
+| **AIS 3.6** | 2026-12-01 | `rules.py`, `schemas/rule.py`, `ais32_benchmark_service.py`, `verdict_semantics_engine.py`, `detection-intelligence/page.tsx`, `lib/api.ts`, `VAI-38`..`VAI-43` | Live Server 1 inventory & mapping reconciliation (`3,862` rules, `3,859` XML, `215` unresolved input deps, `13,347` mapped), fixed Detection Intelligence `Blocked / Incomplete — Gates: 8/8 (0 missing)` UI/API mismatch (`readiness_reason` + detail parity), added idempotent `POST /api/rules/reparse`, enforced Gate K04 unresolved dependency blocking in Studio readiness & `AUTHORITATIVE_XML` counting, set `GENERIC_UNKNOWN.blocked_traffic_can_still_be_tp=True` [`IMPLEMENTED_AND_VERIFIED` locally; `PILOT_NO_GO` pending owner gates]. |
 
 ---
 
@@ -386,12 +386,10 @@ flowchart LR
 
 | Component | Classification | Evidence & Notes |
 |---|---|---|
-| Independent Gov Hardening (3.4 C2) | `IMPLEMENTED_AND_VERIFIED` | `1080e2d3`: Reconciled Cycle 1 `106` (`invalid_assessments_published=1`), Cycle 2 `0` invalid pub (`106` `VALIDATED`). |
-| Mode B Schema & Budget Parity | `IMPLEMENTED_AND_VERIFIED` | `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z` `6/6` Mode A & B/C, `100%` 1st-try valid, `0` trunc/overflow (`425–552` ctok). |
-| Failure Acct & GT Provenance | `IMPLEMENTED_AND_VERIFIED` | `AIS34-DEV-BASE-20261130` & `CYCLE1` preserved; accuracy `0/0 (UNDEFINED)` on `N/A — insufficient certified ground truth`. |
-| FSI 1.0 Authoritative XML Importer & Versioning | `IMPLEMENTED_AND_VERIFIED` (Stage-1 Local) / `IMPLEMENTED_NOT_VERIFIED` (Server 1 Pending Deploy) | `defusedxml` `<rules><DataRequest>` staged import, `rule_versions`, `rule_dependencies`, `incident_rule_mappings` (`Mig 021`), `Rule (1).xml` (`200/200`: `182` executable, `15` dep-blocked, `3` partial/unsupported), idempotent re-import verified, `4/4` lifecycle tests + `144/145` regression (`1` pre-existing `DRAFT_NOT_APPROVED`) + frontend build/tests pass. |
-| FortiSIEM Native Rule Fetcher (`FSI 0.1c`) | `DEFERRED / SUPERSEDED_BY_XML_ADR` | `FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False`; native API discovery not marked feasible; `_auto_create_rule_from_incident()` `incidentDetail` bug fixed. |
-| Correlation, Rules & XML (Live Server 1) | `BLOCKED` (Pending Gate 1/2 Deploy + Human Approval) | Server 1 live XML onboarding (`VAI-8`) and contract approvals (`VAI-15.2`) await UPLA Gate 1/2 deploy & admin XML upload. |
-| Org Context & Thresholds | `BLOCKED` (Human Approval Req.) | `AuditLog` threshold API (`PROPOSED_PENDING_OWNER_APPROVAL`); `0` org records (`VAI-15.3`). |
-| Local LLM (`Qwen3-14B-AWQ`) | `IMPLEMENTED_NOT_VERIFIED` (Telemetry) | `/api/health` `ONLINE` via Server 1 (`200 OK`); Server 2 untouched; `gpu_telemetry_verified=false` (`VAI-5`); post-deploy live FSI 1.0 smoke awaits Gate 2. |
-| Blind Audits, Security & UI | `IMPLEMENTED_AND_VERIFIED` | Frontend `19/19` test suites & `32/32` Next.js build routes + XML security/RBAC/injection guards verified. |
+| Independent Gov Hardening (3.4 C2 / 3.5) | `IMPLEMENTED_AND_VERIFIED` | `e06ef07a` deployed (`GOVERNANCE_POLICY_VERSION=3.5.0`); `12/12` Phase J governance scenarios & `87/87` backend suites pass. |
+| Mode B Schema & Budget Parity | `IMPLEMENTED_AND_VERIFIED` | `AIS34-DEV-CYCLE2-FINAL-20261130T1150Z` `6/6` Mode A & B/C, `100%` 1st-try valid, `0` trunc/overflow (`425–552` ctok); post-3.5 dev GPU rerun pending owner/browser trigger. |
+| FSI 1.0 Authoritative XML Importer & Versioning | `OPERATIONALLY_VALIDATED` | Live Server 1 holds `3,859` authoritative XML rules + `3` missing custom rules (`5` intra-file conflicts excluded); `POST /api/rules/reparse` implemented for stale pre-3.5 `parse_status` reconciliation. |
+| Rule Dependencies & Contracts | `BLOCKED` (Owner Action Req.) | `215/215` input dependencies unresolved (`0/4` pilot rules executable without `Group@` exports); `0/4` pilot rule contracts approved (`Gate K04/K05`). |
+| Org Context, Blind GT-3 & Thresholds | `BLOCKED` (Owner Action Req.) | `0` org records (`VAI-15.3`); `0/40` `GT-3` certified (`VAI-22`); thresholds `PROPOSED_PENDING_OWNER_APPROVAL` (`Gate K06/K07/K13`). |
+| Local LLM (`Qwen3-14B-AWQ`) | `OPERATIONALLY_VALIDATED` (Telemetry `VAI-5` Open) | Server 1 `/api/health` & `/api/system/servers/live` confirm `Qwen/Qwen3-14B-AWQ` `ONLINE` (`max_model_len=8192`, `circuit_breaker_state=CLOSED`, `7.7ms`); Server 2 untouched. |
+| Blind Audits, Security & UI | `IMPLEMENTED_AND_VERIFIED` | `87/87` backend security/isolation/AIS/FSI tests, `19/19` frontend test suites, `32/32` Next.js build routes, Detection Intelligence `readiness_reason` fix verified. |

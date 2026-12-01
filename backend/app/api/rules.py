@@ -105,6 +105,118 @@ class DependencyResolveRequest(BaseModel):
     provenance: str = Field("ADMIN_VERIFIED_EXPORT")
 
 
+def _compute_rule_production_readiness(
+    rule: Rule,
+    rp: Optional[RulePrompt],
+    snap: Optional[RuleIntelligenceSnapshot],
+    latest_qa: Optional[PolicyQualityAssessmentRecord],
+    prof: Optional[RuleLearningProfile],
+) -> tuple[str, int, int, str]:
+    """Compute unified Production Readiness status, gate count, missing count, and human-readable reason."""
+    versions = rp.versions if (rp and rp.versions) else []
+    active_v = next((v for v in versions if v.id == rp.active_version_id), None) if (rp and rp.active_version_id) else None
+    target_v = active_v or (versions[0] if versions else None)
+    is_target_approved = target_v is not None and target_v.status == "APPROVED"
+    is_suspended = bool(rp and getattr(rp, "ai_execution_suspended", False))
+    is_revoked = any(v.status == "REVOKED" for v in versions) or bool(active_v and active_v.status == "REVOKED")
+
+    archetype = snap.primary_archetype if snap else "UNKNOWN"
+    completeness = snap.definition_status if snap else "INCOMPLETE"
+
+    gates_passed = 0
+    if latest_qa and latest_qa.gate_results:
+        gates_passed = sum(
+            1 for g in latest_qa.gate_results.values()
+            if (g.get("status") if isinstance(g, dict) else getattr(g, "status", "")) == "PASSED"
+        )
+    elif is_target_approved:
+        gates_passed = 8
+
+    qa_blockers = list(latest_qa.blocking_issues) if (latest_qa and latest_qa.blocking_issues) else []
+    qa_blocker_cnt = len(qa_blockers)
+
+    ps = str(getattr(rule, "parse_status", "") or "UNPARSED").upper().strip()
+    ds = str(getattr(rule, "dependency_status", "") or "UNKNOWN").upper().strip()
+    src = str(getattr(rule, "source_type", "") or "UNKNOWN").upper().strip()
+    has_pattern = bool((getattr(rule, "pattern_logic", "") or "").strip())
+
+    if ps == "UNSUPPORTED":
+        return (
+            "BLOCKED",
+            gates_passed,
+            max(1, qa_blocker_cnt),
+            "Unsupported correlation syntax (requires analyst review)",
+        )
+    if ps == "DEPENDENCY_REQUIRED" or ds == "UNRESOLVED_DEPENDENCIES":
+        return (
+            "BLOCKED",
+            gates_passed,
+            max(1, qa_blocker_cnt),
+            "Unresolved external Group@/CMDB dependencies",
+        )
+    if ps == "PARTIALLY_SUPPORTED":
+        return (
+            "BLOCKED",
+            gates_passed,
+            max(1, qa_blocker_cnt),
+            "Partially supported correlation syntax or unresolved dependencies",
+        )
+    if ps in ("METADATA_ONLY", "INVALID") or (ps == "UNPARSED" and src != "AUTHORITATIVE_XML" and not has_pattern):
+        return (
+            "INCOMPLETE",
+            gates_passed,
+            max(1, qa_blocker_cnt),
+            "Authoritative FortiSIEM XML definition missing or unparsed",
+        )
+
+    is_incomplete = (
+        archetype in ("UNKNOWN", None, "")
+        or completeness in ("INCOMPLETE", "UNKNOWN")
+        or any("G1" in str(b) or "DEFINITION" in str(b) for b in qa_blockers)
+    )
+
+    if is_incomplete:
+        reason = str(qa_blockers[0]) if qa_blockers else "Rule intelligence snapshot or G1 definition incomplete"
+        return "INCOMPLETE", gates_passed, max(1, qa_blocker_cnt), reason
+    if is_suspended or is_revoked:
+        reason = getattr(rp, "suspension_reason", None) or "AI execution suspended or policy revoked"
+        return "BLOCKED", gates_passed, max(1, qa_blocker_cnt), str(reason)
+    if qa_blocker_cnt > 0:
+        return "BLOCKED", gates_passed, qa_blocker_cnt, str(qa_blockers[0])
+    if is_target_approved and gates_passed == 8 and rule.status == "ACTIVE" and not is_suspended:
+        return "ACTIVE", gates_passed, 0, "Approved policy active and enabled"
+    if is_target_approved and gates_passed == 8:
+        return "APPROVED", gates_passed, 0, "Approved policy (SIEM rule inactive)"
+    if is_target_approved and gates_passed < 8:
+        return "BLOCKED", gates_passed, max(1, 8 - gates_passed), f"Missing {8 - gates_passed} quality gate(s)"
+    if (
+        latest_qa
+        and latest_qa.approval_eligible
+        and gates_passed == 8
+        and not is_incomplete
+        and prof
+        and prof.total_analyst_reviews >= 100
+        and (getattr(prof, "wilson_lower_bound", None) or 0.0) >= 0.96
+    ):
+        return "READY_FOR_APPROVAL", gates_passed, 0, "All 8 gates and statistical evidence verified"
+    if prof and prof.total_analyst_reviews > 0:
+        return (
+            "LEARNING",
+            gates_passed,
+            max(1, 8 - gates_passed) if gates_passed < 8 else 1,
+            f"Collecting verified analyst reviews ({prof.total_analyst_reviews}/100)",
+        )
+    if gates_passed > 0:
+        missing_g = max(0, 8 - gates_passed)
+        return (
+            "VALIDATING",
+            gates_passed,
+            missing_g if missing_g > 0 else 1,
+            f"Quality validation in progress ({gates_passed}/8 gates)" if missing_g > 0 else "Awaiting analyst certification / approval",
+        )
+    return "INCOMPLETE", gates_passed, 1, "Policy quality validation not yet completed"
+
+
 @router.get("", response_model=RuleListResponse)
 async def list_rules(
     page: int = Query(1, ge=1),
@@ -217,65 +329,13 @@ async def list_rules(
             continue
 
         rp = prompts_map.get(rule.id)
-        versions = rp.versions if (rp and rp.versions) else []
-        active_v = next((v for v in versions if v.id == rp.active_version_id), None) if (rp and rp.active_version_id) else None
-        target_v = active_v or (versions[0] if versions else None)
-        is_target_approved = target_v is not None and target_v.status == "APPROVED"
-        is_suspended = bool(rp and getattr(rp, "ai_execution_suspended", False))
-        is_revoked = any(v.status == "REVOKED" for v in versions) or bool(active_v and active_v.status == "REVOKED")
-
         snap = snaps_map.get(rule.id)
         latest_qa = qa_map.get(rule.id)
         prof = profiles_map.get(rule.id)
 
-        archetype = snap.primary_archetype if snap else "UNKNOWN"
-        completeness = snap.definition_status if snap else "INCOMPLETE"
-
-        gates_passed = 0
-        if latest_qa and latest_qa.gate_results:
-            gates_passed = sum(
-                1 for g in latest_qa.gate_results.values()
-                if (g.get("status") if isinstance(g, dict) else getattr(g, "status", "")) == "PASSED"
-            )
-        elif is_target_approved:
-            gates_passed = 8
-
-        is_incomplete = (
-            archetype in ("UNKNOWN", None, "")
-            or completeness in ("INCOMPLETE", "UNKNOWN")
-            or (latest_qa and any("G1" in str(b) or "DEFINITION" in str(b) for b in (latest_qa.blocking_issues or [])))
+        readiness_status, gates_passed, missing_cnt, readiness_reason = _compute_rule_production_readiness(
+            rule, rp, snap, latest_qa, prof
         )
-
-        if is_incomplete:
-            readiness_status = "INCOMPLETE"
-        elif is_suspended or is_revoked:
-            readiness_status = "BLOCKED"
-        elif latest_qa and latest_qa.blocking_issues and len(latest_qa.blocking_issues) > 0:
-            readiness_status = "BLOCKED"
-        elif is_target_approved and gates_passed == 8 and rule.status == "ACTIVE" and not is_suspended:
-            readiness_status = "ACTIVE"
-        elif is_target_approved and gates_passed == 8:
-            readiness_status = "APPROVED"
-        elif is_target_approved and gates_passed < 8:
-            readiness_status = "BLOCKED"
-        elif (
-            latest_qa
-            and latest_qa.approval_eligible
-            and gates_passed == 8
-            and not is_incomplete
-            and prof
-            and prof.total_analyst_reviews >= 100
-            and (getattr(prof, "wilson_lower_bound", None) or 0.0) >= 0.96
-        ):
-            readiness_status = "READY_FOR_APPROVAL"
-        elif prof and prof.total_analyst_reviews > 0:
-            readiness_status = "LEARNING"
-        elif gates_passed > 0:
-            readiness_status = "VALIDATING"
-        else:
-            readiness_status = "INCOMPLETE"
-
-        missing_cnt = len(latest_qa.blocking_issues) if latest_qa and latest_qa.blocking_issues else (1 if is_incomplete else 0)
 
         if readiness and readiness.upper() != "ALL":
             target_r = readiness.upper().strip()
@@ -315,6 +375,7 @@ async def list_rules(
                 production_readiness_status=readiness_status,
                 gates_passed_count=gates_passed,
                 missing_requirements_count=missing_cnt,
+                readiness_reason=readiness_reason,
                 created_at=rule.created_at,
                 updated_at=rule.updated_at,
             )
@@ -734,6 +795,100 @@ async def resolve_rule_dependency(
     }
 
 
+@router.post("/reparse")
+async def reparse_authoritative_rules(
+    request: Request,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Administrator-only: idempotently refreshes Rule.parse_status, Rule.dependency_status,
+    and Rule.execution_eligibility for existing AUTHORITATIVE_XML rules using the current
+    RuleExpressionParser and resolved RuleDependency memberships without mutating immutable RuleVersion rows.
+    """
+    from app.services.deterministic_rule_engine import EVALUATOR_VERSION, RuleExpressionParser
+
+    dep_rows = (
+        await db.execute(select(RuleDependency).where(RuleDependency.membership_available == True))
+    ).scalars().all()
+    resolved_by_scope: Dict[tuple[str, str], Dict[str, List[str]]] = {}
+    for d in dep_rows:
+        key = (d.siem_instance_id or "default", d.organization_scope or "GLOBAL")
+        resolved_by_scope.setdefault(key, {})[d.dependency_identifier] = list(d.members_json or [])
+
+    rules = (
+        await db.execute(select(Rule).where(Rule.source_type == "AUTHORITATIVE_XML"))
+    ).scalars().all()
+
+    updated = 0
+    breakdown: Dict[str, int] = {}
+    for r in rules:
+        pat = (r.pattern_logic or "").strip()
+        et = (r.event_type or r.rule_id or "").strip()
+        scope_key = (r.siem_instance_id or "default", r.organization_scope or "GLOBAL")
+        global_key = (r.siem_instance_id or "default", "GLOBAL")
+        resolved_map = {**resolved_by_scope.get(global_key, {}), **resolved_by_scope.get(scope_key, {})}
+
+        if not et or not pat:
+            new_ps = "INVALID" if not et else "METADATA_ONLY"
+            new_ds = "UNKNOWN"
+            new_elig = "METADATA_ONLY" if et else "NOT_ELIGIBLE"
+        else:
+            ast = RuleExpressionParser.parse(et, pat, resolved_dependencies=resolved_map)
+            if ast.unsupported_operators or (ast.parse_errors and not (ast.if_root or ast.where_aggs)):
+                new_ps = "PARTIALLY_SUPPORTED" if (ast.if_root or ast.where_aggs) and ast.unsupported_operators else "UNSUPPORTED"
+                new_ds = "UNRESOLVED_DEPENDENCIES" if ast.unresolved_dependencies else ("NONE_REQUIRED" if not ast.dependency_refs else "RESOLVED")
+                new_elig = "BLOCKED_UNSUPPORTED_SYNTAX"
+            elif ast.parse_errors:
+                new_ps = "INVALID"
+                new_ds = "UNRESOLVED_DEPENDENCIES" if ast.unresolved_dependencies else "NONE_REQUIRED"
+                new_elig = "NOT_ELIGIBLE"
+            elif ast.unresolved_dependencies:
+                new_ps = "DEPENDENCY_REQUIRED"
+                new_ds = "UNRESOLVED_DEPENDENCIES"
+                new_elig = "BLOCKED_MISSING_DEPENDENCY"
+            else:
+                new_ps = "EXECUTABLE"
+                new_ds = "RESOLVED" if ast.dependency_refs else "NONE_REQUIRED"
+                new_elig = "ELIGIBLE"
+
+        breakdown[new_ps] = breakdown.get(new_ps, 0) + 1
+        if r.parse_status != new_ps or r.dependency_status != new_ds or r.execution_eligibility != new_elig:
+            r.parse_status = new_ps
+            r.dependency_status = new_ds
+            r.execution_eligibility = new_elig
+            meta = dict(r.parsed_metadata or {})
+            meta["parse_status"] = new_ps
+            meta["dependency_status"] = new_ds
+            meta["execution_eligibility"] = new_elig
+            meta["parser_evaluator_version"] = EVALUATOR_VERSION
+            r.parsed_metadata = meta
+            updated += 1
+
+    await db.commit()
+    await AuditService(db).log(
+        action="RULE_REPARSE_EXECUTED",
+        user_id=current_user.id,
+        username=current_user.username,
+        entity_type="RULE_MANAGEMENT",
+        entity_id="ALL_AUTHORITATIVE_XML",
+        details={
+            "evaluator_version": EVALUATOR_VERSION,
+            "total_reparsed": len(rules),
+            "updated_count": updated,
+            "status_breakdown": breakdown,
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    return {
+        "success": True,
+        "evaluator_version": EVALUATOR_VERSION,
+        "total_reparsed": len(rules),
+        "updated_count": updated,
+        "status_breakdown": breakdown,
+    }
+
+
 @router.get("/mapping/coverage")
 async def get_rule_mapping_coverage(
     current_user: User = Depends(get_current_user),
@@ -916,6 +1071,29 @@ async def get_rule_detail(
         if rule.event_type in (d.referencing_event_types_json or [])
     ]
 
+    rp = (
+        await db.execute(
+            select(RulePrompt).where(RulePrompt.rule_id == rule.id).options(selectinload(RulePrompt.versions))
+        )
+    ).scalar_one_or_none()
+    snap = (
+        await db.execute(select(RuleIntelligenceSnapshot).where(RuleIntelligenceSnapshot.rule_id == rule.id))
+    ).scalar_one_or_none()
+    latest_qa = (
+        await db.execute(
+            select(PolicyQualityAssessmentRecord)
+            .where(PolicyQualityAssessmentRecord.rule_id == rule.id)
+            .order_by(desc(PolicyQualityAssessmentRecord.evaluated_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    prof = (
+        await db.execute(select(RuleLearningProfile).where(RuleLearningProfile.rule_id == rule.id))
+    ).scalar_one_or_none()
+    readiness_status, gates_passed, missing_cnt, readiness_reason = _compute_rule_production_readiness(
+        rule, rp, snap, latest_qa, prof
+    )
+
     return RuleDetailResponse(
         id=rule.id,
         rule_id=rule.rule_id,
@@ -943,6 +1121,10 @@ async def get_rule_detail(
         raw_rule_text=rule.raw_rule_text,
         parsed_metadata=rule.parsed_metadata,
         incident_count=inc_count,
+        production_readiness_status=readiness_status,
+        gates_passed_count=gates_passed,
+        missing_requirements_count=missing_cnt,
+        readiness_reason=readiness_reason,
         created_at=rule.created_at,
         updated_at=rule.updated_at,
         versions_count=len(vers),

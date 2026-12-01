@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-12-01T11:36:00+05:30",
+  "total_incidents": 13347,
+  "server1_live_coverage_api": {
+    "total_incident_mapping": {
+      "numerator": 13347,
+      "denominator": 13347,
+      "pct": 100.0
+    },
+    "authoritative_rule_identity": {
+      "numerator": 13337,
+      "denominator": 13347,
+      "pct": 99.93
+    },
+    "verified_rule_version": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    },
+    "executable_rule_coverage_pre_reparse": {
+      "numerator": 20,
+      "denominator": 13347,
+      "pct": 0.15
+    },
+    "dependency_complete": {
+      "numerator": 20,
+      "denominator": 13347,
+      "pct": 0.15
+    },
+    "historical_version_verified": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    }
+  },
+  "true_ais35_parser_incident_breakdown": {
+    "EXECUTABLE_AND_DEP_COMPLETE": 14,
+    "DEPENDENCY_REQUIRED": 13233,
+    "UNSUPPORTED_STATISTICAL": 71,
+    "PARTIALLY_SUPPORTED": 19,
+    "MISSING_AUTHORITATIVE_XML": 10,
+    "ELIGIBLE_FOR_GOVERNED_BINARY_VERDICT_WITHOUT_DEPS": 0
+  }
+}
