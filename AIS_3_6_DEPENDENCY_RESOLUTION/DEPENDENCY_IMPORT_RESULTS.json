@@ -1,0 +1,20 @@
+{
+  "generated_at": "2026-12-01T14:43:00+05:30",
+  "server1_url": "http://172.26.41.240",
+  "deployed_commit_sha": "32bdd14c1835446d1feabea76c9f38dfaab4b4f5",
+  "import_endpoint": "POST /api/rules/dependencies/{dep_id}/resolve",
+  "staging_dir": "AIS_3_6_DEPENDENCY_RESOLUTION/VERIFIED_DEPENDENCY_EXPORTS/",
+  "staged_verified_files_count": 0,
+  "import_attempted": false,
+  "dependencies_imported_count": 0,
+  "dependencies_validated_count": 0,
+  "dependencies_failed_validation_count": 0,
+  "live_post_deploy_dependency_registry": {
+    "total": 244,
+    "unresolved_input_count": 215,
+    "resolved_count": 0,
+    "output_only_count": 29
+  },
+  "fail_closed_preserved": true,
+  "reason": "No verified authoritative group exports available from local artifacts or strict-TLS/authorized FortiSIEM interfaces without violating Requirements 5–7 or fabricating data."
+}

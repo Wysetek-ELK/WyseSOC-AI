@@ -1,5 +1,12 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 3.6 Targeted FortiSIEM Authoritative Dependency Extraction & Import (2026-12-01)
+
+- **Status:** `NO ARCHITECTURAL CODE CHANGE — VERIFIED` (Zero Python/TypeScript/migration changes; read-only FortiSIEM storage/interface audit, TLS check, local artifact inspection, live Server 1 post-deploy verification, and `AIS_3_6_DEPENDENCY_RESOLUTION/` evidence bundle generation only).
+- **Verified Findings & Outcomes:**
+  - Audited all 8 required pilot dependencies (`PH_SYS_EVENT_DenyWebTraffic`, `PH_SYS_EVENT_WebsiteCategoryViolation`, `PH_SYS_EVENT_PermitWebTraffic`, `PH_SYS_EVENT_PermitNetTraffic`, `PH_SYS_EVENT_BiNetflowTraffic`, `PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET`, `PH_SYS_APP_ACCELOPS`, `PH_SYS_DEVICE_FSM`) on live Server 1 (`GET /api/rules/dependencies` post-`32bdd14c` deploy): **`0/8` retrieved/resolved**, `215/215` input deps `UNRESOLVED`.
+  - Confirmed zero group definitions exist in local `Rule*.xml` (21 files), `reports.xml`, `CMDB+Query.json`, or `FortiSIEMService`, and strict TLS probe to `172.26.26.31:443` fails (`SSLCertVerificationError: self-signed certificate`, `CN=localhost` no SAN). Documented Requirement 5 read-only Supervisor `phoenixdb` SQL query + FortiSIEM 7.6.0 GUI export runbook and closed fail-closed with owner selection (`0/4` pilot rules executable; `14/13,347` executable incident coverage unchanged).
+
 ## AIS 3.6 Operational Closeout Continuation (2026-12-01 — Live Reparse, Live 6/6 GPU Regression & Historical Gate K03 Correction)
 
 - **Status:** `NO ARCHITECTURAL CODE CHANGE — VERIFIED` (Zero Python/TypeScript/migration changes; live operational API execution, UI/API reconciliation, and documentation updates only; Server 1 code deployed at `8a82eef4` / evidence synced at `1d09734e`; Server 2 `Qwen/Qwen3-14B-AWQ` untouched).

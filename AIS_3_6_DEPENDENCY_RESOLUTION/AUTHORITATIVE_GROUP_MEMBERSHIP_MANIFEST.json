@@ -1,0 +1,237 @@
+{
+  "generated_at": "2026-12-01T14:43:00+05:30",
+  "fortisiem_host": "https://172.26.26.31",
+  "fortisiem_version_documented": "7.6.0",
+  "required_dependencies_count": 8,
+  "retrieved_count": 0,
+  "unresolved_count": 8,
+  "fabricated_memberships_count": 0,
+  "tls_strict_verification_status": "FAILED_SELF_SIGNED_CN_LOCALHOST_NO_SAN",
+  "owner_decision": "Close AIS 3.6 Dependency Extraction with documented blockers & procedures",
+  "dependencies": [
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "db_uuid": "02a704ff-0731-4476-bed7-1edfeba826ea",
+      "group_name": "PH_SYS_EVENT_DenyWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "eventType IN (Group@PH_SYS_EVENT_DenyWebTraffic,Group@PH_SYS_EVENT_WebsiteCategoryViolation) AND webCategory IS NOT NULL",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM phoenixdb PostgreSQL (`ph_group` / `ph_group_item` / `ph_event_type`) & Admin -> Device Support -> Event Types GUI",
+      "supported_retrieval_mechanism": "Read-only Supervisor psql SELECT on `phoenixdb` (Requirement 5 authorization) or Fortinet-assisted export; no public /pub/ EventGroup REST API documented in FortiSIEM 7.6.0.",
+      "referencing_rule_count": 15,
+      "pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "blockers": [
+        "No local export exists (21 Rule*.xml files contain symbolic refs only; reports.xml & CMDB+Query.json contain 0 group data).",
+        "No EventGroup retrieval method exists in Verdictum AI FortiSIEMService.",
+        "FortiSIEM 172.26.26.31:443 fails strict TLS validation (self-signed CN=localhost without SAN); zero local Supervisor SSH/GUI/API credentials; Requirement 5/7 forbid bypassing TLS or extracting Server 1 credentials."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "db_uuid": "2ff9cb65-9bf1-45d8-9f86-06871b2572d2",
+      "group_name": "PH_SYS_EVENT_WebsiteCategoryViolation",
+      "dependency_type": "EVENT_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "eventType IN (Group@PH_SYS_EVENT_DenyWebTraffic,Group@PH_SYS_EVENT_WebsiteCategoryViolation) AND webCategory IS NOT NULL",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM phoenixdb PostgreSQL (`ph_group` / `ph_group_item` / `ph_event_type`) & Admin -> Device Support -> Event Types GUI",
+      "supported_retrieval_mechanism": "Read-only Supervisor psql SELECT on `phoenixdb` (Requirement 5 authorization) or Fortinet-assisted export; no public /pub/ EventGroup REST API documented in FortiSIEM 7.6.0.",
+      "referencing_rule_count": 3,
+      "pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "blockers": [
+        "No local export exists; no EventGroup sync in FortiSIEMService; 172.26.26.31:443 fails strict TLS; no authorized Supervisor SSH/GUI/API session supplied."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "db_uuid": "d1c64654-7642-4c60-b088-1fcb6e29ef67",
+      "group_name": "PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "eventType IN (Group@PH_SYS_EVENT_PermitWebTraffic) AND webCategory IN (\"Malicious Websites\")",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM phoenixdb PostgreSQL (`ph_group` / `ph_group_item` / `ph_event_type`) & Admin -> Device Support -> Event Types GUI",
+      "supported_retrieval_mechanism": "Read-only Supervisor psql SELECT on `phoenixdb` (Requirement 5 authorization) or Fortinet-assisted export; no public /pub/ EventGroup REST API documented in FortiSIEM 7.6.0.",
+      "referencing_rule_count": 25,
+      "pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "blockers": [
+        "No local export exists; no EventGroup sync in FortiSIEMService; 172.26.26.31:443 fails strict TLS; no authorized Supervisor SSH/GUI/API session supplied."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "db_uuid": "ebb3d7c7-a08c-4b74-9377-e843cf34a609",
+      "group_name": "PH_SYS_EVENT_PermitNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic)",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM phoenixdb PostgreSQL (`ph_group` / `ph_group_item` / `ph_event_type`) & Admin -> Device Support -> Event Types GUI",
+      "supported_retrieval_mechanism": "Read-only Supervisor psql SELECT on `phoenixdb` (Requirement 5 authorization) or Fortinet-assisted export; no public /pub/ EventGroup REST API documented in FortiSIEM 7.6.0.",
+      "referencing_rule_count": 109,
+      "pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 246,
+      "affected_pilot_incidents": 12,
+      "blockers": [
+        "No local export exists; no EventGroup sync in FortiSIEMService; 172.26.26.31:443 fails strict TLS; no authorized Supervisor SSH/GUI/API session supplied."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "db_uuid": "4d56b0a1-8a34-4440-b9c2-36effad404ef",
+      "group_name": "PH_SYS_EVENT_BiNetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "eventType NOT IN (Group@PH_SYS_EVENT_BiNetflowTraffic)",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM phoenixdb PostgreSQL (`ph_group` / `ph_group_item` / `ph_event_type`) & Admin -> Device Support -> Event Types GUI",
+      "supported_retrieval_mechanism": "Read-only Supervisor psql SELECT on `phoenixdb` (Requirement 5 authorization) or Fortinet-assisted export; no public /pub/ EventGroup REST API documented in FortiSIEM 7.6.0.",
+      "referencing_rule_count": 113,
+      "pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 246,
+      "affected_pilot_incidents": 12,
+      "blockers": [
+        "No local export exists; no EventGroup sync in FortiSIEMService; 172.26.26.31:443 fails strict TLS; no authorized Supervisor SSH/GUI/API session supplied."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "db_uuid": "643993aa-9299-4756-a91c-3dfc5dcbb72e",
+      "group_name": "PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM Resources -> Networks (per-Organization CIDR group) & `phoenixdb` CMDB network/group tables",
+      "supported_retrieval_mechanism": "FortiSIEM 7.6.0 GUI CSV Export (Resources -> Networks -> select Group -> Export -> Generate -> View), or CMDB Query REST API (after CA-signed SAN cert + auth), or read-only Supervisor `phoenixdb` query.",
+      "referencing_rule_count": 192,
+      "pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 297,
+      "affected_pilot_incidents": 12,
+      "blockers": [
+        "No GUI CSV export supplied locally; per-organization scope (GDC_NOC vs Demo-SOC) cannot be guessed; 172.26.26.31:443 fails strict TLS; no authorized GUI/REST/SSH session."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_APP_ACCELOPS",
+      "db_uuid": "5de14f8f-2247-4cea-97dc-30afa32feacb",
+      "group_name": "PH_SYS_APP_ACCELOPS",
+      "dependency_type": "REFERENCE_LIST",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM)",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM Resources -> Applications / CMDB Application Groups & `phoenixdb` group/application tables",
+      "supported_retrieval_mechanism": "Read-only Supervisor `phoenixdb` query (Requirement 5 authorization), CMDB Query API (`POST /phoenix/rest/query/cmdb` after TLS/FNDN schema), or Owner GUI inspection under Resources -> Applications.",
+      "referencing_rule_count": 19,
+      "pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 176,
+      "affected_pilot_incidents": 12,
+      "blockers": [
+        "No local export exists; no single-click XML/CSV Application Group export documented in FortiSIEM 7.6.0 GUI docs; 172.26.26.31:443 fails strict TLS; no authorized session."
+      ]
+    },
+    {
+      "dependency_id": "Group@PH_SYS_DEVICE_FSM",
+      "db_uuid": "6180badb-13c2-4087-a30b-c7544a7e73a0",
+      "group_name": "PH_SYS_DEVICE_FSM",
+      "dependency_type": "DEVICE_GROUP",
+      "retrieval_status": "BLOCKED_NOT_RETRIEVED",
+      "members_retrieved_count": 0,
+      "members": null,
+      "nested_groups_known": "UNKNOWN_PENDING_PHOENIXDB_OR_GUI",
+      "membership_expression_observed_in_rules": "srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM)",
+      "tenant_overrides_applicable": [
+        "Global",
+        "GDC_NOC",
+        "Demo-SOC"
+      ],
+      "authoritative_storage": "FortiSIEM CMDB -> Devices -> Device Groups (`PH_SYS_DEVICE_FSM`) & `phoenixdb` CMDB device/group tables",
+      "supported_retrieval_mechanism": "Supported Public REST API (`/phoenix/rest/cmdbDeviceInfo/devices` / `/phoenix/rest/query/cmdb`) or CMDB Reports CSV export once strict CA-signed SAN TLS cert + API credentials are provisioned, or read-only Supervisor `phoenixdb` query.",
+      "referencing_rule_count": 19,
+      "pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 176,
+      "affected_pilot_incidents": 12,
+      "blockers": [
+        "No CMDB device export supplied locally; 172.26.26.31:443 fails strict TLS (CN=localhost no SAN); no authorized GUI/REST/SSH session; FNDN CMDB Query request schema absent."
+      ]
+    }
+  ]
+}

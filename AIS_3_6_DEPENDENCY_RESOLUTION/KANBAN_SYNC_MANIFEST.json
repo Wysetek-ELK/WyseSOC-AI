@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-01T14:43:00+05:30",
+  "backlog_project_store": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "milestone_id": "m-9",
+  "task_updated": "VAI-40",
+  "vai_40_status": "Blocked",
+  "vai_40_ac_progress": "1/2",
+  "vai_40_blocking_reason": "0/8 required FortiSIEM dependencies available locally or over strict-TLS/authorized interfaces; awaiting Owner Supervisor read-only phoenixdb authorization or GUI CSV/vendor exports.",
+  "canonical_architecture_doc": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "canonical_architecture_sha256": "12155247d22aab43ea0f3386618badf3dbc728f4ea62e8e3a4f0a3684343088a",
+  "kanban_doc_id": "doc-9",
+  "kanban_doc_synced": true
+}

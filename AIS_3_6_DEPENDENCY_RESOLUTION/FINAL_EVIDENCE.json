@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-01T14:43:00+05:30",
+  "phase": "AIS_3_6_DEPENDENCY_RESOLUTION",
+  "milestone_preserved": "AIS 3.6 (no AIS 3.7 or AIS 4.0 created)",
+  "outcome": "BLOCKED_OWNER_EXPORT_OR_SUPERVISOR_AUTH_REQUIRED",
+  "required_dependencies": 8,
+  "retrieved_dependencies": 0,
+  "imported_dependencies": 0,
+  "unresolved_dependencies": 8,
+  "pilot_rules_executable_before": 0,
+  "pilot_rules_executable_after": 0,
+  "executable_incident_coverage_before": "14 / 13,347 (0.10%)",
+  "executable_incident_coverage_after": "14 / 13,347 (0.10%)",
+  "projected_coverage_if_all_8_resolved_not_achieved": "6 rules / 13,059 / 13,347 (97.84%) + 40/40 pilot",
+  "protected_pilot_go_no_go": "NO-GO",
+  "protected_pilot_execution": "NOT_EXECUTED",
+  "server2_unchanged": true,
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "fortisiem_mutated": false,
+  "tls_validation_bypassed": false,
+  "synthetic_data_created": false,
+  "server1_live_sha": "32bdd14c1835446d1feabea76c9f38dfaab4b4f5"
+}

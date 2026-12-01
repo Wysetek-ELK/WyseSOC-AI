@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-01T14:43:00+05:30",
+  "before": {
+    "total_incidents": 13347,
+    "total_incident_mapping": {
+      "numerator": 13347,
+      "denominator": 13347,
+      "pct": 100.0
+    },
+    "authoritative_rule_identity": {
+      "numerator": 13337,
+      "denominator": 13347,
+      "pct": 99.93
+    },
+    "executable_rule_coverage": {
+      "numerator": 14,
+      "denominator": 13347,
+      "pct": 0.1
+    },
+    "dependency_complete_column_note": {
+      "numerator": 20,
+      "denominator": 13347,
+      "pct": 0.15
+    },
+    "verified_rule_version": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    },
+    "historical_version_verified": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    },
+    "pilot_cohort_incidents_with_resolved_deps": {
+      "numerator": 0,
+      "denominator": 40,
+      "pct": 0.0
+    }
+  },
+  "after": {
+    "total_incidents": 13347,
+    "total_incident_mapping": {
+      "numerator": 13347,
+      "denominator": 13347,
+      "pct": 100.0
+    },
+    "authoritative_rule_identity": {
+      "numerator": 13337,
+      "denominator": 13347,
+      "pct": 99.93
+    },
+    "executable_rule_coverage": {
+      "numerator": 14,
+      "denominator": 13347,
+      "pct": 0.1
+    },
+    "dependency_complete_column_note": {
+      "numerator": 20,
+      "denominator": 13347,
+      "pct": 0.15
+    },
+    "verified_rule_version": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    },
+    "historical_version_verified": {
+      "numerator": 0,
+      "denominator": 13347,
+      "pct": 0.0
+    },
+    "pilot_cohort_incidents_with_resolved_deps": {
+      "numerator": 0,
+      "denominator": 40,
+      "pct": 0.0
+    }
+  },
+  "achieved_coverage_gain_incidents": 0,
+  "achieved_coverage_gain_pct": 0.0,
+  "projected_potential_impact_not_yet_achieved": {
+    "achieved": false,
+    "rules_with_incidents_potentially_unblocked": 6,
+    "projected_db_incidents_unlocked": 13059,
+    "projected_db_incidents_pct": 97.84,
+    "projected_pilot_incidents_unlocked": 40,
+    "projected_pilot_incidents_pct": 100.0,
+    "strict_note": "MUST NOT be reported as achieved coverage; achieved executable incident coverage remains 14 / 13,347 (0.10%)."
+  }
+}
