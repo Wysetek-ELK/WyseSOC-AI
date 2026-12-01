@@ -25,6 +25,7 @@ from app.services.sentinel_token_budget import SentinelTokenBudgetService, Senti
 from app.services.tokenizer_service import ModelTokenizerService
 from app.services.gpu_manager import gpu_workload_manager, CircuitBreakerOpenException
 from app.services.provenance import classify_endpoint_status
+from app.services.tenant_scope import enforce_customer_access
 from app.utils.datetime_utils import utc_now
 from app.schemas.chat import (
     ChatMessageItem,
@@ -216,6 +217,7 @@ async def get_chat_llm_status(
 async def _build_system_prompt(
     req: ChatRequest,
     db: AsyncSession,
+    current_user: Optional[User] = None,
 ) -> Tuple[str, int, Optional[Dict[str, Any]]]:
     base_sys_prompt = (
         req.system_prompt.strip()
@@ -237,6 +239,8 @@ async def _build_system_prompt(
         inc = res.scalar_one_or_none()
 
         if inc:
+            if current_user is not None:
+                enforce_customer_access(current_user, inc.customer, resource_label="incident")
             raw = inc.raw_payload or {}
             attached_incident_data = {
                 "incident_id": inc.incident_id,
@@ -275,10 +279,11 @@ async def _prepare_chat_upstream(
     req: ChatRequest,
     db: AsyncSession,
     *,
+    current_user: Optional[User] = None,
     allow_history_trim: bool = True,
 ) -> Tuple[str, Dict[str, Any], Dict[str, str], Optional[Dict[str, Any]], float, SentinelBudgetDecision]:
     """Builds context-budgeted OpenAI-compatible payload, URL, timeout, and budget decision."""
-    sys_prompt, base_len_chars, attached_incident_data = await _build_system_prompt(req, db)
+    sys_prompt, base_len_chars, attached_incident_data = await _build_system_prompt(req, db, current_user=current_user)
 
     normalized_msgs: List[Dict[str, str]] = []
     for m in req.messages[-40:]:
@@ -684,7 +689,7 @@ async def send_chat_message(
     """
     request_id = f"chat-{uuid.uuid4().hex[:12]}"
     completion_url, payload, parsed, attached_incident_data, read_timeout_sec, budget = await _prepare_chat_upstream(
-        req, db
+        req, db, current_user=current_user
     )
     target_model = payload["model"]
 
@@ -1419,7 +1424,7 @@ async def stream_chat_message(
     """
     request_id = f"chat-{uuid.uuid4().hex[:12]}"
     completion_url, base_payload, parsed, attached_incident_data, read_timeout_sec, budget = await _prepare_chat_upstream(
-        req, db
+        req, db, current_user=current_user
     )
     target_model = base_payload["model"]
 
@@ -1550,7 +1555,7 @@ async def continue_chat_response(
     request_id = f"cont-{uuid.uuid4().hex[:12]}"
     # Disable silent history trimming for continuation so context overflow is explicitly surfaced
     completion_url, base_payload, parsed, attached_incident_data, read_timeout_sec, budget = await _prepare_chat_upstream(
-        synthetic_req, db, allow_history_trim=False
+        synthetic_req, db, current_user=current_user, allow_history_trim=False
     )
     target_model = base_payload["model"]
 

@@ -351,11 +351,13 @@ async def test_referenced_draft_deletion_rejected(db_session: AsyncSession, admi
     # Reference 1: Outbound LLM prompt capture
     capture = ActualLLMPromptCapture(
         id=str(uuid.uuid4()),
+        execution_id=str(uuid.uuid4()),
         incident_id="INC-REF-01",
         rule_id=rule.id,
         policy_version_id=v_draft.id,
-        llm_model_name="Qwen2.5-7B-AWQ",
-        token_count=120,
+        model_name="Qwen/Qwen3-14B-AWQ",
+        request_sha256="a" * 64,
+        prompt_tokens=120,
         captured_at=datetime.now(timezone.utc),
     )
     db_session.add(capture)
@@ -838,8 +840,8 @@ async def test_protected_policy_drift_event_rejection(db_session: AsyncSession, 
         id=str(uuid.uuid4()),
         rule_id=rule.id,
         prompt_version_id=v_drift.id,
-        event_type="SCHEMA_DRIFT",
-        description="Detection schema updated",
+        trigger_type="SCHEMA_DRIFT",
+        summary="Detection schema updated",
         acknowledged=False,
     )
     db_session.add(drift)

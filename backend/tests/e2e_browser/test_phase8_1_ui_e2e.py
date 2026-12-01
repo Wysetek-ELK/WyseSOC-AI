@@ -6,7 +6,7 @@ server on 127.0.0.1:8000, and the compiled Next.js production server on
 127.0.0.1:3000, then verifies AIS 3-tier eligibility separation, AI Triage Workbench
 INVALID_MODEL_OUTPUT / SAFE_ABSTENTION_AFTER_INVALID_OUTPUT / Trust Score rendering,
 GT isolation, offline fail-closed safety, Verdict Intelligence DOM-to-API parity,
-and Human Review Queue reload persistence under `docs/phase8.1/evidence/browser/`.
+and Human Review Queue reload persistence under `docs/evidence/phases/phase8.1/evidence/browser/`.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = REPO_ROOT / "backend"
 FRONTEND_DIR = REPO_ROOT / "frontend"
-BROWSER_DIR = REPO_ROOT / "docs" / "phase8.1" / "evidence" / "browser"
+BROWSER_DIR = REPO_ROOT / "docs" / "evidence" / "phases" / "phase8.1" / "evidence" / "browser"
 SCREENSHOTS_DIR = BROWSER_DIR / "screenshots"
 
 if str(BACKEND_DIR) not in sys.path:

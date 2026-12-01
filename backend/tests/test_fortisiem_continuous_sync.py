@@ -103,11 +103,12 @@ async def test_ai_verdict_service_direct(db_session: AsyncSession):
     assert 0 <= verdict["confidence"] <= 100
     assert len(verdict["reason"]) > 0
 
-    # 4. Verify investigation note is updated with AI verdict
+    # 4. AIS 2.6f Blind Review Isolation: analyst_notes must remain uncontaminated by AI verdicts
     inv_q = await db_session.execute(select(Investigation).where(Investigation.incident_id == inc.id))
     inv = inv_q.scalars().first()
     assert inv is not None
-    assert "AI Verdict" in (inv.analyst_notes or "")
+    assert "AI Verdict" not in (inv.analyst_notes or "")
+    assert inc.ai_verdict["verdict"] == verdict["verdict"]
 
 
 @pytest.mark.asyncio

@@ -5,7 +5,7 @@ Spins up an isolated Alembic-migrated SQLite database, a real FastAPI uvicorn
 server on 127.0.0.1:8000, and the compiled Next.js production server on
 127.0.0.1:3000, then exercises the core analyst and admin workflows in headless
 Chromium while recording screenshots, browser trace ZIP, and JSON results under
-docs/phase8/evidence/.
+docs/evidence/phases/phase8/evidence/.
 """
 
 import asyncio
@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = REPO_ROOT / "backend"
 FRONTEND_DIR = REPO_ROOT / "frontend"
-EVIDENCE_DIR = REPO_ROOT / "docs" / "phase8" / "evidence"
+EVIDENCE_DIR = REPO_ROOT / "docs" / "evidence" / "phases" / "phase8" / "evidence"
 SCREENSHOTS_DIR = EVIDENCE_DIR / "screenshots"
 TRACES_DIR = EVIDENCE_DIR / "traces"
 RESULTS_DIR = EVIDENCE_DIR / "test-results"
@@ -528,7 +528,7 @@ def test_phase8_stage7_full_browser_e2e(e2e_servers):
     """
     Executes Playwright headless Chromium UI journeys across Login, AIS Studio,
     AI Triage Workbench, Verdict Intelligence, and Human Review Queue, saving
-    screenshots, trace ZIP, and structured PASS/FAIL summary under docs/phase8/evidence/.
+    screenshots, trace ZIP, and structured PASS/FAIL summary under docs/evidence/phases/phase8/evidence/.
     """
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
     TRACES_DIR.mkdir(parents=True, exist_ok=True)
@@ -734,7 +734,7 @@ def test_phase8_stage7_full_browser_e2e(e2e_servers):
         "console_errors_count": len(console_errors),
         "page_errors_count": len(page_errors),
         "screenshots_captured": sorted(p.name for p in SCREENSHOTS_DIR.glob("*.png")),
-        "trace_zip": "docs/phase8/evidence/traces/playwright_e2e_trace.zip",
+        "trace_zip": "docs/evidence/phases/phase8/evidence/traces/playwright_e2e_trace.zip",
         "steps": steps_report,
     }
     (RESULTS_DIR / "playwright_e2e_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

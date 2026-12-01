@@ -19,9 +19,17 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-# 1. Install Ollama
+# 1. Install Ollama (checksum-verified installer, never curl|sh)
 echo "[1/4] Installing Ollama binary..."
-curl -fsSL https://ollama.com/install.sh | sh
+OLLAMA_INSTALLER="$(mktemp /tmp/ollama_install.XXXXXX.sh)"
+trap 'rm -f "$OLLAMA_INSTALLER"' EXIT
+curl -fsSL https://ollama.com/install.sh -o "$OLLAMA_INSTALLER"
+if [ -z "${OLLAMA_INSTALL_SHA256:-}" ]; then
+  echo "[ERROR] Set OLLAMA_INSTALL_SHA256 to the verified SHA-256 of https://ollama.com/install.sh before running."
+  exit 1
+fi
+echo "${OLLAMA_INSTALL_SHA256}  ${OLLAMA_INSTALLER}" | sha256sum -c -
+sh "$OLLAMA_INSTALLER"
 
 # 2. Configure systemd override to listen on 0.0.0.0
 echo "[2/4] Configuring Ollama network binding..."

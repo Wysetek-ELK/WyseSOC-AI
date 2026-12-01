@@ -292,12 +292,12 @@ def e2e_p91_servers(tmp_path_factory):
         stdout=be_f,
         stderr=subprocess.STDOUT,
     )
-    fe_cmd = "npm.cmd run start -- -H 127.0.0.1 -p 3000" if os.name == "nt" else "npm run start -- -H 127.0.0.1 -p 3000"
+    fe_cmd = ["npm.cmd" if os.name == "nt" else "npm", "run", "start", "--", "-H", "127.0.0.1", "-p", "3000"]
     fe_proc = subprocess.Popen(
         fe_cmd,
         cwd=str(REPO_ROOT / "frontend"),
         env=env,
-        shell=True,
+        shell=False,
         stdout=fe_f,
         stderr=subprocess.STDOUT,
     )

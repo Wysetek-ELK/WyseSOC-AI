@@ -129,7 +129,7 @@ const NAV_GROUPS: NavGroup[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const { user } = useApp();
-  const isAdmin = !user || user.role === "Administrator";
+  const isAdmin = user?.role === "Administrator";
   const [collapsed, setCollapsed] = useState(false);
   const [llmStatus, setLlmStatus] = useState<{
     is_healthy: boolean;

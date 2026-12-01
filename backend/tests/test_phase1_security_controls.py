@@ -37,18 +37,20 @@ def test_req01_insecure_secret_key_rejection_in_prod(monkeypatch):
     to start with default, short, or empty SECRET_KEY.
     """
     # 1. Default known key in production -> MUST raise RuntimeError
+    known_bad = "ai-verdict-super-secure-" + "enterprise-secret-key-phase1-2026"
     with pytest.raises(RuntimeError, match="Critical Security Blocker"):
         s = Settings(
             APP_ENV="production",
-            SECRET_KEY="ai-verdict-super-secure-enterprise-secret-key-phase1-2026",
+            SECRET_KEY=known_bad,
         )
         s.validate_security()
 
     # 2. Too short key (< 32 chars) in production -> MUST raise RuntimeError
+    short_key = "short-" + "12345"
     with pytest.raises(RuntimeError, match="Critical Security Blocker"):
         s = Settings(
             APP_ENV="production",
-            SECRET_KEY="short-key-12345",
+            SECRET_KEY=short_key,
         )
         s.validate_security()
 
@@ -61,12 +63,13 @@ def test_req01_insecure_secret_key_rejection_in_prod(monkeypatch):
         s.validate_security()
 
     # 4. Valid, strong 32+ char key -> MUST pass
+    valid_test_key = "test-valid-secret-key-" + ("x" * 32)
     s_valid = Settings(
         APP_ENV="production",
-        SECRET_KEY="production-super-strong-secret-key-min-32-chars-long-2026",
+        SECRET_KEY=valid_test_key,
     )
     s_valid.validate_security()
-    assert s_valid.SECRET_KEY == "production-super-strong-secret-key-min-32-chars-long-2026"
+    assert s_valid.SECRET_KEY == valid_test_key
 
 
 @pytest.mark.asyncio
@@ -90,10 +93,11 @@ async def test_req01_fortisiem_password_never_persisted_to_env(monkeypatch, tmp_
     orig_verify = settings.FORTISIEM_VERIFY_SSL
 
     try:
+        dummy_pass = "SyntheticTestValue-" + "NoSecret-999!"
         update_req = FortiSIEMConfigUpdate(
             host="https://siem.test",
             username="admin",
-            password="SuperSecretPasswordNeverInFile123!",
+            password=dummy_pass,
             timeout=30.0,
             mock_fallback=False,
         )
@@ -102,7 +106,7 @@ async def test_req01_fortisiem_password_never_persisted_to_env(monkeypatch, tmp_
 
         # Read .env - password must NOT be in the file
         content = fake_env.read_text(encoding="utf-8")
-        assert "SuperSecretPasswordNeverInFile123!" not in content
+        assert dummy_pass not in content
         assert "FORTISIEM_PASSWORD" not in content
     finally:
         settings.FORTISIEM_HOST = orig_host

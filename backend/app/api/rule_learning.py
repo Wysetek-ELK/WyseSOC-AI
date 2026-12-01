@@ -19,10 +19,32 @@ from app.services.rule_learning_service import RuleLearningService
 from app.services.analyst_review_service import AnalystReviewService
 from app.services.promotion_service import PromotionService
 from app.services.automation_governor import AutomationGovernor
+from app.services.tenant_scope import (
+    effective_tenant_scope,
+    enforce_customer_access,
+    enforce_scope_parameter,
+    is_platform_admin,
+)
 
 logger = logging.getLogger("ai_verdict.api.rule_learning")
 
 router = APIRouter(tags=["Rule-Based Learning & Production Governance"])
+
+
+def _resolve_tenant_customer(
+    current_user: User,
+    requested_customer: Optional[str],
+    *,
+    default_if_unscoped: Optional[str] = "DEFAULT",
+) -> Optional[str]:
+    """Enforces tenant boundary on customer query/body parameters."""
+    scope = effective_tenant_scope(current_user)
+    req = str(requested_customer or "").strip() or None
+    if not scope or is_platform_admin(current_user) or getattr(current_user, "role", "") == "SOC_Manager":
+        return req if req is not None else default_if_unscoped
+    if req and req.upper() not in ("ALL", "GLOBAL") and req != scope:
+        enforce_scope_parameter(current_user, req)
+    return scope
 
 
 # Pydantic Request / Response Schemas
@@ -213,8 +235,9 @@ async def list_rule_learning_profiles(
     stmt = select(RuleLearningProfile).order_by(desc(RuleLearningProfile.total_analyst_reviews))
     if lifecycle_stage:
         stmt = stmt.where(RuleLearningProfile.lifecycle_stage == lifecycle_stage.upper().strip())
-    if customer and customer.upper() != "ALL":
-        stmt = stmt.where(RuleLearningProfile.customer == customer)
+    eff_customer = _resolve_tenant_customer(current_user, customer, default_if_unscoped=None)
+    if eff_customer and eff_customer.upper() != "ALL":
+        stmt = stmt.where(RuleLearningProfile.customer == eff_customer)
 
     stmt = stmt.limit(limit).offset(offset)
     res = await db.execute(stmt)
@@ -264,7 +287,7 @@ async def get_rule_learning_profile(
     Retrieves detailed learning profile, confusion metrics, governance gates, and automation policy for a rule.
     Pure read operation adhering to HTTP GET safety standards.
     """
-    target_customer = customer or "DEFAULT"
+    target_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
     profile = await RuleLearningService.get_profile(db=db, rule_id=rule_id, customer=target_customer)
     if not profile:
         raise HTTPException(
@@ -284,13 +307,13 @@ async def evaluate_rule_accuracy(
     customer: Optional[str] = Query(None),
     version_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_analyst)
 ):
     """
     Authoritative evaluation endpoint. Triggers exact empirical accuracy recalculation
     and reconciliation across all verified analyst determinations and matched AI decisions.
     """
-    target_customer = customer or "DEFAULT"
+    target_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
     result = await RuleLearningService.evaluate_rule_accuracy(
         db=db,
         rule_id=rule_id,
@@ -309,7 +332,8 @@ async def get_rule_learning_history(
     current_user: User = Depends(get_current_active_user)
 ):
     """Returns immutable lifecycle state transition history for a rule learning profile."""
-    profile = await RuleLearningService.get_profile(db=db, rule_id=rule_id, customer=customer or "DEFAULT")
+    target_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
+    profile = await RuleLearningService.get_profile(db=db, rule_id=rule_id, customer=target_customer)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Profile for rule '{rule_id}' not found.")
 
@@ -344,13 +368,13 @@ async def initialize_rule_learning_profile(
     rule_id: str,
     customer: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_analyst)
 ):
     """
     Explicit, authenticated, idempotent initialization of a rule's learning profile.
     Initializes the profile in LEARNING state with zero verified reviews and auto-closure disabled.
     """
-    target_customer = customer or "DEFAULT"
+    target_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
     profile = await RuleLearningService.get_or_create_profile(db=db, rule_id=rule_id, customer=target_customer)
     is_eligible, reasons, full_meta = await RuleLearningService.evaluate_full_production_readiness(db, profile)
     pol_res = await db.execute(select(ProductionAutomationPolicy).where(ProductionAutomationPolicy.profile_id == profile.id))
@@ -387,10 +411,11 @@ async def suggest_prompt_improvement(
     Never modifies the active approved production prompt.
     """
     try:
+        target_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
         res = await RuleLearningService.propose_prompt_improvement_draft(
             db=db,
             rule_id=rule_id,
-            customer=customer or "DEFAULT",
+            customer=target_customer,
             user_id=current_user.id,
         )
         await db.commit()
@@ -425,7 +450,7 @@ async def transition_rule_stage(
             detail="Direct transition to CONTROLLED_PRODUCTION is prohibited. Submit a formal promotion request (/api/governance/promotion/request) for dual-control Administrator approval."
         )
 
-    eff_customer = customer or payload.customer or "DEFAULT"
+    eff_customer = _resolve_tenant_customer(current_user, customer or payload.customer) or "DEFAULT"
     profile = await RuleLearningService.get_or_create_profile(db=db, rule_id=rule_id, customer=eff_customer)
     try:
         updated = await RuleLearningService.transition_lifecycle_stage(
@@ -460,7 +485,7 @@ async def get_pending_analyst_reviews(
     """
     Fetches the double-blind review queue. AI verdicts are strictly masked to eliminate bias.
     """
-    effective_customer = customer or (getattr(current_user, "customer", None) if getattr(current_user, "role", "") not in ("Administrator", "SuperAdmin", "SOC_Manager") else None)
+    effective_customer = _resolve_tenant_customer(current_user, customer, default_if_unscoped=None)
     total, items = await AnalystReviewService.get_pending_reviews(
         db=db,
         customer=effective_customer,
@@ -556,11 +581,12 @@ async def list_promotion_requests(
     current_user: User = Depends(get_current_active_user)
 ):
     """Lists formal rule promotion requests and dual-key approval records."""
+    eff_customer = _resolve_tenant_customer(current_user, customer, default_if_unscoped=None)
     items = await PromotionService.list_promotion_requests(
         db=db,
         rule_id=rule_id,
         status_filter=status_filter,
-        customer=customer,
+        customer=eff_customer,
         limit=limit,
     )
     return {"items": items, "count": len(items)}
@@ -662,12 +688,13 @@ async def decide_rule_promotion(
 @router.get("/governance/automation/policy/{rule_id}", response_model=Dict[str, Any])
 async def get_automation_policy(
     rule_id: str,
-    customer: str = Query("DEFAULT"),
+    customer: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
     """Returns rule/tenant-scoped ProductionAutomationPolicy state."""
-    profile = await RuleLearningService.get_profile(db=db, rule_id=rule_id, customer=customer)
+    eff_customer = _resolve_tenant_customer(current_user, customer) or "DEFAULT"
+    profile = await RuleLearningService.get_profile(db=db, rule_id=rule_id, customer=eff_customer)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Profile for rule '{rule_id}' not found.")
 
@@ -756,10 +783,11 @@ async def execute_governed_automation_decision(
             detail="Only Administrators or SOC Managers may invoke non-dry-run FortiSIEM write-back."
         )
     try:
+        eff_customer = _resolve_tenant_customer(current_user, req.customer, default_if_unscoped=None)
         res = await AutomationGovernor.execute_governed_incident_decision(
             db=db,
             incident_id=incident_id,
-            customer=req.customer,
+            customer=eff_customer,
             dry_run=req.dry_run,
             global_kill_switch=req.global_kill_switch,
         )
@@ -784,8 +812,9 @@ async def list_automation_audits(
         clean = str(rule_id).strip()
         _, aliases = await AnalystReviewService._resolve_rule_aliases(db, clean)
         stmt = stmt.where(IncidentAutomationAudit.rule_id.in_(aliases or [clean]))
-    if customer and customer.upper() not in ("ALL", "GLOBAL"):
-        stmt = stmt.where(IncidentAutomationAudit.customer == customer)
+    eff_customer = _resolve_tenant_customer(current_user, customer, default_if_unscoped=None)
+    if eff_customer and eff_customer.upper() not in ("ALL", "GLOBAL"):
+        stmt = stmt.where(IncidentAutomationAudit.customer == eff_customer)
 
     rows = (await db.execute(stmt.limit(limit))).scalars().all()
     return {

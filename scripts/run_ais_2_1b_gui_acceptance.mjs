@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const OUTPUT_DIR = path.resolve("docs/AIS_2_1b/screenshots");
+const OUTPUT_DIR = path.resolve("docs/evidence/ais/AIS_2_1b/screenshots");
 const BASE_URL = "http://172.26.41.240:3000";
 const DEBUG_PORT = 9222;
 const RULE_UUID = "40498741-ee6b-4a71-9101-0d6d3f77154c";

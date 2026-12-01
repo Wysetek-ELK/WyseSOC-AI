@@ -28,19 +28,8 @@ function applyThemeToDocument(nextTheme: AppTheme) {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [blindReviewMode, setBlindReviewState] = useState<boolean>(() => {
-    if (typeof window === "undefined") return true;
-    const stored = localStorage.getItem("ai_verdict_blind_review");
-    if (stored === null) {
-      localStorage.setItem("ai_verdict_blind_review", "true");
-      return true;
-    }
-    return stored === "true";
-  });
-  const [theme, setTheme] = useState<AppTheme>(() => {
-    if (typeof window === "undefined") return "obsidian";
-    return localStorage.getItem("ai_verdict_theme") === "classic" ? "classic" : "obsidian";
-  });
+  const [blindReviewMode, setBlindReviewState] = useState<boolean>(true);
+  const [theme, setTheme] = useState<AppTheme>("obsidian");
 
   const refreshUser = async () => {
     if (
@@ -73,6 +62,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const t = setTimeout(() => {
+      const storedBlind = localStorage.getItem("ai_verdict_blind_review");
+      if (storedBlind === null) {
+        localStorage.setItem("ai_verdict_blind_review", "true");
+      } else {
+        setBlindReviewState(storedBlind === "true");
+      }
+      const storedTheme = localStorage.getItem("ai_verdict_theme");
+      if (storedTheme === "classic") {
+        setTheme("classic");
+      }
       void refreshUser();
     }, 0);
     return () => clearTimeout(t);

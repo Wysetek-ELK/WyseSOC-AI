@@ -54,13 +54,13 @@ To enable existing deployments to transition safely from local SQLite storage to
 # Preview migration, inspect record counts, and verify schema (No writes)
 python -m app.scripts.migrate_sqlite_to_postgres \
   --sqlite-path backend/ai_verdict.db \
-  --pg-url "postgresql://aiverdict_user:password@localhost:5432/ai_verdict" \
+  --pg-url "postgresql://aiverdict_user@localhost:5432/ai_verdict" \
   --dry-run
 
 # Execute full live migration with pre-migration backup
 python -m app.scripts.migrate_sqlite_to_postgres \
   --sqlite-path backend/ai_verdict.db \
-  --pg-url "postgresql://aiverdict_user:password@localhost:5432/ai_verdict" \
+  --pg-url "postgresql://aiverdict_user@localhost:5432/ai_verdict" \
   --backup-dir backups/ \
   --batch-size 500 \
   --output-report migration_reconciliation.json

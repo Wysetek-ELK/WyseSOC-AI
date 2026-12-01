@@ -3,8 +3,8 @@ Phase 8.2 Independent Forensic, Corpus, Quality Gate & Probe Audit Runner.
 
 Executes strictly read-only inspection on the live workspace (`backend/ai_verdict.db`
 is cloned into a temporary directory before running Alembic 007 upgrade and simulation
-pipelines; production hosts and `docs/phase8/` + `docs/phase8.1/` are never touched).
-Outputs machine-readable JSON artifacts into `docs/phase8.2/evidence/`.
+pipelines; production hosts and `docs/evidence/phases/phase8/` + `docs/evidence/phases/phase8.1/` are never touched).
+Outputs machine-readable JSON artifacts into `docs/evidence/phases/phase8.2/evidence/`.
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ async def _run_async_audit() -> None:
         "fortisiem_api": _tcp_probe(u_fs.hostname, u_fs.port or 443) if (u_fs and u_fs.hostname) else {"reachable": False, "error": "NOT_CONFIGURED"},
     }
 
-    p81_gov_file = REPO_ROOT / "docs" / "phase8.1" / "evidence" / "deployment" / "stage2_target_governance_check.json"
+    p81_gov_file = REPO_ROOT / "docs" / "evidence" / "phases" / "phase8.1" / "evidence" / "deployment" / "stage2_target_governance_check.json"
     gov_targets = ["remote-server (production) (production)"]
     if p81_gov_file.exists():
         gov_targets = json.loads(p81_gov_file.read_text(encoding="utf-8")).get("governor_targets", gov_targets)

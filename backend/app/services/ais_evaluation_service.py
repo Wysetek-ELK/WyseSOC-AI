@@ -24,6 +24,7 @@ from sqlalchemy import select, and_, or_, desc, func, not_, exists, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.models.incident import Incident
 from app.models.rule import Rule
 from app.models.prompt import RulePrompt, PromptVersion

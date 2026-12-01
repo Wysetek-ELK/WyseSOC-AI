@@ -42,7 +42,7 @@
       ],
       "evidence_files": [
         "backend/app/services/prompt_studio_service.py",
-        "docs/phase8.1/evidence/browser/playwright_p81_summary.json"
+        "docs/evidence/phases/phase8.1/evidence/browser/playwright_p81_summary.json"
       ],
       "evidence_notes": [
         "9-section schema, CRUD API, rule UUID/rule_id resolution, and live headless Chromium AIS Studio UI click-through verified across test_phase8_ui_e2e.py & test_phase8_1_ui_e2e.py."
@@ -234,9 +234,9 @@
       ],
       "evidence_files": [
         "backend/app/services/policy_quality_validator.py",
-        "docs/phase8.1/PHASE_8_1_QUALITY_GATES.md",
-        "docs/phase8.2/PHASE_8_2_G1_G8_VALIDATION.md",
-        "docs/phase8.2/evidence/quality-gates/stage_g_policy_quality_gates.json"
+        "docs/evidence/phases/phase8.1/PHASE_8_1_QUALITY_GATES.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_G1_G8_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/evidence/quality-gates/stage_g_policy_quality_gates.json"
       ],
       "evidence_notes": [
         "G1-G8 gate scoring, G5 RFC-1918 checks, G7 consistency, G8 INCONCLUSIVE/stale-digest checks, and P8.1-DEF-004 3-tier eligibility separation (structural vs empirical vs autonomous) verified."
@@ -287,8 +287,8 @@
       ],
       "evidence_files": [
         "backend/app/services/policy_simulation_service.py",
-        "docs/phase8/evidence/metrics/stage6_quality_gates.json",
-        "docs/phase8/PHASE_8_QUALITY_GATES_REPORT.md"
+        "docs/evidence/phases/phase8/evidence/metrics/stage6_quality_gates.json",
+        "docs/evidence/phases/phase8/PHASE_8_QUALITY_GATES_REPORT.md"
       ],
       "evidence_notes": [
         "Honors candidate policy_version_id, records policy_digest, queries real historical counts (no fabricated 85%), and supports OPENAI_COMPATIBLE vs SIMULATED modes; OPENAI_COMPATIBLE simulation branch unverified against live Server 2."
@@ -423,8 +423,8 @@
       ],
       "evidence_files": [
         "backend/app/services/ai_verdict_service.py",
-        "docs/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_DATABASE_WORKERS.md"
+        "docs/evidence/phases/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_DATABASE_WORKERS.md"
       ],
       "evidence_notes": [
         "DB DistributedLockManager atomic lease UPSERT, pre-commit lease verify_or_renew abort on expiry/takeover (P8.1-DEF-001), idempotent note upsert, and bounded 3-attempt reevaluation verified."
@@ -502,7 +502,7 @@
       "evidence_files": [
         "backend/app/services/evidence_normalization_service.py",
         "backend/app/api/incidents.py",
-        "docs/phase8.2/PHASE_8_2_LIVE_LLM_VALIDATION.md"
+        "docs/evidence/phases/phase8.2/PHASE_8_2_LIVE_LLM_VALIDATION.md"
       ],
       "evidence_notes": [
         "Supports FortiSIEM aliases (sentBytes64, direction, processBlocked, event_receive_time), canonical event.timestamp emission (P8.2-DEF-007), unique digest-salted IDs, and exposes canonical_evidence via /api/incidents/{id}/model-payload."
@@ -584,7 +584,7 @@
       "evidence_files": [
         "backend/app/services/independent_verdict_validator.py",
         "backend/app/services/model_claim_extractor.py",
-        "docs/phase8.1/PHASE_8_1_VERDICT_E2E_VALIDATION.md"
+        "docs/evidence/phases/phase8.1/PHASE_8_1_VERDICT_E2E_VALIDATION.md"
       ],
       "evidence_notes": [
         "Blocked empty-claim/blanket-FP bypasses, separated proposal_validation_outcome vs final_disposition vs abstention_reason, and marked malformed model output INVALID_MODEL_OUTPUT (P8.1-DEF-002)."
@@ -673,10 +673,10 @@
       "evidence_files": [
         "backend/app/services/verdict_trustworthiness_engine.py",
         "backend/app/api/verdict_intelligence.py",
-        "docs/phase8.1/evidence/verdicts/stage5_verdict_disposition_traces.json",
-        "docs/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
-        "docs/phase9/PHASE_9_DEVELOPMENT_AUDIT.md",
-        "docs/phase9/PHASE_9_FINAL_CODE_REMEDIATION.md"
+        "docs/evidence/phases/phase8.1/evidence/verdicts/stage5_verdict_disposition_traces.json",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
+        "docs/evidence/phases/phase9/PHASE_9_DEVELOPMENT_AUDIT.md",
+        "docs/evidence/phases/phase9/PHASE_9_FINAL_CODE_REMEDIATION.md"
       ],
       "evidence_notes": [
         "Real DB-backed trust assessments, NOT_CALCULABLE handling, contradiction/ungrounded trust cap <=3, invalid model output trust cap <=2 (P8.1-DEF-003), and compute_trust_score is_calibrated=False parity (P8.2-DEF-006) verified."
@@ -705,8 +705,7 @@
       "completion_pct": 100.0,
       "verification_pct": 100.0,
       "frontend_files": [
-        "frontend/src/app/verdict-intelligence/page.tsx",
-        "frontend/src/app/evaluation-reports/page.tsx"
+        "frontend/src/app/verdict-intelligence/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/calibration_evaluator.py",
@@ -755,10 +754,10 @@
       ],
       "evidence_files": [
         "backend/app/services/historical_ground_truth_validator.py",
-        "docs/phase8.2/PHASE_8_2_GROUND_TRUTH_AUDIT.md",
-        "docs/phase8.2/PHASE_8_2_HISTORICAL_DISCREPANCIES.md",
-        "docs/phase8.2/evidence/historical-data/stage_c_corpus_inventory.json",
-        "docs/phase9/PHASE_9_HISTORICAL_EVALUATION.md"
+        "docs/evidence/phases/phase8.2/PHASE_8_2_GROUND_TRUTH_AUDIT.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_HISTORICAL_DISCREPANCIES.md",
+        "docs/evidence/phases/phase8.2/evidence/historical-data/stage_c_corpus_inventory.json",
+        "docs/evidence/phases/phase9/PHASE_9_HISTORICAL_EVALUATION.md"
       ],
       "evidence_notes": [
         "Strips cleared/resolution keys recursively before inference (0 leakage hits); rejects ML labels, synthetic 0-event debug fixtures (P8.2-DEF-001), and near-duplicate clusters (P8.2-DEF-002); flags containment-only FP notes."
@@ -787,8 +786,7 @@
       "completion_pct": 100.0,
       "verification_pct": 100.0,
       "frontend_files": [
-        "frontend/src/app/verdict-intelligence/page.tsx",
-        "frontend/src/app/evaluation-reports/page.tsx"
+        "frontend/src/app/verdict-intelligence/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/empirical_accuracy_evaluator.py",
@@ -802,8 +800,8 @@
       ],
       "evidence_files": [
         "backend/app/services/empirical_accuracy_evaluator.py",
-        "docs/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
-        "docs/phase8.2/evidence/metrics/stage_f_empirical_accuracy_and_calibration.json"
+        "docs/evidence/phases/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
+        "docs/evidence/phases/phase8.2/evidence/metrics/stage_f_empirical_accuracy_and_calibration.json"
       ],
       "evidence_notes": [
         "Returns NOT_CALCULABLE / INSUFFICIENT_CLASS_BALANCE with None balanced_accuracy when denominators/classes are insufficient (P8.2-DEF-003/004); sanitizes legacy evaluation runs at API read time."
@@ -826,8 +824,8 @@
       "completion_pct": 100.0,
       "verification_pct": 66.7,
       "frontend_files": [
-        "frontend/src/app/imports/page.tsx",
-        "frontend/src/app/incidents/page.tsx"
+        "frontend/src/app/detection-intelligence/page.tsx",
+        "frontend/src/app/ai-triage-workbench/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/ingestion_service.py",
@@ -845,7 +843,7 @@
       "evidence_files": [
         "backend/app/services/ingestion_service.py",
         "backend/app/utils/zip_guard.py",
-        "docs/phase8/PHASE_8_FORTISIEM_INTEGRATION.md"
+        "docs/evidence/phases/phase8/PHASE_8_FORTISIEM_INTEGRATION.md"
       ],
       "evidence_notes": [
         "File/zip ingestion, slip/ratio limits, and fixture FortiSIEM sync tested; live FortiSIEM appliance REST endpoint unreachable in dry-run sandbox."
@@ -880,8 +878,8 @@
       "completion_pct": 100.0,
       "verification_pct": 100.0,
       "frontend_files": [
-        "frontend/src/app/rules/page.tsx",
-        "frontend/src/app/incidents/page.tsx"
+        "frontend/src/app/detection-intelligence/page.tsx",
+        "frontend/src/app/ai-triage-workbench/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/fortisiem_service.py",
@@ -933,7 +931,7 @@
       ],
       "evidence_files": [
         "backend/app/services/model_provider/openai_compatible.py",
-        "docs/phase8/PHASE_8_LIVE_LLM_VALIDATION.md"
+        "docs/evidence/phases/phase8/PHASE_8_LIVE_LLM_VALIDATION.md"
       ],
       "evidence_notes": [
         "Client instructs and extracts supporting_claims/contradictory_evidence and repairs truncated JSON; live vLLM GPU server unreachable from local dev sandbox."
@@ -1077,8 +1075,7 @@
       "verification_pct": 100.0,
       "frontend_files": [
         "frontend/src/app/human-review-queue/page.tsx",
-        "frontend/src/app/incidents/[id]/page.tsx",
-        "frontend/src/app/analyst-attention/page.tsx"
+        "frontend/src/app/ai-triage-workbench/[id]/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/investigation_service.py",
@@ -1113,8 +1110,7 @@
       "completion_pct": 100.0,
       "verification_pct": 100.0,
       "frontend_files": [
-        "frontend/src/app/agent-memory/page.tsx",
-        "frontend/src/app/learning-history/page.tsx"
+        "frontend/src/app/agent-memory/page.tsx"
       ],
       "backend_files": [
         "backend/app/services/learning_service.py",
@@ -1165,10 +1161,10 @@
       ],
       "evidence_files": [
         "frontend/src/app/ai-triage-workbench/[id]/page.tsx",
-        "docs/phase8/evidence/test-results/playwright_e2e_summary.json",
-        "docs/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
-        "docs/phase8.2/evidence/frontend/playwright_p82_summary.json",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md"
+        "docs/evidence/phases/phase8/evidence/test-results/playwright_e2e_summary.json",
+        "docs/evidence/phases/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
+        "docs/evidence/phases/phase8.2/evidence/frontend/playwright_p82_summary.json",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md"
       ],
       "evidence_notes": [
         "Verified authoritative verdict badge, deterministic guard banner, 0/0 claim ratio, canonical evidence tab, blind review toggle, GT isolation, offline runtime badge distinction ('Historical Live Record (S2 Offline Now)' vs 'SIMULATED'), Uncalibrated Ordinal trust label, and 404 handling in headless Chromium Playwright E2E."
@@ -1213,10 +1209,10 @@
       "evidence_files": [
         "frontend/src/app/verdict-intelligence/page.tsx",
         "frontend/tests/admin-guide.test.mjs",
-        "docs/phase8/evidence/test-results/playwright_e2e_summary.json",
-        "docs/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
-        "docs/phase8.2/evidence/frontend/playwright_p82_summary.json",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md"
+        "docs/evidence/phases/phase8/evidence/test-results/playwright_e2e_summary.json",
+        "docs/evidence/phases/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
+        "docs/evidence/phases/phase8.2/evidence/frontend/playwright_p82_summary.json",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md"
       ],
       "evidence_notes": [
         "Admin guide 7/7 assertions pass; fixed Dashboard B missing-CI nullish crash (P8-DEF-09) and zero-denominator NOT_CALCULABLE integrity (P8.2-DEF-003/004); verified DOM-to-API parity, simulation toggle default OFF, NOT_CALIBRATED badge, and AIS G1-G8 browser workflows via Playwright Chromium E2E."
@@ -1304,7 +1300,7 @@
       "evidence_files": [
         "backend/alembic/versions/006_verdict_intelligence_validation.py",
         "backend/alembic/versions/007_distributed_locks.py",
-        "docs/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md"
+        "docs/evidence/phases/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md"
       ],
       "evidence_notes": [
         "All ORM models and Alembic 001-007 migrations (including upgrade/downgrade roundtrip and PostgreSQL dialect SQL compile checks) verified; live external PostgreSQL server upgrade remains untested locally."
@@ -1359,12 +1355,12 @@
       "evidence_files": [
         "backend/app/utils/security.py",
         "backend/app/services/audit_service.py",
-        "docs/phase8.1/PHASE_8_1_SECURITY_VALIDATION.md",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
-        "docs/phase8.2/evidence/security/governor_security_scan.txt",
-        "docs/phase9.1/PHASE_9_1_SECURITY_REVIEW.md",
-        "docs/phase9.1/evidence/security/gitleaks_scan.json",
-        "docs/phase9.1/evidence/security/phase9_1_security_scan.json"
+        "docs/evidence/phases/phase8.1/PHASE_8_1_SECURITY_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
+        "docs/evidence/phases/phase8.2/evidence/security/governor_security_scan.txt",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_SECURITY_REVIEW.md",
+        "docs/evidence/phases/phase9.1/evidence/security/gitleaks_scan.json",
+        "docs/evidence/phases/phase9.1/evidence/security/phase9_1_security_scan.json"
       ],
       "evidence_notes": [
         "Bcrypt/PyJWT auth, admin approval gate, Viewer 403 block on POST /incidents/{id}/ai-verdict (P8.1-DEF-005) & POST /prompts/rule/{rule_id}/validate-quality vs GET /quality-preview (P8.2-DEF-005), APP_ENV=production default-admin seed guard, login credential removal, fail-closed auth hydration, 18 verified non-secret gitleaks hits, GT isolation, and tamper-evident AuditLog verified."
@@ -1387,7 +1383,7 @@
       "completion_pct": 100.0,
       "verification_pct": 100.0,
       "frontend_files": [
-        "frontend/src/app/infrastructure/page.tsx",
+        "frontend/src/app/inference-control/page.tsx",
         "frontend/src/app/telemetry-hub/page.tsx",
         "frontend/src/lib/provenance.ts"
       ],
@@ -1406,8 +1402,8 @@
       "evidence_files": [
         "backend/app/services/telemetry_timeline_service.py",
         "backend/app/services/provenance.py",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
-        "docs/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md"
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md"
       ],
       "evidence_notes": [
         "Live/simulated token bifurcation, per-incident timeline milestone storage, unauthenticated /api/health base_url redaction, Inference Control DEGRADED (S2 OFFLINE) reporting (P8.2-DEF-006), and Phase 9.1 strict 5-axis provenance + AI_VERDICT_TEST_ENV badging verified."
@@ -1430,7 +1426,7 @@
       "completion_pct": 100.0,
       "verification_pct": 50.0,
       "frontend_files": [
-        "frontend/src/app/infrastructure/page.tsx",
+        "frontend/src/app/inference-control/page.tsx",
         "frontend/src/components/system/ServerInfrastructureMonitor.tsx",
         "frontend/src/lib/provenance.ts"
       ],
@@ -1446,8 +1442,8 @@
       ],
       "evidence_files": [
         "backend/app/services/system_monitor_service.py",
-        "docs/phase8/PHASE_8_LIVE_LLM_VALIDATION.md",
-        "docs/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md"
+        "docs/evidence/phases/phase8/PHASE_8_LIVE_LLM_VALIDATION.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md"
       ],
       "evidence_notes": [
         "Honest OFFLINE/DEGRADED reporting with null GPU metrics when Server 2 unreachable verified in test_system_monitor.py; Phase 9.1 ensures loopback HTTP mocks never report gpu_telemetry_verified=True or synthetic GPU VRAM."
@@ -1495,11 +1491,11 @@
       ],
       "evidence_files": [
         "backend/tests/test_audit_remediations.py",
-        "docs/phase8.2/evidence/test-results/phase8_2_master_test_results.json",
-        "docs/phase9.1/PHASE_9_1_WARNING_ANALYSIS.md",
-        "docs/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
-        "docs/phase9.1/evidence/tests/pytest_backend_full_report.txt",
-        "docs/phase9.1/evidence/logs/warnings_comparison.json"
+        "docs/evidence/phases/phase8.2/evidence/test-results/phase8_2_master_test_results.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_WARNING_ANALYSIS.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
+        "docs/evidence/phases/phase9.1/evidence/tests/pytest_backend_full_report.txt",
+        "docs/evidence/phases/phase9.1/evidence/logs/warnings_comparison.json"
       ],
       "evidence_notes": [
         "Full backend pytest suite (299 passed, 0 failed, 0 warnings \u2014 100.0% reduction from 6,072 warnings without global suppression) including Phase 8.1, 8.2, 9, and 9.1 defect/security/provenance/wire suites passed without skipped or relaxed assertions."
@@ -1536,13 +1532,13 @@
       ],
       "evidence_files": [
         "frontend/tests/admin-guide.test.mjs",
-        "docs/phase8/evidence/test-results/playwright_e2e_summary.json",
-        "docs/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
-        "docs/phase8.1/PHASE_8_1_FRONTEND_VALIDATION.md",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
-        "docs/phase8.2/evidence/frontend/playwright_p82_summary.json",
-        "docs/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
-        "docs/phase9.1/evidence/frontend/phase9_1_browser_e2e_report.json"
+        "docs/evidence/phases/phase8/evidence/test-results/playwright_e2e_summary.json",
+        "docs/evidence/phases/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FRONTEND_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
+        "docs/evidence/phases/phase8.2/evidence/frontend/playwright_p82_summary.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
+        "docs/evidence/phases/phase9.1/evidence/frontend/phase9_1_browser_e2e_report.json"
       ],
       "evidence_notes": [
         "npx tsc --noEmit, admin-guide tests (7/7), Next.js production build (30 routes), and Playwright Chromium E2E suites (Phase 8, 8.1, 8.2, 9, & 9.1, 0 console/page errors) all verified passing."
@@ -1585,76 +1581,76 @@
         "docs/architecture/AI_VERDICT_SYSTEM_ARCHITECTURE.md",
         "docs/architecture/INCIDENT_TO_VERDICT_FLOW.md",
         "docs/architecture/AGENT_INTELLIGENCE_STUDIO.md",
-        "docs/audits/CODEBASE_GAP_AUDIT.md",
-        "docs/audits/VERDICT_TRUSTWORTHINESS_AUDIT.md",
-        "docs/testing/END_TO_END_VALIDATION_REPORT.md",
-        "docs/testing/POLICY_QUALITY_GATE_REPORT.md",
-        "docs/REMAINING_WORK.md",
-        "docs/phase8/README.md",
-        "docs/phase8/PHASE_8_IMPLEMENTATION_REPORT.md",
-        "docs/phase8/PHASE_8_EXECUTION_MATRIX.md",
-        "docs/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md",
-        "docs/phase8/PHASE_8_LIVE_LLM_VALIDATION.md",
-        "docs/phase8/PHASE_8_VERDICT_ACCURACY_REPORT.md",
-        "docs/phase8/PHASE_8_HISTORICAL_REPLAY_REPORT.md",
-        "docs/phase8/PHASE_8_QUALITY_GATES_REPORT.md",
-        "docs/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
-        "docs/phase8/PHASE_8_FORTISIEM_INTEGRATION.md",
-        "docs/phase8/PHASE_8_DEFECT_REGISTER.md",
-        "docs/phase8/PHASE_8_REMAINING_WORK.md",
-        "docs/phase8/PHASE_8_FINAL_REPORT.md",
-        "docs/phase8.1/README.md",
-        "docs/phase8.1/PHASE_8_1_BASELINE_AUDIT.md",
-        "docs/phase8.1/PHASE_8_1_REMOTE_DEPLOYMENT.md",
-        "docs/phase8.1/PHASE_8_1_INFRASTRUCTURE_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_DATABASE_WORKERS.md",
-        "docs/phase8.1/PHASE_8_1_LIVE_LLM_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_VERDICT_E2E_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_HISTORICAL_DATASET_AUDIT.md",
-        "docs/phase8.1/PHASE_8_1_EMPIRICAL_ACCURACY.md",
-        "docs/phase8.1/PHASE_8_1_QUALITY_GATES.md",
-        "docs/phase8.1/PHASE_8_1_FRONTEND_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_FORTISIEM_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_SECURITY_VALIDATION.md",
-        "docs/phase8.1/PHASE_8_1_DEFECT_REGISTER.md",
-        "docs/phase8.1/PHASE_8_1_EXECUTION_MATRIX.md",
-        "docs/phase8.1/PHASE_8_1_FEATURE_STATUS.md",
-        "docs/phase8.1/PHASE_8_1_REMAINING_WORK.md",
-        "docs/phase8.1/PHASE_8_1_FINAL_REPORT.md",
-        "docs/phase8.2/README.md",
-        "docs/phase8.2/PHASE_8_2_BASELINE_AUDIT.md",
-        "docs/phase8.2/PHASE_8_2_STAGING_READINESS.md",
-        "docs/phase8.2/PHASE_8_2_STAGING_DEPLOYMENT.md",
-        "docs/phase8.2/PHASE_8_2_DATABASE_WORKERS.md",
-        "docs/phase8.2/PHASE_8_2_LIVE_LLM_VALIDATION.md",
-        "docs/phase8.2/PHASE_8_2_GROUND_TRUTH_AUDIT.md",
-        "docs/phase8.2/PHASE_8_2_HISTORICAL_DISCREPANCIES.md",
-        "docs/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
-        "docs/phase8.2/PHASE_8_2_G1_G8_VALIDATION.md",
-        "docs/phase8.2/PHASE_8_2_VERDICT_E2E_TESTS.md",
-        "docs/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
-        "docs/phase8.2/PHASE_8_2_FORTISIEM_VALIDATION.md",
-        "docs/phase8.2/PHASE_8_2_DEFECT_REGISTER.md",
-        "docs/phase8.2/PHASE_8_2_EXECUTION_MATRIX.md",
-        "docs/phase8.2/PHASE_8_2_FEATURE_STATUS.md",
-        "docs/phase8.2/PHASE_8_2_REMAINING_WORK.md",
-        "docs/phase8.2/PHASE_8_2_FINAL_REPORT.md",
-        "docs/phase9/README.md",
-        "docs/phase9/PHASE_9_FINAL_REPORT.md",
-        "docs/phase9.1/README.md",
-        "docs/phase9.1/PHASE_9_1_BASELINE_RECONCILIATION.md",
-        "docs/phase9.1/PHASE_9_1_REGISTRY_CORRECTION.md",
-        "docs/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
-        "docs/phase9.1/PHASE_9_1_SECURITY_REVIEW.md",
-        "docs/phase9.1/PHASE_9_1_WARNING_ANALYSIS.md",
-        "docs/phase9.1/PHASE_9_1_DEPLOYMENT_PACKAGE_AUDIT.md",
-        "docs/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
-        "docs/phase9.1/PHASE_9_1_DEFECT_REGISTER.md",
-        "docs/phase9.1/PHASE_9_1_REMAINING_WORK.md",
-        "docs/phase9.1/PHASE_9_1_FINAL_REPORT.md"
+        "docs/evidence/phases/audits/CODEBASE_GAP_AUDIT.md",
+        "docs/evidence/phases/audits/VERDICT_TRUSTWORTHINESS_AUDIT.md",
+        "docs/evidence/phases/testing/END_TO_END_VALIDATION_REPORT.md",
+        "docs/evidence/phases/testing/POLICY_QUALITY_GATE_REPORT.md",
+        "docs/archive/REMAINING_WORK.md",
+        "docs/evidence/phases/phase8/README.md",
+        "docs/evidence/phases/phase8/PHASE_8_IMPLEMENTATION_REPORT.md",
+        "docs/evidence/phases/phase8/PHASE_8_EXECUTION_MATRIX.md",
+        "docs/evidence/phases/phase8/PHASE_8_INFRASTRUCTURE_VALIDATION.md",
+        "docs/evidence/phases/phase8/PHASE_8_LIVE_LLM_VALIDATION.md",
+        "docs/evidence/phases/phase8/PHASE_8_VERDICT_ACCURACY_REPORT.md",
+        "docs/evidence/phases/phase8/PHASE_8_HISTORICAL_REPLAY_REPORT.md",
+        "docs/evidence/phases/phase8/PHASE_8_QUALITY_GATES_REPORT.md",
+        "docs/evidence/phases/phase8/PHASE_8_FRONTEND_E2E_REPORT.md",
+        "docs/evidence/phases/phase8/PHASE_8_FORTISIEM_INTEGRATION.md",
+        "docs/evidence/phases/phase8/PHASE_8_DEFECT_REGISTER.md",
+        "docs/evidence/phases/phase8/PHASE_8_REMAINING_WORK.md",
+        "docs/evidence/phases/phase8/PHASE_8_FINAL_REPORT.md",
+        "docs/evidence/phases/phase8.1/README.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_BASELINE_AUDIT.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_REMOTE_DEPLOYMENT.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_INFRASTRUCTURE_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_DATABASE_WORKERS.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_LIVE_LLM_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_VERDICT_E2E_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_HISTORICAL_DATASET_AUDIT.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_EMPIRICAL_ACCURACY.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_QUALITY_GATES.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FRONTEND_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FORTISIEM_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_SECURITY_VALIDATION.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_DEFECT_REGISTER.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_EXECUTION_MATRIX.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FEATURE_STATUS.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_REMAINING_WORK.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FINAL_REPORT.md",
+        "docs/evidence/phases/phase8.2/README.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_BASELINE_AUDIT.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_STAGING_READINESS.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_STAGING_DEPLOYMENT.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_DATABASE_WORKERS.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_LIVE_LLM_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_GROUND_TRUTH_AUDIT.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_HISTORICAL_DISCREPANCIES.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_EMPIRICAL_ACCURACY.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_G1_G8_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_VERDICT_E2E_TESTS.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FRONTEND_SECURITY.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FORTISIEM_VALIDATION.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_DEFECT_REGISTER.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_EXECUTION_MATRIX.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FEATURE_STATUS.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_REMAINING_WORK.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FINAL_REPORT.md",
+        "docs/evidence/phases/phase9/README.md",
+        "docs/evidence/phases/phase9/PHASE_9_FINAL_REPORT.md",
+        "docs/evidence/phases/phase9.1/README.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_BASELINE_RECONCILIATION.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGISTRY_CORRECTION.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_SECURITY_REVIEW.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_WARNING_ANALYSIS.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_DEPLOYMENT_PACKAGE_AUDIT.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_DEFECT_REGISTER.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REMAINING_WORK.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_FINAL_REPORT.md"
       ],
       "evidence_notes": [
-        "Phase 5/6 architecture docs, Phase 8, 8.1, 8.2, & 9 docs (preserved unchanged), and complete 11-report Phase 9.1 closure suite under docs/phase9.1/ authored and path-checked."
+        "Phase 5/6 architecture docs, Phase 8, 8.1, 8.2, & 9 docs (preserved unchanged), and complete 11-report Phase 9.1 closure suite under docs/evidence/phases/phase9.1/ authored and path-checked."
       ],
       "remaining_gap": "None.",
       "acceptance_criteria": [
@@ -1684,14 +1680,14 @@
         "docs/feature_registry.json",
         "docs/FEATURE_IMPLEMENTATION_STATUS.md",
         "scripts/validate_feature_registry.py",
-        "docs/phase8/PHASE_8_FINAL_REPORT.md",
-        "docs/phase8.1/PHASE_8_1_FEATURE_STATUS.md",
-        "docs/phase8.1/PHASE_8_1_FINAL_REPORT.md",
-        "docs/phase8.2/PHASE_8_2_FEATURE_STATUS.md",
-        "docs/phase8.2/PHASE_8_2_FINAL_REPORT.md",
-        "docs/phase9/PHASE_9_FEATURE_STATUS.md",
-        "docs/phase9.1/PHASE_9_1_REGISTRY_CORRECTION.md",
-        "docs/phase9.1/PHASE_9_1_FINAL_REPORT.md"
+        "docs/evidence/phases/phase8/PHASE_8_FINAL_REPORT.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FEATURE_STATUS.md",
+        "docs/evidence/phases/phase8.1/PHASE_8_1_FINAL_REPORT.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FEATURE_STATUS.md",
+        "docs/evidence/phases/phase8.2/PHASE_8_2_FINAL_REPORT.md",
+        "docs/evidence/phases/phase9/PHASE_9_FEATURE_STATUS.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGISTRY_CORRECTION.md",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_FINAL_REPORT.md"
       ],
       "evidence_notes": [
         "Automated script + pytest enforcement verify unique IDs, valid repo paths, mathematical percentage rollups, accurate Phase 9.1 metadata, and JSON-to-Markdown parity."
@@ -1733,10 +1729,10 @@
         "backend/tests/e2e_browser/test_phase9_1_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_SOC_PILOT_DESIGN.md",
-        "docs/phase9/evidence/pilot/pilot_contract_evidence.json",
-        "docs/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
-        "docs/phase9.1/evidence/frontend/p91_04_viewer_role_consistency_fixed.png"
+        "docs/evidence/phases/phase9/PHASE_9_SOC_PILOT_DESIGN.md",
+        "docs/evidence/phases/phase9/evidence/pilot/pilot_contract_evidence.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
+        "docs/evidence/phases/phase9.1/evidence/frontend/p91_04_viewer_role_consistency_fixed.png"
       ],
       "evidence_notes": [
         "Defaults to DISABLED mode, versions every change in pilot_config_history + HMAC audit_logs, supports safe disable/rollback, eliminates auth hydration Role Unknown/Header mismatch and checkbox overwrite race, and rejects external SIEM writeback or auto-closure (HTTP 422)."
@@ -1777,8 +1773,8 @@
         "backend/tests/e2e_browser/test_phase9_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_PILOT_WORKFLOW.md",
-        "docs/phase9/PHASE_9_REMAINING_WORK.md"
+        "docs/evidence/phases/phase9/PHASE_9_PILOT_WORKFLOW.md",
+        "docs/evidence/phases/phase9/PHASE_9_REMAINING_WORK.md"
       ],
       "evidence_notes": [
         "Rule/archetype/severity/source eligibility, rolling hourly/daily budgets, idempotency, distributed locking, SHADOW isolation, LIVE no-mock enforcement, and consecutive-error auto-pause verified offline."
@@ -1823,9 +1819,9 @@
         "backend/tests/e2e_browser/test_phase9_1_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_VERDICT_ASSURANCE.md",
-        "docs/phase9/evidence/screenshots/02_human_review_ai_assurance.png",
-        "docs/phase9.1/evidence/frontend/p91_02_historical_mock_when_s2_offline.png"
+        "docs/evidence/phases/phase9/PHASE_9_VERDICT_ASSURANCE.md",
+        "docs/evidence/phases/phase9/evidence/screenshots/02_human_review_ai_assurance.png",
+        "docs/evidence/phases/phase9.1/evidence/frontend/p91_02_historical_mock_when_s2_offline.png"
       ],
       "evidence_notes": [
         "Exposes policy version, proposed vs validated verdict, evidence lists, trust score, historical runtime provenance, & calibration status; preserves original AI recommendation on override and enforces independent supervisor verification."
@@ -1870,10 +1866,10 @@
         "backend/tests/e2e_browser/test_phase8_2_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_FINAL_CODE_REMEDIATION.md",
-        "docs/phase9/evidence/metrics/issue1_issue2_db_audit.json",
-        "docs/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
-        "docs/phase9.1/evidence/frontend/p91_01_admin_http_mock_provenance.png"
+        "docs/evidence/phases/phase9/PHASE_9_FINAL_CODE_REMEDIATION.md",
+        "docs/evidence/phases/phase9/evidence/metrics/issue1_issue2_db_audit.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_UI_ROLE_PROVENANCE.md",
+        "docs/evidence/phases/phase9.1/evidence/frontend/p91_01_admin_http_mock_provenance.png"
       ],
       "evidence_notes": [
         "Fixes Issue 1 (stale 50% decision coverage on zero/missing decisive denominator) and Issue 2 (uncalibrated <=6/10 trust cap with preserved historical provenance); enforces 5-axis runtime vs historical provenance separation, AI_VERDICT_TEST_ENV badging, and live vs simulated token split."
@@ -1908,8 +1904,8 @@
         "backend/tests/e2e_browser/test_phase9_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_HISTORICAL_EVALUATION.md",
-        "docs/phase9/evidence/screenshots/04_historical_eligibility_report.png"
+        "docs/evidence/phases/phase9/PHASE_9_HISTORICAL_EVALUATION.md",
+        "docs/evidence/phases/phase9/evidence/screenshots/04_historical_eligibility_report.png"
       ],
       "evidence_notes": [
         "Generates JSON/CSV G8 & calibration eligibility reports excluding synthetic, ML-generated, disputed, missing-evidence, and duplicate cases, plus after_epoch/before_epoch/split_partition replay filtering."
@@ -1954,13 +1950,13 @@
         "backend/tests/test_phase9_1_hardening.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_DEPLOYMENT_READINESS.md",
-        "docs/phase9/evidence/deployment/deployment_static_validation.json",
-        "docs/phase9/evidence/deployment/offline_contract_tests.json",
-        "docs/phase9/evidence/deployment/staging_integration_probes.json",
-        "docs/phase9.1/PHASE_9_1_DEPLOYMENT_PACKAGE_AUDIT.md",
-        "docs/phase9.1/evidence/deployment/deployment_package_audit.json",
-        "docs/phase9.1/evidence/deployment/offline_contract_results.json"
+        "docs/evidence/phases/phase9/PHASE_9_DEPLOYMENT_READINESS.md",
+        "docs/evidence/phases/phase9/evidence/deployment/deployment_static_validation.json",
+        "docs/evidence/phases/phase9/evidence/deployment/offline_contract_tests.json",
+        "docs/evidence/phases/phase9/evidence/deployment/staging_integration_probes.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_DEPLOYMENT_PACKAGE_AUDIT.md",
+        "docs/evidence/phases/phase9.1/evidence/deployment/deployment_package_audit.json",
+        "docs/evidence/phases/phase9.1/evidence/deployment/offline_contract_results.json"
       ],
       "evidence_notes": [
         "100% Unix LF normalization across deployment/ (+ .gitattributes), unified ai-verdict-scheduler & redis-server systemd dependencies, 4/4 offline contract checks PASSED, and smoke_test_server2.py + LIVE_MODEL_VALIDATION block HTTP mocks from masquerading as live GPU verification."
@@ -1999,11 +1995,11 @@
         "backend/tests/e2e_browser/test_phase9_1_ui_e2e.py"
       ],
       "evidence_files": [
-        "docs/phase9/PHASE_9_PERFORMANCE_VALIDATION.md",
-        "docs/phase9/evidence/performance/phase9_load_benchmark.json",
-        "docs/phase9/evidence/frontend/phase9_browser_e2e_report.json",
-        "docs/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
-        "docs/phase9.1/evidence/frontend/phase9_1_browser_e2e_report.json"
+        "docs/evidence/phases/phase9/PHASE_9_PERFORMANCE_VALIDATION.md",
+        "docs/evidence/phases/phase9/evidence/performance/phase9_load_benchmark.json",
+        "docs/evidence/phases/phase9/evidence/frontend/phase9_browser_e2e_report.json",
+        "docs/evidence/phases/phase9.1/PHASE_9_1_REGRESSION_TESTS.md",
+        "docs/evidence/phases/phase9.1/evidence/frontend/phase9_1_browser_e2e_report.json"
       ],
       "evidence_notes": [
         "Synthetic SQLite/CPU benchmark across 2,000 rules and 500 incidents completed with 0.0 error rate; 299 backend tests (0 warnings) and all 5 Chromium browser E2E suites passed offline."

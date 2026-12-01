@@ -282,12 +282,18 @@ class PolicyVersionGovernanceService:
             select(RulePrompt)
             .where(RulePrompt.rule_id == rule.id)
             .options(selectinload(RulePrompt.versions))
+            .execution_options(populate_existing=True)
         )
         rule_prompt = prompt_res.scalars().first()
         if not rule_prompt:
             raise HTTPException(status_code=404, detail="Rule prompt definition not found")
 
-        target_version = next((v for v in rule_prompt.versions if v.id == version_id), None)
+        tv_res = await db.execute(
+            select(PromptVersion)
+            .where(PromptVersion.id == version_id, PromptVersion.prompt_id == rule_prompt.id)
+            .execution_options(populate_existing=True)
+        )
+        target_version = tv_res.scalars().first()
         if not target_version:
             raise HTTPException(status_code=404, detail=f"Policy version '{version_id}' not found")
 
@@ -336,12 +342,18 @@ class PolicyVersionGovernanceService:
             select(RulePrompt)
             .where(RulePrompt.rule_id == rule.id)
             .options(selectinload(RulePrompt.versions))
+            .execution_options(populate_existing=True)
         )
         rule_prompt = prompt_res.scalars().first()
         if not rule_prompt:
             raise HTTPException(status_code=404, detail="Rule prompt definition not found")
 
-        target_version = next((v for v in rule_prompt.versions if v.id == version_id), None)
+        tv_res = await db.execute(
+            select(PromptVersion)
+            .where(PromptVersion.id == version_id, PromptVersion.prompt_id == rule_prompt.id)
+            .execution_options(populate_existing=True)
+        )
+        target_version = tv_res.scalars().first()
         if not target_version:
             raise HTTPException(status_code=404, detail=f"Policy version '{version_id}' not found")
 
@@ -437,12 +449,18 @@ class PolicyVersionGovernanceService:
             select(RulePrompt)
             .where(RulePrompt.rule_id == rule.id)
             .options(selectinload(RulePrompt.versions))
+            .execution_options(populate_existing=True)
         )
         rule_prompt = prompt_res.scalars().first()
         if not rule_prompt:
             raise HTTPException(status_code=404, detail="Rule prompt definition not found")
 
-        target_version = next((v for v in rule_prompt.versions if v.id == version_id), None)
+        tv_res = await db.execute(
+            select(PromptVersion)
+            .where(PromptVersion.id == version_id, PromptVersion.prompt_id == rule_prompt.id)
+            .execution_options(populate_existing=True)
+        )
+        target_version = tv_res.scalars().first()
         if not target_version:
             raise HTTPException(status_code=404, detail=f"Policy version '{version_id}' not found")
 
@@ -509,12 +527,18 @@ class PolicyVersionGovernanceService:
             select(RulePrompt)
             .where(RulePrompt.rule_id == rule.id)
             .options(selectinload(RulePrompt.versions))
+            .execution_options(populate_existing=True)
         )
         rule_prompt = prompt_res.scalars().first()
         if not rule_prompt:
             raise HTTPException(status_code=404, detail="Rule prompt definition not found")
 
-        target_version = next((v for v in rule_prompt.versions if v.id == version_id), None)
+        tv_res = await db.execute(
+            select(PromptVersion)
+            .where(PromptVersion.id == version_id, PromptVersion.prompt_id == rule_prompt.id)
+            .execution_options(populate_existing=True)
+        )
+        target_version = tv_res.scalars().first()
         if not target_version:
             raise HTTPException(status_code=404, detail=f"Policy version '{version_id}' not found")
 

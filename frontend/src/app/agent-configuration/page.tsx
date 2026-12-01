@@ -23,6 +23,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 import {
   api,
   FortiSIEMConfigResponse,
@@ -31,7 +32,7 @@ import {
   LLMTestConnectionResponse,
 } from "@/lib/api";
 
-export default function AgentConfigurationPage() {
+function AgentConfigurationContent() {
   const { blindReviewMode, setBlindReviewMode, theme, toggleTheme, user } = useApp();
 
   // FortiSIEM Configuration States
@@ -1058,5 +1059,13 @@ export default function AgentConfigurationPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AgentConfigurationPage() {
+  return (
+    <AdminRouteGuard title="Agent Configuration">
+      <AgentConfigurationContent />
+    </AdminRouteGuard>
   );
 }

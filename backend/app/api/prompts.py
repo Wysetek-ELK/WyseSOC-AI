@@ -54,6 +54,11 @@ from app.services.production_readiness_service import ProductionReadinessService
 from app.services.policy_eligibility_service import PolicyEligibilityService
 from app.services.historical_ground_truth_validator import HistoricalGroundTruthValidator
 from app.services.policy_version_governance_service import PolicyVersionGovernanceService
+from app.services.tenant_scope import (
+    allowed_rule_org_scopes,
+    apply_rule_org_filter,
+    enforce_scope_parameter,
+)
 from app.schemas.prompt import (
     RulePromptResponse,
     PromptVersionResponse,
@@ -98,7 +103,8 @@ async def get_rule_prompts_summary(
     current prompt engineering version status, detection archetype, quality score,
     validation status, and revalidation indicators.
     """
-    rules_res = await db.execute(select(Rule).order_by(Rule.name.asc()))
+    rules_stmt = apply_rule_org_filter(select(Rule).order_by(Rule.name.asc()), Rule.organization_scope, current_user)
+    rules_res = await db.execute(rules_stmt)
     rules = rules_res.scalars().all()
 
     prompts_res = await db.execute(select(RulePrompt).options(selectinload(RulePrompt.versions)))
@@ -289,11 +295,12 @@ async def get_rule_production_readiness(
     Maps technical quality criteria into 6 human-readable stages and one Smart Next Action.
     """
     try:
+        eff_customer = enforce_scope_parameter(current_user, customer) or "DEFAULT"
         return await ProductionReadinessService.evaluate_readiness(
             db=db,
             rule_identifier=rule_id,
             version_id=version_id,
-            customer=customer or "DEFAULT",
+            customer=eff_customer,
         )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -405,6 +412,11 @@ async def get_rule_prompt(
         prompt = await service.get_or_create_rule_prompt(rule_id)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+    allowed_scopes = allowed_rule_org_scopes(current_user)
+    rule_scope = (getattr(prompt.rule, "organization_scope", None) or "").strip() if prompt.rule else ""
+    if allowed_scopes is not None and rule_scope and rule_scope not in allowed_scopes:
+        raise HTTPException(status_code=403, detail="Tenant isolation boundary violation: access to rule prompt denied.")
 
     active_v = None
     if prompt.active_version_id and prompt.versions:

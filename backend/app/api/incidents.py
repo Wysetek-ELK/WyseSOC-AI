@@ -21,6 +21,7 @@ from app.services.ai_verdict_service import AIVerdictService, LocalLLMUnavailabl
 from app.services.model_payload_allowlist import build_model_facing_payload
 from app.services.model_provider.factory import get_model_provider
 from app.services.prompt_studio_service import PromptStudioService, COMMON_SOC_BASELINE
+from app.services.tenant_scope import enforce_customer_access
 from app.models.prompt import RulePrompt
 from app.api.deps import get_current_user, require_analyst, require_admin
 
@@ -133,6 +134,7 @@ async def get_incident_model_payload(
     incident = res.scalar_one_or_none()
     if not incident:
         raise HTTPException(status_code=404, detail=f"Incident '{identifier}' not found")
+    enforce_customer_access(current_user, incident.customer, resource_label="incident")
 
     payload_dict = build_model_facing_payload(
         incident=incident,
@@ -165,29 +167,31 @@ async def request_incident_ai_verdict(
     On-demand single incident AI evaluation against Verdictum Cortex (Server 2 Local LLM).
     Strictly sanitizes telemetry through the ground-truth isolation allowlist.
     """
+    inc_stmt = select(Incident).where((Incident.id == identifier) | (Incident.incident_id == identifier))
+    inc_obj = (await db.execute(inc_stmt)).scalar_one_or_none()
+    if inc_obj:
+        enforce_customer_access(current_user, inc_obj.customer, resource_label="incident")
+
     # Guard against double-blind review bypass:
-    if current_user.role == "SOC Analyst":
+    if current_user.role == "SOC Analyst" and inc_obj:
         from app.models.analyst_feedback import AnalystVerdictReview
-        inc_stmt = select(Incident).where((Incident.id == identifier) | (Incident.incident_id == identifier))
-        inc_obj = (await db.execute(inc_stmt)).scalar_one_or_none()
-        if inc_obj:
-            user_filters = [
-                AnalystVerdictReview.reviewer_id == str(current_user.id),
-                AnalystVerdictReview.reviewer_id == str(current_user.username)
-            ]
-            rev_stmt = select(AnalystVerdictReview.id).where(
-                or_(
-                    AnalystVerdictReview.incident_id == str(inc_obj.id),
-                    AnalystVerdictReview.incident_id == str(inc_obj.incident_id)
-                ),
-                or_(*user_filters)
-            ).limit(1)
-            has_rev = (await db.execute(rev_stmt)).scalar_one_or_none() is not None
-            if not has_rev:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Access denied: Cannot invoke direct on-demand AI verdict for an unreviewed incident in double-blind mode. Submit your independent analyst determination first."
-                )
+        user_filters = [
+            AnalystVerdictReview.reviewer_id == str(current_user.id),
+            AnalystVerdictReview.reviewer_id == str(current_user.username)
+        ]
+        rev_stmt = select(AnalystVerdictReview.id).where(
+            or_(
+                AnalystVerdictReview.incident_id == str(inc_obj.id),
+                AnalystVerdictReview.incident_id == str(inc_obj.incident_id)
+            ),
+            or_(*user_filters)
+        ).limit(1)
+        has_rev = (await db.execute(rev_stmt)).scalar_one_or_none() is not None
+        if not has_rev:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: Cannot invoke direct on-demand AI verdict for an unreviewed incident in double-blind mode. Submit your independent analyst determination first."
+            )
 
     ai_service = AIVerdictService(db)
     try:

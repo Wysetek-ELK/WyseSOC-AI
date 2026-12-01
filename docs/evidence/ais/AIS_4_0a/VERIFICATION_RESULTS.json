@@ -1,0 +1,266 @@
+{
+  "phase": "AIS 4.0a",
+  "timestamp": "2026-12-01T22:52:38+05:30",
+  "deployed_baseline": {
+    "upla_execution": "upla-20261201-144955-151dce",
+    "branch": "feature/phase3-compact-ui",
+    "commit": "c53e26652f5217ed9beaf55068b1087504efbb48",
+    "server1_ip": "172.26.41.240",
+    "server1_health_http": 200,
+    "server1_https_443": "TIMEOUT_PORT_CLOSED",
+    "server1_db_latency_ms": 2.14,
+    "server1_redis_reachable": true,
+    "server1_rtt_ms_samples": [
+      98.49,
+      102.39,
+      64.09
+    ],
+    "server2_model": "Qwen/Qwen3-14B-AWQ",
+    "server2_status": "ONLINE_UNCHANGED",
+    "fortisiem_supervisor_172_26_26_31": "UNAVAILABLE_DEFERRED_VAI_45"
+  },
+  "backend_pytest": {
+    "total_repository_test_files": 124,
+    "executed_suites_count": 34,
+    "executed_suites": [
+      "backend/tests/test_ais_4_0a_security_closeout.py",
+      "backend/tests/test_ais_4_0a_restore_drill.py",
+      "backend/tests/test_ais_4_0_enterprise_security.py",
+      "backend/tests/test_ais_4_0_performance_and_cache.py",
+      "backend/tests/test_phase1_security_controls.py",
+      "backend/tests/test_auth.py",
+      "backend/tests/test_backup_restore.py",
+      "backend/tests/test_audit_remediations.py",
+      "backend/tests/test_feature_registry.py",
+      "backend/tests/test_database_isolation.py",
+      "backend/tests/test_database_migrations.py",
+      "backend/tests/test_postgresql_and_pooling.py",
+      "backend/tests/test_postgresql_version_deletion_integrity.py",
+      "backend/tests/test_ground_truth_isolation.py",
+      "backend/tests/test_independent_verdict_validator.py",
+      "backend/tests/test_production_readiness_engine.py",
+      "backend/tests/test_rule_parser.py",
+      "backend/tests/test_fsi_1_0_xml_lifecycle.py",
+      "backend/tests/test_fortisiem_pull.py",
+      "backend/tests/test_fortisiem_continuous_sync.py",
+      "backend/tests/test_fortisiem_multiworker_sync.py",
+      "backend/tests/test_gpu_circuit_breaker.py",
+      "backend/tests/test_llm_config.py",
+      "backend/tests/test_llm_multiworker_sync.py",
+      "backend/tests/test_model_provider.py",
+      "backend/tests/test_sentinel_t2b_regression.py",
+      "backend/tests/test_token_budgeting.py",
+      "backend/tests/test_system_health_observability.py",
+      "backend/tests/test_system_monitor.py",
+      "backend/tests/test_zip_guard.py",
+      "backend/tests/test_ais_3_5_readiness.py",
+      "backend/tests/test_ais_3_6_readiness.py",
+      "backend/tests/test_ais_3_6a_defect_reproduction.py",
+      "backend/tests/test_ais_3_6a_regression_matrix.py"
+    ],
+    "excluded_files_count": 90,
+    "excluded_categories": {
+      "e2e_browser_playwright": [
+        "backend/tests/e2e_browser/test_phase8_1_ui_e2e.py",
+        "backend/tests/e2e_browser/test_phase8_2_ui_e2e.py",
+        "backend/tests/e2e_browser/test_phase8_ui_e2e.py",
+        "backend/tests/e2e_browser/test_phase9_1_ui_e2e.py",
+        "backend/tests/e2e_browser/test_phase9_ui_e2e.py"
+      ],
+      "unexecuted_legacy_ais2_or_superseded_suites_count": 85
+    },
+    "passed": 182,
+    "failed": 0,
+    "skipped": 0,
+    "warnings": 2,
+    "duration_seconds": 249.19,
+    "environment": "Local Windows Python 3.13 + SQLite isolated in-memory test session"
+  },
+  "frontend": {
+    "unit_tests_suites_passed": 20,
+    "unit_tests_suites_total": 20,
+    "next_build_routes": 21,
+    "next_build_exit_code": 0,
+    "eslint": {
+      "files_scanned": 92,
+      "errors": 408,
+      "warnings": 227,
+      "total": 635,
+      "status": "KNOWN_LEGACY_DEBT_TRACKED_VAI_19"
+    }
+  },
+  "browser_e2e": {
+    "runner": "Chrome CDP authenticated Playwright-style harness against isolated Next.js production build + FastAPI SQLite E2E DB",
+    "roles_verified": [
+      "Administrator",
+      "SOC Analyst",
+      "Read-Only Viewer"
+    ],
+    "total_checks": 24,
+    "passed_checks": 24,
+    "failed_checks": 0,
+    "screenshots_dir": "docs/evidence/ais/AIS_4_0a/screenshots/",
+    "checks": [
+      {
+        "name": "failed_login_error_message",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "admin_login_mission_control",
+        "status": "PASS",
+        "detail": "/agent-mission-control"
+      },
+      {
+        "name": "detection_rule_inventory",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "detection_rule_details_and_dependencies",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "admin_advanced_studio_accessible",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "reports_verdict_intelligence",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "administration_and_audit_access",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "admin_guide_kanban_architecture_ui",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "admin_incident_detail_and_ai_assessment",
+        "status": "PASS",
+        "detail": "Incident\nINC-E2E-A1\nHIGH\nActive\nTenant A Authorized Scanner Alert\nRe-evaluate Agent Verdict\nBlind Review: OFF\n1. AI Proposed Verdict\n92% Conf\nFALSE POSITIVE\n\nUncalibrated direct proposal from Local LLM.\n\n2. Platform Validation\nFALSE POSITIV"
+      },
+      {
+        "name": "logout_clears_session",
+        "status": "PASS",
+        "detail": "/login"
+      },
+      {
+        "name": "analyst_tenant_scope_and_role_gated_sidebar",
+        "status": "PASS",
+        "detail": "TENANTA"
+      },
+      {
+        "name": "session_refresh_cookie_rotation",
+        "status": "PASS",
+        "detail": "200"
+      },
+      {
+        "name": "incident_search_and_tenant_isolation",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "analyst_incident_detail_blind_masked",
+        "status": "PASS",
+        "detail": "Incident\nINC-E2E-A1\nHIGH\nActive\nTenant A Authorized Scanner Alert\nVerdict Triage Agent\nBlind Review: OFF\n1. AI Proposed Verdict\nPENDING INGESTION\n\nUncalibrated direct proposal from Local LLM.\n\n2. Platform Validation\nUNVERIFIED\n\nDeterministi"
+      },
+      {
+        "name": "sentinel_chat_history_visible",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "human_review_queue_accessible",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "direct_url_guard_inference-control",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "direct_url_guard_agent-configuration",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "direct_url_guard_agent-simulation-lab",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "direct_url_guard_agent-intelligence-studio",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "direct_url_guard_admin-guide",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "non_admin_governance_self_service",
+        "status": "PASS",
+        "detail": ""
+      },
+      {
+        "name": "readonly_viewer_role_and_direct_url_guard",
+        "status": "PASS",
+        "detail": "READ-ONLY VIEWER"
+      },
+      {
+        "name": "no_material_browser_console_errors",
+        "status": "PASS",
+        "detail": "{\"materialErrors\":[],\"pageErrors\":[]}"
+      }
+    ]
+  },
+  "security_and_dependency_scans": {
+    "pip_audit": {
+      "dependencies_scanned": 64,
+      "vulnerabilities_found": 0,
+      "exit_code": 0
+    },
+    "npm_audit": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "exit_code": 0
+    },
+    "ruff": {
+      "f821_f811_errors": 13,
+      "note": "Only 13 SQLAlchemy string forward-reference annotations in models/*.py remain; zero runtime F821/F811 issues or FastAPI duplicate operation IDs."
+    },
+    "secrets_and_sast": {
+      "baselined_secret_findings_closed": "8/8 (1 historical doc placeholder audited & retained)",
+      "sast_findings_closed": "5/5"
+    }
+  },
+  "documentation_validation": {
+    "architecture_validator": "OK (sha256=946fc163c694c8df...)",
+    "feature_registry_validator": "OK (44 features, 19 modules, Impl=100.0%, Verif=88.5%)",
+    "relocated_manifest_entries": 2739,
+    "missing_destinations": 0,
+    "manifest_hash_mismatches": 0
+  },
+  "disaster_recovery": {
+    "backup_script": "deployment/scripts/backup_db.sh",
+    "restore_verification_script": "deployment/scripts/verify_restore_db.sh",
+    "local_sqlite_restore_drill": "PASSED (test_ais_4_0a_restore_drill.py, including 40-item AIS_3_3_PILOT_COHORT & AuditLog HMAC)",
+    "live_postgresql_pg_restore_server1": "PENDING_LIVE_DRILL_AFTER_GATE2",
+    "external_offsite_backup_volume": "PENDING_INFRA_CONFIGURATION_VAI_6"
+  }
+}

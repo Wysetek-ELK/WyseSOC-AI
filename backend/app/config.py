@@ -1,14 +1,17 @@
 import logging
 import os
+import secrets
 from typing import List, Optional, Set
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB_FILE = os.path.join(BASE_DIR, "ai_verdict.db").replace("\\", "/")
 ENV_FILE = os.path.join(BASE_DIR, ".env")
+_DEV_EPHEMERAL_KEY = secrets.token_urlsafe(36)
 
 KNOWN_INSECURE_SECRETS: Set[str] = {
     "ai-verdict-super-secure-enterprise-secret-key-phase1-2026",
+    "dev-insecure-test-key-32-chars-minimum-ok-for-local",
     "secret",
     "secretkey",
     "changeme",
@@ -192,9 +195,9 @@ class Settings(BaseSettings):
                     "Critical Security Blocker (AIS-F12): PLATFORM_OPERATING_MODE='development' is forbidden when APP_ENV='production'."
                 )
         else:
-            # In development or testing, assign a safe dedicated development secret if unconfigured
+            # In development or testing, assign an ephemeral per-process dev key if unconfigured
             if not self.SECRET_KEY or self.SECRET_KEY in KNOWN_INSECURE_SECRETS:
-                self.SECRET_KEY = "dev-insecure-test-key-32-chars-minimum-ok-for-local"
+                self.SECRET_KEY = _DEV_EPHEMERAL_KEY
 
         if self.LOCAL_LLM_CONTEXT_BUDGET < 1024 or self.LOCAL_LLM_CONTEXT_BUDGET > 131072:
             raise RuntimeError(

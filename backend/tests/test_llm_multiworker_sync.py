@@ -96,8 +96,12 @@ async def test_sentinel_worker_backlog_drain_without_25s_timeout(tmp_path, monke
     Verifies SentinelIngestWorker.run_pending_reconciliation_until_drained processes
     multiple sequential batches until pending_remaining reaches zero.
     """
+    from app.services.fortisiem_service import FortiSIEMService
+
     worker = SentinelIngestWorker()
     monkeypatch.setattr(worker, "_state_file", str(tmp_path / "scheduler_state.json"))
+    monkeypatch.setattr(FortiSIEMService, "_state_file_path", classmethod(lambda cls: str(tmp_path / "missing_fortisiem_state.json")))
+    monkeypatch.setattr(settings, "FORTISIEM_AUTO_AI_VERDICT", True)
 
     batch_calls = [
         {"success": True, "is_llm_online": True, "processed": 25, "failed": 0, "pending_remaining": 10},

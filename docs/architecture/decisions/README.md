@@ -1,0 +1,8 @@
+# Architecture Decision Records (ADRs)
+
+Verdictum AI architecture decisions are tracked in:
+
+- [VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md](../VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md) (Enterprise AAA, DB/Cache, UI & Deployment ADRs)
+- [02_TARGET_ENTERPRISE_ARCHITECTURE_AND_ADRS.md](../../evidence/ais/AIS_4_0_FINAL/02_TARGET_ENTERPRISE_ARCHITECTURE_AND_ADRS.md) (AIS 4.0 ADR records)
+- [CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md](../CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md) (Canonical Intelligence Engine Architecture)
+- [ARCHITECTURE_CHANGELOG.md](../ARCHITECTURE_CHANGELOG.md) (Chronological architecture revision log)

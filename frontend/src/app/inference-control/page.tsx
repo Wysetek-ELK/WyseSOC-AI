@@ -4,9 +4,10 @@ import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { ServerInfrastructureMonitor } from "@/components/system/ServerInfrastructureMonitor";
 import { TokenBifurcationWidget } from "@/components/telemetry/TokenBifurcationWidget";
+import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 import { Server } from "lucide-react";
 
-export default function InferenceControlPage() {
+function InferenceControlContent() {
   const [s2Online, setS2Online] = useState<boolean | null>(null);
   const [s2Provenance, setS2Provenance] = useState<string | null>(null);
   const [testEnv, setTestEnv] = useState<string | null>(null);
@@ -93,6 +94,14 @@ export default function InferenceControlPage() {
       {/* Token Consumption & Bifurcation Ledger on Verdictum Core */}
       <TokenBifurcationWidget />
     </div>
+  );
+}
+
+export default function InferenceControlPage() {
+  return (
+    <AdminRouteGuard title="Inference Control">
+      <InferenceControlContent />
+    </AdminRouteGuard>
   );
 }
 

@@ -6,7 +6,7 @@ records pre-upgrade Alembic state, upgrades the isolated copy to Alembic head (`
 audits all 26 seeded DB incidents + 20 fixture ZIP entries without fabricating data,
 measures actual PolicySimulationService replay / calibration state, runs G1-G8 3-tier
 eligibility audits, probes configured external dependency sockets (non-destructively), and
-writes machine-readable JSON evidence strictly under `docs/phase8.1/evidence/`.
+writes machine-readable JSON evidence strictly under `docs/evidence/phases/phase8.1/evidence/`.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from typing import Any, Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
-EVIDENCE_DIR = REPO_ROOT / "docs" / "phase8.1" / "evidence"
+EVIDENCE_DIR = REPO_ROOT / "docs" / "evidence" / "phases" / "phase8.1" / "evidence"
 sys.path.insert(0, str(BACKEND_DIR))
 
 from sqlalchemy import select
@@ -615,7 +615,7 @@ async def run_all() -> None:
         "runtime_security_test_ref": "backend/tests/test_phase8_1_validation.py::test_stage11_security_rbac_injection_gt_leakage_and_siem_write_safety",
     }
     (sec_dir / "stage11_security_audit_summary.json").write_text(json.dumps(sec_summary, indent=2), encoding="utf-8")
-    print("OK: Phase 8.1 audit JSON evidence generated cleanly under docs/phase8.1/evidence/.")
+    print("OK: Phase 8.1 audit JSON evidence generated cleanly under docs/evidence/phases/phase8.1/evidence/.")
 
 
 if __name__ == "__main__":

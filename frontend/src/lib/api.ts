@@ -3230,6 +3230,15 @@ return res.json();
     return res.json();
   },
 
+  async getCanonicalArchitectureDocs(): Promise<{
+    manifest: Record<string, any>;
+    kanban_documents: Array<{ id: string; title: string; path: string; sha256?: string; preview: string }>;
+  }> {
+    const res = await fetchWithAuth(`${API_BASE}/system/servers/architecture-docs`);
+    if (!res.ok) throw new Error("Failed to fetch canonical architecture documentation");
+    return res.json();
+  },
+
     // =================== VERDICT INTELLIGENCE VALIDATION (AIS 2.1) ===================
     async evaluateIncidentTrust(req: {
       incident_id: string;

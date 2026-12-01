@@ -197,7 +197,7 @@ async def refresh_session(
 
     exp_ts = decoded.get("exp")
     exp_dt = datetime.fromtimestamp(exp_ts, tz=timezone.utc).replace(tzinfo=None) if exp_ts else None
-    await TokenRevocationService.revoke_token(
+    newly_revoked = await TokenRevocationService.revoke_token(
         db,
         jti=decoded.get("jti"),
         user_id=user.id,
@@ -205,6 +205,11 @@ async def refresh_session(
         token_type="refresh",
         reason="ROTATED",
     )
+    if not newly_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has already been used or revoked.",
+        )
 
     access_token, new_refresh = _issue_token_pair(user)
     _set_auth_cookies(response, access_token, new_refresh)
@@ -233,6 +238,7 @@ async def refresh_session(
 async def logout(
     response: Response,
     request: Request,
+    payload_body: Optional[RefreshTokenRequest] = Body(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -248,7 +254,7 @@ async def logout(
         reason="LOGOUT",
     )
 
-    raw_refresh = request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    raw_refresh = (payload_body.refresh_token if payload_body else None) or request.cookies.get(settings.REFRESH_COOKIE_NAME)
     if raw_refresh:
         ref_dec = decode_access_token(raw_refresh, expected_type="refresh")
         if ref_dec:

@@ -7,11 +7,13 @@ AIS 4.0 Enterprise Security Service:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Set, Tuple
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -27,6 +29,7 @@ _REDIS_LOGIN_FAIL_PREFIX = "ais40:auth:login_fail:"
 
 # In-memory fallback for single-process tests / dev when Redis is disabled or offline
 _MEM_LOGIN_FAILS: Dict[str, Tuple[int, float]] = {}
+_REVOCATION_LOCKS: Dict[str, asyncio.Lock] = {}
 
 
 def _get_redis_client():
@@ -60,32 +63,47 @@ class TokenRevocationService:
         expires_at: Optional[datetime],
         token_type: str = "access",
         reason: str = "LOGOUT",
-    ) -> None:
+    ) -> bool:
+        """
+        Atomically revokes a token `jti`. Returns True if newly revoked by this call,
+        or False if the token `jti` was already revoked (e.g. concurrent refresh replay).
+        """
         if not jti:
-            return
+            return True
 
         exp_naive = _to_utc_naive(expires_at) if expires_at else (utc_now() + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES))
         ttl_seconds = max(60, int((exp_naive - utc_now()).total_seconds()))
 
-        r = _get_redis_client()
-        if r is not None:
-            try:
-                r.setex(f"{_REDIS_REVOKED_PREFIX}{jti}", ttl_seconds, reason)
-            except Exception:
-                pass
+        lock = _REVOCATION_LOCKS.setdefault(jti, asyncio.Lock())
+        async with lock:
+            r = _get_redis_client()
+            if r is not None:
+                try:
+                    acquired = r.set(f"{_REDIS_REVOKED_PREFIX}{jti}", reason, ex=ttl_seconds, nx=True)
+                    if not acquired:
+                        return False
+                except Exception:
+                    pass
 
-        existing = (await db.execute(select(RevokedToken).where(RevokedToken.jti == jti))).scalar_one_or_none()
-        if not existing:
-            db.add(
-                RevokedToken(
-                    jti=jti,
-                    user_id=user_id,
-                    token_type=token_type,
-                    reason=reason[:64],
-                    expires_at=exp_naive,
-                )
-            )
-            await db.flush()
+            existing = (await db.execute(select(RevokedToken).where(RevokedToken.jti == jti))).scalar_one_or_none()
+            if existing:
+                return False
+
+            try:
+                async with db.begin_nested():
+                    db.add(
+                        RevokedToken(
+                            jti=jti,
+                            user_id=user_id,
+                            token_type=token_type,
+                            reason=reason[:64],
+                            expires_at=exp_naive,
+                        )
+                    )
+                    await db.flush()
+                return True
+            except IntegrityError:
+                return False
 
     @classmethod
     async def invalidate_user_sessions(

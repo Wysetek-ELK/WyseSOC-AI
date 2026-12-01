@@ -1,0 +1,292 @@
+{
+  "phase": "AIS 4.0a",
+  "generated_at": "2026-12-01T22:52:38+05:30",
+  "base_commit": "c53e26652f5217ed9beaf55068b1087504efbb48",
+  "documentation_relocated_entries": 2739,
+  "external_stray_backup_moved": {
+    "from": "docs/incident-db-cleanup/backups/backup_20261119_102800/ai_verdict.db",
+    "to": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent\\archive-backups\\backup_20261119_102800_ai_verdict.db"
+  },
+  "modified_and_created_files": [
+    {
+      "path": "README.md",
+      "exists": true,
+      "sha256": "0f58480b74dd55c4e04cf930ab5a18fe8475d75ea70a2afc5886ec44308e1b03"
+    },
+    {
+      "path": "docs/INDEX.md",
+      "exists": true,
+      "sha256": "2f6bdbc150910013ec0b4480af4bee23932fac14f05408c12ec1dd0c4518296d"
+    },
+    {
+      "path": "docs/DOCUMENTATION_MANIFEST.json",
+      "exists": true,
+      "sha256": "d75098d91c617676d917e2912176e887c04557961ae5877f56c978293827548c"
+    },
+    {
+      "path": "docs/feature_registry.json",
+      "exists": true,
+      "sha256": "ef652547e2b53fd9008f6452ec86ed1932d61c5967e833c174e3837a61ba745c"
+    },
+    {
+      "path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+      "exists": true,
+      "sha256": "946fc163c694c8df080b360b380581197e22dfbaf43122a7893770b5f9b9d9bd"
+    },
+    {
+      "path": "docs/architecture/VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md",
+      "exists": true,
+      "sha256": "6911d7dbd6baee9824dc3c4a50b957b569b5206ce7fac0843ee4ddda9ce85582"
+    },
+    {
+      "path": "docs/architecture/ARCHITECTURE_CHANGELOG.md",
+      "exists": true,
+      "sha256": "c8e1d546990470650d1e76437aef91260fb600c26d895c527294147ac3b6c3ab"
+    },
+    {
+      "path": "docs/architecture/ARCHITECTURE_MANIFEST.json",
+      "exists": true,
+      "sha256": "0d49a70901fcdb9c088a7136887696be39e92a9383ca7a8af43cbbf67b7f701a"
+    },
+    {
+      "path": "docs/architecture/decisions/README.md",
+      "exists": true,
+      "sha256": "31748f9ab0eadd880d9343a14a67ff5947969fb531abce961dda3c0df65e057f"
+    },
+    {
+      "path": "docs/development/TOKEN_OPTIMIZATION_POLICY.md",
+      "exists": true,
+      "sha256": "a386825f4f9e03eec6dde380c635645d64a1cf9ec5e9b5d70019feab2638b18e"
+    },
+    {
+      "path": "docs/development/ENGINEERING_AND_TESTING_STANDARDS.md",
+      "exists": true,
+      "sha256": "aec9138be443c8b49e61884b96ca284caa3830b4656e7251450dc8420aef6573"
+    },
+    {
+      "path": "docs/security/SECURITY_POLICY_AND_AAA_OVERVIEW.md",
+      "exists": true,
+      "sha256": "c7e7ca90609b7bc5679e23243335617a162ef417e2caaf6f55ca98fcfb43fef4"
+    },
+    {
+      "path": "docs/operations/DEPLOYMENT_AND_BACKUP_RUNBOOK.md",
+      "exists": true,
+      "sha256": "cdde37d313e15657fe7df66c6d350d4f660b0db3706a2fc33f96bd7b81babc12"
+    },
+    {
+      "path": "docs/integrations/fortisiem/FORTISIEM_DEPENDENCY_INTEGRATION_GUIDE.md",
+      "exists": true,
+      "sha256": "ef8ace365fb6c87f226c7b758ad8d90c0d89b560d19f6072b10991e92e2a7404"
+    },
+    {
+      "path": "deployment/scripts/install_ubuntu.sh",
+      "exists": true,
+      "sha256": "2c20e8b94f40cf162c244f29b44d1228906bb2a3a75fec13993338690b77245b"
+    },
+    {
+      "path": "deployment/scripts/install_ollama_llm.sh",
+      "exists": true,
+      "sha256": "ba7dd5ec8250a346abfecda351c5d629f1aa0617b297c4c3b9d558689f8ee056"
+    },
+    {
+      "path": "deployment/scripts/verify_restore_db.sh",
+      "exists": true,
+      "sha256": "2176f7bb9f9ccdb214bcbe9af94254c6cea3ee66a71243a9d6e5e97ea2713282"
+    },
+    {
+      "path": "backend/app/config.py",
+      "exists": true,
+      "sha256": "74028be903546be0bc8e4102476fff942c1d1f37284359baade05a868af72006"
+    },
+    {
+      "path": "backend/app/api/auth.py",
+      "exists": true,
+      "sha256": "da6f481673373e3a11fee459c82255eb4cf93361584666a6d8a2ca6da62b90ed"
+    },
+    {
+      "path": "backend/app/api/incidents.py",
+      "exists": true,
+      "sha256": "5e9bb44aab25b66cb1289e4d118b81d8f79b44fa0d7ff3576f42c28aa76df8bf"
+    },
+    {
+      "path": "backend/app/api/chat.py",
+      "exists": true,
+      "sha256": "963ef602c408b60a216ae37e17697f44f70349de5063cc7c4fb5e09cd3c48802"
+    },
+    {
+      "path": "backend/app/api/rule_learning.py",
+      "exists": true,
+      "sha256": "5c1d5dde51d0e63cc1b518fd83c4896eec83ac83c99aeecaa59b8453cbe88bcc"
+    },
+    {
+      "path": "backend/app/api/prompts.py",
+      "exists": true,
+      "sha256": "6f288d9bfd577bacc6c1f0a0249d1e327b11fcb6d4121067cc93a6f6435049f1"
+    },
+    {
+      "path": "backend/app/api/ground_truth.py",
+      "exists": true,
+      "sha256": "de41d45ae71e14653480f2e2655859008c8e5b62cf1df600b74c0c2a499f340a"
+    },
+    {
+      "path": "backend/app/api/investigations.py",
+      "exists": true,
+      "sha256": "d0cb232a470513a50fb6eebfb49b9349c3498937e09fd9a45fc540ca2a19683e"
+    },
+    {
+      "path": "backend/app/api/system_monitor.py",
+      "exists": true,
+      "sha256": "e8a745af0f3fe7cc5ec68c28e964c8f7535cc551596891fe9105fa7d0a7c43c0"
+    },
+    {
+      "path": "backend/app/services/distributed_lock.py",
+      "exists": true,
+      "sha256": "e68501db3cc938684b011ff61929973b18e8cec8876cbe625cd0d77eace2ae67"
+    },
+    {
+      "path": "backend/app/services/token_revocation_service.py",
+      "exists": true,
+      "sha256": "3a3f0568c6e0b312987c889c7cbe4d83895e03a48655520b3161869e9b56fd05"
+    },
+    {
+      "path": "backend/app/services/ais_evaluation_service.py",
+      "exists": true,
+      "sha256": "d5c4c410e5366e5a530df3afe35f5bfc71ec9c770f010908d918d22fc9eb7759"
+    },
+    {
+      "path": "backend/app/services/empirical_benchmark_harness.py",
+      "exists": true,
+      "sha256": "dae485638a995384220c75bc983d82b168be4c3d14d4bc4addb36e1a003b2697"
+    },
+    {
+      "path": "backend/app/services/policy_version_governance_service.py",
+      "exists": true,
+      "sha256": "0a3acb439aac1f94adbac41a74cacc17a5e6f232fd07f0f4a4392b12c512248d"
+    },
+    {
+      "path": "backend/app/scripts/migrate_sqlite_to_postgres.py",
+      "exists": true,
+      "sha256": "c77cb61a3911e7ea10e9c302b2b3aaabbb8543cd68e297550cb004e259e86f86"
+    },
+    {
+      "path": "backend/app/scripts/run_empirical_benchmark.py",
+      "exists": true,
+      "sha256": "e178067b45640399e253c95f264d0240aa1087883049b52e8e0e5b2aacaf3faa"
+    },
+    {
+      "path": "backend/tests/test_ais_4_0a_security_closeout.py",
+      "exists": true,
+      "sha256": "31caee7982adfb3c7f83670e4bf6158e069bd1a8056f85a0ed0c57d9e424b124"
+    },
+    {
+      "path": "backend/tests/test_ais_4_0a_restore_drill.py",
+      "exists": true,
+      "sha256": "f863576179aa1a06a68d7d5e2ecb9a87f9ac9fec9557ab0e7e088c567f3f86fc"
+    },
+    {
+      "path": "backend/tests/test_phase1_security_controls.py",
+      "exists": true,
+      "sha256": "7ef42ad3dbd261be0d6f6de2b23829958c551365b55509b191294468ffcfcd38"
+    },
+    {
+      "path": "backend/tests/test_audit_remediations.py",
+      "exists": true,
+      "sha256": "cce81b91ea683ae7ee017bfec9b3f8d13561d0705f3940dd19e92fe7780d6e37"
+    },
+    {
+      "path": "backend/tests/test_fortisiem_continuous_sync.py",
+      "exists": true,
+      "sha256": "4bde20a16b88246c43e9d490848fcc47245940d01a9e5bfad79031b5985085a8"
+    },
+    {
+      "path": "backend/tests/test_llm_multiworker_sync.py",
+      "exists": true,
+      "sha256": "bc90c3ea1a2b7fd6105339609aea75fe8325fffc39d0014999570ef669fd4c0f"
+    },
+    {
+      "path": "backend/tests/test_postgresql_version_deletion_integrity.py",
+      "exists": true,
+      "sha256": "1210fe4c2b5afe3365b8f43223ea4fd1b33e27f38befdcca3fcac9ca3f450446"
+    },
+    {
+      "path": "backend/tests/e2e_browser/test_phase8_ui_e2e.py",
+      "exists": true,
+      "sha256": "9947574f70ff1213e970f6759415a20463ff5350f5fe2b28280a0ab1704ce0ab"
+    },
+    {
+      "path": "backend/tests/e2e_browser/test_phase8_1_ui_e2e.py",
+      "exists": true,
+      "sha256": "c6e75dee2c740375a334f82f3c61a5d2197d1799e419455241ee0775484c2fa4"
+    },
+    {
+      "path": "backend/tests/e2e_browser/test_phase9_ui_e2e.py",
+      "exists": true,
+      "sha256": "685bf3bb8cc7be387efc0e48b8b7f22039b2278814ebcc548d5aeffb3c56751a"
+    },
+    {
+      "path": "backend/tests/e2e_browser/test_phase9_1_ui_e2e.py",
+      "exists": true,
+      "sha256": "61d5c5803e7a8d0feda6ce07340097ba4efc4f8c18cb627f16ca09da967326ad"
+    },
+    {
+      "path": "frontend/src/components/auth/AdminRouteGuard.tsx",
+      "exists": true,
+      "sha256": "b874bc00b63354cde40b905e68f51cb65d69a8279981c33ea64ecccc1d280163"
+    },
+    {
+      "path": "frontend/src/components/layout/Sidebar.tsx",
+      "exists": true,
+      "sha256": "c3bb5fbe941ce3c689cc31eb2d050042594382f41c55b07ef2adde4d0b6798ed"
+    },
+    {
+      "path": "frontend/src/context/AppContext.tsx",
+      "exists": true,
+      "sha256": "41154be308acf7484e9778cf27288be9e7bb0f71c47dfa5a6d09588aed7b5cb3"
+    },
+    {
+      "path": "frontend/src/lib/api.ts",
+      "exists": true,
+      "sha256": "4868443963066859261209f85da19581f9455d9c321c65a0eaad36af72b44831"
+    },
+    {
+      "path": "frontend/src/app/page.tsx",
+      "exists": true,
+      "sha256": "c680a905b184a0ef865549cc61e6da6faa2e2b1c2e9937ccec369aed930d6532"
+    },
+    {
+      "path": "frontend/src/app/governance-access/page.tsx",
+      "exists": true,
+      "sha256": "fdbf2a4692c24a44f808710814a9a26ca5a7cd54de62347ada39cc50dbf1a7f6"
+    },
+    {
+      "path": "frontend/src/app/admin-guide/page.tsx",
+      "exists": true,
+      "sha256": "054d192b980cc8f43e8466f50165aaddb58404899beab08ed133f63de221b47c"
+    },
+    {
+      "path": "frontend/src/app/inference-control/page.tsx",
+      "exists": true,
+      "sha256": "4655c3a08349c6249aac77cf2f978c531db4d5102efcd0fb7bba9f28709088de"
+    },
+    {
+      "path": "frontend/src/app/agent-configuration/page.tsx",
+      "exists": true,
+      "sha256": "2f8f6f0d604abb867202a3457db126afc4b3c7d3a8b46dad8f6cd05fc37c3284"
+    },
+    {
+      "path": "frontend/src/app/agent-simulation-lab/page.tsx",
+      "exists": true,
+      "sha256": "61766895ea5339d84698ae2cb774a6bf85f70506b8e07552131d44545bf4f16f"
+    },
+    {
+      "path": "frontend/src/app/agent-intelligence-studio/page.tsx",
+      "exists": true,
+      "sha256": "617ce67461bd59782498b4ee92d3878c8af51ae2154820d2eacf472b1832a170"
+    },
+    {
+      "path": "frontend/tests/ais-4-0-ui.test.mjs",
+      "exists": true,
+      "sha256": "b373f1e36a3ea16a4bd503d41db910372190904a57b5526597bd67c352c55cf6"
+    }
+  ]
+}

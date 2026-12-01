@@ -1,0 +1,420 @@
+{
+  "phase": "AIS 4.0a",
+  "generated_at": "2026-12-01T22:52:38+05:30",
+  "summary": {
+    "acceptance_gates_A01_A30_total": 30,
+    "cohort_and_governance_C01_C10_total": 10,
+    "total_entries": 40,
+    "acceptance_decisions": {
+      "enterprise_engineering_acceptance": "PASS",
+      "production_security_acceptance": "PASS_WITH_WARNING_TLS_443_PENDING",
+      "operational_reliability_acceptance": "PARTIAL_LOCAL_SQLITE_VERIFIED_LIVE_PG_AND_OFFSITE_PENDING",
+      "documentation_governance_acceptance": "PASS",
+      "intelligence_engineering_integrity_acceptance": "PASS",
+      "empirical_tp_fp_intelligence_acceptance": "BLOCKED",
+      "production_release_decision": "NO-GO"
+    }
+  },
+  "gates": [
+    {
+      "id": "A01",
+      "category": "Production Baseline",
+      "criterion": "Deployed Server 1 Baseline Health & Middleware Probe",
+      "status": "PASS",
+      "observed_evidence": "http://172.26.41.240/api/health -> 200; DB 2.14ms; Redis reachable",
+      "evidence_path": "AIS_4_0a/VERIFICATION_RESULTS.json",
+      "known_limitation": "Probed HTTP :80 before AIS 4.0a deploy",
+      "owner_action": "Proceed to Gate 2 deploy"
+    },
+    {
+      "id": "A02",
+      "category": "Server 2 Constraint",
+      "criterion": "Server 2 (Qwen/Qwen3-14B-AWQ) Unchanged & Online",
+      "status": "PASS",
+      "observed_evidence": "ONLINE; zero model/vLLM/GPU changes performed",
+      "evidence_path": "AIS_4_0a/VERIFICATION_RESULTS.json",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A03",
+      "category": "FortiSIEM Deferral",
+      "criterion": "FortiSIEM Supervisor 172.26.26.31 Deferral Preserved",
+      "status": "BLOCKED_EXTERNAL_ACCESS",
+      "observed_evidence": "0/8 PH_SYS_* resolved; fail-closed preserved; no unauthorized probe",
+      "evidence_path": "docs/integrations/fortisiem/FORTISIEM_DEPENDENCY_INTEGRATION_GUIDE.md",
+      "known_limitation": "Supervisor access unavailable",
+      "owner_action": "Provide Supervisor XML/API access (VAI-45)"
+    },
+    {
+      "id": "A04",
+      "category": "Docs Consolidation",
+      "criterion": "All Docs Consolidated Under /docs With Checksum Verification",
+      "status": "PASS",
+      "observed_evidence": "2,739 entries relocated; 0 missing; 0 manifest hash mismatches; stray DB backup moved outside OneDrive/Git",
+      "evidence_path": "docs/DOCUMENTATION_MANIFEST.json",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A05",
+      "category": "Docs Index & Standards",
+      "criterion": "Canonical Docs Index, Token Policy & Engineering Runbooks",
+      "status": "PASS",
+      "observed_evidence": "docs/INDEX.md, README.md, SECURITY, OPS, DEV policies created & 0 broken canonical links",
+      "evidence_path": "docs/INDEX.md",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A06",
+      "category": "Feature Registry",
+      "criterion": "Feature Registry Paths & Consolidated Routes Reconciled",
+      "status": "PASS",
+      "observed_evidence": "44 features, 19 modules validated cleanly (Impl=100.0%, Verif=88.5%)",
+      "evidence_path": "docs/feature_registry.json",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A07",
+      "category": "Security Closeout",
+      "criterion": "Close 8 Secret Findings Safely",
+      "status": "PASS",
+      "observed_evidence": "config.py ephemeral fallback & blocklist; tests sanitized; migration URL cleaned; historical doc audited",
+      "evidence_path": "backend/app/config.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A08",
+      "category": "Security Closeout",
+      "criterion": "Close 5 SAST Findings Without Weakening Checks",
+      "status": "PASS",
+      "observed_evidence": "Signed APT keyring; Ollama SHA256; shell=False; register_script Lua",
+      "evidence_path": "deployment/scripts/install_ubuntu.sh",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A09",
+      "category": "AAA Hardening",
+      "criterion": "Atomic JWT Rotation & Concurrent Replay Rejection",
+      "status": "PASS",
+      "observed_evidence": "SET NX + subtransaction IntegrityError; concurrent refresh -> 401; logout accepts refresh body",
+      "evidence_path": "backend/app/services/token_revocation_service.py",
+      "known_limitation": "Tested in SQLite suite",
+      "owner_action": "Verify under Server 1 Postgres"
+    },
+    {
+      "id": "A10",
+      "category": "Tenant Isolation",
+      "criterion": "Cross-Tenant & Vertical RBAC Endpoint Hardening",
+      "status": "PASS",
+      "observed_evidence": "Enforced across incidents, chat, rule_learning, prompts, system_monitor",
+      "evidence_path": "backend/tests/test_ais_4_0a_security_closeout.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A11",
+      "category": "Transport TLS",
+      "criterion": "Security Headers Verified; HTTPS TLS Certificate Status",
+      "status": "PASS_WITH_WARNING",
+      "observed_evidence": "HTTP :80 headers verified; port 443 closed & COOKIE_SECURE=false",
+      "evidence_path": "docs/security/SECURITY_POLICY_AND_AAA_OVERVIEW.md",
+      "known_limitation": "No HTTPS listener on 172.26.41.240 yet",
+      "owner_action": "Provision trusted TLS cert & enable COOKIE_SECURE=true"
+    },
+    {
+      "id": "A12",
+      "category": "Encryption Controls",
+      "criterion": "S1->S2 Inference Transport & At-Rest Encryption Audit",
+      "status": "PARTIAL",
+      "observed_evidence": "S1->S2 uses HTTP over IP allowlist; app uses bcrypt+HMAC; host disk encryption unverified",
+      "evidence_path": "docs/architecture/SECURITY_ARCHITECTURE.md",
+      "known_limitation": "Server 2 unchanged per constraint (VAI-4)",
+      "owner_action": "Deploy mTLS/VPC proxy when Server 2 maintenance window approved"
+    },
+    {
+      "id": "A13",
+      "category": "Supply Chain Audit",
+      "criterion": "pip-audit & npm audit Zero Known Vulnerabilities",
+      "status": "PASS",
+      "observed_evidence": "pip-audit: 64 deps, 0 vulns; npm audit: 0 vulns across all severities",
+      "evidence_path": "AIS_4_0a/VERIFICATION_RESULTS.json",
+      "known_limitation": "Executed using isolated scratch/qa-venv",
+      "owner_action": "Bundle dev toolchain in VAI-3"
+    },
+    {
+      "id": "A14",
+      "category": "Code Quality",
+      "criterion": "Ruff Critical Static Analysis (F821/F811 & Duplicate Routes)",
+      "status": "PASS",
+      "observed_evidence": "Fixed 8 F821 settings refs, 6 duplicate ground_truth routes, investigations status alias",
+      "evidence_path": "backend/app/api/ground_truth.py",
+      "known_limitation": "13 SQLAlchemy forward-ref strings only",
+      "owner_action": "None"
+    },
+    {
+      "id": "A15",
+      "category": "Frontend Quality",
+      "criterion": "Frontend 20/20 Unit Test Suites & 21-Route Next.js Build",
+      "status": "PASS",
+      "observed_evidence": "20/20 test suites PASS; 21/21 routes built cleanly post-edit",
+      "evidence_path": "frontend/tests/ais-4-0-ui.test.mjs",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A16",
+      "category": "Lint Tech Debt",
+      "criterion": "Full Repository ESLint Debt Measured & Scoped Honestly",
+      "status": "KNOWN_DEBT_DEFERRED",
+      "observed_evidence": "635 total issues (408 errors, 227 warnings) in untouched legacy files",
+      "evidence_path": "AIS_4_0a/VERIFICATION_RESULTS.json",
+      "known_limitation": "Legacy TS debt outside bounded AIS 4.0a scope",
+      "owner_action": "Remediate under VAI-19"
+    },
+    {
+      "id": "A17",
+      "category": "Test Reconciliation",
+      "criterion": "Reconcile Legacy Tests & Fix Duplicate-Delete Session Bug",
+      "status": "PASS",
+      "observed_evidence": "Fixed 4 obsolete assertions in test_audit_remediations.py + fortisiem/pg deletion tests + delete_version populate_existing fix",
+      "evidence_path": "backend/app/services/policy_version_governance_service.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A18",
+      "category": "Backend Regression",
+      "criterion": "Comprehensive 34-Suite Applicable Pytest Regression Pack",
+      "status": "PASS",
+      "observed_evidence": "182 passed, 0 failed, 0 skipped across 34 suites (all 124 repo test files inventoried)",
+      "evidence_path": "AIS_4_0a/VERIFICATION_RESULTS.json",
+      "known_limitation": "Legacy AIS 2.x/3.0 & e2e_browser suites separated transparently",
+      "owner_action": "None"
+    },
+    {
+      "id": "A19",
+      "category": "Backup Hygiene",
+      "criterion": "PostgreSQL pg_dump -Fc Script & Redis Ephemeral Boundary",
+      "status": "PASS",
+      "observed_evidence": "backup_db.sh uses pg_dump -Fc -Z 6 + SHA-256; Redis confirmed TTL caches only",
+      "evidence_path": "deployment/scripts/backup_db.sh",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A20",
+      "category": "DR Restore Drill",
+      "criterion": "Database Restore Verification Script & Full-Schema Drill",
+      "status": "PARTIAL",
+      "observed_evidence": "verify_restore_db.sh created; SQLite full-schema drill (incl. 40-item pilot & HMAC) PASSED",
+      "evidence_path": "backend/tests/test_ais_4_0a_restore_drill.py",
+      "known_limitation": "Live Server 1 pg_restore & offsite storage pending (VAI-6)",
+      "owner_action": "Run verify_restore_db.sh on Server 1 & mount external volume"
+    },
+    {
+      "id": "A21",
+      "category": "UI Security Guards",
+      "criterion": "AdminRouteGuard & Anti-Flash Role Gating Across All 5 Admin Routes",
+      "status": "PASS",
+      "observed_evidence": "Direct URL access blocked with Access Restricted 403 UI for Analyst/Viewer",
+      "evidence_path": "frontend/src/components/auth/AdminRouteGuard.tsx",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A22",
+      "category": "UI Hydration",
+      "criterion": "Resolve React SSR/Client Hydration Mismatch (#418) in AppContext",
+      "status": "PASS",
+      "observed_evidence": "Deferred localStorage blindReviewMode & theme hydration to post-mount useEffect",
+      "evidence_path": "frontend/src/context/AppContext.tsx",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A23",
+      "category": "Architecture UI",
+      "criterion": "Kanban Architecture Docs (doc-9 & doc-10) Accessible via UI",
+      "status": "PASS",
+      "observed_evidence": "GET /api/system/servers/architecture-docs wired to /admin-guide?mode=architecture",
+      "evidence_path": "frontend/src/app/admin-guide/page.tsx",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A24",
+      "category": "Browser Acceptance",
+      "criterion": "Authenticated Cross-Role Chrome CDP Browser E2E Verification",
+      "status": "PASS",
+      "observed_evidence": "24/24 checks PASS across Admin/Analyst/Viewer; 0 material console/HTTP errors; 4 screenshots",
+      "evidence_path": "docs/evidence/ais/AIS_4_0a/screenshots/",
+      "known_limitation": "Executed against isolated built local stack",
+      "owner_action": "Spot-check Server 1 UI post-Gate 2"
+    },
+    {
+      "id": "A25",
+      "category": "Architecture Sync",
+      "criterion": "Incremental Architecture Docs, Changelog & Manifest SHA-256",
+      "status": "PASS",
+      "observed_evidence": "validate_architecture_docs.py PASS (sha256=946fc163...)",
+      "evidence_path": "docs/architecture/ARCHITECTURE_MANIFEST.json",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A26",
+      "category": "Kanban Governance",
+      "criterion": "Backlog.md doc-9/doc-10 & VAI Tasks Synchronized",
+      "status": "PASS",
+      "observed_evidence": "Local-only C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent updated cleanly",
+      "evidence_path": "docs/architecture/ARCHITECTURE_CHANGELOG.md",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A27",
+      "category": "Evidence Package",
+      "criterion": "5 Consolidated AIS 4.0a Files & Sanitized Archive Verified",
+      "status": "PASS",
+      "observed_evidence": "STRICT 5 files in AIS_4_0a + AIS_4_0a_FINAL.zip verified",
+      "evidence_path": "docs/evidence/ais/AIS_4_0a/SHA256SUMS.txt",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "A28",
+      "category": "UPLA Governance",
+      "criterion": "UPLA Post-Development Release Validation",
+      "status": "PENDING_CLOSEOUT",
+      "observed_evidence": "Scheduled in closeout step using release profile",
+      "evidence_path": "docs/upla/",
+      "known_limitation": "Runs immediately after evidence packaging",
+      "owner_action": "Execute upla-governance"
+    },
+    {
+      "id": "A29",
+      "category": "UPLA Gate 1",
+      "criterion": "Human-Approved GitHub Sync & Remote SHA Verification",
+      "status": "PENDING_APPROVAL",
+      "observed_evidence": "Requires explicit YES/NO ask_question approval",
+      "evidence_path": "docs/upla/",
+      "known_limitation": "Awaiting Gate 1 human decision",
+      "owner_action": "Approve YES/NO in Gate 1"
+    },
+    {
+      "id": "A30",
+      "category": "UPLA Gate 2",
+      "criterion": "Human-Approved Server 1 Deployment & Live Health Verify",
+      "status": "PENDING_APPROVAL",
+      "observed_evidence": "Requires explicit YES/NO ask_question after Gate 1 SHA verify",
+      "evidence_path": "docs/upla/",
+      "known_limitation": "Awaiting Gate 2 human decision",
+      "owner_action": "Approve YES/NO in Gate 2"
+    },
+    {
+      "id": "C01",
+      "category": "Pilot Isolation",
+      "criterion": "AIS_3_3_PILOT_COHORT (40 Incidents) Preserved Untouched",
+      "status": "PASS",
+      "observed_evidence": "Frozen & verified intact in SQLite drill; zero inference run",
+      "evidence_path": "backend/tests/test_ais_4_0a_restore_drill.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "C02",
+      "category": "Leakage Prevention",
+      "criterion": "Protected Ground-Truth Stripped From Model-Facing Payloads",
+      "status": "PASS",
+      "observed_evidence": "Zero resolution/comments leakage verified",
+      "evidence_path": "backend/tests/test_ais_4_0a_security_closeout.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "C03",
+      "category": "Blind Review",
+      "criterion": "AIS 2.6f Blind Review Isolation Preserved",
+      "status": "PASS",
+      "observed_evidence": "inv.analyst_notes uncontaminated across AIVerdictService evaluations",
+      "evidence_path": "backend/tests/test_fortisiem_continuous_sync.py",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "C04",
+      "category": "Engine Preservation",
+      "criterion": "No Intelligence Engine Redesign Introduced",
+      "status": "PASS",
+      "observed_evidence": "Deterministic AST/rules & 4-dimension validator unchanged",
+      "evidence_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+      "known_limitation": "None",
+      "owner_action": "None"
+    },
+    {
+      "id": "C05",
+      "category": "Dependency Fail-Closed",
+      "criterion": "8 Priority PH_SYS_* Identifiers Remain Fail-Closed",
+      "status": "BLOCKED_EXTERNAL_ACCESS",
+      "observed_evidence": "Not fabricated; awaited Supervisor import (VAI-45)",
+      "evidence_path": "docs/integrations/fortisiem/FORTISIEM_DEPENDENCY_INTEGRATION_GUIDE.md",
+      "known_limitation": "No Supervisor access",
+      "owner_action": "Run VAI-45 once access granted"
+    },
+    {
+      "id": "C06",
+      "category": "Human Certification",
+      "criterion": "40-Incident Dual Blind GT-3 Certification",
+      "status": "BLOCKED_EXTERNAL_ACCESS",
+      "observed_evidence": "0/40 certified (VAI-22/VAI-42)",
+      "evidence_path": "AIS_4_0a/FINAL_REPORT.md",
+      "known_limitation": "Awaits post-dependency pilot readiness",
+      "owner_action": "Execute GT-3 reviews"
+    },
+    {
+      "id": "C07",
+      "category": "Empirical Benchmark",
+      "criterion": "Mode A/B/C Live GPU Pilot Benchmark",
+      "status": "BLOCKED_EXTERNAL_ACCESS",
+      "observed_evidence": "Not executed; no empirical TP/FP improvement claimed",
+      "evidence_path": "AIS_4_0a/FINAL_REPORT.md",
+      "known_limitation": "Blocked by C05/C06",
+      "owner_action": "Execute VAI-24 after C05/C06"
+    },
+    {
+      "id": "C08",
+      "category": "Empirical Release Gate",
+      "criterion": "Empirical TP/FP Intelligence Acceptance Decision",
+      "status": "BLOCKED",
+      "observed_evidence": "Honest BLOCKED status maintained",
+      "evidence_path": "AIS_4_0a/FINAL_REPORT.md",
+      "known_limitation": "Blocked by FortiSIEM & GT-3",
+      "owner_action": "Complete VAI-45, VAI-42, VAI-24"
+    },
+    {
+      "id": "C09",
+      "category": "Production Release Gate",
+      "criterion": "Autonomous SOC Production Go-Live Decision",
+      "status": "NO-GO",
+      "observed_evidence": "Production Release remains NO-GO pending C05-C08 + A11/A20",
+      "evidence_path": "AIS_4_0a/FINAL_REPORT.md",
+      "known_limitation": "Autonomous verdict release not authorized",
+      "owner_action": "Close C05-C08, TLS, & offsite DR"
+    },
+    {
+      "id": "C10",
+      "category": "Token Optimization",
+      "criterion": "Token Optimization Policy Adopted Permanently",
+      "status": "PASS",
+      "observed_evidence": "Deterministic scripts used for docs, audits, matrices, checksums, and 5-file closeout",
+      "evidence_path": "docs/development/TOKEN_OPTIMIZATION_POLICY.md",
+      "known_limitation": "Raw token billing metric not exposed by runtime",
+      "owner_action": "Retain standard permanently"
+    }
+  ]
+}

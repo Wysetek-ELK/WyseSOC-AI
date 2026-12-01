@@ -27,7 +27,7 @@ async def main():
     parser.add_argument("--zip-path", default=None, help="Path to FortiSIEM incident zip archive (defaults to fixtures/Incident json.zip)")
     parser.add_argument("--db-path", default=None, help="Path to SQLite database (defaults to backend/ai_verdict.db)")
     parser.add_argument("--endpoint", default=None, help="Base URL for live OpenAI-compatible LLM endpoint (e.g. http://192.168.1.100:8000/v1)")
-    parser.add_argument("--output-dir", default="docs/LLM_BENCHMARK_FINAL_READINESS", help="Directory where reports are saved")
+    parser.add_argument("--output-dir", default="docs/evidence/ais/LLM_BENCHMARK_FINAL_READINESS", help="Directory where reports are saved")
     args = parser.parse_args()
 
     print(f"=== Verdictum AI Empirical Benchmark Runner ===")

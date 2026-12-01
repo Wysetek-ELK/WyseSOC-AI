@@ -90,7 +90,8 @@ def _release_redis_lock(lock_key: str, owner_id: str) -> None:
             "if redis.call('get', KEYS[1]) == ARGV[1] then "
             "return redis.call('del', KEYS[1]) else return 0 end"
         )
-        client.eval(lua, 1, f"lock:{lock_key}", owner_id)
+        unlock_script = client.register_script(lua)
+        unlock_script(keys=[f"lock:{lock_key}"], args=[owner_id])
     except Exception:
         pass
 

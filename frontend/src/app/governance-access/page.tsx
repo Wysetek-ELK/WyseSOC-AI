@@ -72,9 +72,13 @@ export default function GovernanceAccessPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  const isAdmin = !currentUser || currentUser.role === "Administrator";
+  const isAdmin = currentUser?.role === "Administrator";
 
   const loadData = async () => {
+    if (currentUser?.role !== "Administrator") {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const [uList, logsRes] = await Promise.all([
@@ -92,7 +96,7 @@ export default function GovernanceAccessPage() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [currentUser?.role]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {

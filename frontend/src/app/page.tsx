@@ -23,7 +23,7 @@ import { BrandLogo } from "@/components/common/BrandLogo";
 
 export default function AgentMissionControlPage() {
   const { user } = useApp();
-  const isAdmin = !user || user.role === "Administrator";
+  const isAdmin = user?.role === "Administrator";
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pilotMetrics, setPilotMetrics] = useState<PilotMetricsResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);

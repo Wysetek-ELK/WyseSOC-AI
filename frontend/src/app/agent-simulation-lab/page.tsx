@@ -28,8 +28,9 @@ import {
   RuleItem,
 } from "@/lib/api";
 import { MetricSummaryCard, NextActionCard, AdvancedDetailsPanel } from "@/components/compact/CompactDesignSystem";
+import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 
-export default function AgentSimulationLabPage() {
+function AgentSimulationLabContent() {
   const [configs, setConfigs] = useState<DryRunConfig[]>([]);
   const [jobs, setJobs] = useState<DryRunJob[]>([]);
   const [rules, setRules] = useState<RuleItem[]>([]);
@@ -675,5 +676,13 @@ export default function AgentSimulationLabPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AgentSimulationLabPage() {
+  return (
+    <AdminRouteGuard title="Agent Simulation Lab">
+      <AgentSimulationLabContent />
+    </AdminRouteGuard>
   );
 }

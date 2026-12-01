@@ -174,4 +174,13 @@ All AIS 3.6a safeguards (`EVALUATOR_VERSION=3.6.0`, `GOVERNANCE_POLICY_VERSION=3
 - `VAI-45` (`BLOCKED_EXTERNAL_ACCESS`): Extract 8 priority FortiSIEM Supervisor `PH_SYS_*` group/CMDB definitions (`0/8` resolved).
 - `VAI-4` / `VAI-5`: Server 2 mTLS ingress proxy & NVML/DCGM telemetry export (Server 2 modification prohibited in AIS 4.0).
 - `VAI-6`: Schedule cron/off-host storage mount for `deployment/scripts/backup_db.sh`.
-- `VAI-19`: Remaining pre-existing legacy TypeScript `no-explicit-any` & `set-state-in-effect` cleanups across untouched frontend screens (all AIS 4.0 modified UI files achieve 0 ESLint errors).
+- `VAI-19`: Remaining pre-existing legacy TypeScript `no-explicit-any` & `set-state-in-effect` cleanups across untouched frontend screens (all AIS 4.0 / 4.0a modified UI files achieve 0 new errors).
+
+---
+
+## 8. AIS 4.0a Production Closeout Incremental Additions (2026-12-01)
+
+- **AAA & Cross-Tenant Hardening:** Atomic `TokenRevocationService.revoke_token()` (Redis `SET NX` + SQLAlchemy savepoint) prevents concurrent refresh race conditions; `incidents.py` (`/model-payload`, `/ai-verdict`), `chat.py` (`incident_id` prompt attachment), `rule_learning.py`, and `prompts.py` enforce strict tenant boundaries.
+- **SAST & Secret Closeout:** Replaced hardcoded non-prod `SECRET_KEY` literal with process-ephemeral `secrets.token_urlsafe(36)`, removed `curl | sh` / `curl | bash` installer pipes, replaced `shell=True` in E2E spawns, and switched `distributed_lock.py` to `register_script()` (`EVALSHA`).
+- **UI Security & Hydration:** Added `<AdminRouteGuard>` across all 5 `adminOnly` routes, fixed React hydration mismatch `#418` in `AppContext.tsx`, gated `governance-access` admin fetches, and added read-only `GET /api/system/servers/architecture-docs` (`doc-9`/`doc-10`) in `/admin-guide?mode=architecture`.
+- **Documentation & DR Governance:** Consolidated repository documentation under `docs/` (`docs/INDEX.md`, `docs/DOCUMENTATION_MANIFEST.json`), added `deployment/scripts/verify_restore_db.sh`, and executed isolated restore + `24/24` authenticated Chrome CDP E2E acceptance. Server 1 HTTPS (`443`), live Server 1 `pg_restore`, external backup destination, and FortiSIEM Supervisor (`172.26.26.31`) remain open owner/infra items.

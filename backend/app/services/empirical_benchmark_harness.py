@@ -33,6 +33,7 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple, Callable
 
+from app.config import settings
 from app.models.rule import Rule
 from app.models.prompt import PromptVersion
 from app.schemas.canonical_evidence import CanonicalEvidenceRecord, EvidenceNormalizationResult

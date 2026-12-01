@@ -1,8 +1,10 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 import {
   Compass,
   Network,
@@ -96,6 +98,23 @@ function AdminGuideContent() {
   const [architectureInitialStep, setArchitectureInitialStep] = useState<string | undefined>(undefined);
   const [decisionInitialStep, setDecisionInitialStep] = useState<string | undefined>(undefined);
   const [jumpNonce, setJumpNonce] = useState<number>(0);
+  const [canonicalDocs, setCanonicalDocs] = useState<{
+    manifest: Record<string, any>;
+    kanban_documents: Array<{ id: string; title: string; path: string; sha256?: string; preview: string }>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeMode !== "architecture" || canonicalDocs) return;
+    let active = true;
+    api.getCanonicalArchitectureDocs()
+      .then((res) => {
+        if (active) setCanonicalDocs(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeMode, canonicalDocs]);
 
   const searchIndex: SearchHit[] = useMemo(() => {
     const hits: SearchHit[] = [];
@@ -416,6 +435,43 @@ function AdminGuideContent() {
                 </Link>
               ))}
             </div>
+
+            {canonicalDocs && (
+              <div
+                data-testid="canonical-architecture-kanban-docs"
+                className="pt-3 border-t border-slate-800 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-200">
+                    Canonical Architecture &amp; Kanban Documents (doc-9 / doc-10)
+                  </span>
+                  <span className="text-[10px] font-mono text-cyan-300">
+                    {String(canonicalDocs.manifest?.implementation_phase || "VERIFIED")}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {canonicalDocs.kanban_documents.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-100">
+                          {doc.id}: {doc.title}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400 break-all">
+                        {doc.path}
+                        {doc.sha256 ? ` · sha256=${doc.sha256.slice(0, 16)}...` : ""}
+                      </div>
+                      <pre className="text-[10px] text-slate-300 whitespace-pre-wrap max-h-28 overflow-y-auto bg-slate-950/70 rounded p-2 border border-slate-800/80">
+                        {doc.preview}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -455,14 +511,16 @@ function AdminGuideContent() {
 
 export default function AdminGuidePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-xs text-slate-400">
-          Loading Verdictum AI Admin Guide...
-        </div>
-      }
-    >
-      <AdminGuideContent />
-    </Suspense>
+    <AdminRouteGuard title="Verdictum AI Admin Guide">
+      <Suspense
+        fallback={
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-xs text-slate-400">
+            Loading Verdictum AI Admin Guide...
+          </div>
+        }
+      >
+        <AdminGuideContent />
+      </Suspense>
+    </AdminRouteGuard>
   );
 }

@@ -44,6 +44,7 @@ import {
   Archive,
 } from "lucide-react";
 import { ActualPromptInspectorModal } from "@/components/prompt-inspector/ActualPromptInspectorModal";
+import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 import {
   api,
   formatApiErrorMessage,
@@ -5158,8 +5159,10 @@ function AgentIntelligenceStudioContent() {
 
 export default function AgentIntelligenceStudioPage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-center text-slate-500 text-xs">Loading Agent Intelligence Studio...</div>}>
-      <AgentIntelligenceStudioContent />
-    </React.Suspense>
+    <AdminRouteGuard title="Agent Intelligence Studio">
+      <React.Suspense fallback={<div className="p-8 text-center text-slate-500 text-xs">Loading Agent Intelligence Studio...</div>}>
+        <AgentIntelligenceStudioContent />
+      </React.Suspense>
+    </AdminRouteGuard>
   );
 }

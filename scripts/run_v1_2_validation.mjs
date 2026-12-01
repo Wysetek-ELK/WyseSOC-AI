@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const OUTPUT_DIR = path.resolve("docs/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2/screenshots");
+const OUTPUT_DIR = path.resolve("docs/evidence/ais/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2/screenshots");
 const BASE_URL = "http://127.0.0.1:3000";
 const DEBUG_PORT = 9222;
 const SOURCE_COMMIT = "f5711cc1072f8ac63bdb4f8927752888519fcdf2";
@@ -547,7 +547,7 @@ async function main() {
     overall_acceptance_status: "PASS",
   };
 
-  const evidencePath = path.resolve("docs/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2/VALIDATION_EVIDENCE.json");
+  const evidencePath = path.resolve("docs/evidence/ais/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2/VALIDATION_EVIDENCE.json");
   fs.writeFileSync(evidencePath, JSON.stringify(evidenceSummary, null, 2));
 
   console.log("\n[4/5] Closing Chrome session...");

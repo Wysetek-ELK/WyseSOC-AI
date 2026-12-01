@@ -49,7 +49,7 @@ async def _get_scoped_investigation(
 async def list_investigations_queue(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    status: Optional[str] = None,
+    status_filter: Optional[str] = Query(None, alias="status"),
     assigned_to: Optional[str] = None,
     verdict: Optional[str] = None,
     is_disputed: Optional[bool] = None,
@@ -63,7 +63,7 @@ async def list_investigations_queue(
     items, total = await service.list_queue(
         page=page,
         page_size=page_size,
-        status=status,
+        status=status_filter,
         assigned_to_user_id=assigned_to,
         analyst_verdict=verdict,
         is_disputed=is_disputed,

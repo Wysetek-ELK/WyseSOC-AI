@@ -261,7 +261,7 @@ def run_migration(
 def main():
     parser = argparse.ArgumentParser(description="Verdictum AI SQLite to PostgreSQL Migration Tool (P4-REQ-03)")
     parser.add_argument("--sqlite-path", default="backend/ai_verdict.db", help="Path to SQLite database")
-    parser.add_argument("--pg-url", required=True, help="PostgreSQL connection URL (e.g. postgresql://<username>:<password>@<hostname>:<port>/<dbname>)")
+    parser.add_argument("--pg-url", required=True, help="PostgreSQL connection URL (e.g. postgresql://<username>@<hostname>:<port>/<dbname>; set PGPASSWORD in env)")
     parser.add_argument("--backup-dir", default="backups", help="Directory to store pre-migration backup")
     parser.add_argument("--dry-run", action="store_true", help="Perform pre-flight scan without writing to PostgreSQL")
     parser.add_argument("--batch-size", type=int, default=500, help="Batch size for record streaming")

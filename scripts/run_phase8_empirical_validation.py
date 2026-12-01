@@ -7,8 +7,8 @@ replays, leakage checks, empirical accuracy/calibration evaluations, and G1-G8 q
 assessments across every rule/version without mutating repository databases or fabricating labels.
 
 Outputs:
-  - docs/phase8/evidence/metrics/stage5_historical_replay.json
-  - docs/phase8/evidence/metrics/stage6_quality_gates.json
+  - docs/evidence/phases/phase8/evidence/metrics/stage5_historical_replay.json
+  - docs/evidence/phases/phase8/evidence/metrics/stage6_quality_gates.json
 """
 
 import asyncio
@@ -25,7 +25,7 @@ from typing import Any, Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
-METRICS_DIR = REPO_ROOT / "docs" / "phase8" / "evidence" / "metrics"
+METRICS_DIR = REPO_ROOT / "docs" / "evidence" / "phases" / "phase8" / "evidence" / "metrics"
 sys.path.insert(0, str(BACKEND_DIR))
 
 from sqlalchemy import select

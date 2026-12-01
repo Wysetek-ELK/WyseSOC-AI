@@ -33,3 +33,23 @@ test("AIS 4.0 Sentinel UX: smart scroll respects manual reading position with Ju
   assert.match(chatSrc, /handleViewportScroll/);
   assert.match(chatSrc, /Jump to latest/);
 });
+
+test("AIS 4.0a UI Security: admin-only pages enforce AdminRouteGuard and Architecture Docs endpoint is wired", () => {
+  const guardSrc = fs.readFileSync(path.resolve("src/components/auth/AdminRouteGuard.tsx"), "utf-8");
+  assert.match(guardSrc, /user\.role !== "Administrator"/);
+  assert.match(guardSrc, /admin-route-denied/);
+
+  for (const pagePath of [
+    "src/app/inference-control/page.tsx",
+    "src/app/agent-configuration/page.tsx",
+    "src/app/agent-simulation-lab/page.tsx",
+    "src/app/agent-intelligence-studio/page.tsx",
+    "src/app/admin-guide/page.tsx",
+  ]) {
+    const src = fs.readFileSync(path.resolve(pagePath), "utf-8");
+    assert.match(src, /AdminRouteGuard/, `${pagePath} must be wrapped in AdminRouteGuard`);
+  }
+
+  const guideSrc = fs.readFileSync(path.resolve("src/app/admin-guide/page.tsx"), "utf-8");
+  assert.match(guideSrc, /canonical-architecture-kanban-docs/);
+});

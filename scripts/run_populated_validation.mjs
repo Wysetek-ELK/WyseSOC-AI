@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const OUTPUT_DIR = path.resolve("docs/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_1/screenshots");
+const OUTPUT_DIR = path.resolve("docs/evidence/ais/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_1/screenshots");
 const BASE_URL = "http://127.0.0.1:3000";
 const DEBUG_PORT = 9222;
 

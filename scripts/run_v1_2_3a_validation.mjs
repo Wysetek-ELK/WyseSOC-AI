@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const OUTPUT_DIR = path.resolve("docs/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2_3a/screenshots");
-const EVIDENCE_JSON_PATH = path.resolve("docs/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2_3a/VALIDATION_EVIDENCE.json");
+const OUTPUT_DIR = path.resolve("docs/evidence/ais/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2_3a/screenshots");
+const EVIDENCE_JSON_PATH = path.resolve("docs/evidence/ais/UI_COMPACT_REDESIGN_V1/VALIDATION_V1_2_3a/VALIDATION_EVIDENCE.json");
 const BASE_URL = "http://127.0.0.1:3000";
 const BACKEND_URL = "http://127.0.0.1:8000";
 const DEBUG_PORT = 9222;
