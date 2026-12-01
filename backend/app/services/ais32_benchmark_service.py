@@ -402,8 +402,8 @@ class AIS32BenchmarkService:
 
         # Enforce mandatory readiness gates before live AIS 3.3 pilot/holdout GPU benchmark execution
         if transport_override is None and cohort_key in (AIS_3_3_PILOT_COHORT_ID, AIS_3_3_FUTURE_COHORT_ID):
+            readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
             if not allow_provisional_gt2:
-                readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
                 if not readiness["ready_for_final_benchmark"]:
                     raise ValueError(
                         "Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
@@ -422,6 +422,20 @@ class AIS32BenchmarkService:
                 if not p_items or unreviewed:
                     raise ValueError(
                         f"Provisional GT-2 benchmark blocked: {len(unreviewed)} cohort items still lack human ground-truth certification (GT-2/GT-3)."
+                    )
+                provisional_blockers: List[str] = []
+                if not readiness.get("evidence_frozen"):
+                    provisional_blockers.append("cohort membership is not frozen with >=20 items")
+                if not readiness.get("rule_readiness_ok"):
+                    provisional_blockers.append("pilot rule definitions or approved contracts incomplete")
+                if not readiness.get("context_readiness_ok"):
+                    provisional_blockers.append("no approved production organizational context records registered")
+                if not readiness.get("threshold_approval_ok"):
+                    provisional_blockers.append("owner acceptance thresholds awaiting explicit approval")
+                if provisional_blockers:
+                    raise ValueError(
+                        "Provisional GT-2 benchmark blocked until mandatory readiness gates pass: "
+                        + "; ".join(provisional_blockers)
                     )
 
         # Preflight Server 2 check when live
@@ -777,19 +791,10 @@ class AIS32BenchmarkService:
             intel_pkg = composed.get("intelligence_package")
             if intel_pkg is not None:
                 from app.services.verdict_governance_engine import VerdictGovernanceEngine
-                from app.schemas.intelligence_package import SemanticSupportStatus
                 from app.models.ais32_intelligence import GovernanceDecisionRecord
 
-                is_exec_supported = (
-                    intel_pkg.correlation_execution.rule_semantic_support == SemanticSupportStatus.SUPPORTED
-                )
-                det_obj_est: Optional[bool] = None
-                if not is_exec_supported:
-                    if val_res.final_verdict == "TRUE_POSITIVE":
-                        det_obj_est = True
-                    elif val_res.final_verdict == "FALSE_POSITIVE":
-                        det_obj_est = False
-
+                # Do NOT let LLM/validator output bypass deterministic governance for non-executable rules;
+                # leave detection_objective_established and requires_authorization_check to independent evidence/policy.
                 canonical_ev_ids = {r.evidence_id for r in composed["norm_result"].records}
                 for item in (composed["budgeted_payload"].get("canonical_evidence") or []):
                     if isinstance(item, dict) and item.get("evidence_id"):
@@ -807,8 +812,8 @@ class AIS32BenchmarkService:
                     prompt_version=composed["prompt_version"],
                     enforce_approved_contract=False,
                     raw_llm_response_ref=str(raw_env.get("vllm_response_id") or ""),
-                    requires_authorization_check=(False if det_obj_est is not None else None),
-                    detection_objective_established=det_obj_est,
+                    requires_authorization_check=None,
+                    detection_objective_established=None,
                     valid_canonical_evidence_ids=canonical_ev_ids,
                     finish_reason=raw_env.get("finish_reason"),
                     structured_check=struct_chk,
@@ -1931,6 +1936,7 @@ class AIS32BenchmarkService:
         pilot_exec = 0
         pilot_missing_def = 0
         pilot_approved_contracts = 0
+        pilot_rules_breakdown: List[Dict[str, Any]] = []
         if pilot_rule_ids:
             all_rules = (await db.execute(select(Rule))).scalars().all()
             rule_by_key: Dict[str, Rule] = {}
@@ -1946,7 +1952,7 @@ class AIS32BenchmarkService:
                     if r_obj is not None
                     else (None, None)
                 )
-                c_state = contract.approval_state.value if contract else "PROVISIONAL"
+                c_state = (rec.approval_state if rec else None) or (contract.approval_state.value if contract else "PROVISIONAL")
                 sup = classify_rule_support(r_obj, contract_approval_state=c_state)
                 if sup["executable"]:
                     pilot_exec += 1
@@ -1954,6 +1960,27 @@ class AIS32BenchmarkService:
                     pilot_missing_def += 1
                 if c_state == "APPROVED":
                     pilot_approved_contracts += 1
+                pilot_rules_breakdown.append({
+                    "rule_id": prid,
+                    "original_definition_retrieved": bool(sup["original_definition_retrieved"]),
+                    "classification": sup.get("classification"),
+                    "executable": bool(sup["executable"]),
+                    "contract_approval_state": c_state,
+                    "unresolved_dependencies_count": len(sup.get("unresolved_dependencies") or []),
+                })
+
+        xml_batches_count = 0
+        xml_imported_rules_count = 0
+        try:
+            from app.models.rule_versioning import RuleImportBatch
+            xml_batches_count = len((await db.execute(select(RuleImportBatch.id))).scalars().all())
+            xml_imported_rules_count = sum(
+                1 for r in ((await db.execute(select(Rule))).scalars().all())
+                if isinstance(getattr(r, "parsed_metadata", None), dict)
+                and str((r.parsed_metadata or {}).get("provenance") or "").upper() in ("AUTHORITATIVE_XML_IMPORT", "FORTISIEM_XML_IMPORT", "XML_IMPORT")
+            )
+        except Exception:
+            pass
 
         persisted_th = await cls.get_persisted_acceptance_thresholds(db)
         threshold_approved = str(persisted_th.get("status", "")).upper() == "APPROVED"
@@ -1993,9 +2020,15 @@ class AIS32BenchmarkService:
                 "disagreements": disagreements,
                 "gt3_certified": gt3_certified,
                 "pilot_relevant_rules": len(pilot_rule_ids),
+                "pilot_rule_ids": pilot_rule_ids,
+                "pilot_rules_breakdown": pilot_rules_breakdown,
                 "pilot_relevant_executable_rules": pilot_exec,
                 "pilot_relevant_missing_definitions": pilot_missing_def,
                 "pilot_relevant_approved_contracts": pilot_approved_contracts,
+            },
+            "xml_import_summary": {
+                "batches_count": xml_batches_count,
+                "xml_imported_rules_count": xml_imported_rules_count,
             },
             "preregistered_thresholds": persisted_th,
             "threshold_approval_status": persisted_th.get("status", "PROPOSED_PENDING_OWNER_APPROVAL"),
@@ -2294,6 +2327,23 @@ class AIS32BenchmarkService:
                 "matched": rule_def_matches,
                 "mismatched_count": len(rule_def_mismatches),
                 "rules_missing_pattern_logic": sorted(rules_missing_pattern),
+                "pilot_rule_ids": pilot_rule_ids,
+            },
+            "original_frozen_snapshot": {
+                "immutable": True,
+                "membership_sha256": membership_hash,
+                "cohort_size": len(items),
+                "raw_evidence_all_matched": len(raw_ev_mismatches) == 0,
+                "frozen_rule_sha_matches_live": rule_def_matches,
+                "frozen_rule_sha_deltas_vs_live": len(rule_def_mismatches),
+            },
+            "proposed_authoritative_evaluation_snapshot": {
+                "pilot_rule_ids": pilot_rule_ids,
+                "rules_missing_authoritative_pattern": sorted(rules_missing_pattern),
+                "authoritative_definitions_present_count": max(0, len(pilot_rule_ids) - len(rules_missing_pattern)),
+                "authoritative_rule_contracts_count": len(contract_snapshot),
+                "rule_contracts_approved": sum(1 for c in contract_snapshot if c.get("approval_state") == "APPROVED"),
+                "requires_separate_snapshot_freeze_on_eval": True,
             },
             "rule_contracts_snapshot": contract_snapshot,
             "organizational_context_snapshot": org_snapshot,

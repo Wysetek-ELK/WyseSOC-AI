@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "execution_environment": "ISOLATED_STAGE1_SQLITE_DRYRUN (Server 1 DB upload scheduled post-Gate 1/2 deploy)",
+  "importer_service": "FortiSIEMXmlImportService (defusedxml 0.7.1, max 50 files / 50 MB, forbid_dtd=True, forbid_entities=True, forbid_external=True)",
+  "first_import_preview_counts": {
+    "total_detected": 3920,
+    "new": 3859,
+    "unchanged": 50,
+    "updated": 0,
+    "metadata_upgrades": 0,
+    "invalid": 0,
+    "unsupported": 86,
+    "conflicts": 11,
+    "dependency_warnings": 555,
+    "deduplicated": 50
+  },
+  "first_import_db_rules": 3859,
+  "first_import_db_versions": 3859,
+  "second_reimport_db_rules": 3859,
+  "second_reimport_db_versions": 3859,
+  "idempotent_rule_count": true,
+  "idempotent_version_count": true,
+  "conflicting_event_types_detail": [
+    {
+      "event_type": "PH_RULE_Invoke_Obfuscation_Obfuscated_IEX_Invocation",
+      "first_file": "Rule (11).xml",
+      "first_sha": "15d519439356804304de5901dcc68690aed78aa09267a105228a08961b2459e1",
+      "conflict_file": "Rule (11).xml",
+      "conflict_sha": "d3ff16e5a607055de0d4bdd36c53e68e432f634edba6ef69a236dd9ef6d658ea"
+    },
+    {
+      "event_type": "PH_RULE_Invoke_Obfuscation_STDIN_Launcher",
+      "first_file": "Rule (11).xml",
+      "first_sha": "7744b2480eed2729c71ad264657b82022bf7d966b5de9db226f54782af1e13e8",
+      "conflict_file": "Rule (11).xml",
+      "conflict_sha": "3ea2ef5424a7e46f7e16b74317ca77df7cdcef43885d397416244f3b7f27b610"
+    },
+    {
+      "event_type": "PH_RULE_Invoke_Obfuscation_STDIN_Launcher",
+      "first_file": "Rule (11).xml",
+      "first_sha": "7744b2480eed2729c71ad264657b82022bf7d966b5de9db226f54782af1e13e8",
+      "conflict_file": "Rule (11).xml",
+      "conflict_sha": "2cd55d1d0771c3eca61d09e8abc7a383d5c905a4ad1a9fdfeefd83938808d30d"
+    },
+    {
+      "event_type": "PH_RULE_Invoke_Obfuscation_VAR_Launcher",
+      "first_file": "Rule (11).xml",
+      "first_sha": "72f8ccee30fb9323205208e3271ce6f522908eff4c4a955dca492718d269239f",
+      "conflict_file": "Rule (11).xml",
+      "conflict_sha": "809404428ad655619d01a158c36289586a4bc1452fa2cdbfd548e4db16723027"
+    },
+    {
+      "event_type": "PH_RULE_Rclone_Config_File_Creation",
+      "first_file": "Rule (15).xml",
+      "first_sha": "da15d22d322ada80bed0313ed7fce617aafe120be385de6f49ce9e7ee6a85d87",
+      "conflict_file": "Rule (15).xml",
+      "conflict_sha": "d60fb3be6a6393259700b6793e04ebbe826a224f4d33c9f5a0b38908cba68850"
+    },
+    {
+      "event_type": "PH_RULE_WMI_Persistence",
+      "first_file": "Rule (20).xml",
+      "first_sha": "c82617b4e1e39d0cbc942f31022a7e69c5fba8e18ea87d0ac999dae2f8affb81",
+      "conflict_file": "Rule (20).xml",
+      "conflict_sha": "0eb88893e0e62101ccb7239dc2c45cbc92225c5b55f35a0b24873d0f0ddf4e8a"
+    }
+  ],
+  "dependency_types_extracted": {
+    "EVENT_GROUP": 747,
+    "DEVICE_GROUP": 178,
+    "REGEX_LIST_GROUP": 2,
+    "CMDB_THRESHOLD_ATTR": 51,
+    "REFERENCE_LIST": 329
+  },
+  "server1_live_upload_status": "PENDING_UPLA_DEPLOY_AND_ADMIN_UPLOAD"
+}

@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 3.4 Cycle 2 + FSI 1.0 Authoritative XML Acquisition",
+  "architecture_revision": "AIS 3.5 — Consolidated Intelligence Readiness",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/DEPLOYMENT_ARCHITECTURE.md",
@@ -8,13 +8,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "90fcdba1ef01317123d371cb42affd98d0cfb2cca10c979834b7bc57b70db2ee",
+  "document_sha256": "30d4794b9dcd6073b27177713fd67de8f50fdd5c91db42a5e5214e90483ea380",
   "source_git_branch": "feature/phase3-compact-ui",
-  "source_git_base_commit": "95cf29b69db1199ef2fb19dce59183aff5815218",
-  "last_verified_timestamp": "2026-11-30T21:15:00+05:30",
+  "source_git_base_commit": "d510ab44e18f0eeb523e4e1c249b8ad8a17f88e2",
+  "last_verified_timestamp": "2026-12-01T10:17:00+05:30",
   "kanban_document_id": "doc-9",
-  "kanban_card_id": "VAI-8",
-  "implementation_task_id": "VAI-8",
-  "implementation_phase": "FSI_1_0_IMPLEMENTED_PENDING_DEPLOYMENT",
+  "kanban_card_id": "VAI-37",
+  "implementation_task_id": "VAI-37",
+  "implementation_phase": "AIS_3_5_IMPLEMENTED_PENDING_DEPLOYMENT",
   "permanent_standard_location": "AGENTS.md"
 }

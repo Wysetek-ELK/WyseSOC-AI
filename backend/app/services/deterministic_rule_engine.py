@@ -14,6 +14,7 @@ Implements:
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -30,7 +31,7 @@ from app.schemas.intelligence_package import (
     canonical_sha256,
 )
 
-EVALUATOR_VERSION = "3.2a.1"
+EVALUATOR_VERSION = "3.5.0"
 
 # Explicit raw -> normalized compatibility hints (used ONLY for raw_compatibility_evaluations,
 # NEVER to promote an unverified raw event type to confirmed_normalized_event_filter!)
@@ -42,6 +43,8 @@ _UNSUPPORTED_OPERATOR_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
     ("TEMPORAL_BEFORE_AFTER", re.compile(r"\b(?:BEFORE|AFTER)\s+\d+", re.IGNORECASE)),
     ("ABSENCE_NOT_FOLLOWED_BY", re.compile(r"\bNOT\s+FOLLOWED[_\s]+BY\b|\bABSENCE\b", re.IGNORECASE)),
     ("CROSS_SUBPATTERN_JOIN", re.compile(r"(?:\bSubPattern\b.*\bAND\b.*\bSubPattern\b|\bGlobalConstr\s*:|\b[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\s*(?:=|!=)\s*[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*)", re.IGNORECASE | re.DOTALL)),
+    ("STATISTICAL_BASELINE_FUNCTION", re.compile(r"\bSTAT_(?:AVG|STDDEV|COUNT|MIN|MAX|SUM)\s*\(", re.IGNORECASE)),
+    ("EXTERNAL_LOOKUP_FUNCTION", re.compile(r"\bLookupTableHas\s*\(", re.IGNORECASE)),
 )
 
 _ATTR_ALIAS_MAP: Dict[str, str] = {
@@ -67,6 +70,10 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "destination country": "destination_country",
     "destination_country": "destination_country",
     "dstcountry": "destination_country",
+    "destgeocountry": "destination_country",
+    "srcgeocountry": "source_country",
+    "source country": "source_country",
+    "source_country": "source_country",
     "destination host name": "destination_hostname",
     "destination hostname": "destination_hostname",
     "destination_hostname": "destination_hostname",
@@ -197,6 +204,7 @@ class ExecutableRuleAST:
     rule_id: str
     if_root: Optional[BoolNode] = None
     where_aggs: List[AggregationConstraint] = field(default_factory=list)
+    where_logic: str = "AND"
     group_by: List[str] = field(default_factory=list)
     time_window_seconds: Optional[int] = None
     unsupported_operators: List[str] = field(default_factory=list)
@@ -284,12 +292,35 @@ def has_executable_rule_syntax(rule_text: str) -> bool:
     return bool(_EXECUTABLE_SYNTAX_RE.search(text))
 
 
+def _mask_quoted_literals(text: str) -> str:
+    """Replace characters inside '...' or "..." literals with spaces while preserving indices."""
+    out = list(text)
+    in_q: Optional[str] = None
+    bs = 0
+    for i, ch in enumerate(out):
+        if in_q is None:
+            if ch in ("'", '"'):
+                in_q = ch
+            bs = 0
+        else:
+            if ch == "\\":
+                bs += 1
+                out[i] = " "
+            elif ch == in_q and (bs % 2 == 0):
+                in_q = None
+                bs = 0
+            else:
+                out[i] = " "
+                bs = 0
+    return "".join(out)
+
+
 class RuleExpressionParser:
     """Safe recursive-descent parser for FortiSIEM IF / WHERE / GROUP BY / Time window rules."""
 
     _OP_PATTERN = re.compile(
         r"^(?P<attr>[A-Za-z0-9_.\s/\-]+?)"
-        r"(?:\s+(?P<op_word>IS\s+NOT\s+NULL|IS\s+NULL|NOT\s+IN|IN|NOT\s+CONTAINS?|CONTAINS?|NOT\s+REGEXP|REGEXP|MATCHES|RANGE)(?:\s+(?P<rhs_word>.+))?"
+        r"(?:\s+(?P<op_word>IS\s+NOT\s+NULL|IS\s+NULL|NOT\s+IN|IN|NOT\s+CONTAINS?|CONTAINS?|NOT\s+REGEXP|REGEXP|MATCHES|NOT\s+BETWEEN|BETWEEN|RANGE)(?:\s*(?P<rhs_word>.+))?"
         r"|\s*(?P<op_sym>>=|<=|!=|==|=|>|<)\s*(?P<rhs_sym>.+))$",
         re.IGNORECASE | re.DOTALL,
     )
@@ -316,20 +347,22 @@ class RuleExpressionParser:
             if d["identifier"] not in res_map or res_map.get(d["identifier"]) is None
         ]
 
+        masked = _mask_quoted_literals(text)
+
         for op_label, pat in _UNSUPPORTED_OPERATOR_PATTERNS:
-            if pat.search(text):
+            if pat.search(masked):
                 ast.unsupported_operators.append(op_label)
 
-        ast.time_window_seconds = _parse_window_seconds(text)
+        ast.time_window_seconds = _parse_window_seconds(masked)
 
-        # Extract GROUP BY or GroupBy:
+        # Extract GROUP BY or GroupBy using unquoted keyword offsets
         gb_match = re.search(
             r"(?:GROUP\s+BY|GroupBy)\s*[:=]?\s*(.*?)(?=\b(?:Time\s*window|Window|Within|ORDER\s+BY|HAVING)\b|$)",
-            text,
+            masked,
             re.IGNORECASE | re.DOTALL,
         )
         if gb_match:
-            gb_raw = gb_match.group(1)
+            gb_raw = text[gb_match.start(1):gb_match.end(1)]
             raw_fields = [
                 re.sub(r"^[-*•\s]+", "", ln).strip().rstrip(".")
                 for ln in re.split(r"[\r\n,]+", gb_raw)
@@ -337,18 +370,20 @@ class RuleExpressionParser:
             ast.group_by = [canonicalize_rule_attribute(f) for f in raw_fields if f]
 
         agg_re = re.compile(
-            r"(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:SUM|MIN|MAX|AVG)\s*\(\s*([^)]+)\))\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+(?:\.\d+)?)",
+            r"(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:SUM|MIN|MAX|AVG)\s*\(\s*([^)]+)\))\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+(?:\.\d+)?)(?![*/+\-:A-Za-z_])",
             re.IGNORECASE,
         )
 
-        # Extract WHERE aggregations
+        # Extract WHERE aggregations (skip if statistical baseline functions already mark WHERE unsupported)
         where_match = re.search(
             r"\bWHERE\s*[:=]?\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-            text,
+            masked,
             re.IGNORECASE | re.DOTALL,
         )
-        if where_match:
-            where_body = where_match.group(1).strip()
+        if where_match and "STATISTICAL_BASELINE_FUNCTION" not in ast.unsupported_operators:
+            where_body = text[where_match.start(1):where_match.end(1)].strip()
+            if re.search(r"\)\s*(?:>=|<=|!=|!=|==|=|>|<)\s*-?\d+(?:\.\d+)?\s+OR\s+", where_body, re.IGNORECASE):
+                ast.where_logic = "OR"
             for am in agg_re.finditer(where_body):
                 full_call = am.group(1)
                 if full_call.upper().startswith("COUNT"):
@@ -369,27 +404,27 @@ class RuleExpressionParser:
                     )
                 )
 
-        # Extract IF condition block or Expression: block
+        # Extract IF condition block or Expression: block using unquoted boundaries
         if_match = re.search(
             r"(?:^|\n)\s*IF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-            text,
+            masked,
             re.IGNORECASE | re.DOTALL,
         )
         if not if_match:
             if_match = re.search(
                 r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS?|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-                text,
+                masked,
                 re.IGNORECASE | re.DOTALL,
             )
         if if_match:
-            if_body = if_match.group(1).strip()
-        elif "Expression:" in text:
+            if_body = text[if_match.start(1):if_match.end(1)].strip()
+        elif "Expression:" in masked:
             expr_match = re.search(
                 r"Expression\s*:\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy|Window|Time\s*window)\b|$)",
-                text,
+                masked,
                 re.IGNORECASE | re.DOTALL,
             )
-            if_body = (expr_match.group(1) if expr_match else text.split("Expression:", 1)[1]).strip()
+            if_body = (text[expr_match.start(1):expr_match.end(1)] if expr_match else text.split("Expression:", 1)[1]).strip()
             # Pull inline aggregates out of Expression: if not already captured in WHERE
             if not where_match:
                 for am in agg_re.finditer(if_body):
@@ -465,23 +500,42 @@ class RuleExpressionParser:
                     buf.append(c)
                     i += 1
                 elif c == in_q:
-                    in_q = None
+                    bs = 0
+                    k = len(buf) - 1
+                    while k >= 0 and buf[k] == "\\":
+                        bs += 1
+                        k -= 1
+                    if bs % 2 == 0:
+                        in_q = None
                     buf.append(c)
                     i += 1
                 elif in_q is None and c in ("(", ")"):
                     buf_str_upper = "".join(buf).upper()
-                    # Preserve balanced (...) belonging to IN (...) or NOT IN (...) value list
-                    if c == "(" and re.search(r"\b(?:NOT\s+)?IN\s*$", buf_str_upper):
+                    # Preserve balanced (...) belonging to IN (...), NOT IN (...), BETWEEN (...), or NOT BETWEEN (...)
+                    if c == "(" and re.search(r"\b(?:(?:NOT\s+)?IN|(?:NOT\s+)?BETWEEN)\s*$", buf_str_upper):
                         depth = 0
+                        inner_q: Optional[str] = None
+                        inner_bs = 0
                         while i < n:
                             lc = expr[i]
-                            if lc == "(":
-                                depth += 1
-                            elif lc == ")":
-                                depth -= 1
+                            if inner_q is None:
+                                if lc in ("'", '"'):
+                                    inner_q = lc
+                                elif lc == "(":
+                                    depth += 1
+                                elif lc == ")":
+                                    depth -= 1
+                                inner_bs = 0
+                            else:
+                                if lc == "\\":
+                                    inner_bs += 1
+                                else:
+                                    if lc == inner_q and (inner_bs % 2 == 0):
+                                        inner_q = None
+                                    inner_bs = 0
                             buf.append(lc)
                             i += 1
-                            if depth == 0:
+                            if inner_q is None and depth == 0:
                                 break
                         continue
                     # Preserve parentheses belonging to an unquoted REGEXP / NOT REGEXP / MATCHES pattern on the RHS
@@ -509,7 +563,7 @@ class RuleExpressionParser:
                     kw_m = re.match(r"^(AND|OR|NOT)(?=\s|\(|$)", rem, re.IGNORECASE)
                     if kw_m and (i == 0 or expr[i - 1].isspace() or expr[i - 1] in ("(", ")")):
                         kw = kw_m.group(1).upper()
-                        if kw == "NOT" and re.match(r"^NOT\s+(?:IN|REGEXP|CONTAINS?)\b", rem, re.IGNORECASE):
+                        if kw == "NOT" and re.match(r"^NOT\s+(?:IN|REGEXP|CONTAINS?|BETWEEN)\b", rem, re.IGNORECASE):
                             buf.append(rem[:3])
                             i += 3
                             continue
@@ -618,6 +672,8 @@ class RuleExpressionParser:
             "NOT REGEXP": "NOT_REGEXP",
             "MATCHES": "REGEXP",
             "RANGE": "RANGE",
+            "BETWEEN": "RANGE",
+            "NOT BETWEEN": "NOT_RANGE",
         }
         op_norm = op_map.get(op_raw, op_raw)
         rhs = (m.group("rhs_word") if m.group("op_word") else m.group("rhs_sym")) or ""
@@ -628,7 +684,7 @@ class RuleExpressionParser:
             vals: List[str] = []
         elif op_norm in ("IN", "NOT_IN"):
             vals = _split_top_level_commas(rhs.strip("()[]"))
-        elif op_norm == "RANGE":
+        elif op_norm in ("RANGE", "NOT_RANGE"):
             vals = [x.strip() for x in re.split(r"\s+TO\s+|,", rhs.strip("()[]"), flags=re.IGNORECASE) if x.strip()]
         elif op_norm in ("REGEXP", "NOT_REGEXP"):
             inner = rhs.strip()
@@ -687,6 +743,7 @@ class RuleExpressionParser:
                 }
                 for a in ast.where_aggs
             ],
+            "where_logic": ast.where_logic,
             "if_root": _node_to_dict(ast.if_root),
             "unsupported_operators": list(ast.unsupported_operators),
             "parse_errors": list(ast.parse_errors),
@@ -805,12 +862,23 @@ def _eval_predicate_3vl(
         except re.error:
             return ThreeValuedStatus.UNKNOWN
 
-    # Numeric comparisons
+    # Numeric & IP range comparisons
+    if op in ("RANGE", "NOT_RANGE") and len(expected_vals) >= 2:
+        try:
+            obs_ip = ipaddress.ip_address(obs_str)
+            lo_ip = ipaddress.ip_address(expected_vals[0])
+            hi_ip = ipaddress.ip_address(expected_vals[1])
+            if obs_ip.version == lo_ip.version == hi_ip.version:
+                in_rng = lo_ip <= obs_ip <= hi_ip
+                return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
+        except ValueError:
+            pass
     try:
         num_obs = float(obs_str)
-        if op == "RANGE" and len(expected_vals) >= 2:
+        if op in ("RANGE", "NOT_RANGE") and len(expected_vals) >= 2:
             lo, hi = float(expected_vals[0]), float(expected_vals[1])
-            return ThreeValuedStatus.SATISFIED if (lo <= num_obs <= hi) else ThreeValuedStatus.NOT_SATISFIED
+            in_rng = lo <= num_obs <= hi
+            return ThreeValuedStatus.SATISFIED if (in_rng if op == "RANGE" else not in_rng) else ThreeValuedStatus.NOT_SATISFIED
         num_exp = float(expected_vals[0])
         if op == "GREATER_THAN":
             return ThreeValuedStatus.SATISFIED if num_obs > num_exp else ThreeValuedStatus.NOT_SATISFIED
@@ -1111,62 +1179,112 @@ class DeterministicRuleEngine:
                         best_sub = sub
                 win_events = best_sub
 
-            # Distinct sources in window
-            agg_attr = primary_agg.attribute if primary_agg else "source_ip"
-            if primary_agg and primary_agg.func == "COUNT_DISTINCT":
-                pot_vals = {_resolve_event_attr(e, agg_attr) for e in win_events if _resolve_event_attr(e, agg_attr) is not None}
-                conf_vals = {
-                    _resolve_event_attr(e, agg_attr)
-                    for e in win_events
-                    if e in confirmed_qualifying and _resolve_event_attr(e, agg_attr) is not None
-                }
-                pot_count = len(pot_vals)
-                conf_count = len(conf_vals) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
-            elif primary_agg and primary_agg.func == "COUNT":
-                pot_count = len(win_events)
-                conf_count = len([e for e in win_events if e in confirmed_qualifying]) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
-            else:
-                pot_vals = {e.source_ip for e in win_events if e.source_ip is not None}
-                pot_count = len(pot_vals)
-                conf_count = len({e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None}) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
+            # Evaluate aggregate clauses (supports single or multi-WHERE AND/OR aggregations)
+            aggs_to_eval = list(ast.where_aggs) if ast.where_aggs else []
+            where_logic = getattr(ast, "where_logic", "AND") or "AND"
+            per_agg_stats: List[ThreeValuedStatus] = []
+            grp_pot_max = 0
+            grp_conf_max: Optional[int] = None
 
-            max_possible_group_srcs = max(max_possible_group_srcs, pot_count)
-            if conf_count is not None:
-                max_confirmed_group_srcs = max(max_confirmed_group_srcs or 0, conf_count)
+            def _agg_value(agg_clause: Optional[AggregationConstraint]) -> Tuple[Optional[float], Optional[float]]:
+                attr = agg_clause.attribute if agg_clause else "source_ip"
+                if agg_clause and agg_clause.func == "COUNT_DISTINCT":
+                    p_vals = {_resolve_event_attr(e, attr) for e in win_events if _resolve_event_attr(e, attr) is not None}
+                    c_vals = {
+                        _resolve_event_attr(e, attr)
+                        for e in win_events
+                        if e in confirmed_qualifying and _resolve_event_attr(e, attr) is not None
+                    }
+                    return float(len(p_vals)), (float(len(c_vals)) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None)
+                if agg_clause and agg_clause.func == "COUNT":
+                    p_cnt = len(win_events)
+                    c_cnt = len([e for e in win_events if e in confirmed_qualifying]) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None
+                    return float(p_cnt), (float(c_cnt) if c_cnt is not None else None)
+                if agg_clause and agg_clause.func in ("SUM", "MIN", "MAX", "AVG"):
+                    def _num_vals(ev_list: List[NormalizedEventEvidence]) -> List[float]:
+                        out: List[float] = []
+                        for e in ev_list:
+                            raw_v = _resolve_event_attr(e, attr)
+                            if raw_v is None or raw_v == "":
+                                continue
+                            try:
+                                out.append(float(raw_v))
+                            except (TypeError, ValueError):
+                                pass
+                        return out
 
-            # Evaluate aggregate threshold
-            agg_stat = ThreeValuedStatus.UNKNOWN
-            if primary_agg and primary_agg.operator in (">=", ">"):
-                max_check = _compare_numeric_agg(float(pot_count), primary_agg.operator, primary_agg.threshold)
-                if max_check == ThreeValuedStatus.NOT_SATISFIED:
-                    agg_stat = ThreeValuedStatus.NOT_SATISFIED
-                elif conf_count is not None:
-                    conf_check = _compare_numeric_agg(float(conf_count), primary_agg.operator, primary_agg.threshold)
-                    agg_stat = conf_check
-                    if conf_check == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
-                        any_group_satisfied = True
-                        all_groups_impossible = False
-                    elif conf_check != ThreeValuedStatus.NOT_SATISFIED and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
-                        all_groups_impossible = False
-                else:
-                    all_groups_impossible = False
-            elif primary_agg:
-                if conf_count is not None:
-                    agg_stat = _compare_numeric_agg(float(conf_count), primary_agg.operator, primary_agg.threshold)
-                    if agg_stat == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
-                        any_group_satisfied = True
-                        all_groups_impossible = False
-                    elif agg_stat != ThreeValuedStatus.NOT_SATISFIED and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
-                        all_groups_impossible = False
-                else:
-                    all_groups_impossible = False
-            else:
+                    p_nums = _num_vals(win_events)
+                    c_nums = _num_vals([e for e in win_events if e in confirmed_qualifying]) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else []
+
+                    def _calc(vals: List[float]) -> Optional[float]:
+                        if not vals:
+                            return None
+                        if agg_clause.func == "SUM":
+                            return sum(vals)
+                        if agg_clause.func == "MIN":
+                            return min(vals)
+                        if agg_clause.func == "MAX":
+                            return max(vals)
+                        return sum(vals) / len(vals)
+
+                    return _calc(p_nums), (_calc(c_nums) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None)
+
+                p_vals = {e.source_ip for e in win_events if e.source_ip is not None}
+                c_vals = {e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None}
+                return float(len(p_vals)), (float(len(c_vals)) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None)
+
+            if not aggs_to_eval:
+                p_val, c_val = _agg_value(None)
+                grp_pot_max = int(p_val or 0)
+                grp_conf_max = int(c_val) if c_val is not None else None
+                agg_stat = ThreeValuedStatus.UNKNOWN
                 if confirmed_qualifying and in_win_status == ThreeValuedStatus.SATISFIED:
                     agg_stat = ThreeValuedStatus.SATISFIED
                     any_group_satisfied = True
                     all_groups_impossible = False
                 elif potentially_qualifying and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
                     all_groups_impossible = False
+            else:
+                for idx, agg_item in enumerate(aggs_to_eval):
+                    p_val, c_val = _agg_value(agg_item)
+                    if agg_item.func in ("COUNT", "COUNT_DISTINCT") and p_val is not None:
+                        if idx == 0 or where_logic == "OR":
+                            grp_pot_max = max(grp_pot_max, int(p_val))
+                            if c_val is not None:
+                                grp_conf_max = max(grp_conf_max or 0, int(c_val))
+                    elif idx == 0 and agg_item.func not in ("SUM", "MIN", "MAX", "AVG") and p_val is not None:
+                        grp_pot_max = max(grp_pot_max, int(p_val))
+                    item_stat = ThreeValuedStatus.UNKNOWN
+                    if agg_item.operator in (">=", ">") and p_val is not None:
+                        max_check = _compare_numeric_agg(p_val, agg_item.operator, agg_item.threshold)
+                        if max_check == ThreeValuedStatus.NOT_SATISFIED:
+                            item_stat = ThreeValuedStatus.NOT_SATISFIED
+                        elif c_val is not None:
+                            item_stat = _compare_numeric_agg(c_val, agg_item.operator, agg_item.threshold)
+                    elif c_val is not None:
+                        item_stat = _compare_numeric_agg(c_val, agg_item.operator, agg_item.threshold)
+                    per_agg_stats.append(item_stat)
+
+                if grp_pot_max == 0 and all(a.func in ("SUM", "MIN", "MAX", "AVG") for a in aggs_to_eval):
+                    grp_pot_max = len({e.source_ip for e in win_events if e.source_ip is not None})
+                    if confirmed_filter_overall == ThreeValuedStatus.SATISFIED:
+                        grp_conf_max = len({e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None})
+
+                comb_fn = three_val_or if where_logic == "OR" else three_val_and
+                agg_stat = per_agg_stats[0]
+                for extra_stat in per_agg_stats[1:]:
+                    agg_stat = comb_fn(agg_stat, extra_stat)
+                if agg_stat == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
+                    any_group_satisfied = True
+                    all_groups_impossible = False
+                elif agg_stat != ThreeValuedStatus.NOT_SATISFIED and in_win_status != ThreeValuedStatus.NOT_SATISFIED:
+                    all_groups_impossible = False
+
+            pot_count = grp_pot_max
+            conf_count = grp_conf_max
+            max_possible_group_srcs = max(max_possible_group_srcs, pot_count)
+            if conf_count is not None:
+                max_confirmed_group_srcs = max(max_confirmed_group_srcs or 0, conf_count)
 
             group_results.append(
                 GroupCorrelationResult(
@@ -1182,9 +1300,16 @@ class DeterministicRuleEngine:
                 )
             )
 
+        where_logic = getattr(ast, "where_logic", "AND") or "AND"
+        is_count_primary = bool(primary_agg and primary_agg.func in ("COUNT", "COUNT_DISTINCT"))
         if any_group_satisfied:
             supplied_repro = ThreeValuedStatus.SATISFIED
-        elif all_groups_impossible or (primary_agg and primary_agg.operator in (">=", ">") and max_possible_group_srcs < int(primary_agg.threshold) + (1 if primary_agg.operator == ">" else 0)):
+        elif all_groups_impossible or (
+            is_count_primary
+            and (len(ast.where_aggs) <= 1 or where_logic != "OR")
+            and primary_agg.operator in (">=", ">")
+            and max_possible_group_srcs < int(primary_agg.threshold) + (1 if primary_agg.operator == ">" else 0)
+        ):
             supplied_repro = ThreeValuedStatus.NOT_SATISFIED
         else:
             supplied_repro = ThreeValuedStatus.UNKNOWN
@@ -1199,7 +1324,7 @@ class DeterministicRuleEngine:
 
         obs_distinct_srcs = len({e.source_ip for e in events if e.source_ip is not None})
         min_deficit: Optional[int] = None
-        if req_threshold is not None and req_op in (">=", ">"):
+        if is_count_primary and req_threshold is not None and req_op in (">=", ">") and (len(ast.where_aggs) <= 1 or supplied_repro == ThreeValuedStatus.NOT_SATISFIED):
             needed = req_threshold + (1 if req_op == ">" else 0)
             min_deficit = max(0, needed - max_possible_group_srcs)
 

@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "status": "PROPOSED_PENDING_OWNER_APPROVAL",
+  "owner_action_endpoint": "POST /api/ais32/acceptance-thresholds/decision",
+  "proposed_thresholds": {
+    "min_selective_binary_accuracy_pct": 85.0,
+    "min_tp_recall_pct": 95.0,
+    "max_false_negative_tp_count": 0,
+    "min_full_cohort_decision_coverage_pct": 60.0,
+    "max_invalid_assessments_published": 0,
+    "max_unsupported_claims": 0
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "milestone": "AIS_3_5",
+  "capabilities": [
+    {
+      "capability": "XML upload",
+      "existing_implementation": "backend/app/api/rules.py (/xml/preview, /xml/confirm, /xml/import) & frontend/src/app/detection-intelligence/page.tsx",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse FSI 1.0 + VAI-36 multi-file endpoint/UI unchanged"
+    },
+    {
+      "capability": "XML parsing",
+      "existing_implementation": "backend/app/services/fortisiem_xml_importer.py (decode_and_validate_xml, extract_rule_elements, parse_rule_element)",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse defusedxml parser (verified on all 21 exports / 3,920 elements)"
+    },
+    {
+      "capability": "Rule persistence",
+      "existing_implementation": "backend/app/models/rule.py & fortisiem_xml_importer.commit_xml_bundle",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse multi-tenant scoped rule upsert + Savepoints"
+    },
+    {
+      "capability": "Rule versioning",
+      "existing_implementation": "backend/app/models/rule_versioning.py (RuleVersion, RuleImportBatch, RuleImportStaging) & Migration 021/022",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse immutable version snapshots + SHA-256 history"
+    },
+    {
+      "capability": "Rule AST",
+      "existing_implementation": "backend/app/services/deterministic_rule_engine.py (RuleExpressionParser)",
+      "working_status": "EXISTS_REQUIRES_CORRECTION -> CORRECTED",
+      "required_ais35_action": "Hardened unquoted section splitters, IN(...) quote tracking, STAT_AVG/LookupTableHas detection, BETWEEN/NOT BETWEEN, multi-WHERE OR aggs; 0/3,864 invalid"
+    },
+    {
+      "capability": "Incident mapping",
+      "existing_implementation": "backend/app/services/rule_mapping_service.py & IncidentRuleMapping",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse 6-state historical mapping outcome & bulk reconcile"
+    },
+    {
+      "capability": "Deterministic execution",
+      "existing_implementation": "backend/app/services/deterministic_rule_engine.py (DeterministicRuleEngine.execute_rule)",
+      "working_status": "EXISTS_REQUIRES_CORRECTION -> CORRECTED",
+      "required_ais35_action": "Completed multi-WHERE AND/OR aggregate evaluation and SUM/MIN/MAX/AVG handling; validated against 3 web policy pilot rules"
+    },
+    {
+      "capability": "Rule contracts",
+      "existing_implementation": "backend/app/services/rule_intelligence_engine.py & RuleContractRecord",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse contract builder & draft specs for 47 historical + 3 pilot web policy rules (awaiting owner approval)"
+    },
+    {
+      "capability": "Organizational context",
+      "existing_implementation": "backend/app/services/organizational_context_service.py & OrganizationalContextRecord",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse registry + APIs + UI modal; supply owner-input onboarding template (0 fabrication)"
+    },
+    {
+      "capability": "Blind review",
+      "existing_implementation": "backend/app/services/ground_truth_certification_service.py & frontend/src/app/human-review-queue/page.tsx",
+      "working_status": "EXISTS_AND_VERIFIED",
+      "required_ais35_action": "Reuse dual-reviewer blind GT-3 engine (0/40 human reviews pending SOC execution)"
+    },
+    {
+      "capability": "Independent governance",
+      "existing_implementation": "backend/app/services/verdict_governance_engine.py, ais32_benchmark_service.py, verdict_pipeline.py",
+      "working_status": "EXISTS_REQUIRES_CORRECTION -> CORRECTED",
+      "required_ais35_action": "Removed partial-rule LLM rubber-stamp bypass, enforced mandatory auth on UNKNOWN org context & blocked-traffic FP, separated frozen vs proposed eval snapshots, tightened allow_provisional_gt2"
+    }
+  ]
+}

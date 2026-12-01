@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "mapping_service": "backend/app/services/rule_mapping_service.py (RuleMappingService.reconcile_incidents)",
+  "historical_version_integrity_policy": "Incidents whose incident_timestamp predates imported rule version import_timestamp without an explicit verified_effective_timestamp remain classified CURRENT_RULE_VERSION_UNVERIFIED_HISTORY (and emit HISTORICAL_RULE_VERSION_UNVERIFIED in VerifiedIntelligencePackage.material_unknowns). No historical equivalence is fabricated.",
+  "live_server1_13347_reconciliation_status": "PENDING_SERVER1_XML_IMPORT",
+  "fsi_1_0_baseline_coverage_prior_to_ais35": {
+    "total_incidents": 13347,
+    "mapped": 13060,
+    "unmapped": 287
+  },
+  "remaining_3_custom_rules_without_xml": [
+    "No_logs_from_a_device_testing",
+    "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+    "Prisma_SASE_Suspicious_File_Threat_Detection_"
+  ]
+}

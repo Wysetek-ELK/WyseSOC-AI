@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "test_suite": "backend/tests/test_ais_3_5_readiness.py::test_web_policy_pilot_rules_deterministic_scenarios",
+  "status": "PASSED_IN_40_TEST_SUITE",
+  "scenarios_verified": [
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "scenario": "Unresolved Group@ dependencies",
+      "expected_reproduction": "UNKNOWN",
+      "expected_support": "PARTIAL",
+      "verified": true
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "scenario": "Resolved Group@ + 5 distinct sources in 3600s + verified event map",
+      "expected_reproduction": "SATISFIED",
+      "expected_support": "SUPPORTED",
+      "verified": true
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "scenario": "Resolved Group@ + unmapped eventType",
+      "expected_filter_status": "UNKNOWN",
+      "verified": true
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "scenario": "Complete population with 2/5 sources",
+      "expected_reproduction": "NOT_SATISFIED (deficit=3)",
+      "verified": true
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "scenario": "Resolved Group@ + 1 matching web event in 600s",
+      "expected_reproduction": "SATISFIED",
+      "verified": true
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "scenario": "Resolved Group@ + 4 distinct webCategory values in 3600s",
+      "expected_reproduction": "SATISFIED",
+      "verified": true
+    }
+  ]
+}

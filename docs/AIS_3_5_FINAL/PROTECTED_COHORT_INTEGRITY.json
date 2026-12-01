@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "source_snapshot_reference": "docs/AIS_3_4_CYCLE2_FINAL/PROTECTED_COHORT_INTEGRITY.json",
+  "protected_cohorts_untouched": true,
+  "original_frozen_snapshot": {
+    "cohort_key": "AIS_3_3_PILOT_COHORT",
+    "cohort_size": 40,
+    "membership_sha256": null,
+    "certification_breakdown": {
+      "GT0_UNREVIEWED": 40
+    },
+    "prior_exposure": {
+      "benchmark_executions": 0
+    },
+    "historical_labels_masked": true,
+    "frozen_hashes_mutated": false
+  },
+  "other_protected_cohorts": {
+    "AIS_2_6E_FROZEN_20": "UNTOUCHED",
+    "AIS_3_0_INDEPENDENT_HOLDOUT_100": "UNTOUCHED",
+    "LOCKED_TEST": "UNTOUCHED"
+  }
+}

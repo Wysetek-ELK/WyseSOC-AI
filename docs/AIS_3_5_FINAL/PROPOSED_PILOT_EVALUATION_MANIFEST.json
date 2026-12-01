@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "snapshot_type": "PROPOSED_AUTHORITATIVE_EVALUATION_SNAPSHOT",
+  "live_execution_authorized": false,
+  "note": "Maintains separate evaluation snapshot referencing authoritative XML rule hashes without mutating frozen BenchmarkCohortItem.rule_definition_sha256.",
+  "blocking_reasons": [
+    "Server 1 upload of 21 FortiSIEM XML files & Group@ dependency resolution pending",
+    "Pilot rule contract approvals (PROVISIONAL -> APPROVED) pending owner sign-off",
+    "Organizational knowledge records approved_count == 0 (pending owner input)",
+    "Dual-reviewer blind GT-3 certification (0/40 completed)",
+    "Preregistered acceptance threshold owner sign-off pending in DB"
+  ]
+}

@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.4 Cycle 2 + FSI 1.0 Authoritative XML Acquisition
+- **Revision:** AIS 3.5 — Consolidated Intelligence Readiness
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 3.4 Cycle 2 Deployed at `1080e2d3` in `/opt/wysesoc-ai` via `upla-20261130-075724-439a51`; FSI 1.0 Authoritative XML Acquisition, Immutable Rule Versioning, Dependency Tracking, Incident-Rule Mapping & Rule Management UI Implemented & Stage-1 Verified — Awaiting UPLA Gate 1/2 Deployment)
+- **Status:** Maintained (AIS 3.4 Cycle 2 Deployed at `1080e2d3`; FSI 1.0 + AIS 3.5 Parser/Governance/Readiness Hardening Implemented & Stage-1 Verified — Awaiting UPLA Gate 1/2 Deployment & Owner Operational Onboarding)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-11-30T21:15:00+05:30
+- **Last Verified:** 2026-12-01T10:17:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -378,6 +378,7 @@ flowchart LR
 | **FSI 0.1** | 2026-11-30 | `fortisiem_service.py` (audited), Docs & Backlog `VAI-34` (`FSI_0_1/`) | Feasibility & discovery phase (`NO ARCHITECTURAL CODE CHANGE`, `278643d1`): audited connector, empty Swagger stub, OAuth2/CMDB/7.6.0 APIs, designed `PROPOSED` Registry & Connector (`DISCOVERY_BLOCKED`). |
 | **FSI 0.1b** | 2026-11-30 | `fortisiem_service.py`, `ingestion_service.py`, `rules.py`, `fortisiem.py` (audited), `VAI-35` (`FSI_0_1b/`) | Existing fetcher audit + live `172.26.26.31` TLS/parity check (`NO ARCHITECTURAL CODE CHANGE`): confirmed `1080e2d3` == `HEAD` in `/opt/wysesoc-ai`, identified `fetch_rule_from_siem()` 8 unverified probes & `_auto_create_rule_from_incident()` `incidentDetail` bug (`LIVE_DISCOVERY_BLOCKED`). |
 | **FSI 1.0** | 2026-11-30 | `fortisiem_xml_importer.py`, `rule_mapping_service.py`, `rule_versioning.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `ingestion_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `rules.py`, `detection-intelligence/page.tsx`, Mig `021` | **ADR Adopted (Authoritative FortiSIEM XML Acquisition; FSI 0.1c Deferred/Superseded)**: Reused `FortiSIEMService` connector, disabled speculative `fetch_rule_from_siem()` probes (`FORTISIEM_REMOTE_RULE_FETCH_ENABLED=False`), fixed `_auto_create_rule_from_incident()` stub bug, added `defusedxml` staged XML import (`/api/rules/xml/*`), immutable `rule_versions`, `rule_dependencies`, `incident_rule_mappings`, `Group@`/`CONTAIN`/`REGEXP` engine extensions, and Rule Management UI [`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy]. |
+| **AIS 3.5** | 2026-12-01 | `deterministic_rule_engine.py`, `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `Ais32IntelligencePanel.tsx`, `VAI-37` | Consolidated AIS 3.5 Readiness (`EVALUATOR_VERSION=3.5.0`, `GOVERNANCE_POLICY_VERSION=3.5.0`): verified all 21 manual XML exports (`3,920` elements, `3,864` unique, `0` parse errors, `44/47` historical matched), removed non-executable LLM bypass, blocked unverified blocked-traffic FP / unresolved-dep / unverified-history auto-publication, separated frozen vs proposed evaluation snapshots, tightened `allow_provisional_gt2`, and added 4-step Studio readiness UI [`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy]. |
 
 ---
 

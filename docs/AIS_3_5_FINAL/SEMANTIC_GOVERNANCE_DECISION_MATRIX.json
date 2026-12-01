@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "governance_policy_version": "3.5.0",
+  "validator_version": "3.5.0",
+  "decisions": [
+    {
+      "scenario": "Complete satisfied correlation + verified org authorization exception",
+      "governed_action": "ACCEPT/REPLACE",
+      "governed_verdict": "FALSE_POSITIVE",
+      "reason_code": "VERIFIED_LEGITIMATE_EXCEPTION"
+    },
+    {
+      "scenario": "Blocked web traffic (all_blocked=True) + org context UNKNOWN + LLM proposes FALSE_POSITIVE (Incident 106 mode)",
+      "governed_action": "REPLACE",
+      "governed_verdict": "ANALYST_REVIEW",
+      "reason_code": "AUTHORIZATION_MATERIALLY_UNRESOLVED"
+    },
+    {
+      "scenario": "Mandatory-auth archetype (CONFIGURATION_MONITORING / NETWORK_RECONNAISSANCE / DATA_TRANSFER / AUTH) + org context UNKNOWN",
+      "governed_action": "REPLACE",
+      "governed_verdict": "ANALYST_REVIEW",
+      "reason_code": "AUTHORIZATION_MATERIALLY_UNRESOLVED"
+    },
+    {
+      "scenario": "Unresolved Group@ dependencies (PARTIAL semantic support) + no independent objective proof",
+      "governed_action": "REPLACE",
+      "governed_verdict": "ANALYST_REVIEW",
+      "reason_code": "UNRESOLVED_RULE_DEPENDENCIES"
+    },
+    {
+      "scenario": "Historical rule version unverified (HISTORICAL_RULE_VERSION_UNVERIFIED)",
+      "governed_action": "REPLACE",
+      "governed_verdict": "ANALYST_REVIEW",
+      "reason_code": "HISTORICAL_RULE_VERSION_UNVERIFIED"
+    },
+    {
+      "scenario": "Unsupported rule operator (STAT_AVG / LookupTableHas / FOLLOWED_BY) or unsupported semantics",
+      "governed_action": "HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "reason_code": "UNSUPPORTED_RULE_SEMANTICS"
+    },
+    {
+      "scenario": "Truncated output / schema invalid / overflow / critical evidence dropped",
+      "governed_action": "HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "reason_code": "INVALID_OR_TRUNCATED_LLM_OUTPUT"
+    },
+    {
+      "scenario": "Grounded TP / FP control with NONE_MATCHED or verified org context and no material unknowns",
+      "governed_action": "ACCEPT",
+      "governed_verdict": "TRUE_POSITIVE / FALSE_POSITIVE",
+      "reason_code": "GOVERNANCE_ACCEPTED"
+    }
+  ]
+}

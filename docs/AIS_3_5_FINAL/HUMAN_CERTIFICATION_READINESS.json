@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "workflow_status": "READY_FOR_HUMAN_EXECUTION",
+  "blind_review_route": "/human-review-queue",
+  "api_endpoints": [
+    "GET /api/ground-truth/review-queue",
+    "POST /api/ground-truth/review/{item_id}",
+    "POST /api/ground-truth/adjudicate/{item_id}"
+  ],
+  "server1_pilot_cohort_size": 40,
+  "gt3_certified_count": 0,
+  "gt0_unreviewed_count": 40,
+  "blocker_status": "HUMAN_ACTION_REQUIRED"
+}

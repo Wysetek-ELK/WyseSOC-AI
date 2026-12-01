@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   Building2,
@@ -9,6 +10,7 @@ import {
   ChevronUp,
   Cpu,
   Database,
+  ExternalLink,
   FileText,
   Lock,
   Plus,
@@ -333,53 +335,129 @@ export function Ais32IntelligencePanel({
               </div>
             </div>
 
-            {/* Compact AIS 3.3a Operational & Benchmark Readiness Strip (Authoritative Backend State) */}
+            {/* Compact AIS 3.5 4-Step Pilot Readiness Checklist (Strictly Authoritative Backend State) */}
             {(overview?.org_context_readiness || overview?.pilot_certification_readiness) && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] border-t border-slate-800/80 pt-2">
-                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">Org Context Registry</span>
-                  <strong className="font-mono text-slate-100">
-                    {overview?.org_context_readiness?.approved ?? 0} Approved
-                  </strong>
-                  <span className="text-[10px] text-slate-500 block">
-                    {overview?.org_context_readiness?.pending ?? 0} Pending • {overview?.org_context_readiness?.expired ?? 0} Expired
-                  </span>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">Pilot Blind Certification (GT-3)</span>
-                  <strong className="font-mono text-slate-100">
-                    {overview?.pilot_certification_readiness?.gt3_certified ?? 0} / {overview?.pilot_certification_readiness?.cohort_size ?? 0} Certified
-                  </strong>
-                  <span className="text-[10px] text-slate-500 block">
-                    1st:{overview?.pilot_certification_readiness?.first_reviews_completed ?? 0} • 2nd:{overview?.pilot_certification_readiness?.second_reviews_completed ?? 0} • Disagr:{overview?.pilot_certification_readiness?.disagreements ?? 0}
-                  </span>
-                </div>
-                <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] text-slate-400 block">AIS 3.4 Benchmark Readiness</span>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleThresholdDecision(
-                            overview?.threshold_approval_status === "APPROVED" ? "REVOKE" : "APPROVE"
-                          )
-                        }
-                        className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-cyan-300"
-                      >
-                        {overview?.threshold_approval_status === "APPROVED"
-                          ? "Revoke Thresholds"
-                          : "Approve Thresholds"}
-                      </button>
-                    )}
+              <div className="space-y-2 border-t border-slate-800/80 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block">Org Context Registry</span>
+                    <strong className="font-mono text-slate-100">
+                      {overview?.org_context_readiness?.approved ?? 0} Approved
+                    </strong>
+                    <span className="text-[10px] text-slate-500 block">
+                      {overview?.org_context_readiness?.pending ?? 0} Pending • {overview?.org_context_readiness?.expired ?? 0} Expired
+                    </span>
                   </div>
-                  <strong className={`font-mono ${overview?.ready_for_final_benchmark ? "text-emerald-300" : "text-amber-300"}`}>
-                    {overview?.ready_for_final_benchmark ? "READY_FOR_BENCHMARK" : "BLOCKED_PENDING_GATES"}
-                  </strong>
-                  <span className="text-[10px] text-slate-500 block truncate" title={(overview?.blocking_reasons || []).join("; ")}>
-                    Pilot rules:{overview?.pilot_certification_readiness?.pilot_relevant_approved_contracts ?? 0}/{overview?.pilot_certification_readiness?.pilot_relevant_rules ?? 0} • Thresholds:{overview?.threshold_approval_status ?? "PENDING"}
-                    {overview?.preregistered_thresholds?.approved_by ? ` (${overview.preregistered_thresholds.approved_by})` : ""}
-                  </span>
+                  <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block">Pilot Blind Certification (GT-3)</span>
+                    <strong className="font-mono text-slate-100">
+                      {overview?.pilot_certification_readiness?.gt3_certified ?? 0} / {overview?.pilot_certification_readiness?.cohort_size ?? 0} Certified
+                    </strong>
+                    <span className="text-[10px] text-slate-500 block">
+                      1st:{overview?.pilot_certification_readiness?.first_reviews_completed ?? 0} • 2nd:{overview?.pilot_certification_readiness?.second_reviews_completed ?? 0} • Disagr:{overview?.pilot_certification_readiness?.disagreements ?? 0}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] text-slate-400 block">AIS 3.5 Pilot Benchmark Readiness</span>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleThresholdDecision(
+                              overview?.threshold_approval_status === "APPROVED" ? "REVOKE" : "APPROVE"
+                            )
+                          }
+                          className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-cyan-300"
+                        >
+                          {overview?.threshold_approval_status === "APPROVED"
+                            ? "Revoke Thresholds"
+                            : "Approve Thresholds"}
+                        </button>
+                      )}
+                    </div>
+                    <strong className={`font-mono ${overview?.ready_for_final_benchmark ? "text-emerald-300" : "text-amber-300"}`}>
+                      {overview?.ready_for_final_benchmark ? "READY_FOR_BENCHMARK" : "BLOCKED_PENDING_GATES"}
+                    </strong>
+                    <span className="text-[10px] text-slate-500 block truncate" title={(overview?.blocking_reasons || []).join("; ")}>
+                      Pilot rules:{overview?.pilot_certification_readiness?.pilot_relevant_approved_contracts ?? 0}/{overview?.pilot_certification_readiness?.pilot_relevant_rules ?? 0} • Thresholds:{overview?.threshold_approval_status ?? "PENDING"}
+                      {overview?.preregistered_thresholds?.approved_by ? ` (${overview.preregistered_thresholds.approved_by})` : ""}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 4-Step Guided Operational Owner Checklist */}
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[10px]">
+                  <div className="p-2 rounded-lg bg-slate-900/40 border border-slate-800/80 flex flex-col justify-between gap-1">
+                    <div>
+                      <span className="font-semibold text-cyan-300 block">1. Authoritative Rule XML</span>
+                      <span className="text-slate-400 block">
+                        XML imported: {overview?.xml_import_summary?.xml_imported_rules_count ?? 0} ({overview?.xml_import_summary?.batches_count ?? 0} batches)
+                      </span>
+                      <span className="text-slate-500 block">
+                        Missing pilot defs: {overview?.pilot_certification_readiness?.pilot_relevant_missing_definitions ?? 0}
+                      </span>
+                    </div>
+                    <Link
+                      href="/detection-intelligence"
+                      className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-semibold"
+                    >
+                      Open Detection Intelligence <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+
+                  <div className="p-2 rounded-lg bg-slate-900/40 border border-slate-800/80 flex flex-col justify-between gap-1">
+                    <div>
+                      <span className="font-semibold text-indigo-300 block">2. Org Knowledge Onboarding</span>
+                      <span className="text-slate-400 block">
+                        {overview?.context_readiness_ok ? "At least 1 approved record" : "No approved records yet"}
+                      </span>
+                      <span className="text-slate-500 block">
+                        Scanners, allowlists &amp; exceptions required before pilot
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOrgModalOpen(true)}
+                      className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200 font-semibold text-left"
+                    >
+                      Manage Org Knowledge <ExternalLink className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="p-2 rounded-lg bg-slate-900/40 border border-slate-800/80 flex flex-col justify-between gap-1">
+                    <div>
+                      <span className="font-semibold text-amber-300 block">3. Blind GT-3 Certification</span>
+                      <span className="text-slate-400 block">
+                        {overview?.human_certification_ok ? "Dual blind review complete" : `${overview?.pilot_certification_readiness?.pending_reviews ?? 0} pilot items pending GT-3`}
+                      </span>
+                      <span className="text-slate-500 block">
+                        Zero historical labels exposed during review
+                      </span>
+                    </div>
+                    <Link
+                      href="/human-review-queue"
+                      className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-semibold"
+                    >
+                      Open Blind Review Queue <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+
+                  <div className="p-2 rounded-lg bg-slate-900/40 border border-slate-800/80 flex flex-col justify-between gap-1">
+                    <div>
+                      <span className="font-semibold text-slate-200 block">4. Protected Pilot Gate</span>
+                      <span className="text-slate-400 block">
+                        {overview?.ready_for_final_benchmark ? "All readiness gates satisfied" : "Locked (owner sign-off & GT-3 needed)"}
+                      </span>
+                      <span className="text-slate-500 block truncate" title={(overview?.pilot_certification_readiness?.pilot_rule_ids || []).join(", ")}>
+                        Rules: {(overview?.pilot_certification_readiness?.pilot_rule_ids || []).length} pilot rule(s)
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 font-mono text-slate-400">
+                      <Lock className="w-3 h-3" />
+                      {overview?.ready_for_final_benchmark ? "UNLOCKED" : "FAIL-CLOSED LOCKED"}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}

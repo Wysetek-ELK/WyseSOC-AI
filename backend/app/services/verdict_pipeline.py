@@ -1507,22 +1507,10 @@ async def run_shared_verdict_pipeline(
     governance_audit_dict: Optional[Dict[str, Any]] = None
     if intel_package is not None:
         from app.services.verdict_governance_engine import VerdictGovernanceEngine
-        from app.schemas.intelligence_package import GovernanceAction, GovernedClassification, SemanticSupportStatus
+        from app.schemas.intelligence_package import GovernanceAction, GovernedClassification
 
-        is_exec_supported = (
-            intel_package.correlation_execution.rule_semantic_support == SemanticSupportStatus.SUPPORTED
-        )
-        # Preserve validator/trust hard rejections for partial metadata-only rules
-        validator_rejected = (final_auth_verdict == "REQUIRES_ATTENTION")
-        det_obj_est: Optional[bool] = None
-        if not is_exec_supported:
-            if validator_rejected:
-                det_obj_est = None  # Materially unresolved -> ANALYST_REVIEW
-            elif final_auth_verdict == "TRUE_POSITIVE":
-                det_obj_est = True
-            elif final_auth_verdict == "FALSE_POSITIVE":
-                det_obj_est = False
-
+        # Do NOT let LLM/validator output bypass deterministic governance for non-executable rules;
+        # leave detection_objective_established and requires_authorization_check to independent evidence/policy.
         canonical_ev_ids = {r.evidence_id for r in norm_result.records}
         for item in (budgeted_payload.get("canonical_evidence") or []):
             if isinstance(item, dict) and item.get("evidence_id"):
@@ -1554,8 +1542,8 @@ async def run_shared_verdict_pipeline(
                 and actual_provider_type != "SIMULATED"
             ),
             raw_llm_response_ref=str(getattr(verdict_obj, "prompt_capture_id", None) or execution_id),
-            requires_authorization_check=(False if det_obj_est is not None else None),
-            detection_objective_established=det_obj_est,
+            requires_authorization_check=None,
+            detection_objective_established=None,
             valid_canonical_evidence_ids=canonical_ev_ids,
             finish_reason=fin_r,
             structured_check=pipeline_struct_chk,
@@ -1574,7 +1562,7 @@ async def run_shared_verdict_pipeline(
             for rc in gov_audit.governance_reason_codes:
                 if rc not in final_reason_codes:
                     final_reason_codes.append(rc)
-        elif is_exec_supported or gov_audit.governance_action == GovernanceAction.REPLACE:
+        else:
             if gov_audit.governed_verdict == GovernedClassification.TRUE_POSITIVE:
                 final_auth_verdict = "TRUE_POSITIVE"
                 final_is_decisive = True

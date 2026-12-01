@@ -1,0 +1,755 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "total_exported_unique_rules": 3864,
+  "exported_classification_breakdown": {
+    "DEPENDENCY_REQUIRED": 510,
+    "COMPLETE_AND_EXECUTABLE": 3265,
+    "COMPLETE_UNSUPPORTED": 29,
+    "COMPLETE_PARTIALLY_SUPPORTED": 57,
+    "INCOMPLETE_DEFINITION": 3
+  },
+  "exported_invalid_parse_errors": 0,
+  "exported_unsupported_operators": {
+    "TEMPORAL_SEQUENCE_FOLLOWED_BY": 15,
+    "CROSS_SUBPATTERN_JOIN": 49,
+    "STATISTICAL_BASELINE_FUNCTION": 26,
+    "EXTERNAL_LOOKUP_FUNCTION": 11
+  },
+  "historical_server1_total_rules": 47,
+  "historical_matched_in_21_xmls": 44,
+  "historical_missing_from_21_xmls_count": 3,
+  "historical_missing_rules": [
+    "No_logs_from_a_device_testing",
+    "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+    "Prisma_SASE_Suspicious_File_Threat_Detection_"
+  ],
+  "historical_matched_support_breakdown": {
+    "COMPLETE_AND_EXECUTABLE": 11,
+    "COMPLETE_PARTIALLY_SUPPORTED": 6,
+    "DEPENDENCY_REQUIRED": 21,
+    "COMPLETE_UNSUPPORTED": 6
+  },
+  "historical_rules_detail": [
+    {
+      "rule_id": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+      "found": true,
+      "source_file": "Rule (1).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "a69fed449748b63d0bb9ed1643b96364ef1deefbba0fc8fcb73d676e2cb5dfc5"
+    },
+    {
+      "rule_id": "PH_RULE_BRUTEFORCE_LOGON_SUCCESS",
+      "found": true,
+      "source_file": "Rule (1).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "TEMPORAL_SEQUENCE_FOLLOWED_BY",
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostLogonFailure",
+        "Group@PH_SYS_EVENT_VMware_LogonFailure",
+        "Group@PH_SYS_EVENT_DomainLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleHostLogonFailure",
+        "Group@PH_SYS_EVENT_MultipleDomainLogonFailure",
+        "Group@PH_SYS_EVENT_HostLogonSuccess",
+        "Group@PH_SYS_EVENT_VMware_LogonSuccess",
+        "Group@PH_SYS_EVENT_DomainLogonSuccess"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "27fc65392aad70e03af3744644fa70d97f4406d6d9f29d581a6c2e56599fbc87"
+    },
+    {
+      "rule_id": "PH_RULE_IPS_SQL_INJECTION",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_CodeInjectionExploit",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "IPS_IDS",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "099df16d5ae70fdb6babbe5abe871abfa2237310d3dd5635200ac2c21f5d95ed"
+    },
+    {
+      "rule_id": "PH_RULE_CS_SUSPICIOUS_ACTIVITY",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "ENDPOINT_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "4e80af989cbb3492831117a5018e97e184400d6c66c2da6a9593a4deca7135bb"
+    },
+    {
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_APP_DNS_SERVER",
+        "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_DenyNetTraffic"
+      ],
+      "archetype": "DNS_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "1d458e9576237f257e57b3e5ab2b23916bfb41d9310dbc0fdd1df9333d9f18d2"
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "af10f5c1e19f60a346aeb6d85bdbbc9e928b51476d35dfcda0fe89b59add6e8b"
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DENY_SRC",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "d4e1f4d93ecf4fa7e64470fd96bba70174502ede82a1ed14fc9939b785293426"
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_APP_DNS_SERVER",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_DenyNetTraffic"
+      ],
+      "archetype": "DNS_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "fcf371ccefa97fbfd587e64bf47333f1d378c95c09b525908efbe35f138d518b"
+    },
+    {
+      "rule_id": "PH_RULE_RANSOMWARE_DETECTED",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "af1497238e4af9a0a64443775b7ab75a610cb217b5649f8626438395d2f76599"
+    },
+    {
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "found": true,
+      "source_file": "Rule (2).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_ConfigChange"
+      ],
+      "archetype": "CONFIGURATION_MONITORING",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "8a6346f1f0e16ba3f3c4742a957bf6d71e732ad9b2f29ca189145b59804ad734"
+    },
+    {
+      "rule_id": "PH_RULE_FSM_AGENT_OP_ERROR",
+      "found": true,
+      "source_file": "Rule (3).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "af7c7252b08e187ada62ad4d23db1035f1368704681cc3dec025ab674ba3e1b4"
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "found": true,
+      "source_file": "Rule (3).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "366607575859475b91ddc59ed4b272b696b0edb528ba1d78a3a1e98602dadfe8"
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "found": true,
+      "source_file": "Rule (3).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "86dc02b40fc86aa0aceaf914ef7be2cf64d1decb58d5d1f68f4c2322c66bcb04"
+    },
+    {
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "found": true,
+      "source_file": "Rule (3).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "7c8e2fb97f792fefc5d936b0c59ea459a2857de3469c2f4f71e0e7e9edf74635"
+    },
+    {
+      "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+      "found": true,
+      "source_file": "Rule (3).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "IPS_IDS",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "48382bf580b5cde518c92e2e61bf97a9add2a74ceaa477ae2c0b8f8857c4fe3c"
+    },
+    {
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "found": true,
+      "source_file": "Rule (4).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic"
+      ],
+      "archetype": "DATA_TRANSFER",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "830fe207f83f79b98cc779304c0581193a1238904c6286ec1737f3ae988c2cea"
+    },
+    {
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "found": true,
+      "source_file": "Rule (4).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_COUNTRY_GROUP_MYHOME"
+      ],
+      "archetype": "DATA_TRANSFER",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "93937c034bd1eb9e93387945a91a8911c67b0937e40b9eb62b99529c794ec470"
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_2_NET_DEV",
+      "found": true,
+      "source_file": "Rule (4).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostLogonFailure",
+        "Group@PH_SYS_DEVICE_Network",
+        "Group@PH_SYS_EVENT_MultipleHostLogonFailure"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "f6ad102ef3faa4344d9802ff9c2046bc642406267556ecddb76372ad002788ce"
+    },
+    {
+      "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_SERVER",
+      "found": true,
+      "source_file": "Rule (4).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostLogonFailure",
+        "Group@PH_SYS_DEVICE_Server",
+        "Group@PH_SYS_EVENT_MultipleHostLogonFailure"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "2ff2622f3d1ca593abfdde2bf69577d5ae3de514d06f0762cb259e6c106e65d4"
+    },
+    {
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "found": true,
+      "source_file": "Rule (5).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM"
+      ],
+      "archetype": "OPERATIONAL_MONITORING",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "5605816406a84607003128f9cc063c88db560496eaaef712dda78739d0117f46"
+    },
+    {
+      "rule_id": "No_logs_from_a_device_testing",
+      "found": false,
+      "archetype": "OPERATIONAL_MONITORING",
+      "rule_name": "No logs from a device testing"
+    },
+    {
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "found": true,
+      "source_file": "Rule (5).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "OPERATIONAL_MONITORING",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "50dc2aaebb0f762c58258bf7f727ed9f8d077d559bf49156a085c59e97168712"
+    },
+    {
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "found": true,
+      "source_file": "Rule (5).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_NETWORK_GUEST",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "a4440f3b36bb64e12b10ded44cf84ae52d6632d4e79c3d6989c129cf78616b9c"
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+      "found": true,
+      "source_file": "Rule (6).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_MAL_IP_MISP"
+      ],
+      "archetype": "THREAT_INTELLIGENCE",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "5313f619c119031bdc7fd0078b9567a261a4b161e3d8bb7a434d78e2a4301b36"
+    },
+    {
+      "rule_id": "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "found": false,
+      "archetype": "THREAT_INTELLIGENCE",
+      "rule_name": "Permitted Traffic from MISP Malware IP ListTest"
+    },
+    {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "found": false,
+      "archetype": "ENDPOINT_SECURITY",
+      "rule_name": "Prisma SASE: Suspicious File Threat Detection"
+    },
+    {
+      "rule_id": "PH_RULE_NON_RESPONSIVE_SERVER",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_Server",
+        "Group@PH_SYS_EVENT_SystemShutdown"
+      ],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "06ce7b2e57b173396a055292fde4d012447f88c73673ebcc5f276179d3313cfb"
+    },
+    {
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_VPNLogonSuccess",
+        "Group@PH_SYS_EVENT_VPNLogoff",
+        "Group@PH_COUNTRY_GROUP_MYHOME"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "33119605ea76cb72d6c91f7cfdf6ce42a43f22d40ff729a6c7d4a6c56d6d1d53"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [],
+      "archetype": "OPERATIONAL_MONITORING",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "42ffc617f4f141984344c0f4e57336a1997ae3bfa26eacc7ff89abf21b115642"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic"
+      ],
+      "archetype": "DNS_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "6b97c5daf9d9485a8db8474c8041ee9d04ebd907a10a5fca638e61e364ca320b"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "4e94a41e67e44a7428c2a7c037ce9eaa8badc9287d9ffa5dd9bb889b4ccea04b"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "7bedf8e1a0f848fd5fe630a45487d796329562fb6e8ff7499f9d0b8b4a3b5385"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "df315e7d37bd088f5f39dbc69fda7d37e6156f8ef9b7f5d396a52d74cf6c94fa"
+    },
+    {
+      "rule_id": "PH_RULE_ANOMALY_SUCCESSFUL_LOGON",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_HostLogonSuccess"
+      ],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "3fb207c77b639ae08f8226bc8a4b0847d5ccacac11e0f0e2a8b50b6ca15970f9"
+    },
+    {
+      "rule_id": "PH_RULE_USER_MON_SUDDEN_LOGIN_DISTRIBUTION_CHANGE",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "ee4cf04fdb4b7f49bcd166c223b5b03e67ae5192578539dda01d14dd88d7e092"
+    },
+    {
+      "rule_id": "PH_RULE_ACCELOPS_COLLECTOR_DELAY",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "OPERATIONAL_MONITORING",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "345085d36efd53612d4f82766c372bbc5a9e3d59bc84a500c68d300aa2089d36"
+    },
+    {
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_NETWORK_BOGON_NET",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "76792d49fe6058bf29ba22b1b8815caba97626296c06d0e63f7a8a606cc10fd1"
+    },
+    {
+      "rule_id": "PH_Rule_MISP_MalwareIP_Outbound",
+      "found": true,
+      "source_file": "Rule (7).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_MAL_IP_MISP"
+      ],
+      "archetype": "THREAT_INTELLIGENCE",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "6b08057a047635a5d4ce6536dfe1e94666ed1ddeaebf787a5f0099dfa7078e8e"
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "found": true,
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "c9b65edad784c7ea078d0d252472adb66cabb8a92f5aa4af5d12d19e7938c6fe"
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "found": true,
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "ca45726ed2e63ed1110aecfd507c6bfceb503baf0a21d8c11e553680e5d20c4c"
+    },
+    {
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "found": true,
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "archetype": "FIREWALL_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "9a18bbd37ea7751d4bef7142c048a52825b50eb08419ac649aa3de6789999567"
+    },
+    {
+      "rule_id": "PH_RULE_DPAPI_Domain_Master_Key_Backup_Attempt",
+      "found": true,
+      "source_file": "Rule (10).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "AUTHENTICATION_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "e8a41b52f9a941a72b3e3b6ead3d56227b7d2c0dc490ac92a2f972582e77ba99"
+    },
+    {
+      "rule_id": "PH_RULE_WIN_GROUP_CHANGED",
+      "found": true,
+      "source_file": "Rule (10).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_GroupChanged"
+      ],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "6928d9d1fe2a2835db26dcee04ceb1e73f60c3f4c419fe709718e544b4ae79ce"
+    },
+    {
+      "rule_id": "PH_RULE_Locked_Workstation",
+      "found": true,
+      "source_file": "Rule (12).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "6365c42594a2e16d31088d02391139796ba0f8c78aafe474d27c93eae372efc6"
+    },
+    {
+      "rule_id": "PH_RULE_WIN_SEC_LOG_SVC_SHUTDOWN_NO_RESTART",
+      "found": true,
+      "source_file": "Rule (12).xml",
+      "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "CROSS_SUBPATTERN_JOIN"
+      ],
+      "unresolved_dependencies": [],
+      "archetype": "ENDPOINT_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "f091dcc8b87c6ad2daf715c6a271b5cc24c52ea8d7bc5b6a638f5f836f655e24"
+    },
+    {
+      "rule_id": "PH_RULE_Uncommon_Outbound_Kerberos_Connection_Security",
+      "found": true,
+      "source_file": "Rule (19).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "ENDPOINT_SECURITY",
+      "previous_is_supported": true,
+      "canonical_definition_sha256": "352e2fb792e93aee2e74dfb361d403172dd9a11fe435fd202e410cea8b31f027"
+    },
+    {
+      "rule_id": "PH_RULE_Windows_Update_Error",
+      "found": true,
+      "source_file": "Rule (20).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "archetype": "GENERIC_UNKNOWN",
+      "previous_is_supported": false,
+      "canonical_definition_sha256": "39604c26495c29962842bcf7f5e568647958708cd71fc261d06e265c19875532"
+    }
+  ]
+}

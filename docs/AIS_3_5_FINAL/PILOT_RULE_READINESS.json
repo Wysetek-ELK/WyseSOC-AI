@@ -1,0 +1,182 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "pilot_cohort_rule_discovery_note": "2 web policy pilot rules are explicitly named in Cycle 2 PROTECTED_COHORT_INTEGRITY.json; the 3rd web policy rule in Rule (8).xml is included in full readiness verification; exact aggregate Server 1 pilot rule list becomes queryable via updated /api/ais32/overview once deployed.",
+  "confirmed_pilot_rules_in_xml": {
+    "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST": {
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "semantic_support": "PARTIAL",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "where_logic": "AND",
+      "where_aggs": [
+        {
+          "func": "COUNT_DISTINCT",
+          "attr": "source_ip",
+          "op": ">=",
+          "threshold": 5.0
+        }
+      ],
+      "group_by": [
+        "destination_ip",
+        "destination_country",
+        "destination_hostname"
+      ],
+      "time_window_seconds": 3600,
+      "dependencies": [
+        {
+          "identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        }
+      ]
+    },
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST": {
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "semantic_support": "PARTIAL",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "where_logic": "AND",
+      "where_aggs": [
+        {
+          "func": "COUNT",
+          "attr": "*",
+          "op": ">=",
+          "threshold": 1.0
+        }
+      ],
+      "group_by": [
+        "source_ip",
+        "source_country",
+        "destination_ip",
+        "destination_hostname",
+        "destination_country",
+        "website_category"
+      ],
+      "time_window_seconds": 600,
+      "dependencies": [
+        {
+          "identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        }
+      ]
+    },
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES": {
+      "source_file": "Rule (8).xml",
+      "classification": "DEPENDENCY_REQUIRED",
+      "semantic_support": "PARTIAL",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "Group@PH_SYS_EVENT_PermitWebTraffic"
+      ],
+      "where_logic": "AND",
+      "where_aggs": [
+        {
+          "func": "COUNT_DISTINCT",
+          "attr": "website_category",
+          "op": ">=",
+          "threshold": 5.0
+        }
+      ],
+      "group_by": [
+        "source_ip",
+        "source_country"
+      ],
+      "time_window_seconds": 3600,
+      "dependencies": [
+        {
+          "identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "dependency_type": "EVENT_GROUP"
+        },
+        {
+          "identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+          "dependency_type": "EVENT_GROUP"
+        }
+      ]
+    }
+  },
+  "additional_parser_hardening_spotlights": {
+    "PH_RULE_ANOMALY_DECREASING_EPS": {
+      "source_file": "Rule (7).xml",
+      "classification": "COMPLETE_UNSUPPORTED",
+      "semantic_support": "UNSUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [
+        "STATISTICAL_BASELINE_FUNCTION"
+      ],
+      "unresolved_dependencies": [],
+      "where_logic": "AND",
+      "where_aggs": [],
+      "group_by": [
+        "reptdevname",
+        "reptdevipaddr"
+      ],
+      "time_window_seconds": 600,
+      "dependencies": []
+    },
+    "PH_RULE_RANSOMWARE_DETECTED": {
+      "source_file": "Rule (2).xml",
+      "classification": "COMPLETE_AND_EXECUTABLE",
+      "semantic_support": "SUPPORTED",
+      "parse_errors": [],
+      "unsupported_operators": [],
+      "unresolved_dependencies": [],
+      "where_logic": "OR",
+      "where_aggs": [
+        {
+          "func": "COUNT_DISTINCT",
+          "attr": "filename",
+          "op": ">=",
+          "threshold": 1000.0
+        },
+        {
+          "func": "COUNT_DISTINCT",
+          "attr": "osobjname",
+          "op": ">=",
+          "threshold": 1000.0
+        }
+      ],
+      "group_by": [
+        "destination_hostname",
+        "reptdevipaddr",
+        "shortprocname"
+      ],
+      "time_window_seconds": 300,
+      "dependencies": []
+    }
+  }
+}

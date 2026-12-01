@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "summary": "6 concrete owner actions required to transition AIS 3.5 engineering readiness to PROTECTED_PILOT_READY=true",
+  "actions": [
+    {
+      "step": 1,
+      "owner": "Wysetek Admin / Lead Engineer",
+      "action": "Upload all 21 FortiSIEM Rule XML files (Rule.xml through Rule (20).xml) via /detection-intelligence Staged Multi-File XML Import Wizard and confirm batch.",
+      "ui_route": "/detection-intelligence"
+    },
+    {
+      "step": 2,
+      "owner": "FortiSIEM Admin",
+      "action": "Export/supply Group@ event-group memberships (starting with Group@PH_SYS_EVENT_DenyWebTraffic, Group@PH_SYS_EVENT_WebsiteCategoryViolation, Group@PH_SYS_EVENT_PermitWebTraffic) plus the 3 missing custom XML rules.",
+      "ui_route": "/detection-intelligence"
+    },
+    {
+      "step": 3,
+      "owner": "Senior SOC Engineer",
+      "action": "Review & approve Dynamic Rule Contracts for the pilot web policy rules and 47 historical rules in Studio.",
+      "ui_route": "/agent-intelligence-studio"
+    },
+    {
+      "step": 4,
+      "owner": "IT / Security Operations Owner",
+      "action": "Populate & approve verified Organizational Context records using ORGANIZATIONAL_KNOWLEDGE_OWNER_INPUT_TEMPLATE.json.",
+      "ui_route": "/agent-intelligence-studio"
+    },
+    {
+      "step": 5,
+      "owner": "2 Independent SOC Analysts",
+      "action": "Complete blind GT-3 certification across all 40 AIS_3_3_PILOT_COHORT items and adjudicate any disagreements.",
+      "ui_route": "/human-review-queue"
+    },
+    {
+      "step": 6,
+      "owner": "Project Owner",
+      "action": "Review and click 'Approve Thresholds' in Agent Intelligence Studio Overview to persist preregistered acceptance criteria in DB AuditLog.",
+      "ui_route": "/agent-intelligence-studio"
+    }
+  ]
+}

@@ -1,5 +1,14 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 3.5 (2026-12-01 — Consolidated Intelligence Readiness, Semantic Verdict Governance & 21-XML Parser Hardening)
+
+- **Architecture Before Change:** FSI 1.0/1.1 added multi-file staged XML acquisition (`VAI-36`), while live manual FortiSIEM rule exports had not yet been audited at full catalog scale (`3,920` XML elements across 21 files). Inside governance, non-executable/partial rules forwarded `val_res.final_verdict` as `detection_objective_established` and `requires_authorization_check=False` (`ais32_benchmark_service.py` & `verdict_pipeline.py`), `VerdictGovernanceEngine.govern()` never triggered automatic `AUTHORIZATION_REQUIRED` checks on `UNKNOWN` org context (allowing blocked-traffic FP claims on Incident `106` without org context), `RuleExpressionParser` truncated `IF`/`WHERE` sections on quoted keywords (`WHERE`/`Window`) inside regexes and missed `STAT_AVG`/`STAT_STDDEV`/`LookupTableHas`/`BETWEEN`/multi-`WHERE OR`, and `allow_provisional_gt2=True` bypassed rule/org/threshold readiness gates.
+- **Architecture After Change:**
+  - `deterministic_rule_engine.py` (`EVALUATOR_VERSION=3.5.0`): Adds `_mask_quoted_literals()` for unquoted section extraction, inner-quote tracking in `IN (...)`/`BETWEEN (...)`, `STATISTICAL_BASELINE_FUNCTION` & `EXTERNAL_LOOKUP_FUNCTION` fail-closed guards, `BETWEEN`/`NOT BETWEEN`, and multi-`WHERE AND/OR` + numeric aggregate evaluation (`0/3,864` parse errors across all 21 XMLs; `44/47` historical rules matched).
+  - `verdict_governance_engine.py` (`GOVERNANCE_POLICY_VERSION=3.5.0`), `ais32_benchmark_service.py`, & `verdict_pipeline.py`: Removes the non-executable LLM rubber-stamp bypass, enforces mandatory organizational authorization on `UNKNOWN` org context for authorization-requiring archetypes and blocked-traffic `FALSE_POSITIVE` assertions, blocks definitive TP/FP publication when `unresolved_rule_dependencies` or `historical_rule_version_unverified` remain open, separates `original_frozen_snapshot` from `proposed_authoritative_evaluation_snapshot` in `audit_pilot_freeze_integrity()`, exposes `pilot_rule_ids` & `xml_import_summary` in `/api/ais32/overview`, and enforces rule/org/threshold gates inside `allow_provisional_gt2`.
+  - `Ais32IntelligencePanel.tsx`: Renders a compact 4-step Guided Operational Owner Checklist backed by `/api/ais32/overview`.
+- **Stage-1 Verification Status (`IMPLEMENTED_NOT_VERIFIED` on Server 1 pending UPLA Gate 1/2 deploy):** `40/40` backend tests across 5 AIS/FSI suites, `21/21` XML files (`3,859 -> 3,859` idempotent DB counts), `19/19` frontend test suites, and `32/32` Next.js build routes passing.
+
 ## VAI-36 (2026-12-01 — Multi-File FortiSIEM XML Rule Upload & Controlled Batch Import)
 
 - **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Extends existing FSI 1.0 staged XML workflow; zero new connectors, zero schema/migration changes, zero AIS governance changes).

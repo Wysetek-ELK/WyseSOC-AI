@@ -33,8 +33,8 @@ from app.schemas.intelligence_package import (
 from app.services.verdict_semantics_engine import VerdictSemanticsEngine
 from app.utils.datetime_utils import utc_now
 
-GOVERNANCE_POLICY_VERSION = "3.2a.1"
-VALIDATOR_VERSION = "3.2a.1"
+GOVERNANCE_POLICY_VERSION = "3.5.0"
+VALIDATOR_VERSION = "3.5.0"
 
 # Claims that MUST NEVER be promoted without explicit corroborating telemetry / TI / org context
 _HIGH_RISK_CLAIM_PATTERNS: Tuple[Tuple[str, re.Pattern[str], Tuple[str, ...]], ...] = (
@@ -411,16 +411,49 @@ class VerdictGovernanceEngine:
         # ------------------------------------------------------------------
         has_verified_exception = bool(org.get("authorizes_activity") is True)
         covers_represented = bool(org.get("covers_all_represented_activity", has_verified_exception))
-        auth_needed = (
-            bool(requires_authorization_check)
-            if requires_authorization_check is not None
-            else bool(sem_rule.requires_authorization_for_fp and corr.detection_objective_assessment == "AUTHORIZATION_REQUIRED")
+        org_ctx_status = str(org.get("context_status") or "UNKNOWN").upper().strip()
+        all_blocked = bool(package.normalized_evidence) and all(
+            str(e.firewall_action or "").lower() in ("blocked", "block", "deny", "denied", "drop")
+            for e in package.normalized_evidence
         )
+        ti_malicious = bool((package.verified_security_intelligence or {}).get("verified_current_threat_intel"))
+
+        _MANDATORY_AUTH_ARCHETYPES = {
+            "CONFIGURATION_MONITORING",
+            "NETWORK_RECONNAISSANCE",
+            "DATA_TRANSFER",
+            "IDENTITY_ACCESS",
+            "AUTHENTICATION_SECURITY",
+        }
         obj_ctx = package.rule_reference.get("detection_objective_context") or {}
-        if "requires_authorization_check" in obj_ctx:
+        if requires_authorization_check is not None:
+            auth_needed = bool(requires_authorization_check)
+        elif "requires_authorization_check" in obj_ctx:
             auth_needed = bool(obj_ctx["requires_authorization_check"])
+        else:
+            auth_needed = bool(
+                sem_rule.requires_authorization_for_fp
+                and corr.detection_objective_assessment == "AUTHORIZATION_REQUIRED"
+            )
+            if not auth_needed and org_ctx_status == "UNKNOWN" and not has_verified_exception:
+                if sem_rule.archetype in _MANDATORY_AUTH_ARCHETYPES and proposed_norm in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    auth_needed = True
+                elif (
+                    sem_rule.blocked_traffic_can_still_be_tp
+                    and all_blocked
+                    and not ti_malicious
+                    and proposed_norm == "FALSE_POSITIVE"
+                ):
+                    auth_needed = True
+
         if detection_objective_established is None and "detection_objective_established" in obj_ctx:
             detection_objective_established = bool(obj_ctx["detection_objective_established"])
+
+        unresolved_deps = bool(
+            corr.unresolved_dependencies
+            or "unresolved_rule_dependencies" in (package.material_unknowns or [])
+        )
+        hist_unverified = "historical_rule_version_unverified" in (package.material_unknowns or [])
 
         policy_verdict: GovernedClassification
         if has_verified_exception and covers_represented:
@@ -444,12 +477,13 @@ class VerdictGovernanceEngine:
                 and bounds.maximum_possible_qualifying_sources is not None
                 and bounds.maximum_possible_qualifying_sources < int(bounds.required_threshold)
             )
-            if corr.rule_semantic_support == SemanticSupportStatus.SUPPORTED:
+            if corr.rule_semantic_support == SemanticSupportStatus.SUPPORTED and not unresolved_deps:
                 if (
                     not has_threshold_deficit
                     and corr.confirmed_normalized_event_filter == ThreeValuedStatus.UNKNOWN
                     and not auth_needed
                     and detection_objective_established is None
+                    and not hist_unverified
                     and pop.status in (PopulationStatus.COMPLETE, PopulationStatus.UNKNOWN)
                     and proposed_norm in ("TRUE_POSITIVE", "FALSE_POSITIVE", "ANALYST_REVIEW")
                 ):
@@ -458,22 +492,44 @@ class VerdictGovernanceEngine:
                 else:
                     policy_verdict = GovernedClassification.ANALYST_REVIEW
                     reason_codes.append("CORRELATION_CONDITIONS_UNRESOLVED")
+                    if auth_needed and not has_verified_exception:
+                        reason_codes.append("AUTHORIZATION_MATERIALLY_UNRESOLVED")
+                    if hist_unverified:
+                        reason_codes.append("HISTORICAL_RULE_VERSION_UNVERIFIED")
             else:
-                # Partial metadata-only archetype-mapped rule
-                if detection_objective_established is True and not auth_needed:
+                # Partial metadata-only or dependency-blocked rule
+                if detection_objective_established is True and not auth_needed and not unresolved_deps and not hist_unverified:
                     policy_verdict = GovernedClassification.TRUE_POSITIVE
                     reason_codes.append("ARCHETYPE_DETECTION_OBJECTIVE_ESTABLISHED")
-                elif pop.status in (PopulationStatus.COMPLETE, PopulationStatus.UNKNOWN) and detection_objective_established is False and not auth_needed:
+                elif (
+                    pop.status in (PopulationStatus.COMPLETE, PopulationStatus.UNKNOWN)
+                    and detection_objective_established is False
+                    and not auth_needed
+                    and not unresolved_deps
+                    and not hist_unverified
+                ):
                     policy_verdict = GovernedClassification.FALSE_POSITIVE
                     reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")
                 else:
                     policy_verdict = GovernedClassification.ANALYST_REVIEW
                     reason_codes.append("MATERIAL_EVIDENCE_OR_AUTH_UNRESOLVED")
+                    if unresolved_deps:
+                        reason_codes.append("UNRESOLVED_RULE_DEPENDENCIES")
+                    if auth_needed and not has_verified_exception:
+                        reason_codes.append("AUTHORIZATION_MATERIALLY_UNRESOLVED")
+                    if hist_unverified:
+                        reason_codes.append("HISTORICAL_RULE_VERSION_UNVERIFIED")
         else:
             # supplied_event_rule_reproduction == SATISFIED
             if auth_needed and not has_verified_exception:
                 policy_verdict = GovernedClassification.ANALYST_REVIEW
                 reason_codes.append("AUTHORIZATION_MATERIALLY_UNRESOLVED")
+            elif unresolved_deps and detection_objective_established is None:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("UNRESOLVED_RULE_DEPENDENCIES")
+            elif hist_unverified and detection_objective_established is None:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("HISTORICAL_RULE_VERSION_UNVERIFIED")
             elif detection_objective_established is False:
                 policy_verdict = GovernedClassification.FALSE_POSITIVE
                 reason_codes.append("DETECTION_OBJECTIVE_NOT_ESTABLISHED")

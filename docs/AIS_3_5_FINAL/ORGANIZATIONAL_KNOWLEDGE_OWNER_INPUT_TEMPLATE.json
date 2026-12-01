@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "notice": "TEMPLATE ONLY \u2014 No organizational knowledge has been fabricated. Populate verified facts before importing via POST /api/ais32/org-context/import.",
+  "supported_context_types": [
+    "AUTHORIZED_SCANNER",
+    "SERVICE_ACCOUNT",
+    "APPROVED_ADMIN_HOST",
+    "APPROVED_ADMIN_TOOL",
+    "INTERNAL_IP_RANGE",
+    "NETWORK_ZONE",
+    "APPROVED_EXTERNAL_DESTINATION",
+    "MAINTENANCE_WINDOW",
+    "CUSTOMER_EXCEPTION",
+    "IDENTITY_INFO",
+    "PROHIBITED_SOFTWARE",
+    "SECURITY_POLICY",
+    "TRUSTED_INTEGRATION",
+    "THREAT_CONTEXT"
+  ],
+  "template_records": [
+    {
+      "customer": "<TENANT_OR_DEFAULT>",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "<ENTER_CORPORATE_LAN_OR_VPN_LABEL>",
+      "match_pattern": "<e.g. 10.0.0.0/8>",
+      "description": "<Verified internal subnet allocation>",
+      "requires_change_ticket": false,
+      "valid_from": null,
+      "valid_until": null
+    },
+    {
+      "customer": "<TENANT_OR_DEFAULT>",
+      "context_type": "AUTHORIZED_SCANNER",
+      "context_value": "<ENTER_SCANNER_NAME>",
+      "match_pattern": "<ENTER_SCANNER_IP_OR_CIDR>",
+      "description": "<Vulnerability scanner host approved for discovery>",
+      "requires_change_ticket": false,
+      "valid_from": null,
+      "valid_until": null
+    },
+    {
+      "customer": "<TENANT_OR_DEFAULT>",
+      "context_type": "APPROVED_EXTERNAL_DESTINATION",
+      "context_value": "<ENTER_SAAS_CDN_OR_UPDATE_DOMAIN>",
+      "match_pattern": "<ENTER_DOMAIN_OR_IP>",
+      "description": "<Verified benign web destination relevant to web policy pilot rules>",
+      "requires_change_ticket": false,
+      "valid_from": null,
+      "valid_until": null
+    },
+    {
+      "customer": "<TENANT_OR_DEFAULT>",
+      "context_type": "SECURITY_POLICY",
+      "context_value": "<ENTER_WEB_POLICY_STANDARD>",
+      "match_pattern": "<ENTER_WEB_CATEGORY_OR_RULE>",
+      "description": "<Approved enterprise web filtering exception / policy boundary>",
+      "requires_change_ticket": true,
+      "valid_from": null,
+      "valid_until": null
+    }
+  ]
+}

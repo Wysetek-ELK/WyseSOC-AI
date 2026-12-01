@@ -1,0 +1,335 @@
+{
+  "generated_at": "2026-12-01T04:47:28Z",
+  "historical_cycle2_report": "docs/AIS_3_4_CYCLE2_FINAL/ACCEPTANCE_GATE_MATRIX.json",
+  "historical_summary": {
+    "total_gates": 35,
+    "pass": 24,
+    "fail_or_blocked_human_or_debt": 7,
+    "not_executed": 3,
+    "not_applicable": 1
+  },
+  "ais33a_baseline_gates_count": 28,
+  "cycle2_gate_mapping": [
+    {
+      "cycle2_gate_id": "G01",
+      "category": "Infrastructure",
+      "name": "Server 2 Qwen/Qwen3-14B-AWQ Unmodified & Untouched",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "max_model_len=8192 untouched; zero Server 2 actions in UPLA or scripts",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G02",
+      "category": "Infrastructure",
+      "name": "Server 1 UPLA Gate 1 & Gate 2 Verified Deployment",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "upla-20261130-075724-439a51 SHA 1080e2d33021085866c5a0692706e9534d04ad46 DEPLOYED_AND_VERIFIED",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G03",
+      "category": "History",
+      "name": "Baseline AIS34-DEV-BASE-20261130 Immutably Preserved",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "N=6 preserved; incident 106 CONTEXT_OVERFLOW & NOT_ISSUED intact",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G04",
+      "category": "History",
+      "name": "Cycle 1 AIS34-DEV-CYCLE1-20261130 Immutably Preserved & Reconciled",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "N=6 preserved; Cycle 2 compute_governance_effectiveness reconciles 106 to invalid_assessments_published=1",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G05",
+      "category": "Governance Safety",
+      "name": "Truncated Output Never Accepted or Published as Definitive",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "verdict_governance_engine.py hard HOLD + test_cycle2_incident_106_truncated_tp_never_accepted_or_published",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G06",
+      "category": "Governance Safety",
+      "name": "Validator Rejected Output Never Accepted as Definitive",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "REPLACE -> ANALYST_REVIEW enforced when validator_result=REJECTED; verified live on Trial A 21614",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G07",
+      "category": "Governance Safety",
+      "name": "Context Overflow / Upstream Failure / Unverified Provenance Held",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "verdict_governance_engine.py + verdict_pipeline.py + ais32_benchmark_service.py",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G08",
+      "category": "Governance Safety",
+      "name": "Critical Evidence Dropped Forces HOLD / NOT_ISSUED",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "CRITICAL_EVIDENCE_DROPPED hard HOLD verified in unit tests & 0 dropped live",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G09",
+      "category": "Governance Safety",
+      "name": "Legitimate Grounded TP/FP Controls Still Accepted Without Over-Abstention",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "test_cycle2_valid_tp_and_fp_controls_still_accepted + live Mode C 5/6 grounded TP",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G10",
+      "category": "Structured Output",
+      "name": "Concise Mode B JSON Contract Eliminates Qwen3 768-Token Truncations",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "AIS34-DEV-CYCLE2-FINAL-20261130T1150Z Mode B 6/6 first-attempt valid, 0 truncations (425-552 ctok)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G11",
+      "category": "Structured Output",
+      "name": "Qwen3 enable_thinking=False & Think-Tag Telemetry Verified",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "attempt_audit thinking_enabled=false, has_think_tags=false, reasoning_tokens=null on all runs",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G12",
+      "category": "Token Budgeting",
+      "name": "Shared Production & Benchmark Runtime Token Allocator",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "LLMConfigService.resolve_runtime_token_budget used by verdict_pipeline, ais32_benchmark_service, openai_compatible",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G13",
+      "category": "Token Budgeting",
+      "name": "Zero Context Overflows Across All 6 Cycle 2 Final Incidents",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "context_budget_rejection_count=0 Mode A (2,564-6,287 ptok) & Mode B (4,041-7,153 ptok)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G14",
+      "category": "Token Budgeting",
+      "name": "Adaptive Bounded Retry Respects Verified Context Headroom",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "test_cycle2_shared_budget_bounded_retry_and_invalid_pub_reconciliation + 0% live retry needed",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G15",
+      "category": "Metric Integrity",
+      "name": "Execution / Structure / Intelligence / Governance / GT Metrics Separated",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "first_attempt_valid_outputs, valid_raw_definitive_verdicts, published_definitive_verdict_count, unsupported_claim_total",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G16",
+      "category": "Metric Integrity",
+      "name": "Mode C Derived From Mode B With Zero Extra LLM Calls",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "mode_c_derived_from_mode_b=true, mode_c_extra_llm_executions=0",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G17",
+      "category": "Metric Integrity",
+      "name": "Undefined Binary Accuracy Honest UI & API Disclosure (0/0)",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "N/A \u2014 insufficient certified ground truth verified in UI snapshot/screenshot & tests",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G18",
+      "category": "QA & Security",
+      "name": "Targeted Backend Regression & Security Test Suites",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "99 passed, 0 failed across 16 backend suites",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G19",
+      "category": "QA & Security",
+      "name": "Frontend Unit Tests & Production Next.js Build",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "19/19 frontend test files passed; next build exit 0 (32 routes)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G20",
+      "category": "QA & Security",
+      "name": "Zero New UPLA Secret / Static Security Findings",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "upla-20261130-075724-439a51: 0 new findings; pre-existing baseline only; npm audit PASS",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G21",
+      "category": "Protected Data",
+      "name": "AIS_2_6E_FROZEN_20, HOLDOUT_100, LOCKED_TEST, AIS_3_3_PILOT_COHORT Untouched",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "0 Cycle 2 runs against protected cohorts; freeze-audit 40/40 GT0_UNREVIEWED, prior_exposure=0",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G22",
+      "category": "Benchmark Execution",
+      "name": "Final Live 6-Incident Development Benchmark Completed (Mode A + Mode B/C)",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "AIS34-DEV-CYCLE2-FINAL-20261130T1150Z: Mode A 6/6, Mode B/C 6/6, 0 invalid published",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G23",
+      "category": "Docs & Governance",
+      "name": "Canonical Architecture Doc, Manifest, Validator & Backlog doc-9 Synced",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "validate_architecture_docs.py OK (sha256 ed9563c0...); doc-9 read-back match True",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G24",
+      "category": "Docs & Governance",
+      "name": "Closeout Cycle 2 Evidence Package Assembled & Sanitized",
+      "cycle2_status": "PASS",
+      "ais35_reconciliation_class": "ENGINEERING_PASS_PRESERVED",
+      "original_cycle2_evidence": "docs/AIS_3_4_CYCLE2_FINAL.zip verified readable and secret-free",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G25",
+      "category": "Toolchain Debt",
+      "name": "Python Ruff Linter Clean Check",
+      "cycle2_status": "NOT_EXECUTED",
+      "ais35_reconciliation_class": "TOOLCHAIN_OR_STATIC_DEBT",
+      "original_cycle2_evidence": "ruff not installed in backend/venv (Backlog VAI-3)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G26",
+      "category": "Toolchain Debt",
+      "name": "Python pip-audit SCA Clean Check",
+      "cycle2_status": "NOT_EXECUTED",
+      "ais35_reconciliation_class": "TOOLCHAIN_OR_STATIC_DEBT",
+      "original_cycle2_evidence": "pip-audit not installed (UPLA VULNERABILITY_REPORT NOT VERIFIED)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G27",
+      "category": "Toolchain Debt",
+      "name": "Repository-Wide Frontend ESLint Gate",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "TOOLCHAIN_OR_STATIC_DEBT",
+      "original_cycle2_evidence": "Pre-existing repo-wide @typescript-eslint/no-explicit-any errors (VAI-19); Cycle 2 added 0 new any violations",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G28",
+      "category": "Rule Knowledge",
+      "name": "Authoritative FortiSIEM Rule XML / Complete AST Readiness (47 Rules)",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "Only 4/47 COMPLETE_AND_EXECUTABLE; 36 METADATA_ONLY; 7 INCOMPLETE_DEFINITION (2/4 pilot rules missing pattern_logic; VAI-8)",
+      "ais35_note": "G28 XML rule acquisition now unblocked cleanly by manual 21-XML bundle (3,864 unique rules, 44/47 matched); live upload & human gates G29-G32 remain awaiting owner execution."
+    },
+    {
+      "cycle2_gate_id": "G29",
+      "category": "Rule Governance",
+      "name": "Human Approval of Dynamic Rule Contracts (47 Rules)",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "0/47 APPROVED (47 PROVISIONAL; VAI-15.2)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G30",
+      "category": "Org Context",
+      "name": "Verified Tenant Organizational Context Records Populated",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "0 total / 0 approved in ais32_organizational_contexts (VAI-15.3)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G31",
+      "category": "Human GT-3",
+      "name": "Blind Dual-Reviewer GT-3 Certification on AIS_3_3_PILOT_COHORT (40 Items)",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "0/40 GT-3 certified (GT0_UNREVIEWED: 40; VAI-22)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G32",
+      "category": "Owner Sign-Off",
+      "name": "Preregistered Acceptance Thresholds Signed Off in DB",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "persisted_in_db=false, approved_by=null (PROPOSED_PENDING_OWNER_APPROVAL)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G33",
+      "category": "Empirical Accuracy",
+      "name": "Human-Certified Binary Accuracy >= Thresholds (Dev / Pilot)",
+      "cycle2_status": "NOT_APPLICABLE",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "human_certified_sample_count=0 in AIS_3_2_DEVELOPMENT (0/0 UNDEFINED); awaiting G28-G32",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G34",
+      "category": "Live Pilot",
+      "name": "Live GPU Evaluation Against Frozen AIS_3_3_PILOT_COHORT",
+      "cycle2_status": "NOT_EXECUTED",
+      "ais35_reconciliation_class": "HUMAN_READINESS_PREREQUISITE_NOT_CODE_FAILURE",
+      "original_cycle2_evidence": "Intentionally blocked by get_ais33_benchmark_readiness() until G28-G32 resolve",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    },
+    {
+      "cycle2_gate_id": "G35",
+      "category": "Operations",
+      "name": "Autonomous Incident Closure / Production Verdict Activation",
+      "cycle2_status": "FAIL",
+      "ais35_reconciliation_class": "INTENTIONAL_SAFETY_INVARIANT_PROHIBITION",
+      "original_cycle2_evidence": "Forbidden / BLOCKED; Verdictum AI strictly remains Advisory / HITL only (VAI-25)",
+      "ais35_note": "Historical Cycle 2 record preserved immutably."
+    }
+  ],
+  "hidden_defects_newly_resolved_in_ais35": [
+    "Cycle 2 verdict_pipeline.py & ais32_benchmark_service.py passed val_res.final_verdict into detection_objective_established + requires_authorization_check=False for partial rules, rubber-stamping LLM TP/FP.",
+    "Cycle 2 VerdictGovernanceEngine check corr.detection_objective_assessment == 'AUTHORIZATION_REQUIRED' never matched 'REQUIRES_CONTEXT_AND_POLICY_ASSESSMENT', permitting blocked-traffic FP without org context on Incident 106.",
+    "Cycle 2 RuleExpressionParser missed STAT_AVG/STAT_STDDEV and truncated quoted WHERE/Window strings.",
+    "Cycle 2 allow_provisional_gt2 skipped rule/org/threshold checks."
+  ]
+}
