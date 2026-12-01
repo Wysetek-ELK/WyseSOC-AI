@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-01T04:59:46Z",
+  "cohort_key": "AIS_3_2_DEVELOPMENT",
+  "target_incident_ids": [
+    "21614",
+    "15991",
+    "15580",
+    "10",
+    "106",
+    "15657"
+  ],
+  "historical_cycle2_reference_run": "AIS34-DEV-CYCLE2-FINAL-20261130T1150Z",
+  "historical_cycle2_mode_b_c_summary": {
+    "evaluated": 6,
+    "context_budget_rejection_count": 0,
+    "truncated_output_count": 0,
+    "first_attempt_valid_outputs": 6
+  },
+  "post_ais35_live_rerun_status": "NOT_EXECUTED_REQUIRES_ADMIN_UI_SESSION",
+  "reason": "AIS 3.5 code (SHA e06ef07a125c81b7b0dabab48927e36c06043ca7) was deployed cleanly to Server 1 via UPLA Gate 2 and /api/health confirmed Server 2 Qwen/Qwen3-14B-AWQ ONLINE. Workstation does not store an Admin JWT for Server 1 REST endpoints (/api/ais32/runs/execute) and direct SSH outside UPLA is blocked; execute post-upload via /agent-intelligence-studio or authenticated admin session.",
+  "isolated_deterministic_governance_parity_tests": "40/40 passed in test_ais_3_5_readiness + AIS/FSI suites"
+}

@@ -1,0 +1,206 @@
+{
+  "generated_at": "2026-12-01T04:59:46Z",
+  "file_count": 40,
+  "files": [
+    {
+      "filename": "01_EXISTING_AIS_FSI_ARCHITECTURE_AND_IMPLEMENTATION_AUDIT.md",
+      "size_bytes": 1548,
+      "sha256": "cef99b45b5b9150a21538d19ffe805bb24d5adf5dc3e4faba4009623bc805798"
+    },
+    {
+      "filename": "02_AUTHORITATIVE_XML_SOURCE_MANIFEST.md",
+      "size_bytes": 581,
+      "sha256": "8ac4d45464d9633eb251c1d3960c3237ea913b421189f0d5e19e40d055fbf866"
+    },
+    {
+      "filename": "03_COMPLETE_RULE_IMPORT_EXECUTION.md",
+      "size_bytes": 747,
+      "sha256": "9dc050cf3008fd18baf6261d3ca3accdcb40b7ecc18febcc20823b3a1d0d3e37"
+    },
+    {
+      "filename": "04_RULE_INVENTORY_RECONCILIATION.md",
+      "size_bytes": 718,
+      "sha256": "4e8c916f9d37a70103259bcce60bba42c0b7c634fbd63821a2da3073eb0e0076"
+    },
+    {
+      "filename": "05_RULE_VERSION_AND_INCIDENT_MAPPING.md",
+      "size_bytes": 642,
+      "sha256": "a15f380fad4496bde9d6501fb6ad5ab5f9955ba9467b971d452ad0b283f14271"
+    },
+    {
+      "filename": "06_DETERMINISTIC_RULE_ENGINE_VALIDATION.md",
+      "size_bytes": 994,
+      "sha256": "9e53b4646ebca9fd49109bd9b212e1cb8f4135bcaad639bde914eefdde66d1b2"
+    },
+    {
+      "filename": "07_PILOT_RULE_CONTRACTS_AND_SEMANTIC_SPECS.md",
+      "size_bytes": 408,
+      "sha256": "649d5eb3ac371c5d8f1fa8bae25021054c4e85e0cd00fc812b23fdb8e65425cb"
+    },
+    {
+      "filename": "08_SEMANTIC_VERDICT_GOVERNANCE_VERIFICATION.md",
+      "size_bytes": 886,
+      "sha256": "4d579015c0cb611f5cafaa4ab879d8cdb88ab504eb7f21c572d24af9857c8e4c"
+    },
+    {
+      "filename": "09_ORGANIZATIONAL_KNOWLEDGE_ONBOARDING.md",
+      "size_bytes": 393,
+      "sha256": "bbcd2d8a64fe9c70fd2b87f50f1ab7127d542d0ab83fbbac3f880249faab963c"
+    },
+    {
+      "filename": "10_HUMAN_CERTIFICATION_WORKFLOW_READINESS.md",
+      "size_bytes": 436,
+      "sha256": "4eeed5cfd8cb5bb59804f70a163c6478cbb600a0303bc8072e2326dcb054cd0c"
+    },
+    {
+      "filename": "11_PILOT_EVIDENCE_FREEZE_AND_EXPOSURE_AUDIT.md",
+      "size_bytes": 711,
+      "sha256": "4ac40b4faaa45e82bd432e8fa17e72e2abd25b1afed15cc43b726a904d3228c7"
+    },
+    {
+      "filename": "12_OWNER_ACCEPTANCE_THRESHOLDS_GOVERNANCE.md",
+      "size_bytes": 338,
+      "sha256": "57b7c28e1350ca5b248daacd7095b703a9c3be514bc0599170ad0e53d3d8e64e"
+    },
+    {
+      "filename": "13_TARGETED_DEVELOPMENT_REGRESSION.md",
+      "size_bytes": 1080,
+      "sha256": "2dc4410598bd5e7c44561769a0ee0f98e38621b013a4c576b5735334007e0875"
+    },
+    {
+      "filename": "14_AUTOMATED_REGRESSION_AND_SECURITY_TESTING.md",
+      "size_bytes": 965,
+      "sha256": "33d769698da880e0d36d9c2caa572b3aec1c875c99746b5c8b2d819142aface0"
+    },
+    {
+      "filename": "15_INTELLIGENCE_STUDIO_READINESS_UI.md",
+      "size_bytes": 685,
+      "sha256": "9a2cafcf27a7cfc5f5726c1a121123c9f16e738ef8370cc18d7311bbadd1daac"
+    },
+    {
+      "filename": "16_SERVER1_CONTROLLED_DEPLOYMENT_AND_RUNTIME_VERIFICATION.md",
+      "size_bytes": 1477,
+      "sha256": "8841e7a36e21bac691d8bed6714c82758d01d1fc26358972c31bb0f9cd7bb718"
+    },
+    {
+      "filename": "17_GUIDED_OPERATIONAL_OWNER_CHECKLIST.md",
+      "size_bytes": 232,
+      "sha256": "b27ecf5f0ad4b2cb2ee19eb6659ac25722782f1803926f9e24015ccbbcd459b5"
+    },
+    {
+      "filename": "18_ARCHITECTURE_AND_KANBAN_SYNCHRONIZATION.md",
+      "size_bytes": 1000,
+      "sha256": "0c685427cc81784f96c8cae9fe83b9739b9c59eb0d747ed07295d63b3646b2f6"
+    },
+    {
+      "filename": "19_CANONICAL_EVIDENCE_BUNDLE_AND_CHECKSUMS.md",
+      "size_bytes": 438,
+      "sha256": "5775f5607a1cd17200125a1ed3493eb4fab8e1afd280043160a0752a99b4e712"
+    },
+    {
+      "filename": "20_FINAL_PILOT_READINESS_AND_GO_NO_GO_REPORT.md",
+      "size_bytes": 878,
+      "sha256": "43a5af75c8b4f64b41cf93d38c7219231249dc8d9f7c2e6dcc555d18ed26ce1b"
+    },
+    {
+      "filename": "ACCEPTANCE_GATE_MATRIX.json",
+      "size_bytes": 5765,
+      "sha256": "3a734f4998cd31a09f99d68d32e183764e5d4d4e6dd5db103042fa8036aaf636"
+    },
+    {
+      "filename": "AIS34_ACCEPTANCE_GATE_RECONCILIATION.json",
+      "size_bytes": 17087,
+      "sha256": "e65ae3b51b1eb82a82d4c5711d0aca07b8c1f75e668dc2a79832e7050deaf82e"
+    },
+    {
+      "filename": "AIS35_DEVELOPMENT_BENCHMARK.json",
+      "size_bytes": 1054,
+      "sha256": "ecfc2267ddadabe0159c714fc1c6e42ac5c35e0d6037733c9c35486e6365ac06"
+    },
+    {
+      "filename": "EXISTING_CAPABILITY_MATRIX.json",
+      "size_bytes": 4112,
+      "sha256": "f5f89f1737392c401323e6d183c1e36d8fa932ab43545df8de9391e432b2c482"
+    },
+    {
+      "filename": "FINAL_EVIDENCE.json",
+      "size_bytes": 1667,
+      "sha256": "0403abdb1559bfaf9e8a1680abb25f11638e9315a8010d5427304b4b8caf4b5b"
+    },
+    {
+      "filename": "HUMAN_CERTIFICATION_READINESS.json",
+      "size_bytes": 457,
+      "sha256": "dd78d71f8ad7f551cfa87a966201ba28c49a6f9057626a0f1bc0e3aa1da9ee6e"
+    },
+    {
+      "filename": "KANBAN_SYNC_EVIDENCE.json",
+      "size_bytes": 1519,
+      "sha256": "e8b4ab2a6e793737e5882734d0c260c26f1e4846c8e5dbca4c59d66364ffc211"
+    },
+    {
+      "filename": "ORGANIZATIONAL_KNOWLEDGE_OWNER_INPUT_TEMPLATE.json",
+      "size_bytes": 2193,
+      "sha256": "e9705f7b25e1650aded4e04be705e07b477152f7ce6267d27d1e0ca87f1cfe71"
+    },
+    {
+      "filename": "OWNER_ACTION_CHECKLIST.json",
+      "size_bytes": 1875,
+      "sha256": "c68d860a3a08de1c44ef093a100dd1324183a3fc359e2b096b3c0e88fe1ea325"
+    },
+    {
+      "filename": "PILOT_RULE_CONTRACTS_DRAFT.json",
+      "size_bytes": 4386,
+      "sha256": "6437616c43b4babd50958364dfdc43109f725ba0c88f0d06cf74dbd3933c34e4"
+    },
+    {
+      "filename": "PILOT_RULE_EXECUTION_TEST_RESULTS.json",
+      "size_bytes": 1636,
+      "sha256": "4b228ae3f8b71fc77240d0dbcddf991c11d8b4d6e4b0120fff4141fd65d707ea"
+    },
+    {
+      "filename": "PILOT_RULE_READINESS.json",
+      "size_bytes": 5577,
+      "sha256": "6b86122ad18ca1a37ea841797d8e33eb13b840e6c1737d47ebcdf7d1017f46ad"
+    },
+    {
+      "filename": "PROPOSED_ACCEPTANCE_THRESHOLDS.json",
+      "size_bytes": 455,
+      "sha256": "4eef63490ca8953e902c455c47fb4bfefa6c0aeffb09f20a2c2a55f74a498be3"
+    },
+    {
+      "filename": "PROPOSED_PILOT_EVALUATION_MANIFEST.json",
+      "size_bytes": 739,
+      "sha256": "2efe700b6a56c8874759b08b576c96a186a11fb4a4be1cba415f1c865e3b0901"
+    },
+    {
+      "filename": "PROTECTED_COHORT_INTEGRITY.json",
+      "size_bytes": 691,
+      "sha256": "319852a6de9a2c3f0afa9ac02842e8ba563ec8ac758e90865f3c5842a40fc86c"
+    },
+    {
+      "filename": "RULE_IMPORT_MANIFEST.json",
+      "size_bytes": 3122,
+      "sha256": "9e450393ef43b1382ff07124160478cf32319f387eac26c85a5536dd5a7f131a"
+    },
+    {
+      "filename": "RULE_INVENTORY_RECONCILIATION.json",
+      "size_bytes": 28627,
+      "sha256": "94154142bd4ebb807a6af471f565911df9f5506c705ee707f16bfc8efea2cdb7"
+    },
+    {
+      "filename": "RULE_VERSION_MAPPING_MANIFEST.json",
+      "size_bytes": 939,
+      "sha256": "86c888e441dde03bb856b74bed2cfab2ffed43c04e7d18f5a82a7ac6f347f3fd"
+    },
+    {
+      "filename": "SEMANTIC_GOVERNANCE_DECISION_MATRIX.json",
+      "size_bytes": 2264,
+      "sha256": "fad0a04665417b9ef37e37d4269b795e5faaf884b8fb6fe96f271c38d3af95df"
+    },
+    {
+      "filename": "XML_SOURCE_MANIFEST.json",
+      "size_bytes": 12232,
+      "sha256": "1d4dd87864b302d8e55dc550c666287dafa86ccc7d2bccc0b9159513c9fcf6c0"
+    }
+  ]
+}

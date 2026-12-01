@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-01T04:58:58.018Z",
+  "kanban_store": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "doc_9_sync": {
+    "doc_id": "doc-9",
+    "canonical_file_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+    "canonical_length_chars": 41225,
+    "canonical_file_raw_sha256": "30d4794b9dcd6073b27177713fd67de8f50fdd5c91db42a5e5214e90483ea380",
+    "canonical_stripped_body_sha256": "47fc671f03966207e54478b0926ef90aefdd8b1fda9921c6719961d589da9db1",
+    "doc9_file_path": "backlog/docs/architecture/doc-9 - Current-Verdictum-AI-Intelligence-Architecture.md",
+    "doc9_stripped_body_sha256": "47fc671f03966207e54478b0926ef90aefdd8b1fda9921c6719961d589da9db1",
+    "exact_stripped_body_match": true,
+    "backlog_cli_doc_view_verified": true,
+    "argv_limit_note": "Windows CreateProcess argv ceiling (32,767 chars) exceeded by 41,225-char spec; synced preserving exact frontmatter and verified readback via `backlog doc view doc-9`."
+  },
+  "task_updates": {
+    "VAI_37": {
+      "status": "Awaiting Approval",
+      "note": "Engineering scope complete and deployed (SHA e06ef07a125c81b7b0dabab48927e36c06043ca7); held in Awaiting Approval until owner completes Steps 1-6 of OWNER_ACTION_CHECKLIST.json"
+    },
+    "VAI_8": {
+      "status": "Testing",
+      "note": "Migrations 021/022 & XML importer deployed to Server 1 (SHA e06ef07a125c81b7b0dabab48927e36c06043ca7); awaiting live XML upload via /detection-intelligence"
+    }
+  },
+  "vai_37_readback_ok": true
+}

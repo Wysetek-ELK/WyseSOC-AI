@@ -1,0 +1,145 @@
+{
+  "generated_at": "2026-12-01T04:59:46Z",
+  "gates": [
+    {
+      "id": "AIS35-G01",
+      "name": "Existing AIS & FSI Reconciliation & Capability Matrix",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "01_EXISTING_AIS_FSI_ARCHITECTURE_AND_IMPLEMENTATION_AUDIT.md + AIS34_ACCEPTANCE_GATE_RECONCILIATION.json"
+    },
+    {
+      "id": "AIS35-G02",
+      "name": "Authoritative 21 FortiSIEM XML Export Discovery & Security Validation",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "21 files / 3,920 elements / 3,864 unique / XXE & DTD blocked"
+    },
+    {
+      "id": "AIS35-G03",
+      "name": "Isolated Multi-File XML Import Dry-Run & Idempotency Verification",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "3,859 -> 3,859 DB rules & versions idempotent re-import verified"
+    },
+    {
+      "id": "AIS35-G04",
+      "name": "47 Historical Server 1 Rules Reconciled Against XML Exports",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "44/47 matched (11 executable, 21 dep-required, 6 partial, 6 unsupported), 3 custom rules missing"
+    },
+    {
+      "id": "AIS35-G05",
+      "name": "RuleExpressionParser Hardening Across 3,864 Unique XML Rules",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "0/3,864 INVALID parse errors; STAT_AVG & LookupTableHas unsupported; BETWEEN & multi-WHERE OR supported"
+    },
+    {
+      "id": "AIS35-G06",
+      "name": "Pilot Web Policy Deterministic 3VL Execution Fixtures",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "test_ais_3_5_readiness.py::test_web_policy_pilot_rules_deterministic_scenarios PASS"
+    },
+    {
+      "id": "AIS35-G07",
+      "name": "Semantic Verdict Governance v3.5.0 Hardening",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "Removed partial-rule LLM bypass; Incident 106 blocked-without-auth FP replaced -> ANALYST_REVIEW"
+    },
+    {
+      "id": "AIS35-G08",
+      "name": "Protected Cohort Freeze Isolation & Snapshot Separation",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "AIS_3_3_PILOT_COHORT untouched; original_frozen_snapshot separated; allow_provisional_gt2 tightened"
+    },
+    {
+      "id": "AIS35-G09",
+      "name": "Studio 4-Step Pilot Readiness UI Extension & Production Build",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "Ais32IntelligencePanel.tsx updated; npm run test PASS; next build 32/32 PASS"
+    },
+    {
+      "id": "AIS35-G10",
+      "name": "Automated Backend Regression & Security Test Suites",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "40 passed, 0 failed across 5 AIS/FSI suites"
+    },
+    {
+      "id": "AIS35-G11",
+      "name": "UPLA Gate 1 GitHub Sync & Gate 2 Controlled Server 1 Deployment",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "upla-20261201-045045-fabc27 DEPLOYED_AND_VERIFIED SHA e06ef07a125c81b7b0dabab48927e36c06043ca7; /api/health & 4 routes 200 OK; Server 2 untouched"
+    },
+    {
+      "id": "AIS35-G12",
+      "name": "Canonical Architecture Doc & Backlog.md (doc-9, VAI-37, VAI-8) Sync",
+      "category": "Engineering",
+      "status": "PASS",
+      "evidence": "validate_architecture_docs.py OK; doc-9 stripped SHA match=True"
+    },
+    {
+      "id": "AIS35-G13",
+      "name": "Live Server 1 Upload of 21 XML Files & Group@ Resolution",
+      "category": "Owner Action",
+      "status": "OWNER_ACTION_REQUIRED",
+      "evidence": "Admin UI upload via /detection-intelligence & Group@ export required"
+    },
+    {
+      "id": "AIS35-G14",
+      "name": "Pilot & Historical Rule Contract Approvals (PROVISIONAL -> APPROVED)",
+      "category": "Owner Action",
+      "status": "OWNER_ACTION_REQUIRED",
+      "evidence": "VAI-15.2 awaiting owner review in Studio"
+    },
+    {
+      "id": "AIS35-G15",
+      "name": "Verified Organizational Context Onboarding (Zero Fabrication)",
+      "category": "Owner Action",
+      "status": "OWNER_ACTION_REQUIRED",
+      "evidence": "VAI-15.3 awaiting owner input via ORGANIZATIONAL_KNOWLEDGE_OWNER_INPUT_TEMPLATE.json"
+    },
+    {
+      "id": "AIS35-G16",
+      "name": "Blind Dual-Reviewer GT-3 Pilot Certification (40 Items)",
+      "category": "Owner Action",
+      "status": "OWNER_ACTION_REQUIRED",
+      "evidence": "VAI-22 at 0/40 reviewed; /human-review-queue ready"
+    },
+    {
+      "id": "AIS35-G17",
+      "name": "Preregistered Acceptance Threshold Owner Approval in DB",
+      "category": "Owner Action",
+      "status": "OWNER_ACTION_REQUIRED",
+      "evidence": "PROPOSED_PENDING_OWNER_APPROVAL"
+    },
+    {
+      "id": "AIS35-G18",
+      "name": "Post-AIS 3.5 Server 1 6-Incident Live Dev Regression Rerun",
+      "category": "Execution",
+      "status": "NOT_EXECUTED",
+      "evidence": "Requires Admin UI session / JWT (historical Cycle 2 live run preserved)"
+    },
+    {
+      "id": "AIS35-G19",
+      "name": "Python Ruff & pip-audit / Repo-Wide ESLint Technical Debt",
+      "category": "Toolchain Debt",
+      "status": "NOT_EXECUTED_OR_PREEXISTING",
+      "evidence": "ruff/pip-audit not installed in venv; VAI-19 repo-wide ESLint debt pre-existing (0 new errors)"
+    },
+    {
+      "id": "AIS35-G20",
+      "name": "Protected Pilot Cohort Live Evaluation (`AIS_3_3_PILOT_COHORT`)",
+      "category": "Gated Milestone",
+      "status": "BLOCKED_INTENTIONALLY",
+      "evidence": "Fail-closed blocked until AIS35-G13 through AIS35-G17 pass (AIS35_PROTECTED_PILOT_READY=false)"
+    }
+  ]
+}

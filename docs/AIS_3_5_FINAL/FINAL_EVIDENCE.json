@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-12-01T04:59:46Z",
+  "milestone": "AIS_3_5",
+  "AIS35_ENGINEERING_STATUS": "PASS_DEPLOYED_AND_VERIFIED",
+  "AIS35_PROTECTED_PILOT_READY": false,
+  "deployed_commit_sha": "e06ef07a125c81b7b0dabab48927e36c06043ca7",
+  "upla_execution_id": "upla-20261201-045045-fabc27",
+  "server1_url": "http://172.26.41.240",
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "server2_untouched": true,
+  "protected_cohorts_untouched": true,
+  "xml_exports_summary": {
+    "files_verified": 21,
+    "total_rule_elements": 3920,
+    "unique_rules": 3864,
+    "invalid_parse_errors": 0,
+    "sqlite_dryrun_rules": 3859,
+    "idempotent": true,
+    "historical_47_matched": 44,
+    "historical_47_missing": [
+      "No_logs_from_a_device_testing",
+      "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "Prisma_SASE_Suspicious_File_Threat_Detection_"
+    ]
+  },
+  "tests_summary": {
+    "backend_suites": "40 passed, 0 failed (test_ais_3_5_readiness, test_ais_3_4_fasttrack, test_ais_3_2a_hybrid_governance, test_fsi_1_0_xml_lifecycle, test_ais_3_3a_readiness)",
+    "frontend_tests": "Passed (exit 0, 19 suites)",
+    "frontend_build": "Passed (exit 0, 32 routes, 0 TS errors)"
+  },
+  "open_owner_prerequisites": [
+    "Upload 21 XML files on Server 1 via /detection-intelligence",
+    "Supply Group@ memberships and 3 custom rules",
+    "Approve pilot & historical Rule Contracts (VAI-15.2)",
+    "Populate & approve Organizational Context records (VAI-15.3)",
+    "Complete dual-reviewer blind GT-3 certification for 40 pilot items (VAI-22)",
+    "Sign off Acceptance Thresholds in Agent Intelligence Studio"
+  ]
+}
