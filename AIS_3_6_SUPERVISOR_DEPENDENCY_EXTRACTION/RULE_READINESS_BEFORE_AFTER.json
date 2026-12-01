@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "before": {
+    "total_rules": 3862,
+    "authoritative_xml_rules": 3859,
+    "executable_rules": 3263,
+    "executable_ast_supported": 3261,
+    "dependency_blocked_rules": 510,
+    "unsupported_partial_rules": 86,
+    "metadata_only_rules": 3,
+    "executable_pilot_rules": 0
+  },
+  "after": {
+    "total_rules": 3862,
+    "authoritative_xml_rules": 3859,
+    "executable_rules": 3263,
+    "executable_ast_supported": 3261,
+    "dependency_blocked_rules": 510,
+    "unsupported_partial_rules": 86,
+    "metadata_only_rules": 3,
+    "executable_pilot_rules": 0
+  },
+  "achieved_delta": 0,
+  "pilot_rules": [
+    "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+    "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+  ],
+  "all_pilot_rules_status": "DEPENDENCY_REQUIRED (BLOCKED_MISSING_DEPENDENCY)"
+}

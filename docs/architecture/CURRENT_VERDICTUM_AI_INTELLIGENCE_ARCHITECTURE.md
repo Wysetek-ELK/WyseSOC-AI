@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 3.6 — Operational Onboarding, Live Reconciliation & Protected Pilot Acceptance (Targeted Dependency Extraction Audit)
+- **Revision:** AIS 3.6 — Operational Onboarding, Live Reconciliation & Protected Pilot Acceptance (Supervisor Read-Only Dependency Extraction Audit)
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (Server 1 live on `32bdd14c18`; `POST /api/rules/reparse` executed live [`3,263` executable / `599` needs attention / `14` executable incident coverage]; `AIS36-DEV-20261201073348Z` 6/6 Mode A & B/C live GPU regression completed; Targeted Dependency Extraction audited fail-closed at `0/8` resolved pending authorized FortiSIEM `phoenixdb`/GUI exports; Protected Pilot `NO-GO` pending Owner Operational Gates `K03–K08`, `K13`, `K20`)
+- **Status:** Maintained (Server 1 live on `7bd5c582c2` [`verdictum-core-01` healthy]; Server 2 `Qwen/Qwen3-14B-AWQ` `ONLINE`; `POST /api/rules/reparse` executed live [`3,263` executable / `599` attention / `14` executable incident coverage]; `AIS36-DEV-20261201073348Z` 6/6 live GPU regression completed; Supervisor Dependency Extraction `BLOCKED` [`0/8` retrieved pending IDE-terminal/read-only SSH schema discovery & UPLA/TLS gates]; Protected Pilot `NO-GO`)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-12-01T14:42:00+05:30
+- **Last Verified:** 2026-12-01T15:30:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -399,7 +399,7 @@ flowchart LR
 | **FSI 0.1b** | 2026-11-30 | `fortisiem_service.py`, `ingestion_service.py`, `rules.py`, `fortisiem.py` (audited), `VAI-35` (`FSI_0_1b/`) | Existing fetcher audit + live `172.26.26.31` TLS/parity check (`NO ARCHITECTURAL CODE CHANGE`): confirmed `1080e2d3` == `HEAD` in `/opt/wysesoc-ai`, identified `fetch_rule_from_siem()` 8 unverified probes & `_auto_create_rule_from_incident()` `incidentDetail` bug (`LIVE_DISCOVERY_BLOCKED`). |
 | **FSI 1.0** | 2026-11-30 | `fortisiem_xml_importer.py`, `rule_mapping_service.py`, `rule_versioning.py`, `deterministic_rule_engine.py`, `fortisiem_service.py`, `ingestion_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `rules.py`, `detection-intelligence/page.tsx`, Mig `021`/`022` | **ADR Adopted (Authoritative FortiSIEM XML Acquisition; FSI 0.1c Deferred/Superseded)**: Deployed `ee7c185` + `d510ab4` (`FSI 1.1` multi-file upload) [`IMPLEMENTED_AND_VERIFIED`]. |
 | **AIS 3.5** | 2026-12-01 | `deterministic_rule_engine.py`, `verdict_governance_engine.py`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, `Ais32IntelligencePanel.tsx`, `VAI-37` | Deployed `e06ef07a` (`upla-20261201-045045-fabc27`): `EVALUATOR_VERSION=3.5.0`, `GOVERNANCE_POLICY_VERSION=3.5.0`, 21-XML parser hardening, semantic governance hardening, snapshot separation, 4-step Studio readiness UI [`IMPLEMENTED_AND_VERIFIED`]. |
-| **AIS 3.6** | 2026-12-01 | `rules.py`, `schemas/rule.py`, `ais32_benchmark_service.py`, `verdict_semantics_engine.py`, `detection-intelligence/page.tsx`, `lib/api.ts`, `VAI-38`..`VAI-43` | Deployed `8a82eef4` / `1d09734e` / `32bdd14c` (`upla-20261201-060857-77aa4b` / `d05fee` / `383f85`): Detection Intelligence `readiness_reason`, `POST /api/rules/reparse` (`3,263` exec / `599` attention, `14` exec incidents), Gate K04 check, `GENERIC_UNKNOWN` fix, live `AIS36-DEV-20261201073348Z` 6/6 GPU regression (`4 HOLD + 2 ANALYST_REVIEW`), Gate `K03` reassessed `FAIL`, Targeted FortiSIEM Dependency Extraction audited fail-closed at `0/8` resolved (`AIS_3_6_DEPENDENCY_RESOLUTION/`) [`IMPLEMENTED_AND_VERIFIED`; `PILOT_NO_GO` pending owner gates]. |
+| **AIS 3.6** | 2026-12-01 | `rules.py`, `schemas/rule.py`, `ais32_benchmark_service.py`, `verdict_semantics_engine.py`, `detection-intelligence/page.tsx`, `lib/api.ts`, `VAI-38`..`VAI-43` | Deployed `8a82eef4` / `1d09734e` / `32bdd14c` / `7bd5c582` (`upla-20261201-060857-77aa4b`..`091234-65fb82`): `POST /api/rules/reparse` (`3,263` exec / `599` attention / `14` exec incidents), live `AIS36-DEV-20261201073348Z` 6/6 GPU regression (`4 HOLD + 2 ANALYST_REVIEW`), Gate `K03` reassessed `FAIL`, Supervisor Read-Only Dependency Extraction audited `BLOCKED` (`0/8` retrieved; 3 Verdictum CIDR/nested/tenant evaluation code gaps documented in `AIS_3_6_SUPERVISOR_DEPENDENCY_EXTRACTION/`) [`IMPLEMENTED_AND_VERIFIED`; `PILOT_NO_GO` pending owner gates]. |
 
 ---
 
@@ -416,15 +416,56 @@ flowchart LR
 
 ---
 
-## 19. AIS 3.6 Operational Closeout Continuation Summary
+## 19. AIS 3.6 Operational Closeout & Dependency Acquisition Architecture
+
+### Verified Dependency Acquisition Flow (Current Manual-Gated Target Path — Not Yet Automated)
+
+```text
+FortiSIEM Supervisor (172.26.26.31)
+    |
+    v  [BLOCKED: UPLA Hook / Interactive IDE Terminal Pending]
+Authorized Read-Only Authoritative Extraction (phoenixdb / GUI CSV)
+    |
+    v  [UNEXECUTED: Stored Outside Git in Access-Controlled Dir]
+Tenant-Scoped Dependency Snapshot (Global, GDC_NOC, Demo-SOC)
+    |
+    v  [UNEXECUTED: Exact Format + Nested + Historical Review]
+Membership Validation and Approval
+    |
+    v  [IMPLEMENTED: POST /api/rules/dependencies/{dep_id}/resolve — 0/244 Resolved]
+Verdictum AI Dependency Registry (RuleDependency)
+    |
+    v  [IMPLEMENTED + 3 GAPS DOCUMENTED: CIDR / Nested / Tenant Precedence]
+Deterministic Rule Evaluation (RuleExpressionParser + 3VL)
+    |
+    v  [IMPLEMENTED_AND_VERIFIED: Mode C Fail-Closed Guard]
+Existing Independent Verdict Governance
+```
 
 ```mermaid
 flowchart LR
-    XML["3,859 Authoritative XMLs + Reparse (3.5.0)"] --> INV["3,263 Executable / 599 Attention / 14 Inc Cov"]
-    XML --> HIST["K03 FAIL: 0/40 Frozen Rule SHA Match"]
-    INV --> DEV["AIS36-DEV-20261201073348Z: 6/6 Live GPU Pass (4 HOLD, 2 Review)"]
-    DEP["Owner Gates K04-K08, K13: 8 Pilot Deps + Contracts + Org + Blind GT-3"] --> PILOT["K20 NO-GO: Protected Pilot 0/40 Unexecuted"]
-    HIST --> PILOT
+    subgraph IMP["Existing Implemented Components"]
+        ING["FortiSIEM Incident & Event Poll"] --> XML["21-XML Import & Reparse 3.5.0"]
+        XML --> REG["RuleDependency Registry (244 Tracked, 0/215 Input Resolved)"]
+        REG --> DET["Deterministic AST & 3VL Engine (CIDR/Nested/Tenant Gaps Documented)"]
+        DET --> PKG["VerifiedIntelligencePackage + Prompts"]
+        PKG --> LLM["Server 2 Qwen3-14B-AWQ ONLINE"]
+        LLM --> GOV["Existing Independent Verdict Governance (Mode C Fail-Closed)"]
+    end
+    subgraph UNRES["Unresolved Dependencies & Blocked Acquisition (0/8 Retrieved)"]
+        SUP["FortiSIEM Supervisor 172.26.26.31:22"] -.->|BLOCKED: Hook / No Stage-1 Output| MAN["Verified Manual Read-Only Extraction -> Current Snapshot -> Approval"]
+        MAN -.->|NOT EXECUTED| REG
+        HIS["Historical Validity Window Nov 26-30 (K03 FAIL: 0/40)"] -.->|Unverified| DET
+    end
+    subgraph FUT["Future Planned Automation (Not Implemented)"]
+        AUTO["Scheduled Strict-TLS CMDB/Group Sync (No Continuous Sync Active)"] -.-> REG
+    end
 ```
 
-No runtime architecture, model, prompt, governance rule, or database schema changed during the AIS 3.6 Operational Closeout Continuation or Targeted FortiSIEM Authoritative Dependency Extraction audit (`NO ARCHITECTURAL CHANGE — VERIFIED`); all actions were operational reconciliation (`POST /api/rules/reparse`), live 6-incident GPU regression (`AIS36-DEV-20261201073348Z`), read-only FortiSIEM storage/TLS/GUI/API dependency investigation (`0/8` retrieved — fail-closed pending Supervisor `phoenixdb`/GUI exports), Backlog/Kanban & architecture synchronization, and generation of `AIS_3_6_OPERATIONAL_CLOSEOUT/` and `AIS_3_6_DEPENDENCY_RESOLUTION/` deliverable bundles.
+### Documented Material Implementation Gaps Found in Verdictum AI (`RuleDependency` Evaluation)
+
+1. **`deterministic_rule_engine.py:840-843` (`IN`/`NOT_IN` Literal Matching):** Evaluates `obs_l in exp_l` via exact lowercase string comparison; does **not** parse CIDR notation (`10.0.0.0/8`) or hyphenated IP ranges (`srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)`).
+2. **`deterministic_rule_engine.py:779-791` (Single-Hop `Group@` Lookup):** Does **not** expand nested child `Group@...` entries recursively.
+3. **`intelligence_package_builder.py:118-127` & `rules.py:740-749` (Tenant Scope Precedence):** Loads `RuleDependency` filtering by `Rule.organization_scope` (`GLOBAL`) rather than `incident.customer` (`GDC_NOC` / `Demo-SOC`), and merges rows without deterministic override precedence (`GLOBAL` before tenant override).
+
+No runtime architecture, model, prompt, governance rule, or database schema changed during this audit (`NO ARCHITECTURAL CHANGE — VERIFIED`); all evidence is captured in `AIS_3_6_OPERATIONAL_CLOSEOUT/`, `AIS_3_6_DEPENDENCY_RESOLUTION/`, and `AIS_3_6_SUPERVISOR_DEPENDENCY_EXTRACTION/`.

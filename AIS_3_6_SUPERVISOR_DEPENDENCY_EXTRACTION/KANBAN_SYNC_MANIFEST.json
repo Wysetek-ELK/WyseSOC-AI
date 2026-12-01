@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "milestone_id": "m-9",
+  "task_updated": "VAI-40",
+  "status": "Blocked",
+  "ac": "1/2",
+  "architecture_doc": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "architecture_sha256": "df7795d5e47dbcaba90209d2e103856f1efc00755cee88124edaf7219dcd2130",
+  "kanban_doc_id": "doc-9",
+  "kanban_doc_synced": true
+}

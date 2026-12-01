@@ -1,5 +1,13 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 3.6 FortiSIEM Supervisor Read-Only Dependency Extraction Audit (2026-12-01)
+
+- **Status:** `NO ARCHITECTURAL CODE CHANGE — VERIFIED` (Zero Python/TypeScript/migration changes; read-only Supervisor access/host verification, local Ed25519 key generation in `~/.ssh/fortisiem_supervisor_ed25519`, Verdictum AI dependency/CIDR/tenant code inspection, targeted pytest security/version suite `15/15`, Server 1/2 live health check, and `AIS_3_6_SUPERVISOR_DEPENDENCY_EXTRACTION/` deliverable generation).
+- **Verified Findings & Documented Implementation Gaps:**
+  - Verified `172.26.26.31:22` reachable (`TCP_22_EX=0`) and SSH host keys matching `~/.ssh/known_hosts` (`ED25519 SHA256:IOT2v6Eeu3XosEAyaFou4NE55EmDRhyIPZkLhc98oc8`). Created local non-repo Ed25519 key (`SHA256:ahJIQTUdUuFgXxyppZyOkb6jQCux3l54ip3Algyzyo0`) and staged strictly read-only metadata discovery script `C:\Users\amits\fortisiem-secure-exports\stage1_remote.sh` (`BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout='5000';`). Live Supervisor schema/data extraction remains `BLOCKED` (`NOT_EXECUTED`) because UPLA Gate 2 PreToolUse hook blocks direct agent `ssh`, interactive IDE terminal discovery was not yet executed (`stage1_discovery.txt` absent), and TLS `:443` fails strict verification (`CN=localhost`).
+  - Audited `POST /api/rules/dependencies/{dep_id}/resolve`, `DeterministicRuleEngine`, and `IntelligencePackageBuilder.load_fsi_rule_context()`: documented 3 code gaps without broad refactoring (`deterministic_rule_engine.py:840-843` literal `IN`/`NOT_IN` without CIDR/range parsing; `:779-791` single-hop `Group@` expansion without recursive nesting; `intelligence_package_builder.py:118-127` filters by `Rule.organization_scope` instead of `incident.customer` with deterministic override precedence).
+  - Kept `0/8` retrieved/imported (`0/4` pilot rules executable; `14/13,347` [`0.10%`] executable incident coverage; `0/40` pilot dep coverage; Protected Pilot `NO-GO`).
+
 ## AIS 3.6 Targeted FortiSIEM Authoritative Dependency Extraction & Import (2026-12-01)
 
 - **Status:** `NO ARCHITECTURAL CODE CHANGE — VERIFIED` (Zero Python/TypeScript/migration changes; read-only FortiSIEM storage/interface audit, TLS check, local artifact inspection, live Server 1 post-deploy verification, and `AIS_3_6_DEPENDENCY_RESOLUTION/` evidence bundle generation only).

@@ -1,0 +1,9 @@
+# 05 — Tenant Scope, Nested Group & Verdictum Code Representation Audit
+
+- **Live FortiSIEM Tenant Extraction Status:** **`NOT_EXECUTED`** (`Global`, `GDC_NOC`, `Demo-SOC` memberships unavailable from FortiSIEM).
+- **Verdictum AI Code-Level Audit (`PASS` — Audited & Verified 3 Material Evaluation Gaps Without Modifying Production Code):**
+  1. **Gap 1 — CIDR & IP Range Evaluation (`backend/app/services/deterministic_rule_engine.py:840-843`):** `IN` and `NOT_IN` evaluate strictly by lowercase string membership (`obs_l in exp_l`). If CIDR blocks (`10.0.0.0/8`) or IP ranges are stored in `PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET`, `PH_SYS_APP_ACCELOPS`, or `PH_SYS_DEVICE_FSM`, `srcIpAddr` predicates will NOT match CIDRs without adding `ipaddress` CIDR/range evaluation.
+  2. **Gap 2 — Nested Group Expansion (`backend/app/services/deterministic_rule_engine.py:779-791`):** `_eval_predicate_3vl()` resolves `Group@...` for one hop only; nested child `Group@...` entries in `members_json` would not expand recursively unless flattened with cycle detection at validation/evaluation time.
+  3. **Gap 3 — Runtime Tenant Override Precedence (`backend/app/services/intelligence_package_builder.py:118-127` & `rules.py:740-749`):** `RuleDependency` supports per-tenant rows via `UniqueConstraint("siem_instance_id", "organization_scope", "dependency_identifier")`, but `load_fsi_rule_context()` filters `RuleDependency.organization_scope.in_(["GLOBAL", getattr(rule, "organization_scope", "GLOBAL")])` (ignoring `incident.customer` such as `GDC_NOC` / `Demo-SOC` when `Rule.organization_scope == "GLOBAL"`) and merges `dep_rows` in query order rather than deterministic `GLOBAL` -> `tenant` precedence.
+
+*(These gaps are documented as prerequisites before marking any future CIDR/nested/tenant-scoped dependency import fully validated; zero source code refactoring was performed in this operational audit.)*

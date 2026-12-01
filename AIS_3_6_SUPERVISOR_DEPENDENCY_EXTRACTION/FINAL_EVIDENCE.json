@@ -1,0 +1,20 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "phase": "AIS_3_6_SUPERVISOR_DEPENDENCY_EXTRACTION",
+  "overall_status": "BLOCKED",
+  "supervisor_access_status": "BLOCKED (TCP 22 reachable, host key verified, local SSH key created; agent SSH denied by UPLA PreToolUse hook & IDE Stage 1 discovery unexecuted; HTTPS :443 fails strict TLS CN=localhost)",
+  "fortisiem_writes": 0,
+  "fortisiem_restarts": 0,
+  "fortisiem_config_changes": 0,
+  "retrieved_dependencies": 0,
+  "imported_dependencies": 0,
+  "executable_pilot_rules": "0 / 4",
+  "executable_incident_coverage": "14 / 13,347 (0.10%)",
+  "protected_pilot_go_no_go": "NO-GO",
+  "targeted_pytest": "15 passed in 15.19s (test_ais_3_6_readiness, test_fsi_1_0_xml_lifecycle, test_ground_truth_isolation, test_ais_3_5_readiness)",
+  "server1_health": "healthy (verdictum-core-01, PG 3.84ms, Redis healthy)",
+  "server2_unchanged": true,
+  "server2_model": "Qwen/Qwen3-14B-AWQ (ONLINE)",
+  "application_code_changed": false,
+  "deployment_skipped_reason": "Zero application code changes; Section 21 prohibits unnecessary Server 1/2 restarts for documentation/evidence updates."
+}

@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "total_incidents": 13347,
+  "before": {
+    "executable_incident_coverage": "14 / 13,347 (0.10%)",
+    "pilot_dependency_coverage": "0 / 40 (0.0%)",
+    "historically_verified_rule_coverage": "0 / 13,347 (0.0%)",
+    "historically_verified_dependency_coverage": "0 / 215 (0.0%)"
+  },
+  "after": {
+    "executable_incident_coverage": "14 / 13,347 (0.10%)",
+    "pilot_dependency_coverage": "0 / 40 (0.0%)",
+    "historically_verified_rule_coverage": "0 / 13,347 (0.0%)",
+    "historically_verified_dependency_coverage": "0 / 215 (0.0%)"
+  },
+  "projected_potential_impact_not_achieved": "6 rules / 13,059 / 13,347 (97.84%) + 40/40 pilot (PROJECTED ONLY)"
+}

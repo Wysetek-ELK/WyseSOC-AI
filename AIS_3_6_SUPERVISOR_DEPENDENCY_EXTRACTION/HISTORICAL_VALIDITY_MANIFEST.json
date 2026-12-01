@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "pilot_window_utc": "2026-11-26T00:00:00Z to 2026-11-30T23:59:59Z",
+  "gate_k03_status": "FAIL",
+  "gate_k04_status": "FAIL",
+  "historical_rule_version_verified_count": 0,
+  "frozen_pilot_rule_sha_matches_live": "0 / 40",
+  "frozen_pilot_raw_event_sha_matches": "40 / 40",
+  "historical_dependency_validity_status": "NOT_VERIFIED",
+  "original_cohort_freeze_preserved": true
+}

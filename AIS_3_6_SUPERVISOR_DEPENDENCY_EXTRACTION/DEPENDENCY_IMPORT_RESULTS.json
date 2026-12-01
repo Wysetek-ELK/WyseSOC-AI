@@ -1,0 +1,20 @@
+{
+  "generated_at": "2026-12-01T15:32:00+05:30",
+  "status": "NOT_EXECUTED",
+  "endpoint": "POST /api/rules/dependencies/{dep_id}/resolve",
+  "staged_verified_files": 0,
+  "imported_count": 0,
+  "validated_count": 0,
+  "unresolved_count": 8,
+  "server1_live_registry": {
+    "total": 244,
+    "unresolved_input": 215,
+    "output_only": 29,
+    "resolved": 0
+  },
+  "identified_verdictum_code_gaps": [
+    "deterministic_rule_engine.py:840-843 — IN/NOT_IN uses literal string equality without CIDR or IP-range parsing",
+    "deterministic_rule_engine.py:779-791 — Single-hop Group@ lookup without recursive nested group expansion",
+    "intelligence_package_builder.py:118-127 — Filters RuleDependency by Rule.organization_scope instead of incident.customer with deterministic GLOBAL->tenant override precedence"
+  ]
+}
