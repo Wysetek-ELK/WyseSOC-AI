@@ -175,12 +175,13 @@ export default function RuleManagementPage() {
     setImportError(null);
   };
 
-  const handleFilesSelected = (incoming: FileList | null) => {
-    if (!incoming || incoming.length === 0) return;
+  const handleFilesSelected = (incoming: FileList | File[] | null) => {
+    const picked = incoming ? Array.from(incoming) : [];
+    if (picked.length === 0) return;
     setSelectedFiles((prev) => {
       const seen = new Set(prev.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
       const next = [...prev];
-      Array.from(incoming).forEach((f) => {
+      picked.forEach((f) => {
         const key = `${f.name}:${f.size}:${f.lastModified}`;
         if (!seen.has(key)) {
           seen.add(key);
@@ -896,11 +897,14 @@ export default function RuleManagementPage() {
                       FortiSIEM Rule XML Files (.xml)
                     </span>
                     <input
+                      id="xml-files-input"
+                      name="xml_files"
                       type="file"
                       multiple
                       accept=".xml,text/xml,application/xml"
                       onChange={(e) => {
-                        handleFilesSelected(e.target.files);
+                        const snapshot = e.target.files ? Array.from(e.target.files) : [];
+                        handleFilesSelected(snapshot);
                         e.target.value = "";
                       }}
                       className="block w-full rounded-md border border-slate-800 bg-slate-900 p-2 text-xs text-slate-200 file:mr-3 file:rounded file:border-0 file:bg-cyan-600 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-cyan-500"
@@ -949,6 +953,8 @@ export default function RuleManagementPage() {
                   <label className="block">
                     <span className="text-slate-300 font-medium block mb-1">Organization Scope</span>
                     <input
+                      id="xml-org-scope-input"
+                      name="organization_scope"
                       type="text"
                       value={orgScope}
                       onChange={(e) => setOrgScope(e.target.value)}
