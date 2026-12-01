@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "backlog_project_store": "C:\\Users\\amits\\backlog-projects\\SOC-AI-Agent",
+  "milestone_id": "m-9",
+  "canonical_architecture_doc": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
+  "canonical_architecture_sha256": "c58e8ca87102805f0e8acb3e79f95c2d464a6c194a0dc838972a120605a6f799",
+  "kanban_doc_id": "doc-9",
+  "kanban_doc_synced": true,
+  "validate_architecture_docs_status": "OK",
+  "tasks": {
+    "VAI-38": {
+      "status": "Completed",
+      "ac": "3/3",
+      "note": "AIS 3.6 engineering & Server 1 deployment verified."
+    },
+    "VAI-39": {
+      "status": "Blocked",
+      "ac": "0/3",
+      "note": "Live POST /api/rules/reparse completed (3,263 executable / 599 needs attention); 3 missing custom rules, 5 XML conflicts, and K03 historical validity attestation remain open."
+    },
+    "VAI-40": {
+      "status": "Blocked",
+      "ac": "1/2",
+      "note": "Incident-weighted audit complete (8 pilot deps = 97.84% DB coverage; 26 nonzero deps); fail-closed UNKNOWN/ANALYST_REVIEW verified (#2); waiting FortiSIEM 7.6.0 manual Group@/CMDB export (#1)."
+    },
+    "VAI-41": {
+      "status": "Awaiting Approval",
+      "ac": "0/2",
+      "note": "4 pilot contracts verified PROVISIONAL; ORGANIZATIONAL_KNOWLEDGE_OWNER_TEMPLATE.xlsx generated cleanly; waiting owner approval in /agent-intelligence-studio."
+    },
+    "VAI-42": {
+      "status": "Blocked",
+      "ac": "0/2",
+      "note": "40/40 AIS_3_3_PILOT_COHORT still GT0_UNREVIEWED (29 GDC_NOC + 11 Demo-SOC); waiting 2 independent SOC analyst accounts & blind GT-3 reviews."
+    },
+    "VAI-43": {
+      "status": "Blocked",
+      "ac": "1/3",
+      "note": "Live 6-incident GPU regression AIS36-DEV-20261201073348Z completed on Qwen/Qwen3-14B-AWQ with 0 truncations & 0 unsafe definitive publications (#1); waiting K03-K08, K13, K20 (#2-#3)."
+    }
+  }
+}

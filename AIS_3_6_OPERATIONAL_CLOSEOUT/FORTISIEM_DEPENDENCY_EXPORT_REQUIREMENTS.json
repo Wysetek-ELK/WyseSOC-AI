@@ -1,0 +1,143 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "fortisiem_target": "https://172.26.26.31 (FortiSIEM 7.6.0)",
+  "automatic_api_sync_status": "UNAVAILABLE_IN_CONNECTOR",
+  "fsi_01b_blockers": [
+    "No EventGroup / ReferenceList / DeviceGroup / CMDB sync endpoint implemented in backend/app/services/fortisiem_service.py.",
+    "FortiSIEM host 172.26.26.31 presents self-signed CN=localhost TLS certificate without SAN.",
+    "FortiSIEM 7.6.0 Event Group / Network Group REST OpenAPI schemas absent without FNDN entitlement."
+  ],
+  "local_downloads_checked": {
+    "checked_files": "Rule.xml .. Rule (20).xml, reports.xml, CMDB+Query.json",
+    "group_membership_definitions_present": false
+  },
+  "pilot_blocking_8_dependencies": [
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_menu_path": "ADMIN -> Device Support -> Event Types / Event Groups (or Resources -> Event Types) -> filter PH_SYS_EVENT_DenyWebTraffic",
+      "affected_pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "expected_member_format": "Exact FortiSIEM eventType strings / prefix patterns belonging to PH_SYS_EVENT_DenyWebTraffic",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_menu_path": "ADMIN -> Device Support -> Event Types / Event Groups -> PH_SYS_EVENT_WebsiteCategoryViolation",
+      "affected_pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "expected_member_format": "Exact FortiSIEM eventType strings in PH_SYS_EVENT_WebsiteCategoryViolation",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_menu_path": "ADMIN -> Device Support -> Event Types / Event Groups -> PH_SYS_EVENT_PermitWebTraffic",
+      "affected_pilot_rules": [
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "affected_db_incidents": 12920,
+      "affected_pilot_incidents": 28,
+      "expected_member_format": "Exact FortiSIEM eventType strings in PH_SYS_EVENT_PermitWebTraffic",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_menu_path": "ADMIN -> Device Support -> Event Types / Event Groups -> PH_SYS_EVENT_PermitNetTraffic",
+      "affected_pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 246,
+      "affected_pilot_incidents": 12,
+      "expected_member_format": "Exact FortiSIEM eventType strings in PH_SYS_EVENT_PermitNetTraffic",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_menu_path": "ADMIN -> Device Support -> Event Types / Event Groups -> PH_SYS_EVENT_BiNetflowTraffic",
+      "affected_pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "affected_db_incidents": 246,
+      "affected_pilot_incidents": 12,
+      "expected_member_format": "Exact FortiSIEM eventType strings in PH_SYS_EVENT_BiNetflowTraffic",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_menu_path": "Resources -> Networks / Groups -> PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET (per Organization: Demo-SOC, GDC_NOC)",
+      "affected_pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "rule_predicate_usage": "srcIpAddr NOT IN Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "affected_db_incidents": 297,
+      "affected_pilot_incidents": 12,
+      "expected_member_format": "CIDR blocks / IP ranges (RFC1918 & tenant internal CIDRs configured in FortiSIEM for Demo-SOC and GDC_NOC)",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_APP_ACCELOPS",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_menu_path": "Resources -> Applications / Application Groups -> PH_SYS_APP_ACCELOPS",
+      "affected_pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "rule_predicate_usage": "srcIpAddr NOT IN Group@PH_SYS_APP_ACCELOPS",
+      "affected_db_incidents": 176,
+      "affected_pilot_incidents": 12,
+      "expected_member_format": "IPs / hostnames belonging to FortiSIEM/AccelOps collector & supervisor infrastructure",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    },
+    {
+      "dependency_id": "Group@PH_SYS_DEVICE_FSM",
+      "dependency_type": "DEVICE_GROUP",
+      "fortisiem_menu_path": "CMDB -> Devices -> Device Groups -> PH_SYS_DEVICE_FSM",
+      "affected_pilot_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT"
+      ],
+      "rule_predicate_usage": "srcIpAddr NOT IN Group@PH_SYS_DEVICE_FSM",
+      "affected_db_incidents": 176,
+      "affected_pilot_incidents": 12,
+      "expected_member_format": "Device management IPs / hostnames for FortiSIEM nodes in PH_SYS_DEVICE_FSM",
+      "upload_endpoint": "POST /api/rules/dependencies/{dependency_id}/resolve",
+      "blocking_priority": "P0_PILOT_CRITICAL"
+    }
+  ],
+  "additional_missing_or_conflicting_xml_exports": {
+    "missing_custom_rules": [
+      "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "No_logs_from_a_device_testing"
+    ],
+    "intra_file_conflict_event_types": [
+      "PH_RULE_Invoke_Obfuscation_Obfuscated_IEX_Invocation",
+      "PH_RULE_Invoke_Obfuscation_STDIN_Launcher",
+      "PH_RULE_Invoke_Obfuscation_VAR_Launcher",
+      "PH_RULE_Rclone_Config_File_Creation",
+      "PH_RULE_WMI_Persistence"
+    ]
+  }
+}

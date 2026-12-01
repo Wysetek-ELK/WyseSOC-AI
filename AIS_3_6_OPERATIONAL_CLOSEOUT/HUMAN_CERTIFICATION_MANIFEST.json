@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "cohort_size": 40,
+  "membership_sha256": "301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a",
+  "gt_status_counts": {
+    "GT0_UNREVIEWED": 40
+  },
+  "customer_counts": {
+    "Demo-SOC": 11,
+    "GDC_NOC": 29
+  },
+  "rule_id_counts": {
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST": 22,
+    "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT": 12,
+    "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST": 1,
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES": 5
+  },
+  "active_server1_users": [
+    {
+      "username": "admin",
+      "role": "Administrator",
+      "customer": null,
+      "is_active": true,
+      "suitability_note": "Administrator (adjudicator only)"
+    },
+    {
+      "username": "analyst_a",
+      "role": "SOC Analyst",
+      "customer": "GDC_NOC",
+      "is_active": true,
+      "suitability_note": "Seeded test account scoped to GDC_NOC only (lacks Demo-SOC & dedicated analyst identity)"
+    },
+    {
+      "username": "analyst_b",
+      "role": "SOC Analyst",
+      "customer": "GDC_NOC",
+      "is_active": true,
+      "suitability_note": "Seeded test account scoped to GDC_NOC only (lacks Demo-SOC & dedicated analyst identity)"
+    },
+    {
+      "username": "viewer",
+      "role": "Read-Only Viewer",
+      "customer": "GDC_NOC",
+      "is_active": true,
+      "suitability_note": "Not suitable for independent GDC_NOC + Demo-SOC dual review"
+    },
+    {
+      "username": "tenant_b_user",
+      "role": "SOC Analyst",
+      "customer": "TENANT_BETA",
+      "is_active": true,
+      "suitability_note": "Not suitable for independent GDC_NOC + Demo-SOC dual review"
+    },
+    {
+      "username": "eval_admin",
+      "role": "Administrator",
+      "customer": "DEFAULT",
+      "is_active": true,
+      "suitability_note": "Administrator (adjudicator only)"
+    },
+    {
+      "username": "eval_analyst",
+      "role": "SOC Analyst",
+      "customer": "DEFAULT",
+      "is_active": true,
+      "suitability_note": "Not suitable for independent GDC_NOC + Demo-SOC dual review"
+    },
+    {
+      "username": "eval_other",
+      "role": "SOC Analyst",
+      "customer": "OTHER_TENANT",
+      "is_active": true,
+      "suitability_note": "Not suitable for independent GDC_NOC + Demo-SOC dual review"
+    }
+  ],
+  "blind_review_isolation_verified": true,
+  "minimum_human_reviews_required": "80 independent blind reviews (2 reviewers x 40 incidents) + adjudication for disagreements"
+}

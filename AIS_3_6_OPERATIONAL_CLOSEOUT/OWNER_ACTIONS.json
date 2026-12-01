@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "actions": [
+    {
+      "order": 1,
+      "gate": "K04",
+      "page": "/detection-intelligence",
+      "title": "Export & resolve the 8 pilot FortiSIEM dependencies",
+      "unlocks": "6 rules = 13,059/13,347 DB incidents (97.84%) + 40/40 pilot incidents",
+      "detail": "Follow 05_FORTISIEM_EXPORT_STEP_BY_STEP.md on FortiSIEM 7.6.0 (https://172.26.26.31) and resolve 5 EventGroups + 2 ReferenceLists + 1 DeviceGroup via POST /api/rules/dependencies/{id}/resolve."
+    },
+    {
+      "order": 2,
+      "gate": "K02",
+      "page": "/detection-intelligence",
+      "title": "Export 3 missing custom rules & adjudicate 5 XML eventType conflicts",
+      "unlocks": "10 Prisma SASE incidents + 100% clean custom/conflict XML inventory",
+      "detail": "Export Prisma_SASE_Suspicious_File_Threat_Detection_, Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026, No_logs_from_a_device_testing, plus confirm source log-variant split for 5 conflict eventTypes in Rule (11/15/20).xml."
+    },
+    {
+      "order": 3,
+      "gate": "K03",
+      "page": "/agent-intelligence-studio",
+      "title": "Record historical rule validity attestation for 2026-11-26..2026-11-30",
+      "unlocks": "Gate K03 & Candidate Evaluation Snapshot authorization",
+      "detail": "Confirm whether XML-20261201T031919Z-60C53C rule definitions match the FortiSIEM rules active during the pilot cohort incident window, and approve creating a separate evaluation snapshot."
+    },
+    {
+      "order": 4,
+      "gate": "K05",
+      "page": "/agent-intelligence-studio",
+      "title": "Review & approve 4 pilot Rule Contracts",
+      "unlocks": "Gate K05 (4/4 approved contracts)",
+      "detail": "Verify semantics and approve PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT, PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST, PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES, and PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST."
+    },
+    {
+      "order": 5,
+      "gate": "K06",
+      "page": "/agent-intelligence-studio",
+      "title": "Complete & import ORGANIZATIONAL_KNOWLEDGE_OWNER_TEMPLATE.xlsx",
+      "unlocks": "Gate K06 for Demo-SOC & GDC_NOC",
+      "detail": "Populate real authorized scanners, internal CIDRs, approved web exceptions, CMDB critical assets, and SOC contacts for Demo-SOC (11 pilot inc) and GDC_NOC (29 pilot inc)."
+    },
+    {
+      "order": 6,
+      "gate": "K07/K08",
+      "page": "/governance-access & /human-review-queue",
+      "title": "Create/assign 2 independent analyst accounts & complete 40x2 blind GT-3 reviews",
+      "unlocks": "Gates K07 & K08 (40/40 GT3_CERTIFIED)",
+      "detail": "Ensure 2 distinct SOC analyst accounts can access both Demo-SOC & GDC_NOC, review all 40 AIS_3_3_PILOT_COHORT items blind, and adjudicate any disagreements."
+    },
+    {
+      "order": 7,
+      "gate": "K13",
+      "page": "/agent-intelligence-studio",
+      "title": "Reconcile & approve Preregistered Acceptance Thresholds",
+      "unlocks": "Gate K13 (APPROVED in AuditLog)",
+      "detail": "Confirm final policy reconciling AIS 3.4 >=95% TP recall vs AIS 3.3 code >=80% floor (see 13_ACCEPTANCE_THRESHOLD_RECONCILIATION.md) and click Approve Thresholds."
+    },
+    {
+      "order": 8,
+      "gate": "K20",
+      "page": "/agent-intelligence-studio",
+      "title": "Authorize & launch 40-incident AIS_3_3_PILOT_COHORT GPU benchmark",
+      "unlocks": "Empirical intelligence acceptance & AIS 4.0 readiness decision",
+      "detail": "Only after K01-K19 pass, record explicit owner authorization and execute Mode A/B/C pilot benchmark on Qwen/Qwen3-14B-AWQ."
+    }
+  ]
+}

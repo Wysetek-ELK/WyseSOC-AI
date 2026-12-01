@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "cohort_key": "AIS_3_3_PILOT_COHORT",
+  "status": "NOT_EXECUTED",
+  "decision": "NO-GO (Fail-Closed Preserved)",
+  "reason": "8 gates FAIL (K03, K04, K05, K06, K07, K08, K13, K20) and K02 PARTIAL_WARNING. Per non-negotiable governance invariant, protected pilot inference was NOT triggered.",
+  "exposure_preserved": {
+    "cohort_size": 40,
+    "benchmark_executions": 0,
+    "learning_records": 0,
+    "prompt_captures": 0,
+    "exposure_flags": 0
+  }
+}

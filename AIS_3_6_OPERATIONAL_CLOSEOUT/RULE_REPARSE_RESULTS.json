@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "endpoint": "POST /api/rules/reparse",
+  "authenticated_session": "admin (browser subagent)",
+  "dry_run_supported_in_endpoint": false,
+  "result": {
+    "success": true,
+    "evaluator_version": "3.5.0",
+    "total_reparsed": 3859,
+    "updated_count": 64,
+    "status_breakdown": {
+      "DEPENDENCY_REQUIRED": 510,
+      "EXECUTABLE": 3263,
+      "PARTIALLY_SUPPORTED": 57,
+      "UNSUPPORTED": 29
+    }
+  },
+  "key_rule_transition": {
+    "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+    "before": {
+      "parse_status": "EXECUTABLE",
+      "execution_eligibility": "ELIGIBLE",
+      "production_readiness_status": "ACTIVE"
+    },
+    "after": {
+      "parse_status": "UNSUPPORTED",
+      "execution_eligibility": "BLOCKED_UNSUPPORTED_SYNTAX",
+      "production_readiness_status": "BLOCKED"
+    },
+    "note": "Removed false EXECUTABLE/ELIGIBLE classification for STATISTICAL_ANOMALY rule with 6 dev/DB incidents."
+  },
+  "immutable_rule_versions_preserved": true
+}

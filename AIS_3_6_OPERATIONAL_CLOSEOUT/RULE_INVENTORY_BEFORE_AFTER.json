@@ -1,0 +1,230 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "before_reparse": {
+    "stats_api": {
+      "total_rules": 3862,
+      "active_rules": 3861,
+      "inactive_rules": 1,
+      "critical_rules": 842,
+      "high_rules": 1738,
+      "medium_rules": 1105,
+      "low_rules": 177,
+      "rules_with_incidents": 32,
+      "total_linked_incidents": 13347,
+      "rules_with_prompt_templates": 47,
+      "executable_rules": 3249,
+      "needs_attention_rules": 613,
+      "authoritative_xml_rules": 3859,
+      "dependency_blocked_rules": 523,
+      "unsupported_rules": 87,
+      "metadata_only_rules": 3,
+      "mapped_incidents_count": 13347,
+      "total_incidents_count": 13347,
+      "incident_mapping_coverage_pct": 100
+    },
+    "mapping_coverage_api": {
+      "total_incidents": 13347,
+      "total_incident_mapping": {
+        "numerator": 13347,
+        "denominator": 13347,
+        "pct": 100
+      },
+      "authoritative_rule_identity": {
+        "numerator": 13337,
+        "denominator": 13347,
+        "pct": 99.93
+      },
+      "verified_rule_version": {
+        "numerator": 0,
+        "denominator": 13347,
+        "pct": 0
+      },
+      "executable_rule_coverage": {
+        "numerator": 20,
+        "denominator": 13347,
+        "pct": 0.15
+      },
+      "dependency_complete": {
+        "numerator": 20,
+        "denominator": 13347,
+        "pct": 0.15
+      },
+      "historical_version_verified": {
+        "numerator": 0,
+        "denominator": 13347,
+        "pct": 0
+      }
+    },
+    "ais32_overview": {
+      "total_rules": 3862,
+      "mapped_rules": 2071,
+      "approved_contracts": 0,
+      "provisional_contracts": 3862,
+      "rule_contract_readiness": {
+        "total": 3862,
+        "executable_ast_supported": 3261,
+        "metadata_only_or_unsupported": 601,
+        "empty_definition": 0,
+        "approved": 0,
+        "provisional": 3862,
+        "classification_breakdown": {
+          "COMPLETE_AND_EXECUTABLE": 3261,
+          "DEPENDENCY_REQUIRED": 510,
+          "COMPLETE_PARTIALLY_SUPPORTED": 57,
+          "METADATA_ONLY": 1,
+          "INCOMPLETE_DEFINITION": 4,
+          "COMPLETE_UNSUPPORTED": 29
+        }
+      }
+    }
+  },
+  "after_reparse": {
+    "stats_api": {
+      "total_rules": 3862,
+      "active_rules": 3861,
+      "inactive_rules": 1,
+      "critical_rules": 842,
+      "high_rules": 1738,
+      "medium_rules": 1105,
+      "low_rules": 177,
+      "rules_with_incidents": 32,
+      "total_linked_incidents": 13347,
+      "rules_with_prompt_templates": 47,
+      "executable_rules": 3263,
+      "needs_attention_rules": 599,
+      "authoritative_xml_rules": 3859,
+      "dependency_blocked_rules": 510,
+      "unsupported_rules": 86,
+      "metadata_only_rules": 3,
+      "mapped_incidents_count": 13347,
+      "total_incidents_count": 13347,
+      "incident_mapping_coverage_pct": 100
+    },
+    "mapping_coverage_api": {
+      "total_incidents": 13347,
+      "total_incident_mapping": {
+        "numerator": 13347,
+        "denominator": 13347,
+        "pct": 100
+      },
+      "authoritative_rule_identity": {
+        "numerator": 13337,
+        "denominator": 13347,
+        "pct": 99.93
+      },
+      "verified_rule_version": {
+        "numerator": 0,
+        "denominator": 13347,
+        "pct": 0
+      },
+      "executable_rule_coverage": {
+        "numerator": 14,
+        "denominator": 13347,
+        "pct": 0.1
+      },
+      "dependency_complete": {
+        "numerator": 20,
+        "denominator": 13347,
+        "pct": 0.15
+      },
+      "historical_version_verified": {
+        "numerator": 0,
+        "denominator": 13347,
+        "pct": 0
+      }
+    },
+    "ais32_overview": {
+      "total_rules": 3862,
+      "mapped_rules": 2071,
+      "approved_contracts": 0,
+      "provisional_contracts": 3862,
+      "rule_contract_readiness": {
+        "total": 3862,
+        "executable_ast_supported": 3261,
+        "metadata_only_or_unsupported": 601,
+        "empty_definition": 0,
+        "approved": 0,
+        "provisional": 3862,
+        "classification_breakdown": {
+          "COMPLETE_UNSUPPORTED": 29,
+          "COMPLETE_AND_EXECUTABLE": 3261,
+          "COMPLETE_PARTIALLY_SUPPORTED": 57,
+          "DEPENDENCY_REQUIRED": 510,
+          "METADATA_ONLY": 1,
+          "INCOMPLETE_DEFINITION": 4
+        }
+      }
+    }
+  },
+  "deltas": {
+    "executable_rules": 14,
+    "needs_attention_rules": -14,
+    "dependency_blocked_rules": -13,
+    "unsupported_rules": -1,
+    "metadata_only_rules": 0,
+    "executable_rule_coverage_incidents": -6
+  },
+  "exact_reconciliation_3263_vs_3261": {
+    "stats_executable_rules": 3263,
+    "overview_executable_ast_supported": 3261,
+    "formula": "3263 (persisted parse_status='EXECUTABLE') - 3 (PH_RULE_ScheduledSQL_Spike_* with GROUP BY only -> classify_rule_support='INCOMPLETE_DEFINITION') + 1 (Prisma_SASE_Suspicious_File_Threat_Detection_ non-XML stub -> classify_rule_support='COMPLETE_AND_EXECUTABLE') = 3261",
+    "scheduled_sql_rules_in_rule7_xml": [
+      "PH_RULE_ScheduledSQL_Spike_InboundDenied_Traffic",
+      "PH_RULE_ScheduledSQL_Spike_OutboundDenied_Traffic",
+      "PH_RULE_ScheduledSQL_Spike_UnknownEventsFromHost"
+    ],
+    "non_xml_stub_with_pattern_logic": {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "source_type": "UNKNOWN",
+      "parse_status": "UNPARSED",
+      "incident_count": 10
+    }
+  },
+  "local_21_xml_files_and_conflicts": {
+    "xml_files": 21,
+    "total_xml_elements": 3920,
+    "unique_event_types": 3864,
+    "exact_duplicates": 50,
+    "intra_file_conflict_event_types": [
+      "PH_RULE_Invoke_Obfuscation_Obfuscated_IEX_Invocation",
+      "PH_RULE_Invoke_Obfuscation_STDIN_Launcher",
+      "PH_RULE_Invoke_Obfuscation_VAR_Launcher",
+      "PH_RULE_Rclone_Config_File_Creation",
+      "PH_RULE_WMI_Persistence"
+    ],
+    "non_conflict_committed_rules": 3859,
+    "parse_status_head_3_5_0": {
+      "DEPENDENCY_REQUIRED": 510,
+      "EXECUTABLE": 3263,
+      "UNSUPPORTED": 29,
+      "PARTIALLY_SUPPORTED": 57
+    },
+    "classify_rule_support_head_3_5_0": {
+      "DEPENDENCY_REQUIRED": 510,
+      "COMPLETE_AND_EXECUTABLE": 3260,
+      "COMPLETE_UNSUPPORTED": 29,
+      "COMPLETE_PARTIALLY_SUPPORTED": 57,
+      "INCOMPLETE_DEFINITION": 3
+    }
+  },
+  "missing_custom_rules": [
+    {
+      "rule_id": "No_logs_from_a_device_testing",
+      "incident_count": 0,
+      "parse_status": "UNPARSED",
+      "pattern_logic": "{\"jobName\":\"Windows Collector\"}"
+    },
+    {
+      "rule_id": "Permitted_Traffic_from_MISP_Malware_IP_List_3_27_2026",
+      "incident_count": 0,
+      "parse_status": "UNPARSED",
+      "pattern_logic": ""
+    },
+    {
+      "rule_id": "Prisma_SASE_Suspicious_File_Threat_Detection_",
+      "incident_count": 10,
+      "parse_status": "UNPARSED",
+      "source_type": "UNKNOWN"
+    }
+  ]
+}

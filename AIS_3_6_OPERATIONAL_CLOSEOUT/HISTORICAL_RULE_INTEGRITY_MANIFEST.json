@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "gate_k03_status": "FAIL",
+  "gate_k03_classification": "BLOCKED_HISTORICAL_VERSION_UNVERIFIED",
+  "previous_ais36_final_k03_status": "PASS",
+  "correction_reason": "Previous PASS assessed only current AUTHORITATIVE_XML existence (4/4) rather than historical rule-version provenance at incident trigger time.",
+  "verified_facts": {
+    "original_frozen_cohort_membership_sha256": "301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a",
+    "cohort_size": 40,
+    "raw_event_hashes_matched": 40,
+    "raw_event_hashes_mismatched": 0,
+    "frozen_rule_sha_matches_live": 0,
+    "frozen_rule_sha_deltas_vs_live": 40,
+    "frozen_snapshot_timestamp": "2026-11-30T04:46:30Z",
+    "frozen_rule_source": "AUTO_SYNCED_FROM_INCIDENT stubs (pattern_logic=None)",
+    "authoritative_xml_import_batch": "XML-20261201T031919Z-60C53C",
+    "authoritative_xml_import_timestamp": "2026-12-01T03:19:19.240271Z",
+    "pilot_incident_time_window_utc": "2026-11-26T00:00:00Z to 2026-11-30T23:59:59Z",
+    "verified_effective_timestamp": null,
+    "historically_verified_incident_rule_versions": 0,
+    "total_incidents": 13347
+  },
+  "pilot_rule_versions": {
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST": [
+      {
+        "version_number": 1,
+        "is_active": true,
+        "raw_artifact_sha256": "c98d08627cbfca3a628b535cc906a8afb5644193472b788e55d16849c3ef6f34",
+        "canonical_definition_sha256": "ca45726ed2e63ed1110aecfd507c6bfceb503baf0a21d8c11e553680e5d20c4c",
+        "parse_status": "DEPENDENCY_REQUIRED",
+        "dependency_status": "UNRESOLVED_DEPENDENCIES",
+        "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+        "source_provenance": "AUTHORITATIVE_XML_IMPORT",
+        "import_timestamp": "2026-12-01T03:19:19.240271",
+        "verified_effective_timestamp": null,
+        "parser_version": "fsi1.0.0"
+      }
+    ],
+    "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT": [
+      {
+        "version_number": 1,
+        "is_active": true,
+        "raw_artifact_sha256": "fe3a8ba85ea4c3ec3be7728c5e102826cbd43a3f0001b209564c00afb81f6c4a",
+        "canonical_definition_sha256": "86dc02b40fc86aa0aceaf914ef7be2cf64d1decb58d5d1f68f4c2322c66bcb04",
+        "parse_status": "DEPENDENCY_REQUIRED",
+        "dependency_status": "UNRESOLVED_DEPENDENCIES",
+        "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+        "source_provenance": "AUTHORITATIVE_XML_IMPORT",
+        "import_timestamp": "2026-12-01T03:19:19.240271",
+        "verified_effective_timestamp": null,
+        "parser_version": "fsi1.0.0"
+      }
+    ],
+    "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES": [
+      {
+        "version_number": 1,
+        "is_active": true,
+        "raw_artifact_sha256": "fa2517d2eb60a9b21496691d9e04a4e4f9a22bf3c15a610956783536150955d9",
+        "canonical_definition_sha256": "9a18bbd37ea7751d4bef7142c048a52825b50eb08419ac649aa3de6789999567",
+        "parse_status": "DEPENDENCY_REQUIRED",
+        "dependency_status": "UNRESOLVED_DEPENDENCIES",
+        "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+        "source_provenance": "AUTHORITATIVE_XML_IMPORT",
+        "import_timestamp": "2026-12-01T03:19:19.240271",
+        "verified_effective_timestamp": null,
+        "parser_version": "fsi1.0.0"
+      }
+    ],
+    "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST": [
+      {
+        "version_number": 1,
+        "is_active": true,
+        "raw_artifact_sha256": "dde39e58f7b30db1e1c75fe99990009adf138280e99ebdcf8c880eff48970db6",
+        "canonical_definition_sha256": "c9b65edad784c7ea078d0d252472adb66cabb8a92f5aa4af5d12d19e7938c6fe",
+        "parse_status": "DEPENDENCY_REQUIRED",
+        "dependency_status": "UNRESOLVED_DEPENDENCIES",
+        "execution_eligibility": "BLOCKED_MISSING_DEPENDENCY",
+        "source_provenance": "AUTHORITATIVE_XML_IMPORT",
+        "import_timestamp": "2026-12-01T03:19:19.240271",
+        "verified_effective_timestamp": null,
+        "parser_version": "fsi1.0.0"
+      }
+    ]
+  },
+  "dev6_rule_versions_sample": [
+    {
+      "version_number": 1,
+      "is_active": true,
+      "raw_artifact_sha256": "2146129f2e055d61d346a26108a8089d113bc93f701f260b76b0f2474c04a926",
+      "canonical_definition_sha256": "42ffc617f4f141984344c0f4e57336a1997ae3bfa26eacc7ff89abf21b115642",
+      "parse_status": "EXECUTABLE",
+      "dependency_status": "NONE_REQUIRED",
+      "execution_eligibility": "ELIGIBLE",
+      "source_provenance": "AUTHORITATIVE_XML_IMPORT",
+      "import_timestamp": "2026-12-01T03:19:19.240271",
+      "verified_effective_timestamp": null,
+      "parser_version": "fsi1.0.0"
+    }
+  ],
+  "candidate_evaluation_protocol_without_silent_mutation": {
+    "original_frozen_snapshot_preserved": true,
+    "requires_separate_evaluation_snapshot_at_freeze_time": true,
+    "requires_explicit_owner_attestation": true,
+    "owner_attestation_statement": "Owner confirms whether XML-20261201T031919Z-60C53C definitions match the FortiSIEM rule logic active during 2026-11-26..2026-11-30."
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "live_org_context_readiness": {
+    "total": 0,
+    "approved": 0,
+    "pending": 0,
+    "expired": 0
+  },
+  "pilot_tenants_in_ais33_cohort": {
+    "GDC_NOC": 29,
+    "Demo-SOC": 11
+  },
+  "excel_template_file": "ORGANIZATIONAL_KNOWLEDGE_OWNER_TEMPLATE.xlsx",
+  "excel_template_sha256": "4b1f0525c0d4f31ff4773790adf3024d8c5b0e43dcd10c9d39a222fc97cb5453",
+  "required_categories": [
+    "AUTHORIZED_SCANNER",
+    "INTERNAL_NETWORK_CIDR",
+    "TRUSTED_INFRASTRUCTURE",
+    "APPROVED_WEB_DESTINATION",
+    "POLICY_EXCEPTION",
+    "CMDB_CRITICAL_ASSET",
+    "INCIDENT_RESPONSE_CONTACT"
+  ],
+  "fabricated_records_created": 0,
+  "owner_action_required": "Fill ORGANIZATIONAL_KNOWLEDGE_OWNER_TEMPLATE.xlsx for Demo-SOC and GDC_NOC and import/approve in /agent-intelligence-studio -> Organizational Context."
+}

@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-01T13:32:00+05:30",
+  "phase": "AIS_3_6_OPERATIONAL_CLOSEOUT",
+  "outcome": "OUTCOME_B_OWNER_DEPENDENT_ACTIVITIES_REMAIN",
+  "engineering_acceptance": "PASS",
+  "live_gpu_dev_regression": {
+    "status": "PASS_DIAGNOSTIC_EXECUTION",
+    "run_key": "AIS36-DEV-20261201073348Z",
+    "empirical_gt_accuracy": "UNDEFINED (human_certified_sample_count=0)"
+  },
+  "operational_readiness": "BLOCKED",
+  "protected_pilot_go_no_go": "NO-GO",
+  "protected_pilot_execution": "NOT_EXECUTED",
+  "empirical_intelligence_acceptance": "NOT_EXECUTED",
+  "ais_4_0_readiness": "BLOCKED_PENDING_OWNER_OPERATIONAL_ACCEPTANCE",
+  "deployed_commit_sha": "8a82eef45c2e37a37e58d7840a00555269190473",
+  "deployed_evidence_sha": "1d09734eba588155173a331b469cf57b2ea4aa9a",
+  "previous_upla_executions": [
+    "upla-20261201-060857-77aa4b",
+    "upla-20261201-062042-d05fee"
+  ],
+  "gates_summary": {
+    "pass": 11,
+    "partial_warning": 1,
+    "fail": 8,
+    "total": 20
+  },
+  "verified_tests": {
+    "backend_pytest": "87 passed, 0 failed in 77.92s (14 targeted suites)",
+    "frontend_jest": "19 suites passed, 0 failed",
+    "validate_architecture_docs": "OK (sha256=c58e8ca87102805f0e8acb3e79f95c2d464a6c194a0dc838972a120605a6f799)",
+    "ruff": "NOT_VERIFIED (tool absent in venv/PATH)",
+    "pip_audit": "NOT_VERIFIED (tool absent in venv/PATH)"
+  },
+  "server1_redeploy_needed": false,
+  "server2_unchanged": true,
+  "server2_model": "Qwen/Qwen3-14B-AWQ"
+}
