@@ -766,6 +766,49 @@ class RuleIntelligenceEngine:
         return contract, rec
 
     @classmethod
+    async def get_or_build_contracts_bulk(
+        cls,
+        db: AsyncSession,
+        rules: List[Rule],
+    ) -> List[Tuple[DynamicRuleContract, Optional[RuleContractRecord]]]:
+        """Bulk-loads active RuleContractRecord and RuleIntelligenceSnapshot rows in 2 queries (zero N+1)."""
+        if not rules:
+            return []
+
+        from app.services.policy_governance import reconstruct_semantics_from_snapshot
+
+        rule_ids = [r.id for r in rules]
+        recs_res = await db.execute(
+            select(RuleContractRecord)
+            .where(RuleContractRecord.rule_db_id.in_(rule_ids), RuleContractRecord.is_active.is_(True))
+            .order_by(desc(RuleContractRecord.contract_version))
+        )
+        rec_by_rule: Dict[str, RuleContractRecord] = {}
+        for rec in recs_res.scalars().all():
+            if rec.rule_db_id not in rec_by_rule:
+                rec_by_rule[rec.rule_db_id] = rec
+
+        snaps_res = await db.execute(
+            select(RuleIntelligenceSnapshot).where(RuleIntelligenceSnapshot.rule_id.in_(rule_ids))
+        )
+        snap_by_rule: Dict[str, RuleIntelligenceSnapshot] = {
+            s.rule_id: s for s in snaps_res.scalars().all()
+        }
+
+        out: List[Tuple[DynamicRuleContract, Optional[RuleContractRecord]]] = []
+        for rule in rules:
+            rec = rec_by_rule.get(rule.id)
+            snap = snap_by_rule.get(rule.id)
+            semantics = reconstruct_semantics_from_snapshot(snap) if snap else RuleIntelligenceAnalyzer.analyze_rule(rule)
+            contract = cls.build_dynamic_contract(
+                rule=rule,
+                semantics=semantics,
+                persisted_record=rec,
+            )
+            out.append((contract, rec))
+        return out
+
+    @classmethod
     async def get_contract_history(
         cls,
         db: AsyncSession,

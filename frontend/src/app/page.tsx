@@ -7,29 +7,28 @@ import {
   AlertTriangle,
   FileCode2,
   CheckCircle2,
-  XCircle,
   HelpCircle,
   UploadCloud,
   ArrowUpRight,
   RefreshCw,
-  Clock,
-  Layers,
   FileCheck2,
   Sparkles,
   Shield,
   Bot,
 } from "lucide-react";
 import { api, DashboardMetrics, PilotMetricsResponse } from "@/lib/api";
+import { useApp } from "@/context/AppContext";
 import { ServerInfrastructureMonitor } from "@/components/system/ServerInfrastructureMonitor";
 import { BrandLogo } from "@/components/common/BrandLogo";
 
 export default function AgentMissionControlPage() {
+  const { user } = useApp();
+  const isAdmin = !user || user.role === "Administrator";
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pilotMetrics, setPilotMetrics] = useState<PilotMetricsResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
-  const [mounted, setMounted] = useState<boolean>(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [isReconcilingPending, setIsReconcilingPending] = useState<boolean>(false);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
@@ -59,22 +58,25 @@ export default function AgentMissionControlPage() {
       setMetrics(data);
       setPilotMetrics(pilotRes);
       setLastRefreshed(new Date());
-    } catch (err: any) {
-      setError(err.message || "Failed to load dashboard metrics");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load dashboard metrics");
     } finally {
       if (showSpinner) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    setMounted(true);
-    setLastRefreshed(new Date());
-    loadData(true);
-    if (!autoRefresh) return;
+    const t = setTimeout(() => {
+      void loadData(true);
+    }, 0);
+    if (!autoRefresh) return () => clearTimeout(t);
     const interval = setInterval(() => {
-      loadData(false);
+      void loadData(false);
     }, 15000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(t);
+      clearInterval(interval);
+    };
   }, [autoRefresh]);
 
   const getSeverityBadge = (sev: string) => {
@@ -103,7 +105,7 @@ export default function AgentMissionControlPage() {
     return "bg-amber-950/80 text-amber-300 border-amber-800";
   };
 
-  const getAiVerdictBadge = (aiVerdict?: any) => {
+  const getAiVerdictBadge = (aiVerdict?: { verdict?: string } | string | null) => {
     if (!aiVerdict) {
       return (
         <span className="rounded bg-slate-900 border border-slate-800 px-1.5 py-0.2 text-[9px] text-slate-500 font-mono">
@@ -138,7 +140,6 @@ export default function AgentMissionControlPage() {
 
   const formatEpoch = (epoch?: number) => {
     if (!epoch) return "N/A";
-    if (!mounted) return "--";
     const ms = epoch < 1e11 ? epoch * 1000 : epoch;
     try {
       return new Date(ms).toLocaleString([], {
@@ -205,6 +206,50 @@ export default function AgentMissionControlPage() {
           </button>
         </div>
       )}
+
+      {/* SOC Quick Operational Actions */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" data-testid="soc-quick-actions">
+        <Link
+          href="/ai-triage-workbench"
+          className="rounded-lg border border-slate-800/90 bg-slate-950/90 hover:border-cyan-700/80 px-3 py-2 flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <ShieldAlert className="h-3.5 w-3.5 text-orange-400" />
+            Investigate Incidents
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-500" />
+        </Link>
+        <Link
+          href="/human-review-queue"
+          className="rounded-lg border border-slate-800/90 bg-slate-950/90 hover:border-emerald-700/80 px-3 py-2 flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <FileCheck2 className="h-3.5 w-3.5 text-emerald-400" />
+            Human Review Queue
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-500" />
+        </Link>
+        <Link
+          href="/soc-chatbot"
+          className="rounded-lg border border-slate-800/90 bg-slate-950/90 hover:border-indigo-700/80 px-3 py-2 flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <Bot className="h-3.5 w-3.5 text-indigo-400" />
+            Ask Verdictum Sentinel
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-500" />
+        </Link>
+        <Link
+          href="/detection-intelligence"
+          className="rounded-lg border border-slate-800/90 bg-slate-950/90 hover:border-amber-700/80 px-3 py-2 flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <FileCode2 className="h-3.5 w-3.5 text-amber-400" />
+            Detection Rules
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-500" />
+        </Link>
+      </div>
 
       {/* Controlled SOC Pilot Status Banner */}
       {pilotMetrics && (
@@ -376,13 +421,13 @@ export default function AgentMissionControlPage() {
             <div className="text-[11px] text-slate-500 flex items-center gap-1.5" suppressHydrationWarning>
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-cyan-400 animate-ping" />
               <span suppressHydrationWarning>
-                {mounted && lastRefreshed ? `Synced ${lastRefreshed.toLocaleTimeString()}` : "Live Sync Active"}
+                {lastRefreshed ? `Synced ${lastRefreshed.toLocaleTimeString()}` : "Live Sync Active"}
               </span>
             </div>
           </div>
 
-          {/* Dual-Server Infrastructure Utilization & Historical Telemetry */}
-          <ServerInfrastructureMonitor />
+          {/* Dual-Server Infrastructure Utilization (Administrator / Engineering view) */}
+          {isAdmin && <ServerInfrastructureMonitor />}
 
           {/* Breakdown Charts Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 sm:gap-3">

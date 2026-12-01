@@ -19,7 +19,7 @@ async def get_dashboard_metrics(
     db: AsyncSession = Depends(get_db),
 ):
     service = DashboardService(db)
-    return await service.get_metrics()
+    return await service.get_metrics(current_user=current_user)
 
 
 @router.get("/llm-status")

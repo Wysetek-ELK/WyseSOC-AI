@@ -349,7 +349,7 @@ export function ManageVersionHistory({
             ) : filteredItems.length === 0 ? (
               <tr>
                 <td colSpan={isAdmin ? 6 : 5} className="py-6 text-center text-slate-500 text-xs">
-                  No policy versions found matching filter '{filterStatus}'.
+                  No policy versions found matching filter &lsquo;{filterStatus}&rsquo;.
                 </td>
               </tr>
             ) : (

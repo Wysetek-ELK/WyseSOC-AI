@@ -47,10 +47,17 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480  # 8 hours
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))  # 8 hours max (sliding refresh supported)
+    REFRESH_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 hours
+    JWT_ISSUER: str = os.getenv("JWT_ISSUER", "verdictum-ai")
+    JWT_AUDIENCE: str = os.getenv("JWT_AUDIENCE", "verdictum-ai-api")
+    AUTH_LOCKOUT_MAX_ATTEMPTS: int = int(os.getenv("AUTH_LOCKOUT_MAX_ATTEMPTS", "5"))
+    AUTH_LOCKOUT_WINDOW_SECONDS: int = int(os.getenv("AUTH_LOCKOUT_WINDOW_SECONDS", "300"))
+    API_RATE_LIMIT_ENABLED: bool = os.getenv("API_RATE_LIMIT_ENABLED", "true").lower() == "true"
 
     # Session / Cookie settings
     COOKIE_NAME: str = "ai_verdict_session"
+    REFRESH_COOKIE_NAME: str = "ai_verdict_refresh"
     COOKIE_SECURE: bool = os.getenv("COOKIE_SECURE", "false").lower() == "true"
     COOKIE_SAMESITE: str = "lax"
 

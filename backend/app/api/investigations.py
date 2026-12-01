@@ -8,6 +8,7 @@ from app.models.user import User
 from app.services.investigation_service import InvestigationService
 from app.services.audit_service import AuditService
 from app.services.blind_review_guard import strip_ai_notes_from_handover
+from app.services.tenant_scope import enforce_customer_access
 from app.schemas.investigation import (
     InvestigationQueueResponse,
     InvestigationDetailResponse,
@@ -23,6 +24,25 @@ from app.schemas.investigation import (
 )
 
 router = APIRouter(prefix="/investigations", tags=["Investigations"])
+
+
+async def _get_scoped_investigation(
+    service: InvestigationService,
+    identifier: str,
+    current_user: User,
+    *,
+    by_incident: bool = False,
+):
+    inv = await (service.get_by_incident_id(identifier) if by_incident else service.get_by_id(identifier))
+    if not inv:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident or investigation not found" if by_incident else "Investigation not found",
+        )
+    inc = inv.incident
+    if inc is not None:
+        enforce_customer_access(current_user, inc.customer, resource_label="investigation")
+    return inv
 
 
 @router.get("/queue", response_model=InvestigationQueueResponse)
@@ -74,9 +94,7 @@ async def get_investigation(
     current_user: User = Depends(get_current_active_user),
 ):
     service = InvestigationService(db)
-    inv = await service.get_by_id(id)
-    if not inv:
-        raise HTTPException(status_code=404, detail="Investigation not found")
+    inv = await _get_scoped_investigation(service, id, current_user)
 
     inc = inv.incident
     rule = inc.rule if inc else None
@@ -128,9 +146,7 @@ async def get_investigation_by_incident(
     current_user: User = Depends(get_current_active_user),
 ):
     service = InvestigationService(db)
-    inv = await service.get_by_incident_id(incident_id)
-    if not inv:
-        raise HTTPException(status_code=404, detail="Incident or investigation not found")
+    inv = await _get_scoped_investigation(service, incident_id, current_user, by_incident=True)
 
     inc = inv.incident
     rule = inc.rule if inc else None
@@ -182,6 +198,7 @@ async def assign_investigation(
     current_user: User = Depends(require_analyst),
 ):
     service = InvestigationService(db)
+    await _get_scoped_investigation(service, id, current_user)
     inv = await service.assign_analyst(id, req.user_id)
     if not inv:
         raise HTTPException(status_code=404, detail="Investigation not found")
@@ -207,6 +224,7 @@ async def update_investigation_status(
     current_user: User = Depends(require_analyst),
 ):
     service = InvestigationService(db)
+    await _get_scoped_investigation(service, id, current_user)
     try:
         inv = await service.update_status(id, req.status)
     except ValueError as e:
@@ -236,6 +254,7 @@ async def add_investigation_question(
     current_user: User = Depends(require_analyst),
 ):
     service = InvestigationService(db)
+    await _get_scoped_investigation(service, id, current_user)
     try:
         q = await service.add_question(id, req.question, current_user.id)
     except ValueError as e:
@@ -267,6 +286,7 @@ async def attach_investigation_evidence(
     current_user: User = Depends(require_analyst),
 ):
     service = InvestigationService(db)
+    await _get_scoped_investigation(service, id, current_user)
     try:
         ev = await service.attach_evidence(
             id,
@@ -289,6 +309,7 @@ async def submit_investigation_verdict(
     current_user: User = Depends(require_analyst),
 ):
     service = InvestigationService(db)
+    await _get_scoped_investigation(service, id, current_user)
     try:
         inv = await service.submit_verdict(id, req, current_user.id, username=current_user.username)
     except ValueError as e:

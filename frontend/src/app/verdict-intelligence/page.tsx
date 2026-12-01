@@ -1324,7 +1324,7 @@ function VerdictIntelligenceContent() {
                 </div>
               ) : (
                 <div className="p-8 text-center text-slate-500 text-xs">
-                  Select a baseline evaluation run from the dropdown and click "Compare" to evaluate regression.
+                  Select a baseline evaluation run from the dropdown and click &ldquo;Compare&rdquo; to evaluate regression.
                 </div>
               )}
             </div>

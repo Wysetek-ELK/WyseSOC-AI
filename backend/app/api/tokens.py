@@ -30,5 +30,6 @@ async def get_token_analytics(
         window_days=window_days,
         process_type=process_type,
         model_identifier=model_identifier,
+        current_user=current_user,
     )
 

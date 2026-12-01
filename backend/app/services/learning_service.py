@@ -32,11 +32,20 @@ class AgentMemoryEngine:
         verification_status: Optional[str] = None,
         verdict: Optional[str] = None,
         search: Optional[str] = None,
+        current_user: Optional[Any] = None,
     ) -> Tuple[List[LearningRecordResponse], int]:
+        from app.services.tenant_scope import apply_customer_filter, effective_tenant_scope
+
         query = select(LearningRecord).options(
             selectinload(LearningRecord.rule),
             selectinload(LearningRecord.incident)
         )
+        if effective_tenant_scope(current_user):
+            query = apply_customer_filter(
+                query.join(Incident, Incident.id == LearningRecord.incident_id),
+                Incident.customer,
+                current_user,
+            )
 
         if rule_id:
             query = query.where(LearningRecord.rule_id == rule_id)
@@ -93,7 +102,9 @@ class AgentMemoryEngine:
 
         return items, total
 
-    async def get_record(self, record_id: str) -> Optional[LearningRecordResponse]:
+    async def get_record(self, record_id: str, current_user: Optional[Any] = None) -> Optional[LearningRecordResponse]:
+        from app.services.tenant_scope import enforce_customer_access
+
         query = select(LearningRecord).where(LearningRecord.id == record_id).options(
             selectinload(LearningRecord.rule),
             selectinload(LearningRecord.incident)
@@ -102,6 +113,8 @@ class AgentMemoryEngine:
         r = res.scalars().first()
         if not r:
             return None
+        if r.incident is not None:
+            enforce_customer_access(current_user, r.incident.customer, resource_label="learning record")
 
         return LearningRecordResponse(
             id=r.id,

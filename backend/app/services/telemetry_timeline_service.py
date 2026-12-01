@@ -326,11 +326,21 @@ class TelemetryTimelineService:
         self,
         limit: int = 50,
         stage: Optional[str] = None,
+        current_user: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
-        Returns global telemetry milestones logged on Server 1 across all incidents.
+        Returns telemetry milestones logged on Server 1, scoped by caller tenant when non-admin.
         """
-        query = select(TelemetryTimelineRecord).order_by(desc(TelemetryTimelineRecord.timestamp))
+        from app.services.tenant_scope import apply_customer_filter, effective_tenant_scope
+
+        query = select(TelemetryTimelineRecord)
+        if effective_tenant_scope(current_user):
+            query = apply_customer_filter(
+                query.join(Incident, Incident.incident_id == TelemetryTimelineRecord.incident_id),
+                Incident.customer,
+                current_user,
+            )
+        query = query.order_by(desc(TelemetryTimelineRecord.timestamp))
         if stage:
             query = query.where(TelemetryTimelineRecord.stage == stage.upper().strip())
         query = query.limit(limit)

@@ -1,20 +1,21 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 3.6a \u2014 Supervisor-Independent Deterministic Engine Corrections, Tenant Isolation & Offline Dependency Validation",
+  "architecture_revision": "AIS 4.0 \u2014 Enterprise Production Architecture, Security Hardening, AAA, Database & Caching Optimization, Cleanup & UI Simplification",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
+    "docs/architecture/VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md",
     "docs/architecture/DEPLOYMENT_ARCHITECTURE.md",
     "docs/architecture/DATABASE_AND_CACHE_ARCHITECTURE.md",
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "be99c27f0712ae648ab9dcbc201a58a2b5a30cb2766e34841b05a1d2a3fed5c1",
+  "document_sha256": "8158c1225efa37298452f46556bcc866ff6bba12d1304e3ace65260d14e3d163",
   "source_git_branch": "feature/phase3-compact-ui",
-  "source_git_base_commit": "7bd5c582c2bc05f4517abaae8f314ebae99a1473",
-  "last_verified_timestamp": "2026-12-01T18:18:00+05:30",
+  "source_git_base_commit": "56b312252f0c7b96d3e7f1dd6d43747ccd1bd2fb",
+  "last_verified_timestamp": "2026-12-01T20:07:03+05:30",
   "kanban_document_id": "doc-9",
-  "kanban_card_id": "VAI-44",
-  "implementation_task_id": "VAI-44",
-  "implementation_phase": "AIS_3_6a_IMPLEMENTED_AND_VERIFIED",
+  "kanban_card_id": "VAI-46",
+  "implementation_task_id": "VAI-46,VAI-47,VAI-48,VAI-49",
+  "implementation_phase": "AIS_4_0_IMPLEMENTED_AND_VERIFIED_ENGINEERING",
   "permanent_standard_location": "AGENTS.md"
 }

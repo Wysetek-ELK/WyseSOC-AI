@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-01T20:11:50+05:30",
+  "backend": {
+    "verified_23_suite_pack": {
+      "suites": 23,
+      "passed": 121,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 169.66,
+      "status": "PASS"
+    },
+    "pre_existing_live_db_or_superseded_suites": {
+      "test_audit_remediations": "4 failed, 57 passed (legacy assertions superseded by FSI 1.0/AIS 3.x)",
+      "test_v1_2_2a_2b": "require populated Server 1 DB UUIDs; not executed against isolated SQLite",
+      "tests_e2e_browser": "skipped (playwright not installed in Windows dev venv)"
+    }
+  },
+  "frontend": {
+    "node_test_suites": {
+      "suites": 20,
+      "passed": 20,
+      "failed": 0,
+      "status": "PASS"
+    },
+    "nextjs_production_build": {
+      "routes_compiled": 21,
+      "status": "PASS"
+    }
+  },
+  "architecture_docs": {
+    "validate_architecture_docs": "PASS",
+    "canonical_doc_sha256": "8158c1225efa37298452f46556bcc866ff6bba12d1304e3ace65260d14e3d163"
+  }
+}

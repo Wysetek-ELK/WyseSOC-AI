@@ -24,6 +24,7 @@ from app.schemas.pilot import (
 from app.services.historical_eligibility_service import HistoricalEligibilityService
 from app.services.pilot_service import PilotService
 from app.services.provenance import classify_execution_provenance
+from app.services.tenant_scope import effective_tenant_scope, enforce_customer_access, is_customer_accessible
 from app.services.verdict_trustworthiness_engine import VerdictTrustworthinessEngine
 
 router = APIRouter(prefix="/pilot", tags=["Controlled SOC Pilot"])
@@ -183,6 +184,16 @@ async def run_pilot_single_incident(
     current_user: User = Depends(require_analyst),
 ):
     """Execute controlled pilot evaluation for a single incident (Analyst/Admin only)."""
+    from sqlalchemy import or_
+    from app.models.incident import Incident
+
+    inc_cust = (
+        await db.execute(
+            select(Incident.customer).where(or_(Incident.id == incident_id, Incident.incident_id == incident_id)).limit(1)
+        )
+    ).scalar_one_or_none()
+    if inc_cust is not None:
+        enforce_customer_access(current_user, inc_cust, resource_label="pilot incident")
     svc = PilotService(db)
     try:
         return await svc.evaluate_incident_for_pilot(
@@ -293,6 +304,17 @@ async def list_pilot_evaluations(
         q = q.where(PilotEvaluationRecord.is_simulated == False)
     res = await db.execute(q)
     records = list(res.scalars().all())
+    if effective_tenant_scope(current_user) and records:
+        from app.models.incident import Incident
+        inc_ids = [r.incident_db_id for r in records if r.incident_db_id]
+        cust_rows = (
+            await db.execute(select(Incident.id, Incident.customer).where(Incident.id.in_(inc_ids)))
+        ).all() if inc_ids else []
+        cust_map = {iid: cust for iid, cust in cust_rows}
+        records = [
+            r for r in records
+            if (r.incident_db_id not in cust_map or is_customer_accessible(current_user, cust_map[r.incident_db_id]))
+        ]
     prov_map: Dict[str, Dict[str, Any]] = {}
     rec_ids = [r.id for r in records]
     if rec_ids:

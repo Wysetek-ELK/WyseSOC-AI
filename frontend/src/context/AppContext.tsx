@@ -28,34 +28,25 @@ function applyThemeToDocument(nextTheme: AppTheme) {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [blindReviewMode, setBlindReviewState] = useState<boolean>(true);
-  const [theme, setTheme] = useState<AppTheme>("obsidian");
-
-  useEffect(() => {
-    // Load stored preferences (defaults to true for SOC double-blind integrity)
-    const storedBlind = localStorage.getItem("ai_verdict_blind_review");
-    if (storedBlind !== null) {
-      setBlindReviewState(storedBlind === "true");
-    } else {
-      setBlindReviewState(true);
+  const [blindReviewMode, setBlindReviewState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const stored = localStorage.getItem("ai_verdict_blind_review");
+    if (stored === null) {
       localStorage.setItem("ai_verdict_blind_review", "true");
+      return true;
     }
-
-    const rawStoredTheme = localStorage.getItem("ai_verdict_theme");
-    const resolvedTheme: AppTheme =
-      rawStoredTheme === "classic" ? "classic" : "obsidian";
-    setTheme(resolvedTheme);
-    applyThemeToDocument(resolvedTheme);
-
-    // Check user session
-    refreshUser();
-  }, []);
+    return stored === "true";
+  });
+  const [theme, setTheme] = useState<AppTheme>(() => {
+    if (typeof window === "undefined") return "obsidian";
+    return localStorage.getItem("ai_verdict_theme") === "classic" ? "classic" : "obsidian";
+  });
 
   const refreshUser = async () => {
     if (
       typeof window !== "undefined" &&
       window.location.pathname === "/login" &&
-      !localStorage.getItem("ai_verdict_token")
+      !localStorage.getItem("ai_verdict_user")
     ) {
       setUser(null);
       setIsLoading(false);
@@ -70,12 +61,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       if (typeof window !== "undefined") {
         localStorage.removeItem("ai_verdict_user");
-        localStorage.removeItem("ai_verdict_token");
       }
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void refreshUser();
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const setBlindReviewMode = (enabled: boolean) => {
     setBlindReviewState(enabled);
@@ -91,8 +92,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (username: string, password: string) => {
     const res = await api.login(username, password);
-    if (res.access_token) {
-      localStorage.setItem("ai_verdict_token", res.access_token);
+    if (res?.user) {
       localStorage.setItem("ai_verdict_user", JSON.stringify(res.user));
       setUser(res.user);
       setIsLoading(false);
@@ -104,7 +104,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await api.logout();
     } finally {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("ai_verdict_token");
         localStorage.removeItem("ai_verdict_user");
       }
       setUser(null);

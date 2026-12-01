@@ -1,5 +1,6 @@
 from app.database import Base
 from app.models.user import User
+from app.models.revoked_token import RevokedToken
 from app.models.rule import Rule
 from app.models.import_job import ImportJob
 from app.models.incident import Incident, IncidentEvent, HistoricalGroundTruth
@@ -60,6 +61,7 @@ from app.models.rule_versioning import (
 __all__ = [
     "Base",
     "User",
+    "RevokedToken",
     "Rule",
     "ImportJob",
     "Incident",

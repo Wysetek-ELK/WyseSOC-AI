@@ -139,6 +139,10 @@ async def update_user(
     if "password" in fields_set and user_update.password is not None:
         user.hashed_password = get_password_hash(user_update.password)
 
+    if any(k in fields_set for k in ("role", "customer", "is_active", "password")):
+        from app.services.token_revocation_service import TokenRevocationService
+        await TokenRevocationService.invalidate_user_sessions(db, user)
+
     updated_fields = sorted(fields_set)
     audit = AuditLog(
         user_id=current_admin.id,

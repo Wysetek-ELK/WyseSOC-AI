@@ -401,6 +401,19 @@ function AgentIntelligenceStudioContent() {
     init();
   }, []);
 
+  const loadVersionIntoForm = (v: PromptVersion) => {
+    setEditCommon(v.common_prompt || "");
+    setEditRuleSpecific(v.rule_specific_prompt || "");
+    setEditConditions(v.detection_conditions || "");
+    setEditEvidence(v.required_evidence || "");
+    setEditTpIndicators(v.tp_indicators || "");
+    setEditFpIndicators(v.fp_indicators || "");
+    setEditMissingInfo(v.missing_info_criteria || "");
+    setEditEscalation(v.escalation_conditions || "");
+    setEditQuestions(v.analyst_questions || []);
+    setIsEditing(false);
+  };
+
   const clearForm = () => {
     setSelectedVersionId("");
     setEditCommon("");
@@ -781,19 +794,6 @@ function AgentIntelligenceStudioContent() {
       badgeCount: filtered.length,
       items: filtered,
     });
-  };
-
-  const loadVersionIntoForm = (v: PromptVersion) => {
-    setEditCommon(v.common_prompt || "");
-    setEditRuleSpecific(v.rule_specific_prompt || "");
-    setEditConditions(v.detection_conditions || "");
-    setEditEvidence(v.required_evidence || "");
-    setEditTpIndicators(v.tp_indicators || "");
-    setEditFpIndicators(v.fp_indicators || "");
-    setEditMissingInfo(v.missing_info_criteria || "");
-    setEditEscalation(v.escalation_conditions || "");
-    setEditQuestions(v.analyst_questions || []);
-    setIsEditing(false);
   };
 
   const handleSelectVersion = (versionId: string) => {

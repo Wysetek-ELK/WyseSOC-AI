@@ -18,6 +18,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), default="SOC Analyst", nullable=False)  # Administrator, SOC Analyst, Read-Only Viewer
     customer: Mapped[Optional[str]] = mapped_column(String(128), default=None, nullable=True)  # Multi-tenant / customer scoping
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    token_invalid_before: Mapped[Optional[datetime]] = mapped_column(DateTime, default=None, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 

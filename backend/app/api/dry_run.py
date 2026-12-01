@@ -13,6 +13,7 @@ from app.models.rule import Rule
 from app.services.dry_run_service import DryRunService
 from app.services.maturity_service import RuleMaturityService
 from app.services.audit_service import AuditService
+from app.services.tenant_scope import is_customer_accessible
 from app.schemas.dry_run import (
     DryRunConfigCreate,
     DryRunConfigResponse,
@@ -245,7 +246,10 @@ async def get_dry_run_job_results(
         .limit(limit)
     )
     res = await db.execute(query)
-    results = res.scalars().all()
+    results = [
+        r for r in res.scalars().all()
+        if (r.incident is None or is_customer_accessible(current_user, r.incident.customer))
+    ]
 
     formatted: List[DryRunResultResponse] = []
     for r in results:

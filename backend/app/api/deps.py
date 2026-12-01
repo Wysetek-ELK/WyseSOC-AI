@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.database import get_db
 from app.config import settings
 from app.models.user import User
+from app.services.token_revocation_service import TokenRevocationService
 from app.utils.security import decode_access_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login", auto_error=False)
@@ -29,7 +30,7 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = decode_access_token(token)
+    payload = decode_access_token(token, expected_type="access")
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -59,6 +60,25 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is deactivated.",
         )
+
+    token_iat = payload.get("iat_ts") if payload.get("iat_ts") is not None else payload.get("iat")
+    if await TokenRevocationService.is_token_revoked(
+        db,
+        jti=payload.get("jti"),
+        user=user,
+        iat=token_iat,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked. Please log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Stash parsed token claims on request.state for clean logout/session auditing
+    try:
+        request.state.auth_token_payload = payload
+    except Exception:
+        pass
 
     return user
 

@@ -8,7 +8,9 @@ from app.database import get_db
 from app.models.user import User
 from app.models.import_job import ImportJob
 from app.schemas.import_job import ImportJobResponse, ImportSummaryResponse
+from app.services.cache_service import CacheService
 from app.services.ingestion_service import IngestionService
+from app.services.tenant_scope import apply_customer_filter, effective_tenant_scope, enforce_customer_access
 from app.api.deps import get_current_user, require_role
 from app.config import settings
 
@@ -41,6 +43,7 @@ async def upload_file(
             filename=filename,
             username=current_user.username
         )
+        CacheService.invalidate_incident_caches()
         return ImportSummaryResponse(**summary)
 
     elif lower_name.endswith(".json"):
@@ -54,6 +57,7 @@ async def upload_file(
             filename=filename,
             username=current_user.username
         )
+        CacheService.invalidate_incident_caches()
 
         return ImportSummaryResponse(
             job_id=job.id,
@@ -80,7 +84,11 @@ async def list_import_jobs(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(ImportJob).order_by(desc(ImportJob.created_at)).limit(limit)
+    stmt = select(ImportJob)
+    if effective_tenant_scope(current_user):
+        tenant_users_subq = apply_customer_filter(select(User.username), User.customer, current_user)
+        stmt = stmt.where(ImportJob.created_by.in_(tenant_users_subq))
+    stmt = stmt.order_by(desc(ImportJob.created_at)).limit(limit)
     res = await db.execute(stmt)
     jobs = res.scalars().all()
     return [ImportJobResponse.model_validate(j) for j in jobs]
@@ -97,5 +105,12 @@ async def get_import_job(
     job = res.scalar_one_or_none()
     if not job:
         raise HTTPException(status_code=404, detail="Import job not found")
+    if effective_tenant_scope(current_user):
+        uploader = (await db.execute(select(User).where(User.username == job.created_by))).scalar_one_or_none()
+        enforce_customer_access(
+            current_user,
+            getattr(uploader, "customer", None) if uploader else "__CROSS_TENANT__",
+            resource_label="import job",
+        )
     return ImportJobResponse.model_validate(job)
 

@@ -48,6 +48,7 @@ from app.services.verdict_trustworthiness_engine import VerdictTrustworthinessEn
 from app.services.evidence_sufficiency_engine import EvidenceSufficiencyEngine
 from app.services.policy_simulation_service import PolicySimulationService
 from app.services.evidence_contract_service import EvidenceContractService
+from app.services.tenant_scope import enforce_customer_access
 
 logger = logging.getLogger("ai_verdict.api.verdict_intelligence")
 
@@ -75,6 +76,7 @@ async def evaluate_incident_trust(
     inc = res.scalar_one_or_none()
     if not inc:
         raise HTTPException(status_code=404, detail=f"Incident {req.incident_id} not found.")
+    enforce_customer_access(current_user, inc.customer, resource_label="incident")
 
     rule_id = req.rule_id or inc.rule_id or "RULE-UNKNOWN"
 
@@ -202,6 +204,12 @@ async def get_incident_trust(
     """
     Retrieves the most recent persisted trust assessment for an incident.
     """
+    inc_chk = (
+        await db.execute(select(Incident.customer).where(Incident.incident_id == incident_id).limit(1))
+    ).scalar_one_or_none()
+    if inc_chk is not None:
+        enforce_customer_access(current_user, inc_chk, resource_label="incident trust assessment")
+
     q = (
         select(VerdictTrustAssessmentRecord)
         .where(VerdictTrustAssessmentRecord.incident_id == incident_id)

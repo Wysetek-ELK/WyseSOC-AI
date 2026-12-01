@@ -21,5 +21,5 @@ async def get_global_telemetry_timeline(
     Retrieves global historical telemetry timeline records stored on Server 1.
     """
     svc = TelemetryTimelineService(db)
-    return await svc.get_global_telemetry_timeline(limit=limit, stage=stage)
+    return await svc.get_global_telemetry_timeline(limit=limit, stage=stage, current_user=current_user)
 

@@ -588,7 +588,7 @@ function AITriageWorkbenchContent() {
                             title={`Analyst: ${inc.cleared_user || "N/A"}${inc.cleared_reason ? ` | Reason: ${inc.cleared_reason}` : ""}`}
                           >
                             {inc.cleared_user && <span className="text-slate-300 font-mono">@{inc.cleared_user} </span>}
-                            {inc.cleared_reason && <span className="text-slate-500 italic truncate">"{inc.cleared_reason}"</span>}
+                            {inc.cleared_reason && <span className="text-slate-500 italic truncate">&ldquo;{inc.cleared_reason}&rdquo;</span>}
                           </div>
                         )}
                         {!inc.ai_verdict && (

@@ -43,20 +43,19 @@ class ReviewOrchestrator:
     async def ensure_all_incidents_have_investigations(self) -> int:
         """
         Idempotently creates Investigation records for any incidents that don't have one yet.
+        Uses LEFT OUTER JOIN IS NULL for indexed O(missing) execution.
         """
-        # Find incidents with no investigation
-        subq = select(Investigation.incident_id)
-        stmt = select(Incident).where(Incident.id.not_in(subq))
+        stmt = (
+            select(Incident.id)
+            .outerjoin(Investigation, Investigation.incident_id == Incident.id)
+            .where(Investigation.id.is_(None))
+        )
         res = await self.db.execute(stmt)
-        unassigned_incidents = res.scalars().all()
+        unassigned_ids = res.scalars().all()
 
         created_count = 0
-        for inc in unassigned_incidents:
-            inv = Investigation(
-                incident_id=inc.id,
-                status="PENDING_REVIEW",
-            )
-            self.db.add(inv)
+        for inc_id in unassigned_ids:
+            self.db.add(Investigation(incident_id=inc_id, status="PENDING_REVIEW"))
             created_count += 1
 
         if created_count > 0:

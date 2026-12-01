@@ -1234,7 +1234,7 @@ export default function AITriageWorkbenchDetailPage({
                         Cleared Reason
                       </span>
                       <p className="text-[11px] text-slate-200 font-sans italic">
-                        "{incident.ground_truth.cleared_reason}"
+                        &ldquo;{incident.ground_truth.cleared_reason}&rdquo;
                       </p>
                     </div>
                   )}

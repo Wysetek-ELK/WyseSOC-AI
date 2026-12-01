@@ -19,7 +19,6 @@ router = APIRouter(tags=["Observability & Health"])
 
 
 @router.get("/health")
-@router.get("/api/health")
 async def health_check(
     db: AsyncSession = Depends(get_db)
 ) -> Dict[str, Any]:
@@ -43,7 +42,7 @@ async def health_check(
     # 2. Redis / Celery Broker Health Check (skip blocking socket connect when disabled)
     if settings.USE_ASYNC_CELERY:
         redis_ok = is_redis_available()
-        queue_depth = get_queue_depth("live_triage")
+        queue_depth = get_queue_depth("live_triage") if settings.USE_ASYNC_CELERY else 0
     else:
         redis_ok = False
         queue_depth = 0
@@ -125,7 +124,6 @@ async def health_check(
 
 
 @router.get("/metrics")
-@router.get("/api/metrics")
 async def get_prometheus_metrics(
     format: Optional[str] = Query(None),
     request: Request = None,
@@ -158,7 +156,7 @@ async def get_prometheus_metrics(
 
     db_health = await check_db_health(db)
     db_latency = db_health.get("latency_ms", 0.0) / 1000.0  # seconds
-    queue_depth = get_queue_depth("live_triage")
+    queue_depth = get_queue_depth("live_triage") if settings.USE_ASYNC_CELERY else 0
     gpu_telem = gpu_workload_manager.get_telemetry()
     cb_trips = gpu_telem.get("circuit_breaker", {}).get("total_trips", 0)
     active_gpu = gpu_telem.get("active_requests", 0)

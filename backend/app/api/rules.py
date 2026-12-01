@@ -25,8 +25,10 @@ from app.schemas.rule import RuleResponse, RuleDetailResponse, RuleListResponse,
 from app.schemas.fortisiem import FortiSIEMRuleSyncResponse
 from app.api.deps import get_current_user, require_role
 from app.services.audit_service import AuditService
+from app.services.cache_service import CacheService
 from app.services.fortisiem_xml_importer import FortiSIEMXmlImportService
 from app.services.rule_mapping_service import RuleMappingService
+from app.services.tenant_scope import apply_customer_filter, effective_tenant_scope
 from app.utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/rules", tags=["SIEM Rules"])
@@ -438,45 +440,57 @@ async def get_rule_stats(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    scope = effective_tenant_scope(current_user)
+    cache_key = CacheService.build_key(CacheService.NS_RULES_STATS, scope or "ADMIN_GLOBAL")
+    cached = CacheService.get_json(cache_key)
+    if cached is not None:
+        return RuleStatsResponse.model_validate(cached)
+
     allowed_scopes = _allowed_org_scopes(current_user)
-    rule_q = select(Rule)
+    rule_q = select(Rule.status, Rule.severity, Rule.parse_status, Rule.source_type)
     if allowed_scopes is not None:
         rule_q = rule_q.where(Rule.organization_scope.in_(allowed_scopes))
-    rules = (await db.execute(rule_q)).scalars().all()
+    rows = (await db.execute(rule_q)).all()
 
-    total_rules = len(rules)
-    active_rules = sum(1 for r in rules if r.status == "ACTIVE")
+    total_rules = len(rows)
+    active_rules = sum(1 for r in rows if r.status == "ACTIVE")
     inactive_rules = max(0, total_rules - active_rules)
-    critical_rules = sum(1 for r in rules if r.severity == "CRITICAL")
-    high_rules = sum(1 for r in rules if r.severity == "HIGH")
-    medium_rules = sum(1 for r in rules if r.severity == "MEDIUM")
-    low_rules = sum(1 for r in rules if r.severity == "LOW")
+    critical_rules = sum(1 for r in rows if r.severity == "CRITICAL")
+    high_rules = sum(1 for r in rows if r.severity == "HIGH")
+    medium_rules = sum(1 for r in rows if r.severity == "MEDIUM")
+    low_rules = sum(1 for r in rows if r.severity == "LOW")
 
-    executable_rules = sum(1 for r in rules if r.parse_status == "EXECUTABLE")
-    authoritative_xml_rules = sum(1 for r in rules if r.source_type == "AUTHORITATIVE_XML")
-    dependency_blocked_rules = sum(1 for r in rules if r.parse_status == "DEPENDENCY_REQUIRED")
-    unsupported_rules = sum(1 for r in rules if r.parse_status in ("UNSUPPORTED", "PARTIALLY_SUPPORTED", "INVALID"))
-    metadata_only_rules = sum(1 for r in rules if r.parse_status in ("METADATA_ONLY", "UNPARSED"))
+    executable_rules = sum(1 for r in rows if r.parse_status == "EXECUTABLE")
+    authoritative_xml_rules = sum(1 for r in rows if r.source_type == "AUTHORITATIVE_XML")
+    dependency_blocked_rules = sum(1 for r in rows if r.parse_status == "DEPENDENCY_REQUIRED")
+    unsupported_rules = sum(1 for r in rows if r.parse_status in ("UNSUPPORTED", "PARTIALLY_SUPPORTED", "INVALID"))
+    metadata_only_rules = sum(1 for r in rows if r.parse_status in ("METADATA_ONLY", "UNPARSED"))
     needs_attention_rules = total_rules - executable_rules
 
     inc_cov_q = await db.execute(
-        select(
-            func.count(func.distinct(Incident.rule_id)).label("covered_rules"),
-            func.count(Incident.id).label("total_incidents"),
-        ).where(Incident.rule_id.is_not(None))
+        apply_customer_filter(
+            select(
+                func.count(func.distinct(Incident.rule_id)).label("covered_rules"),
+                func.count(Incident.id).label("total_incidents"),
+            ).where(Incident.rule_id.is_not(None)),
+            Incident.customer,
+            current_user,
+        )
     )
     inc_row = inc_cov_q.one()
     rules_with_incidents = inc_row.covered_rules or 0
     total_linked_incidents = inc_row.total_incidents or 0
 
-    tot_inc = (await db.execute(select(func.count(Incident.id)))).scalar_one() or 0
+    tot_inc = (
+        await db.execute(apply_customer_filter(select(func.count(Incident.id)), Incident.customer, current_user))
+    ).scalar_one() or 0
     mapping_cov = await RuleMappingService(db).get_coverage_metrics()
     mapped_inc_cnt = mapping_cov["total_incident_mapping"]["numerator"]
     cov_pct = mapping_cov["total_incident_mapping"]["pct"]
 
     rules_with_prompts = (await db.execute(select(func.count(func.distinct(RulePrompt.rule_id))))).scalar_one() or 0
 
-    return RuleStatsResponse(
+    resp = RuleStatsResponse(
         total_rules=total_rules,
         active_rules=active_rules,
         inactive_rules=inactive_rules,
@@ -497,6 +511,8 @@ async def get_rule_stats(
         total_incidents_count=tot_inc,
         incident_mapping_coverage_pct=cov_pct,
     )
+    CacheService.set_json(cache_key, resp.model_dump(mode="json"), CacheService.TTL_RULES_STATS_SECONDS)
+    return resp
 
 
 @router.post("/xml/preview")
@@ -578,7 +594,7 @@ async def confirm_xml_rules_import(
     if req.organization_scope:
         _enforce_org_scope_access(current_user, req.organization_scope)
     try:
-        return await FortiSIEMXmlImportService(db).confirm_staged_import(
+        res_xml = await FortiSIEMXmlImportService(db).confirm_staged_import(
             req.preview_token,
             expected_file_sha256=req.expected_file_sha256,
             organization_scope=req.organization_scope,
@@ -586,6 +602,8 @@ async def confirm_xml_rules_import(
             username=current_user.username,
             ip_address=request.client.host if request.client else None,
         )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res_xml
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -601,7 +619,7 @@ async def import_xml_rules_direct(
     eff_filename = _sanitize_upload_filename(req.filename)
     eff_scope = _enforce_org_scope_access(current_user, req.organization_scope)
     try:
-        return await FortiSIEMXmlImportService(db).commit_xml_bundle(
+        res_xml = await FortiSIEMXmlImportService(db).commit_xml_bundle(
             req.bundle_text,
             filename=eff_filename,
             siem_instance_id=req.siem_instance_id,
@@ -610,6 +628,8 @@ async def import_xml_rules_direct(
             username=current_user.username,
             ip_address=request.client.host if request.client else None,
         )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res_xml
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -947,6 +967,7 @@ async def resolve_rule_dependency(
         },
         ip_address=request.client.host if request.client else None,
     )
+    CacheService.invalidate_rule_intelligence_caches()
 
     return {
         "success": True,
@@ -1053,6 +1074,7 @@ async def reparse_authoritative_rules(
         },
         ip_address=request.client.host if request.client else None,
     )
+    CacheService.invalidate_rule_intelligence_caches()
     return {
         "success": True,
         "evaluator_version": EVALUATOR_VERSION,

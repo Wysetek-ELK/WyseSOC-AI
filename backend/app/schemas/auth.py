@@ -5,8 +5,14 @@ from pydantic import BaseModel, EmailStr, Field
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+    expires_in: Optional[int] = None
     user: "UserResponse"
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 class TokenPayload(BaseModel):
@@ -15,6 +21,9 @@ class TokenPayload(BaseModel):
     role: str
     customer: Optional[str] = None
     exp: Optional[int] = None
+    iat: Optional[int] = None
+    jti: Optional[str] = None
+    token_type: Optional[str] = "access"
 
 
 class LoginRequest(BaseModel):

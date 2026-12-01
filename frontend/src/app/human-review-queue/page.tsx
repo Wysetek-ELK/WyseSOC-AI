@@ -96,13 +96,33 @@ export default function HumanReviewQueuePage() {
     }
   };
 
+  const openInvestigation = async (id: string) => {
+    setLoadingDetail(true);
+    setFeedbackMsg(null);
+    try {
+      const detail = await api.getInvestigation(id, blindReviewMode);
+      setSelectedInvestigation(detail);
+      setVerdictChoice(detail.analyst_verdict || "TRUE_POSITIVE");
+      setActionType((!blindReviewMode && (detail.ai_assurance?.analyst_feedback_action as "DISPUTED" | "ACCEPTED" | "OVERRIDDEN" | "REQUESTED_EVIDENCE")) || "ACCEPTED");
+      setVerdictReason(detail.verdict_reason || "");
+      setAnalystNotes(detail.analyst_notes || "");
+      setInsufficientReason(detail.insufficient_evidence_reason || "");
+      setIsDisputed(detail.is_disputed);
+      setIsVerified(detail.is_independently_verified);
+    } catch (err: unknown) {
+      console.error(err);
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
   useEffect(() => {
     fetchQueue();
   }, [page, statusFilter, verdictFilter, disputedFilter, blindReviewMode]);
 
   useEffect(() => {
     if (selectedInvestigation) {
-      openInvestigation(selectedInvestigation.id);
+      void openInvestigation(selectedInvestigation.id);
     }
   }, [blindReviewMode]);
 
@@ -116,26 +136,6 @@ export default function HumanReviewQueuePage() {
     e.preventDefault();
     setPage(1);
     fetchQueue();
-  };
-
-  const openInvestigation = async (id: string) => {
-    setLoadingDetail(true);
-    setFeedbackMsg(null);
-    try {
-      const detail = await api.getInvestigation(id, blindReviewMode);
-      setSelectedInvestigation(detail);
-      setVerdictChoice(detail.analyst_verdict || "TRUE_POSITIVE");
-      setActionType((!blindReviewMode && (detail.ai_assurance?.analyst_feedback_action as any)) || "ACCEPTED");
-      setVerdictReason(detail.verdict_reason || "");
-      setAnalystNotes(detail.analyst_notes || "");
-      setInsufficientReason(detail.insufficient_evidence_reason || "");
-      setIsDisputed(detail.is_disputed);
-      setIsVerified(detail.is_independently_verified);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setLoadingDetail(false);
-    }
   };
 
   const handleAssign = async (userId: string | null) => {
@@ -706,7 +706,7 @@ export default function HumanReviewQueuePage() {
                       <span>Double-Blind Review Active: AI Recommendation Masked</span>
                     </div>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
-                      The AI model's proposed verdict, confidence score, and justification are withheld to prevent cognitive bias during independent analyst assessment.
+                      The AI model&apos;s proposed verdict, confidence score, and justification are withheld to prevent cognitive bias during independent analyst assessment.
                     </p>
                     <div className="text-[10px] text-amber-400/90 font-mono">
                       AI recommendations and validation assessment will be revealed immediately after your verified verdict is saved.

@@ -1020,7 +1020,7 @@ export function AiTestWorkbench({
         </div>
       ) : (
         <div className="p-8 rounded-xl border border-dashed border-slate-800 bg-slate-950/40 text-center text-slate-500 text-xs">
-          Select an incident and click "Run Real AI Test" to dispatch outbound inference to Server 2 and inspect evidence grounding.
+          Select an incident and click &ldquo;Run Real AI Test&rdquo; to dispatch outbound inference to Server 2 and inspect evidence grounding.
         </div>
       )}
 

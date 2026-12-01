@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-12-01T20:11:50+05:30",
+  "contract_prefetch_benchmark_n200_sqlite": {
+    "before_sequential_ms": 357.47,
+    "after_bulk_prefetch_ms": 40.86,
+    "speedup_factor": 8.75,
+    "sql_select_queries_for_n25_rules_after": 2,
+    "sql_select_queries_for_n25_rules_before": 50,
+    "sql_select_queries_for_n3862_rules_before_est": 7724,
+    "sql_select_queries_for_n3862_rules_after": 2
+  },
+  "nextjs_production_routes": {
+    "before_routes": 32,
+    "after_routes": 21,
+    "removed_shadowed_files": 13,
+    "removed_unused_assets_and_components": 7
+  },
+  "frontend_eslint": {
+    "before": {
+      "errors": 440,
+      "warnings": 254,
+      "total": 694
+    },
+    "after": {
+      "errors": 410,
+      "warnings": 227,
+      "total": 637
+    },
+    "ais40_modified_ui_files_errors": 0
+  }
+}

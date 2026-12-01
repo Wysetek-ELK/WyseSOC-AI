@@ -6,21 +6,16 @@ import {
   Bot,
   Send,
   RefreshCw,
-  Trash2,
-  Server,
   AlertTriangle,
   Check,
   Copy,
   Sparkles,
-  ShieldAlert,
   Paperclip,
   X,
   SlidersHorizontal,
   Settings,
   Terminal,
   Cpu,
-  Clock,
-  Activity,
   ChevronDown,
   Plus,
   RotateCw,
@@ -223,16 +218,34 @@ export default function SocChatbotPage() {
   const [temperature, setTemperature] = useState<number>(0.3);
   const [showSettings, setShowSettings] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
+  const chatViewportRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef<boolean>(true);
   const streamSeqRef = useRef<number>(0);
+
+  const handleViewportScroll = () => {
+    const el = chatViewportRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const near = distanceFromBottom <= 80;
+    isNearBottomRef.current = near;
+    setShowJumpToLatest(!near && messages.length > 0);
+  };
+
+  const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
+    isNearBottomRef.current = true;
+    setShowJumpToLatest(false);
+    messagesEndRef.current?.scrollIntoView({ behavior });
+  };
 
   const loadStatus = async () => {
     setCheckingStatus(true);
     try {
       const st = await api.getChatStatus();
       setServerStatus(st);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to check Verdictum Cortex status", err);
     } finally {
       setCheckingStatus(false);
@@ -284,30 +297,44 @@ export default function SocChatbotPage() {
         }))
       );
       setErrorMsg(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorKind("connection");
-      setErrorMsg(err?.message || "Failed to load conversation.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load conversation.");
     }
   };
 
   useEffect(() => {
-    loadStatus();
-    loadIncidents();
-    loadConversations(true);
-    const interval = setInterval(loadStatus, 20000);
-    return () => clearInterval(interval);
+    const t = setTimeout(() => {
+      void loadStatus();
+      void loadIncidents();
+      void loadConversations(true);
+    }, 0);
+    const interval = setInterval(() => {
+      void loadStatus();
+    }, 20000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: sending ? "auto" : "smooth" });
+    }
   }, [messages, sending]);
 
   const handleSendMessage = async (overrideText?: string) => {
     const content = (overrideText ?? inputText).trim();
     if (!content || sending) return;
 
+    isNearBottomRef.current = true;
+    setShowJumpToLatest(false);
+
+    streamSeqRef.current += 1;
+    const reqSeq = streamSeqRef.current;
     const userMsg: RichChatMessage = {
-      id: `u-${Date.now()}`,
+      id: `u-${reqSeq}`,
       role: "user",
       content,
       timestamp: new Date().toISOString(),
@@ -320,8 +347,7 @@ export default function SocChatbotPage() {
     setErrorMsg(null);
     setSending(true);
 
-    streamSeqRef.current += 1;
-    const streamingId = `a-stream-${streamSeqRef.current}`;
+    const streamingId = `a-stream-${reqSeq}`;
     let hasStreamedChunk = false;
 
     try {
@@ -404,23 +430,24 @@ export default function SocChatbotPage() {
           : [...prev, finalMsg]
       );
       loadConversations(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errObj = err as { responseStatus?: string; statusCode?: number; message?: string };
       if (hasStreamedChunk) {
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === streamingId ? { ...m, status: err?.responseStatus || "INTERRUPTED" } : m
+            m.id === streamingId ? { ...m, status: errObj?.responseStatus || "INTERRUPTED" } : m
           )
         );
       }
       const isBudget =
-        err?.responseStatus === "CONTEXT_BUDGET_EXCEEDED" ||
-        err?.statusCode === 422 ||
-        String(err?.message || "").includes("exceeds the available model context");
+        errObj?.responseStatus === "CONTEXT_BUDGET_EXCEEDED" ||
+        errObj?.statusCode === 422 ||
+        String(errObj?.message || "").includes("exceeds the available model context");
       setErrorKind(isBudget ? "budget" : "connection");
       setErrorMsg(
         isBudget
           ? "The request exceeds the available model context. Reduce the input or divide the investigation into smaller stages."
-          : err?.message || "Failed to connect to Verdictum Cortex."
+          : errObj?.message || "Failed to connect to Verdictum Cortex."
       );
     } finally {
       setSending(false);
@@ -504,13 +531,14 @@ export default function SocChatbotPage() {
           : [...updated, finalContMsg];
       });
       loadConversations(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errObj = err as { responseStatus?: string; statusCode?: number; message?: string };
       const isBudget =
-        err?.responseStatus === "CONTEXT_BUDGET_EXCEEDED" ||
-        err?.statusCode === 422 ||
-        String(err?.message || "").toLowerCase().includes("context");
+        errObj?.responseStatus === "CONTEXT_BUDGET_EXCEEDED" ||
+        errObj?.statusCode === 422 ||
+        String(errObj?.message || "").toLowerCase().includes("context");
       setErrorKind(isBudget ? "budget" : "connection");
-      setErrorMsg(err?.message || "Failed to continue response.");
+      setErrorMsg(errObj?.message || "Failed to continue response.");
     } finally {
       setSending(false);
     }
@@ -723,7 +751,11 @@ export default function SocChatbotPage() {
       )}
 
       {/* Chat Conversation Viewport */}
-      <div className="flex-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
+      <div
+        ref={chatViewportRef}
+        onScroll={handleViewportScroll}
+        className="relative flex-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-4"
+      >
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center space-y-5 py-8">
             <div className="p-3.5 rounded-2xl bg-indigo-950/50 border border-indigo-800/70 text-indigo-400 shadow-lg shadow-indigo-950/20">
@@ -985,6 +1017,18 @@ export default function SocChatbotPage() {
             )}
 
             <div ref={messagesEndRef} />
+          </div>
+        )}
+        {showJumpToLatest && (
+          <div className="sticky bottom-2 flex justify-center pointer-events-none">
+            <button
+              type="button"
+              onClick={() => scrollToBottom("smooth")}
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-indigo-600/95 hover:bg-indigo-500 text-white px-3 py-1.5 text-[11px] font-semibold shadow-lg border border-indigo-400/50 transition-colors"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+              <span>Jump to latest</span>
+            </button>
           </div>
         )}
       </div>

@@ -1,8 +1,12 @@
+import logging
 import os
+import time
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import settings, BASE_DIR
 from app.database import async_engine, Base, AsyncSessionLocal
@@ -81,14 +85,7 @@ async def lifespan(app: FastAPI):
                 await session.commit()
                 print("Default Administrator created (username: admin, development environment only)")
 
-        # Self-healing migration: Ensure 'customer' column exists on users table
-        try:
-            from sqlalchemy import text
-            await session.execute(text("ALTER TABLE users ADD COLUMN customer VARCHAR(128)"))
-            await session.commit()
-            print("[Startup Migration] Added 'customer' column to users table.")
-        except Exception:
-            await session.rollback()
+        # Schema migrations are governed strictly by Alembic (no runtime ALTER TABLE DDL)
 
         # Self-healing migration: Backfill missing incident timestamps for existing records
         try:
@@ -267,6 +264,71 @@ app = FastAPI(
     description="Verdictum AI: Agentic SOC Intelligence Platform — Evidence-Driven Security Intelligence",
     lifespan=lifespan,
 )
+
+
+class RequestContextAndSecurityMiddleware(BaseHTTPMiddleware):
+    """Injects X-Request-ID correlation headers, security headers, and structured timing logs."""
+
+    async def dispatch(self, request: Request, call_next):
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
+        request.state.request_id = req_id
+        start_ts = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - start_ts) * 1000.0, 2)
+
+        response.headers["X-Request-ID"] = req_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["X-Response-Time-Ms"] = str(duration_ms)
+        if request.url.path.startswith("/api/auth"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+
+@app.exception_handler(HTTPException)
+async def _http_exception_handler(request: Request, exc: HTTPException):
+    req_id = getattr(request.state, "request_id", None) or uuid.uuid4().hex[:16]
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "detail": exc.detail,
+            "error": {
+                "code": f"HTTP_{exc.status_code}",
+                "message": exc.detail,
+                "request_id": req_id,
+            },
+        },
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception):
+    req_id = getattr(request.state, "request_id", None) or uuid.uuid4().hex[:16]
+    logging.getLogger("ai_verdict.api").error(
+        "Unhandled server exception [%s] %s %s: %s",
+        req_id,
+        request.method,
+        request.url.path,
+        exc,
+        exc_info=True,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Internal server error",
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An unexpected error occurred. Reference X-Request-ID in support logs.",
+                "request_id": req_id,
+            },
+        },
+    )
+
+
+app.add_middleware(RequestContextAndSecurityMiddleware)
 
 # CORS
 app.add_middleware(

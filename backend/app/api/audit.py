@@ -7,7 +7,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.audit import AuditLog
 from app.schemas.audit import AuditLogResponse, AuditLogListResponse
-from app.api.deps import require_role
+from app.api.deps import require_admin
 
 router = APIRouter(prefix="/audit", tags=["Audit Logs"])
 
@@ -19,7 +19,7 @@ async def list_audit_logs(
     action: Optional[str] = Query(None),
     resource_type: Optional[str] = Query(None),
     username: Optional[str] = Query(None),
-    current_user: User = Depends(require_role(["Administrator", "SOC Analyst"])),
+    current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(AuditLog)

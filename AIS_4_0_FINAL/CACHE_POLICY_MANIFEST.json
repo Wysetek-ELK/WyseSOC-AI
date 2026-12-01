@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-12-01T20:11:50+05:30",
+  "namespaces": [
+    {
+      "prefix": "ais40:auth:revoked:",
+      "purpose": "Revoked JWT jti lookup",
+      "ttl": "token remaining lifetime (min 60s)",
+      "invalidation": "natural expiry"
+    },
+    {
+      "prefix": "ais40:auth:user_invalid_before:",
+      "purpose": "Per-user session invalidation cutoff",
+      "ttl": "REFRESH_TOKEN_EXPIRE_MINUTES * 60",
+      "invalidation": "overwritten on password/role/active change"
+    },
+    {
+      "prefix": "ais40:auth:login_fail:",
+      "purpose": "Brute-force login counter",
+      "ttl": "AUTH_LOCKOUT_WINDOW_SECONDS (300s)",
+      "invalidation": "cleared on successful login"
+    },
+    {
+      "prefix": "ais40:cache:dashboard:",
+      "purpose": "Tenant-scoped dashboard metrics",
+      "ttl": "30s",
+      "invalidation": "CacheService.invalidate_incident_caches() on upload/ingest"
+    },
+    {
+      "prefix": "ais40:cache:rules_stats:",
+      "purpose": "Tenant-scoped rule statistics",
+      "ttl": "60s",
+      "invalidation": "CacheService.invalidate_rule_intelligence_caches() on XML import/reparse/dep-resolve"
+    },
+    {
+      "prefix": "ais40:cache:ais32_overview:",
+      "purpose": "Tenant-scoped AIS 3.2 readiness overview",
+      "ttl": "60s",
+      "invalidation": "CacheService.invalidate_rule_intelligence_caches() on XML/dep/contract changes"
+    },
+    {
+      "prefix": "ais32:org_ctx:",
+      "purpose": "Approved tenant organizational context",
+      "ttl": "explicit invalidation",
+      "invalidation": "create/approve/reject/revoke"
+    },
+    {
+      "prefix": "ais32a:intel_pkg:",
+      "purpose": "Version + tenant + dependency-snapshot bound intelligence package",
+      "ttl": "900s",
+      "invalidation": "content-addressed SHA-256 key"
+    }
+  ]
+}

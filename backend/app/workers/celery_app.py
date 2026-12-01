@@ -46,6 +46,14 @@ try:
             "app.workers.tasks.triage_incident_task": {"queue": "live_triage"},
             "app.workers.tasks.run_policy_simulation_task": {"queue": "simulation_replay"},
             "app.workers.tasks.run_dry_run_job_task": {"queue": "simulation_replay"},
+            "app.workers.tasks.cleanup_expired_auth_and_locks_task": {"queue": "maintenance"},
+        },
+        beat_schedule={
+            "cleanup-expired-auth-and-locks-every-15m": {
+                "task": "app.workers.tasks.cleanup_expired_auth_and_locks_task",
+                "schedule": 900.0,
+                "options": {"queue": "maintenance"},
+            },
         },
     )
 except ImportError:

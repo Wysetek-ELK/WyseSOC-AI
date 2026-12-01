@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
+import { useApp } from "@/context/AppContext";
 import { formatServer2HealthSummary } from "@/lib/provenance";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BrandLogo } from "@/components/common/BrandLogo";
@@ -17,6 +18,7 @@ interface NavItem {
   href: string;
   badge?: string;
   badgeColor?: string;
+  adminOnly?: boolean;
 }
 
 interface NavGroup {
@@ -64,6 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
         id: "agent-intelligence-studio",
         title: "Agent Intelligence Studio",
         href: "/agent-intelligence-studio",
+        adminOnly: true,
       },
       {
         id: "detection-intelligence",
@@ -84,6 +87,7 @@ const NAV_GROUPS: NavGroup[] = [
         id: "agent-simulation-lab",
         title: "Agent Simulation Lab",
         href: "/agent-simulation-lab",
+        adminOnly: true,
       },
       {
         id: "verdict-intelligence",
@@ -99,11 +103,13 @@ const NAV_GROUPS: NavGroup[] = [
         id: "inference-control",
         title: "Inference Control",
         href: "/inference-control",
+        adminOnly: true,
       },
       {
         id: "agent-configuration",
         title: "Agent Configuration",
         href: "/agent-configuration",
+        adminOnly: true,
       },
       {
         id: "governance-access",
@@ -114,6 +120,7 @@ const NAV_GROUPS: NavGroup[] = [
         id: "admin-guide",
         title: "Verdictum AI Admin Guide",
         href: "/admin-guide",
+        adminOnly: true,
       },
     ],
   },
@@ -121,6 +128,8 @@ const NAV_GROUPS: NavGroup[] = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { user } = useApp();
+  const isAdmin = !user || user.role === "Administrator";
   const [collapsed, setCollapsed] = useState(false);
   const [llmStatus, setLlmStatus] = useState<{
     is_healthy: boolean;
@@ -250,7 +259,10 @@ export function Sidebar() {
 
       {/* Navigation Groups */}
       <nav aria-label="Main navigation" className="flex-1 overflow-y-auto p-1.5 space-y-2">
-        {NAV_GROUPS.map((group, groupIdx) => (
+        {NAV_GROUPS.map((group, groupIdx) => {
+          const visibleItems = group.items.filter((it) => isAdmin || !it.adminOnly);
+          if (visibleItems.length === 0) return null;
+          return (
           <div key={group.groupTitle} className="space-y-0.5">
             {collapsed ? (
               groupIdx > 0 && (
@@ -264,7 +276,7 @@ export function Sidebar() {
                 {group.groupTitle}
               </div>
             )}
-            {group.items.map((item) => {
+            {visibleItems.map((item) => {
               const active = isItemActive(item.href);
 
               return (
@@ -307,7 +319,8 @@ export function Sidebar() {
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       {/* Footer System Status & Company Branding */}

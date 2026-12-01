@@ -8,6 +8,7 @@ from app.api.deps import get_current_active_user, require_analyst, require_admin
 from app.models.user import User
 from app.services.learning_service import LearningService
 from app.services.audit_service import AuditService
+from app.services.tenant_scope import enforce_customer_access
 from app.schemas.learning import (
     LearningRecordResponse,
     LearningRecordVerifyRequest,
@@ -38,6 +39,7 @@ async def list_learning_records(
         verification_status=verification_status,
         verdict=verdict,
         search=search,
+        current_user=current_user,
     )
 
     total_pages = (total + page_size - 1) // page_size if total > 0 else 1
@@ -58,7 +60,7 @@ async def get_learning_record(
     current_user: User = Depends(get_current_active_user),
 ):
     service = LearningService(db)
-    rec = await service.get_record(id)
+    rec = await service.get_record(id, current_user=current_user)
     if not rec:
         raise HTTPException(status_code=404, detail="Learning record not found")
     return rec

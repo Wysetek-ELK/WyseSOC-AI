@@ -407,3 +407,27 @@ async def dispatch_incident_triage(
             max_retries=3,
             db=db,
         )
+
+
+async def _async_cleanup_expired_auth_and_locks() -> Dict[str, Any]:
+    """Purges expired JWT revocations and stale distributed locks."""
+    from sqlalchemy import delete
+    from app.models.distributed_lock import DistributedLock
+    from app.services.token_revocation_service import TokenRevocationService
+
+    async with AsyncSessionLocal() as session:
+        purged_tokens = await TokenRevocationService.purge_expired(session)
+        lock_res = await session.execute(delete(DistributedLock).where(DistributedLock.expires_at < utc_now()))
+        await session.commit()
+        return {
+            "purged_revoked_tokens": purged_tokens,
+            "purged_expired_locks": int(lock_res.rowcount or 0),
+        }
+
+
+if celery_app is not None:
+
+    @celery_app.task(name="app.workers.tasks.cleanup_expired_auth_and_locks_task")
+    def cleanup_expired_auth_and_locks_task() -> Dict[str, Any]:
+        """Scheduled Celery Beat maintenance task (VAI-21)."""
+        return asyncio.run(_async_cleanup_expired_auth_and_locks())

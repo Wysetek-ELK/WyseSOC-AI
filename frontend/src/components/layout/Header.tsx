@@ -134,14 +134,25 @@ export function Header() {
             <span className="text-xs font-semibold text-slate-200 leading-none" data-testid="header-user-name">
               {displayName}
             </span>
-            <span
-              data-testid="header-user-role"
-              className={`mt-0.5 inline-block self-end rounded border px-1 py-0.2 text-[9px] font-mono tracking-wider uppercase leading-none ${getRoleBadge(
-                displayRole
-              )}`}
-            >
-              {displayRole}
-            </span>
+            <div className="mt-0.5 flex items-center justify-end gap-1">
+              {user && (
+                <span
+                  data-testid="header-user-tenant"
+                  className="inline-block rounded border border-slate-700/80 bg-slate-900/80 px-1 py-0.2 text-[9px] font-mono tracking-wider uppercase leading-none text-slate-300"
+                  title="Authorized Tenant Scope"
+                >
+                  {user.customer || "GLOBAL"}
+                </span>
+              )}
+              <span
+                data-testid="header-user-role"
+                className={`inline-block rounded border px-1 py-0.2 text-[9px] font-mono tracking-wider uppercase leading-none ${getRoleBadge(
+                  displayRole
+                )}`}
+              >
+                {displayRole}
+              </span>
+            </div>
           </div>
 
           {user && (

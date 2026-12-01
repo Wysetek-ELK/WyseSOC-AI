@@ -31,6 +31,8 @@ from app.services.modular_verdict_validator import ModularVerdictValidator
 from app.services.organizational_context_service import OrganizationalContextService, SUPPORTED_CONTEXT_TYPES
 from app.services.policy_governance import resolve_canonical_rule
 from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+from app.services.cache_service import CacheService
+from app.services.tenant_scope import apply_rule_org_filter, effective_tenant_scope, enforce_customer_access
 from app.services.verdict_semantics_engine import VerdictSemanticsEngine
 from app.utils.datetime_utils import utc_now
 
@@ -86,13 +88,21 @@ async def get_ais32_overview(
     from app.services.dependency_resolution_service import resolve_tenant_dependencies_from_rows
     from app.services.deterministic_rule_engine import classify_rule_support
 
-    rules = (await db.execute(select(Rule))).scalars().all()
+    scope = effective_tenant_scope(current_user)
+    cache_key = CacheService.build_key(CacheService.NS_AIS32_OVERVIEW, scope or "ADMIN_GLOBAL")
+    cached_overview = CacheService.get_json(cache_key)
+    if cached_overview is not None:
+        return cached_overview
+
+    rules = (
+        await db.execute(apply_rule_org_filter(select(Rule), Rule.organization_scope, current_user))
+    ).scalars().all()
     dep_rows = (
         await db.execute(select(RuleDependency).where(RuleDependency.membership_available == True))
     ).scalars().all()
     deps_cache: Dict[tuple[str, str], Dict[str, List[str]]] = {}
 
-    contracts = [await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r) for r in rules]
+    contracts = await RuleIntelligenceEngine.get_or_build_contracts_bulk(db, list(rules))
     mapped_count = sum(1 for c, _ in contracts if c.rule_archetype != "GENERIC_UNKNOWN")
     approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state == "APPROVED")
     provisional_count = len(contracts) - approved_count
@@ -184,7 +194,7 @@ async def get_ais32_overview(
         except Exception:
             latest_three_way = None
 
-    return {
+    payload = {
         "engine_version": RuleIntelligenceEngine.ENGINE_VERSION,
         "validator_version": ModularVerdictValidator.VALIDATOR_VERSION,
         "total_rules": len(rules),
@@ -232,6 +242,8 @@ async def get_ais32_overview(
         "ais33_readiness": AIS32BenchmarkService.compute_ais33_holdout_plan(),
         **(await AIS32BenchmarkService.get_ais33_benchmark_readiness(db)),
     }
+    CacheService.set_json(cache_key, payload, CacheService.TTL_AIS32_OVERVIEW_SECONDS)
+    return payload
 
 
 @router.get("/archetypes")
@@ -260,10 +272,14 @@ async def list_rule_contracts(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    rules = (await db.execute(select(Rule).order_by(Rule.name.asc()))).scalars().all()
+    rules = (
+        await db.execute(
+            apply_rule_org_filter(select(Rule), Rule.organization_scope, current_user).order_by(Rule.name.asc())
+        )
+    ).scalars().all()
+    contracts = await RuleIntelligenceEngine.get_or_build_contracts_bulk(db, list(rules))
     items: List[Dict[str, Any]] = []
-    for r in rules:
-        contract, rec = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, r)
+    for r, (contract, rec) in zip(rules, contracts):
         items.append({
             "rule_db_id": r.id,
             "fortisiem_rule_id": contract.fortisiem_rule_id,
@@ -295,6 +311,9 @@ async def get_rule_contract_detail(
     rule = await resolve_canonical_rule(db, rule_identifier)
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
+    rule_scope = getattr(rule, "organization_scope", None)
+    if rule_scope and rule_scope not in ("GLOBAL", "DEFAULT", ""):
+        enforce_customer_access(current_user, rule_scope, resource_label="rule contract")
     contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
     dep_res = await load_tenant_dependency_resolution(
         db,
@@ -370,6 +389,7 @@ async def update_or_approve_rule_contract(
             )
         )
         await db.commit()
+        CacheService.invalidate_rule_intelligence_caches()
         return contract.model_dump(mode="json")
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))

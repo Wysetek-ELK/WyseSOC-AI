@@ -14,6 +14,7 @@ from app.models.incident import Incident
 from app.services.evaluation_service import EvaluationService
 from app.services.maturity_service import RuleMaturityService
 from app.services.audit_service import AuditService
+from app.services.tenant_scope import effective_tenant_scope, is_customer_accessible
 from app.schemas.evaluation import (
     EvaluationMetricsResponse,
     PromptComparisonItem,
@@ -172,7 +173,10 @@ async def export_job_json(
             )
         )
         res = await db.execute(query)
-        results = res.scalars().all()
+        results = [
+            r for r in res.scalars().all()
+            if (r.incident is None or is_customer_accessible(current_user, r.incident.customer))
+        ]
 
         export_data = {
             "job_id": job_id,

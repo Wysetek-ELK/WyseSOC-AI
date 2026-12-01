@@ -67,50 +67,17 @@ export function ActualPromptInspectorModal({
   const [copyError, setCopyError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"json" | "markdown" | null>(null);
 
-  useEffect(() => {
-    if (initialIncidentId) {
-      setSearchIncidentId(initialIncidentId);
-    }
-  }, [initialIncidentId]);
-
-  useEffect(() => {
-    if (initialMode) {
-      setInspectorMode(initialMode);
-    }
-  }, [initialMode]);
-
-  useEffect(() => {
-    if (isOpen) {
-      const incToLoad = initialIncidentId || searchIncidentId || undefined;
-      if (ruleId) {
-        loadRecentRuleCaptures(ruleId, incToLoad);
-      }
-      if (inspectorMode === "preview" && ruleId) {
-        loadPreview(ruleId, versionId || undefined);
-      } else if (incToLoad) {
-        loadCapture(incToLoad, selectedCaptureId || undefined);
-      }
-    }
-  }, [isOpen, initialIncidentId, ruleId, versionId, inspectorMode]);
-
-  const loadRecentRuleCaptures = async (targetRuleId: string, currentIncidentId?: string) => {
-    setLoadingRuleCaptures(true);
+  const loadPreview = async (targetRuleId: string, targetVersionId?: string) => {
+    setLoading(true);
+    setError(null);
     try {
-      const captures = await api.getRulePromptCaptures(targetRuleId, 25);
-      setRuleCaptures(captures);
-      if (!currentIncidentId && captures.length > 0 && inspectorMode !== "preview") {
-        const first = captures[0];
-        setSearchIncidentId(first.incident_id);
-        setSelectedCaptureId(first.capture_id);
-        loadCapture(first.incident_id, first.capture_id);
-      } else if (!currentIncidentId && captures.length === 0 && inspectorMode !== "preview" && ruleId) {
-        loadPreview(ruleId, versionId || undefined);
-        setInspectorMode("preview");
-      }
-    } catch {
-      setRuleCaptures([]);
+      const res = await api.getPromptPreviewForRule(targetRuleId, targetVersionId);
+      setData(res);
+      setInspectorMode("preview");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to compile prompt preview");
     } finally {
-      setLoadingRuleCaptures(false);
+      setLoading(false);
     }
   };
 
@@ -139,26 +106,47 @@ export function ActualPromptInspectorModal({
       } else {
         setData(null);
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to load actual prompt data");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load actual prompt data");
     } finally {
       setLoading(false);
     }
   };
 
-  const loadPreview = async (targetRuleId: string, targetVersionId?: string) => {
-    setLoading(true);
-    setError(null);
+  const loadRecentRuleCaptures = async (targetRuleId: string, currentIncidentId?: string) => {
+    setLoadingRuleCaptures(true);
     try {
-      const res = await api.getPromptPreviewForRule(targetRuleId, targetVersionId);
-      setData(res);
-      setInspectorMode("preview");
-    } catch (err: any) {
-      setError(err.message || "Failed to compile prompt preview");
+      const captures = await api.getRulePromptCaptures(targetRuleId, 25);
+      setRuleCaptures(captures);
+      if (!currentIncidentId && captures.length > 0 && inspectorMode !== "preview") {
+        const first = captures[0];
+        setSearchIncidentId(first.incident_id);
+        setSelectedCaptureId(first.capture_id);
+        void loadCapture(first.incident_id, first.capture_id);
+      } else if (!currentIncidentId && captures.length === 0 && inspectorMode !== "preview" && ruleId) {
+        void loadPreview(ruleId, versionId || undefined);
+        setInspectorMode("preview");
+      }
+    } catch {
+      setRuleCaptures([]);
     } finally {
-      setLoading(false);
+      setLoadingRuleCaptures(false);
     }
   };
+
+  useEffect(() => {
+    if (isOpen) {
+      const incToLoad = initialIncidentId || searchIncidentId || undefined;
+      if (ruleId) {
+        void loadRecentRuleCaptures(ruleId, incToLoad);
+      }
+      if (inspectorMode === "preview" && ruleId) {
+        void loadPreview(ruleId, versionId || undefined);
+      } else if (incToLoad) {
+        void loadCapture(incToLoad, selectedCaptureId || undefined);
+      }
+    }
+  }, [isOpen, initialIncidentId, ruleId, versionId, inspectorMode]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

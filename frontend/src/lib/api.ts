@@ -1610,21 +1610,47 @@ export function formatApiErrorMessage(errData: any, fallbackMessage: string = "O
   return fallbackMessage;
 }
 
+let _refreshPromise: Promise<boolean> | null = null;
+
+async function attemptCookieSessionRefresh(): Promise<boolean> {
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      _refreshPromise = null;
+    });
+  return _refreshPromise;
+}
+
 export async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const token = typeof window !== "undefined" ? localStorage.getItem("ai_verdict_token") : null;
   const headers = new Headers(options.headers || {});
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
   if (options.body && typeof options.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  options.credentials = "include"; // For HttpOnly cookie support
-  options.headers = headers;
+  const reqOptions: RequestInit = {
+    ...options,
+    headers,
+    credentials: "include",
+  };
 
-  const res = await fetch(url, options);
+  let res = await fetch(url, reqOptions);
+  const isAuthRoute =
+    url.includes("/auth/login") || url.includes("/auth/refresh") || url.includes("/auth/logout");
+
+  if (res.status === 401 && !isAuthRoute) {
+    const refreshed = await attemptCookieSessionRefresh();
+    if (refreshed) {
+      res = await fetch(url, reqOptions);
+    }
+  }
+
   if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-    localStorage.removeItem("ai_verdict_token");
     localStorage.removeItem("ai_verdict_user");
     window.location.href = "/login";
   }
@@ -1633,7 +1659,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
 
 async function parseChatHttpError(res: Response): Promise<string> {
   const text = await res.text().catch(() => "");
-  let detail = `Chatbot request failed (HTTP ${res.status})`;
+  const detail = `Chatbot request failed (HTTP ${res.status})`;
   try {
     const parsed = JSON.parse(text);
     if (parsed?.detail) return parsed.detail;
@@ -1897,9 +1923,12 @@ export const api = {
   async logout() {
     await fetchWithAuth(`${API_BASE}/auth/logout`, { method: "POST" });
     if (typeof window !== "undefined") {
-      localStorage.removeItem("ai_verdict_token");
       localStorage.removeItem("ai_verdict_user");
     }
+  },
+
+  async refreshSession() {
+    return attemptCookieSessionRefresh();
   },
 
   async getMe(): Promise<User> {

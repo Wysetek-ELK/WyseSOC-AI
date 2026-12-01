@@ -2,8 +2,9 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
 from app.utils.datetime_utils import utc_now
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, desc
+from sqlalchemy import select, func, desc, or_
 from app.models.token_usage import TokenUsageRecord
+from app.models.incident import Incident
 
 
 class TokenAnalyticsService:
@@ -62,10 +63,14 @@ class TokenAnalyticsService:
         window_days: int = 30,
         process_type: Optional[str] = None,
         model_identifier: Optional[str] = None,
+        current_user: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
-        Calculates comprehensive bifurcated token analytics across all processes.
+        Calculates comprehensive bifurcated token analytics across processes,
+        restricted to caller's customer tenant when non-admin.
         """
+        from app.services.tenant_scope import effective_tenant_scope
+
         cutoff = utc_now() - timedelta(days=window_days)
 
         # Base filter
@@ -74,6 +79,16 @@ class TokenAnalyticsService:
             filters.append(TokenUsageRecord.process_type == process_type.upper().strip())
         if model_identifier:
             filters.append(TokenUsageRecord.model_identifier == model_identifier)
+
+        scope = effective_tenant_scope(current_user)
+        if scope:
+            if scope.upper() == "DEFAULT":
+                cust_inc_subq = select(Incident.incident_id).where(
+                    or_(Incident.customer == "DEFAULT", Incident.customer == "", Incident.customer.is_(None))
+                )
+            else:
+                cust_inc_subq = select(Incident.incident_id).where(Incident.customer == scope)
+            filters.append(TokenUsageRecord.incident_id.in_(cust_inc_subq))
 
         # 1. High-level aggregates
         agg_stmt = (
