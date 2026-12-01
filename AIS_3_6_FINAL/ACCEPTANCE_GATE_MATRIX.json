@@ -8,7 +8,7 @@
       "gate": "K01",
       "requirement": "AIS 3.5 deployed baseline verified",
       "status": "PASS",
-      "evidence": "Server 1 healthy on e06ef07a; AIS 3.6 fixes implemented & tested locally"
+      "evidence": "AIS 3.5 baseline reconciled (e06ef07a); AIS 3.6 targeted fixes deployed & verified on Server 1 via UPLA upla-20261201-060857-77aa4b (SHA 8a82eef45c2e37a37e58d7840a00555269190473)"
     },
     {
       "gate": "K02",
