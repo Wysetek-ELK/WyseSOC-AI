@@ -1474,6 +1474,8 @@ export interface RuleXmlPreviewResponse {
   success: boolean;
   preview_token: string;
   filename: string;
+  files_count?: number;
+  filenames?: string[];
   file_sha256: string;
   siem_instance_id: string;
   organization_scope: string;
@@ -2132,9 +2134,16 @@ export const api = {
     return res.json();
   },
 
-  async previewRuleXml(file: File, organizationScope: string = "GLOBAL"): Promise<RuleXmlPreviewResponse> {
+  async previewRuleXml(fileOrFiles: File | File[], organizationScope: string = "GLOBAL"): Promise<RuleXmlPreviewResponse> {
     const formData = new FormData();
-    formData.append("file", file);
+    const list = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+    if (list.length === 1) {
+      formData.append("file", list[0]);
+    } else {
+      for (const f of list) {
+        formData.append("files", f);
+      }
+    }
     formData.append("organization_scope", organizationScope);
     const res = await fetchWithAuth(`${API_BASE}/rules/xml/preview`, {
       method: "POST",

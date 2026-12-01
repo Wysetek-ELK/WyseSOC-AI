@@ -651,8 +651,14 @@ class FortiSIEMXmlImportService:
         siem_instance_id: str,
         organization_scope: str,
         fallback_rule_id: Optional[str] = None,
+        max_bytes: Optional[int] = None,
+        max_elements: Optional[int] = None,
     ) -> Dict[str, Any]:
-        raw_xml, file_sha256 = decode_and_validate_xml(payload)
+        raw_xml, file_sha256 = decode_and_validate_xml(
+            payload,
+            max_bytes=max_bytes,
+            max_elements=max_elements,
+        )
         elem_pairs = extract_rule_elements(raw_xml)
         resolved_deps = await self._get_resolved_dependency_map(siem_instance_id, organization_scope)
 
@@ -804,6 +810,80 @@ class FortiSIEMXmlImportService:
             "actions": actions,
         }
 
+    async def preview_xml_files(
+        self,
+        files: List[Tuple[str, bytes | str]],
+        *,
+        siem_instance_id: str = "default",
+        organization_scope: str = "GLOBAL",
+        user_id: Optional[str] = None,
+        username: str = "system",
+    ) -> Dict[str, Any]:
+        """
+        Validates each uploaded XML file independently with defusedxml security ceilings,
+        extracts rule elements, combines them into a canonical staged bundle, and returns
+        the unified preview response (including deduplication and intra-batch conflict detection).
+        """
+        if not files:
+            raise ValueError("At least one FortiSIEM XML file is required.")
+        max_files = 50
+        if len(files) > max_files:
+            raise ValueError(f"Too many XML files uploaded ({len(files)} > max {max_files} per batch).")
+
+        if len(files) == 1:
+            fname, content = files[0]
+            return await self.preview_xml_import(
+                content,
+                filename=fname or "upload.xml",
+                siem_instance_id=siem_instance_id,
+                organization_scope=organization_scope,
+                user_id=user_id,
+                username=username,
+                files_count=1,
+                filenames=[fname or "upload.xml"],
+            )
+
+        per_file_max = int(getattr(settings, "XML_IMPORT_MAX_BYTES", 10 * 1024 * 1024) or (10 * 1024 * 1024))
+        total_max_bytes = max(per_file_max, 50 * 1024 * 1024)
+        total_raw_bytes = 0
+        all_rule_snippets: List[str] = []
+        clean_filenames: List[str] = []
+
+        for fname, content in files:
+            safe_name = fname or "upload.xml"
+            clean_filenames.append(safe_name)
+            total_raw_bytes += len(content.encode("utf-8")) if isinstance(content, str) else len(content)
+            if total_raw_bytes > total_max_bytes:
+                raise ValueError(
+                    f"Combined XML upload size ({total_raw_bytes} bytes) exceeds {total_max_bytes} byte limit."
+                )
+            try:
+                raw_xml, _ = decode_and_validate_xml(content)
+                elems = extract_rule_elements(raw_xml)
+            except ValueError as exc:
+                raise ValueError(f"{safe_name}: {exc}") from exc
+            for elem_xml, _ in elems:
+                all_rule_snippets.append(elem_xml)
+
+        combined_xml = '<?xml version="1.0" encoding="utf-8"?>\n<rules>\n' + "\n".join(all_rule_snippets) + "\n</rules>"
+        batch_label = f"{clean_filenames[0]} (+{len(clean_filenames) - 1} more)"[:256]
+        combined_max_bytes = max(per_file_max, total_max_bytes + 1024 * 1024)
+        per_file_elems = int(getattr(settings, "XML_IMPORT_MAX_ELEMENTS", 100_000) or 100_000)
+        combined_max_elems = min(500_000, per_file_elems * len(files))
+
+        return await self.preview_xml_import(
+            combined_xml,
+            filename=batch_label,
+            siem_instance_id=siem_instance_id,
+            organization_scope=organization_scope,
+            user_id=user_id,
+            username=username,
+            max_bytes=combined_max_bytes,
+            max_elements=combined_max_elems,
+            files_count=len(clean_filenames),
+            filenames=clean_filenames,
+        )
+
     async def preview_xml_import(
         self,
         payload: bytes | str,
@@ -813,6 +893,10 @@ class FortiSIEMXmlImportService:
         organization_scope: str = "GLOBAL",
         user_id: Optional[str] = None,
         username: str = "system",
+        max_bytes: Optional[int] = None,
+        max_elements: Optional[int] = None,
+        files_count: int = 1,
+        filenames: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Non-mutating preview: parses, validates, discovers dependencies, compares against
@@ -823,6 +907,8 @@ class FortiSIEMXmlImportService:
             payload,
             siem_instance_id=siem_instance_id,
             organization_scope=organization_scope,
+            max_bytes=max_bytes,
+            max_elements=max_elements,
         )
         preview_items = [
             {
@@ -839,8 +925,13 @@ class FortiSIEMXmlImportService:
             for act in analysis["actions"]
         ]
 
+        file_list = filenames or [filename]
         summary_json = {
             "filename": filename,
+            "files_count": files_count,
+            "filenames": file_list,
+            "max_bytes": max_bytes,
+            "max_elements": max_elements,
             "file_sha256": analysis["file_sha256"],
             "staged_raw_sha256": hashlib.sha256(analysis["raw_xml"].encode("utf-8")).hexdigest(),
             "siem_instance_id": siem_instance_id,
@@ -868,6 +959,8 @@ class FortiSIEMXmlImportService:
             "success": True,
             "preview_token": staging.id,
             "filename": filename,
+            "files_count": files_count,
+            "filenames": file_list,
             "file_sha256": analysis["file_sha256"],
             "siem_instance_id": siem_instance_id,
             "organization_scope": organization_scope,
@@ -911,16 +1004,21 @@ class FortiSIEMXmlImportService:
         if expected_file_sha256 and expected_file_sha256 != staging.file_sha256:
             raise ValueError("Provided file_sha256 does not match staged preview payload.")
 
+        staged_meta = staging.preview_summary_json or {}
         result = await self.commit_xml_bundle(
             staging.raw_xml_payload,
             filename=staging.filename,
             siem_instance_id=staging.siem_instance_id,
             organization_scope=staging.organization_scope,
             staged_payload_sha256=staging.file_sha256,
+            max_bytes=staged_meta.get("max_bytes"),
+            max_elements=staged_meta.get("max_elements"),
             user_id=user_id,
             username=username,
             ip_address=ip_address,
         )
+        result["files_count"] = staged_meta.get("files_count", 1)
+        result["filenames"] = staged_meta.get("filenames", [staging.filename])
         staging.status = "CONFIRMED"
         await self.db.commit()
         return result
@@ -934,6 +1032,8 @@ class FortiSIEMXmlImportService:
         organization_scope: str = "GLOBAL",
         staged_payload_sha256: Optional[str] = None,
         fallback_rule_id: Optional[str] = None,
+        max_bytes: Optional[int] = None,
+        max_elements: Optional[int] = None,
         user_id: Optional[str] = None,
         username: str = "system",
         ip_address: Optional[str] = None,
@@ -946,7 +1046,7 @@ class FortiSIEMXmlImportService:
         from app.services.distributed_lock import DistributedLockManager
 
         # Validate XML before acquiring locks or accessing DB (supports unit tests with db=None)
-        decode_and_validate_xml(payload)
+        decode_and_validate_xml(payload, max_bytes=max_bytes, max_elements=max_elements)
 
         lock_key = f"fsi:xml_import:{siem_instance_id}:{organization_scope}"
         async with DistributedLockManager.acquire(self.db, lock_key, ttl_seconds=120):
@@ -956,6 +1056,8 @@ class FortiSIEMXmlImportService:
                 siem_instance_id=siem_instance_id,
                 organization_scope=organization_scope,
                 fallback_rule_id=fallback_rule_id,
+                max_bytes=max_bytes,
+                max_elements=max_elements,
             )
             counts = analysis["counts"]
             now = utc_now()
@@ -1025,19 +1127,20 @@ class FortiSIEMXmlImportService:
                     entry["rules"].add(et)
 
                 existing: Optional[Rule] = act.get("existing_rule")
-                if action == "UNCHANGED" and existing is not None:
-                    # Keep repository metadata current without creating duplicate version
-                    if existing.last_imported_at is None:
+                if action == "UNCHANGED":
+                    # Keep repository metadata current without creating duplicate version (including deduplicated duplicates)
+                    if existing is not None and existing.last_imported_at is None:
                         existing.last_imported_at = now
                     imported_results.append({
-                        "rule_id": existing.id,
-                        "rule_identifier": existing.rule_id,
-                        "event_type": existing.event_type,
-                        "name": existing.name,
+                        "rule_id": existing.id if existing else None,
+                        "rule_identifier": existing.rule_id if existing else et,
+                        "event_type": existing.event_type if existing else et,
+                        "name": existing.name if existing else parsed.get("name"),
                         "action": "UNCHANGED",
-                        "version_number": existing.current_version_number,
+                        "version_number": existing.current_version_number if existing else 1,
                         "parse_status": parsed["parse_status"],
                         "dependency_status": parsed["dependency_status"],
+                        "reason": act.get("reason", ""),
                     })
                     continue
 

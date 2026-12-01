@@ -65,7 +65,7 @@ export default function RuleManagementPage() {
   // Import XML Dialog
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [importStep, setImportStep] = useState<1 | 2 | 3 | 4>(1);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [orgScope, setOrgScope] = useState("GLOBAL");
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [previewData, setPreviewData] = useState<RuleXmlPreviewResponse | null>(null);
@@ -169,25 +169,52 @@ export default function RuleManagementPage() {
   const openImportModal = () => {
     setShowImportDialog(true);
     setImportStep(1);
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setPreviewData(null);
     setCommitResult(null);
     setImportError(null);
   };
 
+  const handleFilesSelected = (incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+    setSelectedFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
+      const next = [...prev];
+      Array.from(incoming).forEach((f) => {
+        const key = `${f.name}:${f.size}:${f.lastModified}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(f);
+        }
+      });
+      return next;
+    });
+    setImportError(null);
+  };
+
+  const handleRemoveSelectedFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${bytes} B`;
+  };
+
   const handleRunPreview = async () => {
-    if (!selectedFile) {
-      setImportError("Select a FortiSIEM XML export file first.");
+    if (selectedFiles.length === 0) {
+      setImportError("Select one or more FortiSIEM XML export files first.");
       return;
     }
     setIsPreviewing(true);
     setImportError(null);
     try {
-      const res = await api.previewRuleXml(selectedFile, orgScope);
+      const res = await api.previewRuleXml(selectedFiles, orgScope);
       setPreviewData(res);
       setImportStep(2);
     } catch (err: any) {
-      setImportError(err.message || "Failed to parse and preview XML file.");
+      setImportError(err.message || "Failed to parse and preview XML file(s).");
     } finally {
       setIsPreviewing(false);
     }
@@ -865,14 +892,60 @@ export default function RuleManagementPage() {
               {importStep === 1 && (
                 <div className="space-y-3">
                   <label className="block">
-                    <span className="text-slate-300 font-medium block mb-1">FortiSIEM Rule XML File (.xml)</span>
+                    <span className="text-slate-300 font-medium block mb-1">
+                      FortiSIEM Rule XML Files (.xml)
+                    </span>
                     <input
                       type="file"
+                      multiple
                       accept=".xml,text/xml,application/xml"
-                      onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                      onChange={(e) => {
+                        handleFilesSelected(e.target.files);
+                        e.target.value = "";
+                      }}
                       className="block w-full rounded-md border border-slate-800 bg-slate-900 p-2 text-xs text-slate-200 file:mr-3 file:rounded file:border-0 file:bg-cyan-600 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-cyan-500"
                     />
+                    <span className="mt-1 block text-[11px] text-slate-400">
+                      Select one or more FortiSIEM XML exports (max 50 files, 10 MB per file). You can add files across multiple picks.
+                    </span>
                   </label>
+
+                  {selectedFiles.length > 0 && (
+                    <div className="rounded-md border border-slate-800 bg-slate-900/70 p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-300">
+                        <span className="font-medium">
+                          {selectedFiles.length} file{selectedFiles.length === 1 ? "" : "s"} selected (
+                          {formatFileSize(selectedFiles.reduce((acc, f) => acc + f.size, 0))} total)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFiles([])}
+                          className="text-slate-400 hover:text-rose-300 text-[11px]"
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                      <ul className="max-h-32 overflow-y-auto divide-y divide-slate-800/70">
+                        {selectedFiles.map((f, idx) => (
+                          <li key={`${f.name}-${f.size}-${f.lastModified}`} className="flex items-center justify-between py-1 text-[11px]">
+                            <span className="truncate font-mono text-slate-200 pr-2">{f.name}</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-slate-400 font-mono">{formatFileSize(f.size)}</span>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${f.name}`}
+                                onClick={() => handleRemoveSelectedFile(idx)}
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-rose-300"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <label className="block">
                     <span className="text-slate-300 font-medium block mb-1">Organization Scope</span>
                     <input
@@ -888,6 +961,14 @@ export default function RuleManagementPage() {
 
               {(importStep === 2 || importStep === 3) && previewData && (
                 <div className="space-y-3">
+                  {previewData.filenames && previewData.filenames.length > 0 && (
+                    <div className="rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        Staged from <strong className="text-slate-100">{previewData.files_count || previewData.filenames.length}</strong> XML file{(previewData.files_count || previewData.filenames.length) === 1 ? "" : "s"}:{" "}
+                        <span className="font-mono text-slate-400">{previewData.filenames.join(", ")}</span>
+                      </span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-4 gap-2 text-center">
                     <div className="rounded border border-slate-800 bg-slate-900 p-2">
                       <div className="text-[10px] text-slate-400">Detected</div>
@@ -974,11 +1055,13 @@ export default function RuleManagementPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={!selectedFile || isPreviewing}
+                    disabled={selectedFiles.length === 0 || isPreviewing}
                     onClick={handleRunPreview}
                     className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-50"
                   >
-                    {isPreviewing ? "Analyzing XML…" : "Preview Import"}
+                    {isPreviewing
+                      ? `Analyzing ${selectedFiles.length} File${selectedFiles.length === 1 ? "" : "s"}…`
+                      : `Preview Import${selectedFiles.length > 1 ? ` (${selectedFiles.length} Files)` : ""}`}
                   </button>
                 </>
               )}

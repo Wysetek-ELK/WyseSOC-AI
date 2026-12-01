@@ -405,6 +405,7 @@ async def get_rule_stats(
 async def preview_xml_rules_upload(
     request: Request,
     file: Optional[UploadFile] = File(None),
+    files: Optional[List[UploadFile]] = File(None),
     bundle_text: Optional[str] = Form(None),
     filename: Optional[str] = Form(None),
     siem_instance_id: str = Form("default"),
@@ -412,15 +413,34 @@ async def preview_xml_rules_upload(
     current_user: User = Depends(_require_rule_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """Administrator-only: non-mutating preview of FortiSIEM XML file or text payload."""
+    """Administrator-only: non-mutating preview of one or more FortiSIEM XML files or text payload."""
+    upload_list: List[UploadFile] = []
+    if files:
+        upload_list.extend([f for f in files if f is not None])
+    if file is not None:
+        upload_list.append(file)
+
     raw_bytes: bytes | str
     eff_filename = filename or "upload.xml"
     eff_instance = siem_instance_id
     eff_scope = organization_scope
 
-    if file is not None:
-        eff_filename = _sanitize_upload_filename(file.filename)
-        raw_bytes = await file.read()
+    if upload_list:
+        _enforce_org_scope_access(current_user, eff_scope)
+        file_pairs = [
+            (_sanitize_upload_filename(f.filename), await f.read())
+            for f in upload_list
+        ]
+        try:
+            return await FortiSIEMXmlImportService(db).preview_xml_files(
+                file_pairs,
+                siem_instance_id=eff_instance,
+                organization_scope=eff_scope,
+                user_id=current_user.id,
+                username=current_user.username,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
     elif bundle_text is not None:
         eff_filename = _sanitize_upload_filename(eff_filename)
         raw_bytes = bundle_text

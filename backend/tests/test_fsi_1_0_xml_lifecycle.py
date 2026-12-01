@@ -549,3 +549,100 @@ Time window: 300s"""
     )
     assert res.deterministic_status == "RULE_SATISFIED"
     assert res.supplied_event_rule_reproduction == ThreeValuedStatus.SATISFIED
+
+
+@pytest.mark.asyncio
+async def test_fsi10_multi_file_xml_upload_preview_confirm_conflicts_and_security(
+    client: AsyncClient,
+    admin_token: str,
+    db_session: AsyncSession,
+):
+    """
+    Verifies multi-file XML upload on POST /api/rules/xml/preview & /confirm:
+    - Multiple valid .xml files combined & committed atomically in a single batch
+    - Identical duplicate rules across separate files deduplicated cleanly
+    - Conflicting definitions for same eventType across files flagged cleanly
+    - Malicious XXE payload in any file rejects the entire multi-file batch with HTTP 400
+    """
+    xml1 = _sample_single_rule_xml(
+        event_type="PH_MULTI_FILE_RULE_1",
+        name="Multi File Rule One",
+        single_constr='eventType = "Win-Security-4625"',
+    ).encode("utf-8")
+    xml2 = _sample_single_rule_xml(
+        event_type="PH_MULTI_FILE_RULE_2",
+        name="Multi File Rule Two",
+        single_constr='eventType = "AWS-CloudTrail-DeleteTrail"',
+    ).encode("utf-8")
+    # Duplicate identical rule1 in a third file -> deduplicated
+    xml3 = xml1
+
+    # 1. Multi-file preview + confirm
+    prev_resp = await client.post(
+        "/api/rules/xml/preview",
+        files=[
+            ("files", ("part1.xml", xml1, "text/xml")),
+            ("files", ("part2.xml", xml2, "text/xml")),
+            ("files", ("part3_dup.xml", xml3, "text/xml")),
+        ],
+        data={"organization_scope": "GLOBAL"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert prev_resp.status_code == 200, prev_resp.text
+    p_data = prev_resp.json()
+    assert p_data["files_count"] == 3
+    assert p_data["filenames"] == ["part1.xml", "part2.xml", "part3_dup.xml"]
+    assert p_data["counts"]["total_detected"] == 3
+    assert p_data["counts"]["new"] == 2
+    assert p_data["counts"]["deduplicated"] == 1
+    assert p_data["counts"]["invalid"] == 0
+
+    conf_resp = await client.post(
+        "/api/rules/xml/confirm",
+        json={
+            "preview_token": p_data["preview_token"],
+            "expected_file_sha256": p_data["file_sha256"],
+        },
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert conf_resp.status_code == 200, conf_resp.text
+    c_data = conf_resp.json()
+    assert c_data["import_status"] == "COMMITTED"
+    assert c_data["new_count"] == 2
+    assert c_data["versions_created"] == 2
+    assert c_data["files_count"] == 3
+
+    # 2. Intra-batch conflict across two uploaded files
+    conflict_b = _sample_single_rule_xml(
+        event_type="PH_MULTI_FILE_CONFLICT",
+        name="Conflict Variant A",
+        single_constr='eventType = "X"',
+    ).encode("utf-8")
+    conflict_c = _sample_single_rule_xml(
+        event_type="PH_MULTI_FILE_CONFLICT",
+        name="Conflict Variant B",
+        single_constr='eventType = "Y"',
+    ).encode("utf-8")
+    conf_prev = await client.post(
+        "/api/rules/xml/preview",
+        files=[
+            ("files", ("c1.xml", conflict_b, "text/xml")),
+            ("files", ("c2.xml", conflict_c, "text/xml")),
+        ],
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert conf_prev.status_code == 200
+    assert conf_prev.json()["counts"]["conflicts"] == 2
+
+    # 3. Malicious XXE in 2nd file MUST reject whole multi-file batch
+    xxe_bytes = b'<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><rules><DataRequest></DataRequest></rules>'
+    xxe_resp = await client.post(
+        "/api/rules/xml/preview",
+        files=[
+            ("files", ("clean.xml", xml1, "text/xml")),
+            ("files", ("evil.xml", xxe_bytes, "text/xml")),
+        ],
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert xxe_resp.status_code == 400
+    assert "evil.xml" in xxe_resp.json()["detail"]

@@ -1,5 +1,10 @@
 # Verdictum AI — Architecture Changelog
 
+## VAI-36 (2026-12-01 — Multi-File FortiSIEM XML Rule Upload & Controlled Batch Import)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Extends existing FSI 1.0 staged XML workflow; zero new connectors, zero schema/migration changes, zero AIS governance changes).
+- **Summary:** Updated `POST /api/rules/xml/preview` ([rules.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/api/rules.py)), `FortiSIEMXmlImportService.preview_xml_files()` ([fortisiem_xml_importer.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/services/fortisiem_xml_importer.py)), [api.ts](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/frontend/src/lib/api.ts), and [detection-intelligence/page.tsx](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/frontend/src/app/detection-intelligence/page.tsx) to support selecting multiple FortiSIEM `.xml` files (up to 50 files / 50 MB total, 10 MB `defusedxml` guard per file) with incremental file-list selection/removal, cross-file deduplication/conflict detection, and single-token atomic confirmation.
+
 ## FSI 1.0 (2026-11-30 — Authoritative FortiSIEM XML Rule Acquisition, Immutable Versioning, Mapping & Intelligence Integration)
 
 - **Architecture Before Change:** `FortiSIEMService.fetch_rule_from_siem()` probed 8 unverified GET URLs (`/pub/rule*`, `/config/rule*`, `/incident/ruleDetail`), swallowed `401/403` errors, `_auto_create_rule_from_incident()` fell back to writing runtime `incidentDetail` JSON into `Rule.pattern_logic`, `sync_all_rules_from_siem()` fell back unconditionally to `fixtures/Incident json.zip`, `/api/fortisiem/import-rules-bundle` queried `.//Rule` instead of FortiSIEM's native `<rules><DataRequest>` export format and could mix `<ClearCondition><PatternClause>` into trigger logic, `rules` lacked multi-instance/org scoping and immutable `rule_versions`, external `Group@`/`DeviceToCMDBAttr` dependencies had no tracking table, incidents had no explicit `incident_rule_mappings` provenance table, and Server 1 held only `4/47` executable rule ASTs while FSI 0.1c live API discovery remained blocked.
