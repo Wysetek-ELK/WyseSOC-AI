@@ -571,8 +571,10 @@ class ModularVerdictValidator:
                             str(c.field or "").lower() in (
                                 "webcategory", "http.url", "network.destination_domain",
                                 "network.bytes_out", "network.bytes_in", "bytes_received",
+                                "bytes_received_total", "network.bytes_in_total",
                                 "security.message", "network.source_ip", "network.destination_ip",
                                 "website_category_distribution", "destination_ip_distribution",
+                                "destination_port_distribution", "traffic_scope_distribution",
                                 "destination_country_distribution", "firewall_action_distribution",
                                 "service_distribution", "network.service",
                             )

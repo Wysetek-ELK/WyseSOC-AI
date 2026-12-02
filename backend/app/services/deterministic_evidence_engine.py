@@ -12,6 +12,7 @@ Guarantees:
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -650,6 +651,16 @@ class DeterministicMathEngine:
         policies: Counter[str] = Counter()
         directions: Counter[str] = Counter()
         dst_orgs: Counter[str] = Counter()
+        traffic_scopes: Counter[str] = Counter()
+
+        def _is_rfc1918_or_private(ip_s: Optional[str]) -> Optional[bool]:
+            if not ip_s:
+                return None
+            try:
+                addr = ipaddress.ip_address(str(ip_s).strip())
+                return bool(addr.is_private)
+            except ValueError:
+                return None
 
         ts_iso_pairs: List[Tuple[int, str]] = []
         sent_vals: List[int] = []
@@ -661,6 +672,17 @@ class DeterministicMathEngine:
                 src_ips[ev.source_ip] += 1
             if ev.destination_ip:
                 dst_ips[ev.destination_ip] += 1
+            src_priv = _is_rfc1918_or_private(ev.source_ip)
+            dst_priv = _is_rfc1918_or_private(ev.destination_ip)
+            if src_priv is not None and dst_priv is not None:
+                if src_priv and dst_priv:
+                    traffic_scopes["INTERNAL_TO_INTERNAL"] += 1
+                elif src_priv and not dst_priv:
+                    traffic_scopes["INTERNAL_TO_EXTERNAL"] += 1
+                elif (not src_priv) and dst_priv:
+                    traffic_scopes["EXTERNAL_TO_INTERNAL"] += 1
+                else:
+                    traffic_scopes["EXTERNAL_TO_EXTERNAL"] += 1
             if ev.source_port is not None:
                 src_ports[ev.source_port] += 1
             if ev.destination_port is not None:
@@ -764,6 +786,7 @@ class DeterministicMathEngine:
             "user_distribution": _top_map(users, 8),
             "policy_distribution": _top_map(policies, 8),
             "transfer_direction_distribution": _top_map(directions, 6),
+            "traffic_scope_distribution": _top_map(traffic_scopes, 6),
             "events_per_sec_metrics": (
                 {
                     "count": len(eps_vals),
@@ -809,6 +832,7 @@ class DeterministicMathEngine:
             "destination_port_distribution": "FACT-DIST-DEST-PORTS",
             "protocol_distribution": "FACT-DIST-PROTOCOLS",
             "firewall_action_distribution": "FACT-DIST-FW-ACTIONS",
+            "traffic_scope_distribution": "FACT-DIST-TRAFFIC-SCOPE",
             "event_type_distribution": "FACT-DIST-EVENT-TYPES",
             "destination_hostname_distribution": "FACT-DIST-DEST-DOMAINS",
             "website_category_distribution": "FACT-DIST-WEB-CATEGORIES",
@@ -833,6 +857,7 @@ class DeterministicMathEngine:
             ("FACT-DIST-DEST-IPS", "distinct_destination_ip_count", len(dst_ips), "distinct_ips", "count_distinct(destination_ip)", f"top={_top_map(dst_ips, 6)}"),
             ("FACT-DIST-DEST-IP-TOP", "destination_ip_distribution", _top_map(dst_ips, 6), "events_by_dst_ip", "value_counts(destination_ip)", ""),
             ("FACT-DIST-DEST-PORTS", "destination_port_distribution", _top_map(dst_ports, 8), "events_by_port", "value_counts(destination_port)", ""),
+            ("FACT-DIST-TRAFFIC-SCOPE", "traffic_scope_distribution", _top_map(traffic_scopes, 6), "events_by_scope", "classify_rfc1918_scope(source_ip,destination_ip)", ""),
             ("FACT-DIST-PROTOCOLS", "protocol_distribution", _top_map(protos, 8), "events_by_protocol", "value_counts(protocol)", ""),
             ("FACT-DIST-FW-ACTIONS", "firewall_action_distribution", _top_map(actions, 8), "events_by_action", "value_counts(firewall_action)", ""),
             ("FACT-DIST-EVENT-TYPES", "event_type_distribution", _top_map(ev_types, 8), "events_by_type", "value_counts(event_type)", ""),

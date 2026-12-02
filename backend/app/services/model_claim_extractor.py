@@ -663,6 +663,8 @@ class ModelClaimExtractor:
                         "network_destination_port": ("FACT-DIST-DEST-PORTS",),
                         "protocol_distribution": ("FACT-DIST-PROTOCOLS",),
                         "firewall_action_distribution": ("FACT-DIST-FW-ACTIONS",),
+                        "traffic_scope_distribution": ("FACT-DIST-TRAFFIC-SCOPE",),
+                        "network_traffic_scope": ("FACT-DIST-TRAFFIC-SCOPE",),
                         "event_type_distribution": ("FACT-DIST-EVENT-TYPES",),
                         "destination_hostname_distribution": ("FACT-DIST-DEST-DOMAINS",),
                         "website_category_distribution": ("FACT-DIST-WEB-CATEGORIES",),

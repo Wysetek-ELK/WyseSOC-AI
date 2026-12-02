@@ -814,7 +814,8 @@ async def get_cohort_context_and_dependency_gaps(
         r = rule_by_key.get(str(it.rule_id))
         txt = f"{getattr(r, 'pattern_logic', '') or ''}\n{getattr(r, 'raw_rule_text', '') or ''}" if r else ""
         for ref in extract_rule_dependencies(txt):
-            required_deps.setdefault(ref, []).append(str(it.fortisiem_incident_id))
+            ident_k = ref["identifier"] if isinstance(ref, dict) else str(ref)
+            required_deps.setdefault(ident_k, []).append(str(it.fortisiem_incident_id))
 
     resolved_list: List[Dict[str, Any]] = []
     missing_list: List[Dict[str, Any]] = []

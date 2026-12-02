@@ -406,3 +406,52 @@ def test_dependency_validation_nested_cidr_and_baseline_isolation():
         enforce_approved_contract=False,
     )
     assert gov.governed_verdict.value in ("ANALYST_REVIEW", "NOT_ISSUED")
+
+
+def test_c2_traffic_scope_distribution_rfc1918_and_grounding():
+    raw_logs = [
+        {
+            "event_id": "E1",
+            "event_type": "FortiGate-traffic-end-forward-denied",
+            "timestamp": "2026-11-25T10:22:52+05:30",
+            "raw_log": "srcip=172.25.25.6 dstip=192.168.0.101 dstport=7680 service=tcp/7680 action=deny sentbyte=0 rcvdbyte=0",
+        },
+        {
+            "event_id": "E2",
+            "event_type": "FortiGate-traffic-end-forward-denied",
+            "timestamp": "2026-11-25T10:49:07+05:30",
+            "raw_log": "srcip=172.25.27.101 dstip=10.30.151.150 dstport=7680 service=tcp/7680 action=deny sentbyte=0 rcvdbyte=0",
+        },
+    ]
+    norm_events, _, _ = DeterministicEvidenceNormalizer.normalize_events(
+        incident_id="13445",
+        raw_events=raw_logs,
+    )
+    pop = PopulationCompletenessResult(status=PopulationStatus.COMPLETE, supplied_raw_event_count=2)
+    summary, facts = DeterministicMathEngine.compute_multi_event_distribution_summary(
+        events=norm_events,
+        population_completeness=pop,
+        incident_metadata={"incidentCount": 2},
+    )
+    assert summary["traffic_scope_distribution"] == {"INTERNAL_TO_INTERNAL": 2}
+    scope_fact = next(f for f in facts if f.fact_id == "FACT-DIST-TRAFFIC-SCOPE")
+    assert scope_fact.fact_value == {"INTERNAL_TO_INTERNAL": 2}
+
+    gr = ModelClaimExtractor.extract_and_ground_claims(
+        "13445",
+        {
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "traffic_scope_distribution",
+                    "asserted_value": "INTERNAL_TO_INTERNAL (2)",
+                    "claim_text": "Traffic is strictly internal RFC1918-to-RFC1918.",
+                    "evidence_ids": ["FACT-DIST-TRAFFIC-SCOPE"],
+                }
+            ]
+        },
+        _norm("13445", []),
+        candidate_grounding=True,
+        deterministic_facts=facts,
+    )
+    assert gr.grounding_ratio == 1.0
