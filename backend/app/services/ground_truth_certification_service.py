@@ -53,11 +53,16 @@ from app.schemas.ground_truth import (
 from app.services.blind_review_guard import (
     AIS_3_0_HOLDOUT_COHORT_ID,
     AIS_3_0_HOLDOUT_COHORT_NAME,
+    AIS_4_1_DEV20_COHORT_ID,
+    AIS_4_1_DEV20_COHORT_NAME,
+    AIS_4_1_DEV20_ITEMS,
     FROZEN_AIS_2_6E_COHORT_ID,
     FROZEN_AIS_2_6E_COHORT_NAME,
     FROZEN_AIS_2_6E_ITEMS,
     has_ai_notes_contamination,
 )
+
+_DEV_COHORT_KEYS = {"AIS_3_2_DEVELOPMENT", AIS_4_1_DEV20_COHORT_ID}
 from app.services.evidence_normalization_service import EvidenceNormalizationService
 from app.utils.datetime_utils import utc_now
 
@@ -488,17 +493,15 @@ class GroundTruthCertificationService:
                     )
                 ).all()
             }
-            other_cohort_ids = {
-                row[0]
-                for row in (
-                    await db.execute(
-                        select(BenchmarkCohortItem.incident_db_id).where(
-                            BenchmarkCohortItem.cohort_id != cohort.id,
-                            BenchmarkCohortItem.incident_db_id.in_(inc_ids),
-                        )
-                    )
-                ).all()
-            }
+            stmt_other = select(BenchmarkCohortItem.incident_db_id).where(
+                BenchmarkCohortItem.cohort_id != cohort.id,
+                BenchmarkCohortItem.incident_db_id.in_(inc_ids),
+            )
+            if cohort.cohort_key in _DEV_COHORT_KEYS:
+                stmt_other = stmt_other.join(
+                    BenchmarkCohort, BenchmarkCohortItem.cohort_id == BenchmarkCohort.id
+                ).where(BenchmarkCohort.cohort_key.notin_(tuple(_DEV_COHORT_KEYS)))
+            other_cohort_ids = {row[0] for row in (await db.execute(stmt_other)).all()}
 
         try:
             from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
@@ -596,7 +599,12 @@ class GroundTruthCertificationService:
             p.priority_total > 0 and p.priority_certified >= p.priority_total
         )
         p.ready_for_full_benchmark = (
-            p.total > 0 and (p.gt3_certified + p.certified_inconclusive) >= p.total
+            p.total > 0
+            and (
+                (p.gt2_single_review + p.gt3_certified + p.certified_inconclusive) >= p.total
+                if int(getattr(cohort, "required_reviewers", 2) or 2) == 1
+                else (p.gt3_certified + p.certified_inconclusive) >= p.total
+            )
         )
         p.provisional_gt2_benchmark_ready = (
             p.total > 0
@@ -671,17 +679,15 @@ class GroundTruthCertificationService:
                     )
                 ).all()
             }
-            other_cohort_ids = {
-                row[0]
-                for row in (
-                    await db.execute(
-                        select(BenchmarkCohortItem.incident_db_id).where(
-                            BenchmarkCohortItem.cohort_id != cohort.id,
-                            BenchmarkCohortItem.incident_db_id.in_(inc_ids),
-                        )
-                    )
-                ).all()
-            }
+            stmt_other = select(BenchmarkCohortItem.incident_db_id).where(
+                BenchmarkCohortItem.cohort_id != cohort.id,
+                BenchmarkCohortItem.incident_db_id.in_(inc_ids),
+            )
+            if cohort.cohort_key in _DEV_COHORT_KEYS:
+                stmt_other = stmt_other.join(
+                    BenchmarkCohort, BenchmarkCohortItem.cohort_id == BenchmarkCohort.id
+                ).where(BenchmarkCohort.cohort_key.notin_(tuple(_DEV_COHORT_KEYS)))
+            other_cohort_ids = {row[0] for row in (await db.execute(stmt_other)).all()}
 
         try:
             from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
@@ -704,7 +710,7 @@ class GroundTruthCertificationService:
         except Exception:
             pass
 
-        meta_by_fid = {m["fortisiem_incident_id"]: m for m in FROZEN_AIS_2_6E_ITEMS}
+        meta_by_fid = {m["fortisiem_incident_id"]: m for m in (FROZEN_AIS_2_6E_ITEMS + AIS_4_1_DEV20_ITEMS)}
         out_items: List[GroundTruthQueueItem] = []
 
         for it in items:
@@ -940,7 +946,10 @@ class GroundTruthCertificationService:
         reviewer_key, user_id, is_admin = _user_identity(current_user)
         user_keys = {k for k in (reviewer_key, user_id) if k}
 
-        meta = next((m for m in FROZEN_AIS_2_6E_ITEMS if m["fortisiem_incident_id"] == item.fortisiem_incident_id), {})
+        meta = next(
+            (m for m in (FROZEN_AIS_2_6E_ITEMS + AIS_4_1_DEV20_ITEMS) if m["fortisiem_incident_id"] == item.fortisiem_incident_id),
+            {},
+        )
 
         # Resolve Rule definition
         rule = inc.rule if (inc and inc.rule) else None
@@ -1122,16 +1131,18 @@ class GroundTruthCertificationService:
                     select(LearningRecord.id).where(LearningRecord.incident_id == inc.id).limit(1)
                 )
             ).scalar_one_or_none() is not None
-            in_other_cohort = (
-                await db.execute(
-                    select(BenchmarkCohortItem.id)
-                    .where(
-                        BenchmarkCohortItem.cohort_id != cohort.id,
-                        BenchmarkCohortItem.incident_db_id == inc.id,
-                    )
-                    .limit(1)
+            stmt_in_other = (
+                select(BenchmarkCohortItem.id)
+                .where(
+                    BenchmarkCohortItem.cohort_id != cohort.id,
+                    BenchmarkCohortItem.incident_db_id == inc.id,
                 )
-            ).scalar_one_or_none() is not None
+            )
+            if cohort.cohort_key in _DEV_COHORT_KEYS:
+                stmt_in_other = stmt_in_other.join(
+                    BenchmarkCohort, BenchmarkCohortItem.cohort_id == BenchmarkCohort.id
+                ).where(BenchmarkCohort.cohort_key.notin_(tuple(_DEV_COHORT_KEYS)))
+            in_other_cohort = (await db.execute(stmt_in_other.limit(1))).scalar_one_or_none() is not None
 
         exp_status, exp_flag, exp_reason_calc, exp_details = _classify_item_exposure(
             inc=inc,
@@ -1170,6 +1181,63 @@ class GroundTruthCertificationService:
             updated_at=item.updated_at,
         )
 
+        # Load non-leaky dependency & approved organizational context visibility for blind review
+        unresolved_deps: List[str] = []
+        resolved_deps: List[str] = []
+        org_context_items: List[Dict[str, Any]] = []
+        try:
+            from app.models.rule_versioning import RuleDependency
+            from app.models.ais32_intelligence import OrganizationalContextRecord
+
+            if rule and getattr(rule, "event_type", None):
+                dep_rows = (
+                    await db.execute(
+                        select(RuleDependency).where(
+                            RuleDependency.siem_instance_id == (getattr(rule, "siem_instance_id", None) or "default")
+                        )
+                    )
+                ).scalars().all()
+                for dr in dep_rows:
+                    if rule.event_type not in (dr.referencing_event_types_json or []):
+                        continue
+                    dep_id = str(getattr(dr, "dependency_identifier", "") or "")
+                    if not dep_id:
+                        continue
+                    if getattr(dr, "membership_available", False):
+                        resolved_deps.append(dep_id)
+                    elif str(getattr(dr, "resolution_status", "") or "") != "OUTPUT_ONLY":
+                        unresolved_deps.append(dep_id)
+
+            cust_key = str(item.customer or "DEFAULT")
+            org_rows = (
+                await db.execute(
+                    select(OrganizationalContextRecord).where(
+                        OrganizationalContextRecord.approval_status == "APPROVED",
+                        OrganizationalContextRecord.customer.in_([cust_key, "DEFAULT", "GLOBAL"]),
+                    )
+                )
+            ).scalars().all()
+            org_context_items = [
+                {
+                    "context_type": r.context_type,
+                    "context_value": r.context_value,
+                    "description": r.description,
+                }
+                for r in org_rows[:20]
+            ]
+        except Exception as exc:
+            logger.debug(f"Blind review context lookup skipped: {exc}")
+
+        missing_ev_notes: List[str] = []
+        if len(raw_logs) == 0:
+            missing_ev_notes.append("No raw log events stored")
+        if unresolved_deps:
+            missing_ev_notes.append(f"{len(unresolved_deps)} unresolved FortiSIEM dependency groups")
+        if not org_context_items:
+            missing_ev_notes.append("No approved organizational context records for tenant")
+        if not rule or getattr(rule, "source_type", None) != "AUTHORITATIVE_XML":
+            missing_ev_notes.append("Rule lacks AUTHORITATIVE_XML provenance")
+
         incident_overview = {
             "fortisiem_incident_id": item.fortisiem_incident_id,
             "incident_db_id": inc.id if inc else None,
@@ -1185,6 +1253,13 @@ class GroundTruthCertificationService:
             "target_host": meta.get("target_host"),
             "created_at_utc": inc.created_at.isoformat() if (inc and inc.created_at) else None,
             "event_count": len(raw_logs),
+            "rule_version_basis": "CURRENT_RULE_REPLAY",
+            "rule_source_type": getattr(rule, "source_type", None) or "NON_XML_METADATA",
+            "unresolved_dependencies": sorted(set(unresolved_deps)),
+            "resolved_dependencies": sorted(set(resolved_deps)),
+            "organizational_context_records_count": len(org_context_items),
+            "organizational_context_records": org_context_items,
+            "missing_evidence_summary": missing_ev_notes,
         }
 
         return GroundTruthDetailResponse(
@@ -2089,6 +2164,132 @@ class GroundTruthCertificationService:
                 exposure_risk_reason="; ".join(exposure_reasons),
             )
             db.add(item)
+
+        await db.commit()
+        await db.refresh(cohort)
+        return cohort
+
+    @classmethod
+    async def ensure_ais_4_1_dev20_cohort(cls, db: AsyncSession) -> BenchmarkCohort:
+        """
+        Idempotently registers the frozen 20-incident AIS 4.1 development cohort (`AIS_4_1_DEV20`)
+        with `required_reviewers=1` (owner-reviewed development ground truth, strictly isolated from
+        protected cohorts `AIS_2_6E_FROZEN_20`, `AIS_3_0_INDEPENDENT_HOLDOUT_100`, and `AIS_3_3_PILOT_COHORT`).
+        """
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == AIS_4_1_DEV20_COHORT_ID))
+        ).scalar_one_or_none()
+        if not cohort:
+            cohort = BenchmarkCohort(
+                cohort_key=AIS_4_1_DEV20_COHORT_ID,
+                name=AIS_4_1_DEV20_COHORT_NAME,
+                description=(
+                    "AIS 4.1 frozen 20-incident multi-rule development benchmark cohort "
+                    "(10 Demo-SOC, 10 GDC_NOC; disjoint from all protected cohorts)."
+                ),
+                version="4.1",
+                is_frozen=True,
+                required_reviewers=1,
+                excluded_from_learning=True,
+            )
+            db.add(cohort)
+            await db.flush()
+
+        existing_items = {
+            it.fortisiem_incident_id: it
+            for it in (
+                await db.execute(
+                    select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id)
+                )
+            ).scalars().all()
+        }
+
+        for meta in AIS_4_1_DEV20_ITEMS:
+            fid = meta["fortisiem_incident_id"]
+            if fid in existing_items:
+                continue
+
+            inc = (
+                await db.execute(
+                    select(Incident)
+                    .where(Incident.incident_id == fid)
+                    .options(
+                        selectinload(Incident.events),
+                        selectinload(Incident.ground_truth),
+                        selectinload(Incident.rule),
+                    )
+                )
+            ).scalars().first()
+
+            rule_obj = inc.rule if (inc and inc.rule) else None
+            if not rule_obj:
+                rule_obj = (
+                    await db.execute(
+                        select(Rule).where(
+                            or_(Rule.event_type == meta["event_type"], Rule.rule_id == meta["event_type"])
+                        )
+                    )
+                ).scalars().first()
+
+            raw_hash = ""
+            canon_hash = ""
+            rule_hash = ""
+            if inc:
+                raw_payload_data = [
+                    {
+                        "event_id": ev.event_id,
+                        "event_type": ev.event_type,
+                        "raw_log": ev.raw_log,
+                        "attributes": ev.attributes,
+                    }
+                    for ev in (inc.events or [])
+                ] or inc.raw_payload or {"incident_id": fid}
+                raw_hash = _sha256_canonical(raw_payload_data)
+                try:
+                    norm = EvidenceNormalizationService.normalize_incident_evidence(
+                        incident=inc, events=list(inc.events or [])
+                    )
+                    canon_hash = _sha256_canonical([r.model_dump() for r in norm.records])
+                except Exception:
+                    canon_hash = raw_hash
+            if rule_obj:
+                rule_hash = _sha256_canonical({
+                    "rule_id": rule_obj.rule_id,
+                    "name": rule_obj.name,
+                    "description": rule_obj.description,
+                    "severity": rule_obj.severity,
+                    "pattern_logic": rule_obj.pattern_logic,
+                    "parsed_metadata": rule_obj.parsed_metadata,
+                    "raw_rule_text": rule_obj.raw_rule_text,
+                })
+
+            exposure_reasons: List[str] = []
+            if inc:
+                if inc.ai_verdict:
+                    exposure_reasons.append("Prior operational ai_verdict masked during blind review")
+                if inc.ground_truth and inc.ground_truth.resolution:
+                    exposure_reasons.append("Historical SIEM label masked during blind review")
+
+            has_hist_gt = bool(inc and inc.ground_truth and inc.ground_truth.resolution)
+            db.add(
+                BenchmarkCohortItem(
+                    cohort_id=cohort.id,
+                    incident_db_id=inc.id if inc else None,
+                    fortisiem_incident_id=fid,
+                    rule_id=meta["event_type"],
+                    rule_name=(rule_obj.name if rule_obj else None) or meta["rule_name"],
+                    customer=(inc.customer if inc else meta["customer"]) or meta["customer"],
+                    is_priority=False,
+                    priority_rank=meta["sequence_order"],
+                    raw_evidence_sha256=raw_hash,
+                    canonical_evidence_sha256=canon_hash,
+                    rule_definition_sha256=rule_hash,
+                    eligibility_status="ELIGIBLE" if inc else "PENDING_INGEST",
+                    certification_status="GT1_HISTORICAL_ONLY" if has_hist_gt else "GT0_UNREVIEWED",
+                    exposure_risk_flag=bool(exposure_reasons),
+                    exposure_risk_reason="; ".join(exposure_reasons),
+                )
+            )
 
         await db.commit()
         await db.refresh(cohort)

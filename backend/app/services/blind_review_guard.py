@@ -25,6 +25,31 @@ FROZEN_AIS_2_6E_COHORT_ID = "AIS_2_6E_FROZEN_20"
 FROZEN_AIS_2_6E_COHORT_NAME = "AIS 2.6e Frozen Benchmark Cohort (CrowdStrike + Prisma SASE)"
 AIS_3_0_HOLDOUT_COHORT_ID = "AIS_3_0_INDEPENDENT_HOLDOUT_100"
 AIS_3_0_HOLDOUT_COHORT_NAME = "AIS 3.0 Independent Multi-Rule Holdout Cohort"
+AIS_4_1_DEV20_COHORT_ID = "AIS_4_1_DEV20"
+AIS_4_1_DEV20_COHORT_NAME = "AIS 4.1 Frozen Development Cohort (20 Diverse Real Incidents)"
+
+AIS_4_1_DEV20_ITEMS: List[Dict[str, Any]] = [
+    {"fortisiem_incident_id": "155", "event_type": "PH_RULE_UNAUTH_DNS_QUERY", "rule_name": "End User DNS Queries to Unauthorized DNS Servers", "vendor": "DNS Security", "customer": "Demo-SOC", "sequence_order": 1},
+    {"fortisiem_incident_id": "8531", "event_type": "PH_RULE_BOGON_TRAFFIC", "rule_name": "Traffic to bogon networks", "vendor": "Outbound Data / Network", "customer": "Demo-SOC", "sequence_order": 2},
+    {"fortisiem_incident_id": "6901", "event_type": "PH_RULE_NO_LOGS_VIA_AO", "rule_name": "No logs from any device via Collector/Worker", "vendor": "Telemetry / Operational Health", "customer": "GDC_NOC", "sequence_order": 3},
+    {"fortisiem_incident_id": "4317", "event_type": "PH_RULE_NO_LOGS_FROM_DEVICE", "rule_name": "No logs from a device", "vendor": "Telemetry / Operational Health", "customer": "Demo-SOC", "sequence_order": 4},
+    {"fortisiem_incident_id": "12440", "event_type": "PH_RULE_ANOMALY_DNS_DEST", "rule_name": "Sudden Increase In DNS Requests From A Specific Host", "vendor": "Outbound Data / Network", "customer": "GDC_NOC", "sequence_order": 5},
+    {"fortisiem_incident_id": "5594", "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND", "rule_name": "Outbound insecure protocol traffic from non guest network device", "vendor": "Authentication / VPN / Protocol", "customer": "Demo-SOC", "sequence_order": 6},
+    {"fortisiem_incident_id": "109", "event_type": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY", "rule_name": "Successful VPN Logon From Outside My Country", "vendor": "Authentication / VPN / Protocol", "customer": "Demo-SOC", "sequence_order": 7},
+    {"fortisiem_incident_id": "12331", "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN", "rule_name": "Heavy TCP Port Scan: Single Destination", "vendor": "Network Scanning", "customer": "Demo-SOC", "sequence_order": 8},
+    {"fortisiem_incident_id": "13445", "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT", "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific Port", "vendor": "Firewall Denied Traffic", "customer": "GDC_NOC", "sequence_order": 9},
+    {"fortisiem_incident_id": "11990", "event_type": "PH_RULE_FGT_Config_Change", "rule_name": "FortiGate: Config Change Detected", "vendor": "Firewall Config Change", "customer": "Demo-SOC", "sequence_order": 10},
+    {"fortisiem_incident_id": "18988", "event_type": "PH_RULE_EXCESS_DENY_EXT_COUNTRY", "rule_name": "Excessive Denied Connections From An External Country", "vendor": "Firewall Denied Traffic", "customer": "Demo-SOC", "sequence_order": 11},
+    {"fortisiem_incident_id": "8562", "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN", "rule_name": "Heavy TCP Host Scan", "vendor": "Network Scanning", "customer": "GDC_NOC", "sequence_order": 12},
+    {"fortisiem_incident_id": "22284", "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST", "rule_name": "Website access policy violation: Same Source and Destination", "vendor": "Website Policy Violation", "customer": "GDC_NOC", "sequence_order": 13},
+    {"fortisiem_incident_id": "5530", "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES", "rule_name": "Website access policy violation: Same Source and Multiple Categories", "vendor": "Website Policy Violation", "customer": "GDC_NOC", "sequence_order": 14},
+    {"fortisiem_incident_id": "6562", "event_type": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST", "rule_name": "Website access policy violation: Multiple Sources and Same Destination", "vendor": "Website Policy Violation", "customer": "GDC_NOC", "sequence_order": 15},
+    {"fortisiem_incident_id": "12942", "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT", "rule_name": "Heavy TCP Host Scan On Fixed Port", "vendor": "Network Scanning", "customer": "GDC_NOC", "sequence_order": 16},
+    {"fortisiem_incident_id": "18092", "event_type": "PH_RULE_EXCESS_DNS_QUERY", "rule_name": "Excessive End User DNS Queries", "vendor": "DNS Security", "customer": "Demo-SOC", "sequence_order": 17},
+    {"fortisiem_incident_id": "10548", "event_type": "PH_RULE_LARGE_OUTBOUND_XFER", "rule_name": "Large Outbound Transfer", "vendor": "Outbound Data / Network", "customer": "GDC_NOC", "sequence_order": 18},
+    {"fortisiem_incident_id": "12058", "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY", "rule_name": "Large Outbound Transfer To Outside My Country", "vendor": "Outbound Data / Network", "customer": "Demo-SOC", "sequence_order": 19},
+    {"fortisiem_incident_id": "21614", "event_type": "PH_RULE_ANOMALY_DECREASING_EPS", "rule_name": "Sudden Decrease in Reported Events From A Host", "vendor": "Telemetry / Operational Health", "customer": "GDC_NOC", "sequence_order": 20},
+]
 
 PRIORITY_5_INCIDENT_IDS: List[str] = [
     "132474210",

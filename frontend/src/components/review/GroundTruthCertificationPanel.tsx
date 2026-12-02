@@ -804,7 +804,7 @@ export function GroundTruthCertificationPanel() {
                           {item.certification_status}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          Reviewers locked: {item.locked_reviewers_count}/2
+                          Reviewers locked: {item.locked_reviewers_count}/{activeCohort?.required_reviewers ?? 2}
                           {item.certified_verdict ? ` • Final: ${item.certified_verdict}` : ""}
                         </span>
                       </div>
@@ -889,7 +889,7 @@ export function GroundTruthCertificationPanel() {
                     </span>
                   </div>
                   <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                    Reviewers: {detail.locked_reviewers_count}/2
+                    Reviewers: {detail.locked_reviewers_count}/{activeCohort?.required_reviewers ?? 2}
                   </span>
                 </div>
 
@@ -964,6 +964,26 @@ export function GroundTruthCertificationPanel() {
                     <span className="text-slate-500 block text-[10px] mb-0.5">Detection Logic / Description</span>
                     {detail.rule_definition.condition_summary || detail.rule_definition.description}
                   </div>
+                  {(detail.incident_overview?.rule_version_basis ||
+                    Array.isArray(detail.incident_overview?.unresolved_dependencies) ||
+                    Array.isArray(detail.incident_overview?.missing_evidence_summary)) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Rule Basis &amp; Org Context</span>
+                        <span className="font-mono text-slate-300">
+                          {detail.incident_overview.rule_version_basis || "CURRENT_RULE_REPLAY"} ({detail.incident_overview.rule_source_type || "UNKNOWN"}) • Approved Org Context: {detail.incident_overview.organizational_context_records_count ?? 0}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Dependencies &amp; Missing Evidence</span>
+                        <span className="font-mono text-amber-300">
+                          {(detail.incident_overview.missing_evidence_summary || []).length > 0
+                            ? detail.incident_overview.missing_evidence_summary.join("; ")
+                            : "No missing evidence flagged"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                   {showRuleJson && (
                     <pre className="p-2.5 rounded bg-black/70 border border-slate-800 text-[10px] font-mono text-slate-300 overflow-x-auto max-h-48">
                       {JSON.stringify(detail.rule_definition.raw_rule_spec, null, 2)}

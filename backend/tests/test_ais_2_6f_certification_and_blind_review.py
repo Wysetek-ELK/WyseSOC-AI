@@ -23,6 +23,8 @@ from app.models.learning import LearningRecord
 from app.models.rule import Rule
 from app.models.user import User
 from app.services.blind_review_guard import (
+    AIS_4_1_DEV20_COHORT_ID,
+    AIS_4_1_DEV20_ITEMS,
     FROZEN_AIS_2_6E_COHORT_ID,
     PRIORITY_5_INCIDENT_IDS,
     has_ai_notes_contamination,
@@ -599,3 +601,94 @@ async def test_unlock_review_option_1_policy(
     assert det_after_admin.json()["cohort_item"]["certified_verdict"] is None
     assert det_after_admin.json()["can_submit_lock"] is True
     assert any(r["new_verdict"] == "UNLOCKED_TO_DRAFT" for r in det_after_admin.json()["revisions"])
+
+
+@pytest.mark.asyncio
+async def test_ais_4_1_dev20_cohort_registration_and_blind_review(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """AIS 4.1: registers frozen 20-incident dev cohort with required_reviewers=1 and strict blind isolation."""
+    _, admin_token = await _make_user(db_session, "ais41_admin", "Administrator")
+
+    # Seed one matching incident with an AI verdict and historical label to verify blind masking
+    inc = Incident(
+        incident_id="155",
+        title="End User DNS Queries to Unauthorized DNS Servers",
+        severity="MEDIUM",
+        customer="Demo-SOC",
+        event_type="PH_RULE_UNAUTH_DNS_QUERY",
+        ai_verdict={"verdict": "FALSE_POSITIVE", "confidence": 0.91},
+    )
+    db_session.add(inc)
+    await db_session.flush()
+    db_session.add(
+        IncidentEvent(
+            incident_id=inc.id,
+            event_id="evt-155-1",
+            event_type="FortiGate-traffic",
+            raw_log='<13>srcip=172.27.29.100 dstport=53 proto=17',
+        )
+    )
+    db_session.add(
+        HistoricalGroundTruth(
+            incident_id=inc.id,
+            resolution="True Positive",
+            cleared_reason="Legacy closure",
+            is_ml_generated=False,
+        )
+    )
+    await db_session.commit()
+
+    res = await client.post(
+        f"/api/ground-truth/cohorts/{AIS_4_1_DEV20_COHORT_ID}/ensure",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["cohort_key"] == AIS_4_1_DEV20_COHORT_ID
+    assert body["is_frozen"] is True
+    assert body["required_reviewers"] == 1
+    assert body["excluded_from_learning"] is True
+    assert body["progress"]["total"] == len(AIS_4_1_DEV20_ITEMS)
+
+    det = await client.get(
+        f"/api/ground-truth/cohorts/{AIS_4_1_DEV20_COHORT_ID}/incidents/155",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert det.status_code == 200
+    det_json = det.json()
+    assert det_json["blind_review_guarantees"]["ai_verdict_hidden"] is True
+    assert det_json["blind_review_guarantees"]["historical_fortisiem_label_hidden"] is True
+    assert det_json["incident_overview"]["rule_version_basis"] == "CURRENT_RULE_REPLAY"
+    assert det_json["cohort_item"]["exposure_status"] == "HISTORICAL_LABEL_EXISTS_BUT_MASKED"
+
+    lock = await client.post(
+        f"/api/ground-truth/cohorts/{AIS_4_1_DEV20_COHORT_ID}/incidents/155/review",
+        json={
+            "mode": "LOCK",
+            "human_verdict": "TRUE_POSITIVE",
+            "detection_correctness": "MATCHED",
+            "authorization_context": "UNAUTHORIZED",
+            "confidence_level": "HIGH",
+            "evidence_sufficiency_status": "PARTIAL",
+            "rationale": "Owner verified unauthorized DNS server queries in raw logs.",
+            "evidence_references": ["evt-155-1"],
+            "attestation_flags": {
+                "evidence_reviewed": True,
+                "no_ai_or_historical_influence": True,
+                "independent_judgment": True,
+            },
+        },
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert lock.status_code == 200
+    assert lock.json()["certification_status"] == "GT2_SINGLE_REVIEW"
+    assert lock.json()["certified_verdict"] is None
+
+    cohorts_after = await client.get(
+        "/api/ground-truth/cohorts",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    dev20 = next(c for c in cohorts_after.json() if c["cohort_key"] == AIS_4_1_DEV20_COHORT_ID)
+    assert dev20["progress"]["gt2_single_review"] == 1
+    assert dev20["progress"]["my_locked_reviews"] == 1

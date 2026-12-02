@@ -24,7 +24,11 @@ from app.schemas.ground_truth import (
     GroundTruthReviewSubmitRequest,
     GroundTruthUnlockRequest,
 )
-from app.services.blind_review_guard import AIS_3_0_HOLDOUT_COHORT_ID, FROZEN_AIS_2_6E_COHORT_ID
+from app.services.blind_review_guard import (
+    AIS_3_0_HOLDOUT_COHORT_ID,
+    AIS_4_1_DEV20_COHORT_ID,
+    FROZEN_AIS_2_6E_COHORT_ID,
+)
 from app.services.ground_truth_certification_service import GroundTruthCertificationService
 
 router = APIRouter(prefix="/ground-truth", tags=["Ground Truth Certification"])
@@ -48,6 +52,8 @@ async def ensure_benchmark_cohort(
         await GroundTruthCertificationService.ensure_ais_2_6e_cohort_registered(db)
     elif cohort_key == AIS_3_0_HOLDOUT_COHORT_ID:
         await GroundTruthCertificationService.ensure_ais_3_0_holdout_cohort(db)
+    elif cohort_key == AIS_4_1_DEV20_COHORT_ID:
+        await GroundTruthCertificationService.ensure_ais_4_1_dev20_cohort(db)
     else:
         raise HTTPException(status_code=404, detail=f"Cohort {cohort_key} is not configured for auto-seeding.")
     cohorts = await GroundTruthCertificationService.list_cohorts(db, current_user)
