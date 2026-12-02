@@ -556,11 +556,21 @@ class ModularVerdictValidator:
                         action_directive = "Rejected FALSE_POSITIVE based on prohibited assumption (internal IP / blocked action / absent endpoint logs)."
                     else:
                         # Allow FP if grounded claims show specific benign web/policy/telemetry justification
-                        # (e.g. benign web category/CDN, zero bytes, authorized service domain)
+                        # (e.g. benign web category/CDN, zero bytes, authorized service domain, or proven event-type mismatch)
                         has_specific_benign_evidence = any(
                             str(c.field or "").lower() in ("webcategory", "http.url", "network.destination_domain", "network.bytes_out", "security.message", "network.source_ip", "network.destination_ip")
                             for c in grounded_claims
                         )
+                        if use_sem_c1 and not has_specific_benign_evidence:
+                            has_event_mismatch_proof = any(
+                                str(c.field or "").lower() in ("security.event_type", "security.alert_title")
+                                for c in grounded_claims
+                            ) and any(
+                                kw in reason_l
+                                for kw in ("misfire", "mismatch", "not a logon", "wrong event", "not a failure", "tunnel down", "tunnel teardown")
+                            )
+                            if has_event_mismatch_proof:
+                                has_specific_benign_evidence = True
                         if not has_specific_benign_evidence:
                             final_verdict = "REQUIRES_ATTENTION"
                             validation_status = "INSUFFICIENT_EVIDENCE"

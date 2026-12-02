@@ -756,16 +756,40 @@ class DeterministicMathEngine:
             "time_window": time_window_obj,
         }
 
+        summary["verified_fact_ids"] = {
+            "completeness_status": "FACT-DIST-POPULATION-STATUS",
+            "total_observed_events": "FACT-DIST-OBSERVED-EVENTS",
+            "distinct_source_ip_count": "FACT-DIST-SRC-IPS",
+            "distinct_destination_ip_count": "FACT-DIST-DEST-IPS",
+            "destination_port_distribution": "FACT-DIST-DEST-PORTS",
+            "protocol_distribution": "FACT-DIST-PROTOCOLS",
+            "firewall_action_distribution": "FACT-DIST-FW-ACTIONS",
+            "event_type_distribution": "FACT-DIST-EVENT-TYPES",
+            "destination_hostname_distribution": "FACT-DIST-DEST-DOMAINS",
+            "website_category_distribution": "FACT-DIST-WEB-CATEGORIES",
+            "destination_country_distribution": "FACT-DIST-DEST-COUNTRIES",
+            "destination_org_distribution": "FACT-DIST-DEST-ORGS",
+            "bytes_sent_total": "FACT-DIST-BYTES-SENT",
+        }
+
         rep_refs = [e.evidence_id for e in dedup_events[:10]]
         dist_facts: List[VerifiedTechnicalFact] = []
-        fact_specs = [
+        fact_specs: List[Tuple[str, str, Any, str, str, str]] = [
             ("FACT-DIST-POPULATION-STATUS", "population_completeness_classification", comp_label, "status", "completeness_classification", f"observed={observed_count}, orig_trigger={orig_trig}"),
+            ("FACT-DIST-OBSERVED-EVENTS", "total_observed_events", observed_count, "events", "count(events)", ""),
+            ("FACT-DIST-SRC-IPS", "distinct_source_ip_count", len(src_ips), "distinct_ips", "count_distinct(source_ip)", f"top={_top_map(src_ips, 6)}"),
             ("FACT-DIST-DEST-IPS", "distinct_destination_ip_count", len(dst_ips), "distinct_ips", "count_distinct(destination_ip)", f"top={_top_map(dst_ips, 6)}"),
             ("FACT-DIST-DEST-PORTS", "destination_port_distribution", _top_map(dst_ports, 8), "events_by_port", "value_counts(destination_port)", ""),
+            ("FACT-DIST-PROTOCOLS", "protocol_distribution", _top_map(protos, 8), "events_by_protocol", "value_counts(protocol)", ""),
             ("FACT-DIST-FW-ACTIONS", "firewall_action_distribution", _top_map(actions, 8), "events_by_action", "value_counts(firewall_action)", ""),
+            ("FACT-DIST-EVENT-TYPES", "event_type_distribution", _top_map(ev_types, 8), "events_by_type", "value_counts(event_type)", ""),
             ("FACT-DIST-DEST-DOMAINS", "destination_hostname_distribution", _top_map(dst_hosts, 8), "events_by_domain", "value_counts(destination_hostname)", ""),
             ("FACT-DIST-WEB-CATEGORIES", "website_category_distribution", _top_map(web_cats, 8), "events_by_category", "value_counts(website_category)", ""),
+            ("FACT-DIST-DEST-COUNTRIES", "destination_country_distribution", _top_map(dst_countries, 8), "events_by_country", "value_counts(destination_country)", ""),
+            ("FACT-DIST-DEST-ORGS", "destination_org_distribution", _top_map(dst_orgs, 8), "events_by_org", "value_counts(destination_org)", ""),
         ]
+        if sent_vals:
+            fact_specs.append(("FACT-DIST-BYTES-SENT", "network.bytes_out_total", sum(sent_vals), "bytes", "sum(bytes_sent)", ""))
         for fid_t, ftype, fval, unit, op_name, _note in fact_specs:
             if isinstance(fval, dict) and not fval:
                 continue

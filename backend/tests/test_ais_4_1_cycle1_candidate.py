@@ -25,6 +25,7 @@ from app.schemas.intelligence_package import (
     NormalizedEventEvidence,
     PopulationCompletenessResult,
     PopulationStatus,
+    VerifiedTechnicalFact,
 )
 from app.services.deterministic_evidence_engine import DeterministicMathEngine
 from app.services.intelligence_package_builder import IntelligencePackageBuilder
@@ -384,3 +385,148 @@ def test_prompt_neutrality_evidence_preservation_and_governance_gates():
         enforce_approved_contract=False,
     )
     assert gov.governed_verdict.value in ("ANALYST_REVIEW", "NOT_ISSUED")
+
+
+def test_ablation_discovered_grounding_and_mismatch_fixes():
+    # 1. Negated malicious predicate ("no external malicious activity") must ground in candidate mode
+    records_4317 = [
+        _rec("EV-4317-E1-telemetry_host_ip", "4317", "E1", "TELEMETRY_OBSERVATION", "telemetry.host ip", "172.26.26.51"),
+    ]
+    norm_4317 = _make_norm_result("4317", records_4317)
+    res_4317 = ModelClaimExtractor.extract_and_ground_claims(
+        "4317",
+        {
+            "supporting_claims": [
+                {
+                    "claim_type": "TELEMETRY_OBSERVATION",
+                    "field": "telemetry.host ip",
+                    "asserted_value": "172.26.26.51",
+                    "claim_text": "The host IP is valid and part of the internal network, indicating no external malicious activity.",
+                    "evidence_ids": ["EV-4317-E1-telemetry_host_ip"],
+                }
+            ]
+        },
+        norm_4317,
+        candidate_grounding=True,
+    )
+    assert res_4317.grounded_claims == 1
+
+    # 2. Deterministic FACT-DIST-* matching + rejection of fabricated counts/keys
+    records_8562 = [
+        _rec("EV-8562-E1-network_source_ip", "8562", "E1", "NETWORK_CONNECTION", "network.source_ip", "172.25.27.98"),
+    ]
+    norm_8562 = _make_norm_result("8562", records_8562)
+    det_facts = [
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-IPS",
+            fact_type="distinct_destination_ip_count",
+            fact_value=72,
+            unit="distinct_ips",
+            evidence_references=["EV-8562-E1-network_source_ip"],
+            derivation_method="count_distinct(destination_ip)",
+        ),
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-PORTS",
+            fact_type="destination_port_distribution",
+            fact_value={"443": 99, "53": 1},
+            unit="events_by_port",
+            evidence_references=["EV-8562-E1-network_source_ip"],
+            derivation_method="value_counts(destination_port)",
+        ),
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-COUNTRIES",
+            fact_type="destination_country_distribution",
+            fact_value={"United States": 18},
+            unit="events_by_country",
+            evidence_references=["EV-8562-E1-network_source_ip"],
+            derivation_method="value_counts(destination_country)",
+        ),
+    ]
+    good_dist = ModelClaimExtractor.extract_and_ground_claims(
+        "8562",
+        {
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.destination_ip",
+                    "asserted_value": "72 distinct IPs",
+                    "claim_text": "72 destinations",
+                    "evidence_ids": ["EV-8562-E1"],
+                },
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.destination_port",
+                    "asserted_value": "443 (99), 53 (1)",
+                    "claim_text": "Ports observed",
+                    "evidence_ids": ["FACT-DIST-DEST-PORTS"],
+                },
+                {
+                    "claim_type": "TELEMETRY_OBSERVATION",
+                    "field": "destination_country_distribution",
+                    "asserted_value": "United States",
+                    "claim_text": "Destination US",
+                    "evidence_ids": ["EV-8562-E1"],
+                },
+            ]
+        },
+        norm_8562,
+        candidate_grounding=True,
+        deterministic_facts=det_facts,
+    )
+    assert good_dist.grounded_claims == 3
+
+    bad_dist = ModelClaimExtractor.extract_and_ground_claims(
+        "8562",
+        {
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.destination_port",
+                    "asserted_value": "443 (999), 22 (5)",
+                    "claim_text": "Fabricated port counts",
+                    "evidence_ids": ["FACT-DIST-DEST-PORTS"],
+                }
+            ]
+        },
+        norm_8562,
+        candidate_grounding=True,
+        deterministic_facts=det_facts,
+    )
+    assert bad_dist.grounded_claims == 0
+
+    # 3. Rule-event mismatch FP acceptance (FID 109 tunnel-down event under logon rule)
+    records_109 = [
+        _rec("EV-109-E1-security_event_type", "109", "E1", "SECURITY_EVENT", "security.event_type", "FortiGate-ipsec-tunnel-down"),
+    ]
+    norm_109 = _make_norm_result("109", records_109)
+    dyn_109, leg_109 = _make_contract("Logon_New_Country", "AUTHENTICATION_SECURITY")
+    pref_109 = _make_preflight("109", norm_109)
+    mo_109 = {
+        "verdict": "FALSE_POSITIVE",
+        "confidence": 85,
+        "reason": "The event is a legitimate IPSec tunnel down event, not a logon event; the rule misfires.",
+        "supporting_claims": [
+            {
+                "claim_type": "SECURITY_EVENT",
+                "field": "security.event_type",
+                "asserted_value": "FortiGate-ipsec-tunnel-down",
+                "claim_text": "IPSec tunnel down event",
+                "evidence_ids": ["EV-109-E1-security_event_type"],
+            }
+        ],
+    }
+    gr_109 = ModelClaimExtractor.extract_and_ground_claims("109", mo_109, norm_109, candidate_grounding=True)
+    val_109 = ModularVerdictValidator.validate(
+        incident_id="109",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=pref_109,
+        claim_grounding=gr_109,
+        normalization_result=norm_109,
+        legacy_contract=leg_109,
+        dynamic_contract=dyn_109,
+        model_output=mo_109,
+        candidate_profile="AIS41-C1-CANDIDATE",
+    )
+    assert val_109.final_verdict == "FALSE_POSITIVE"
+    assert val_109.validation_status == "VALIDATED"

@@ -331,7 +331,13 @@ class ModelClaimExtractor:
             "trojan", "ransomware", "malicious binary", "known attack tool", "malicious execution",
             "malicious process", "malicious activity"
         )
-        if any(kw in claim_corpus for kw in reputation_keywords) and not any(neg in claim_corpus for neg in ("not malicious", "non-malicious", "no malware", "clean reputation", "benign reputation", "safe reputation", "clean")):
+        neg_terms = ("not malicious", "non-malicious", "no malware", "clean reputation", "benign reputation", "safe reputation", "clean")
+        if candidate_grounding:
+            neg_terms = neg_terms + (
+                "no malicious", "no external malicious", "not a malicious",
+                "without malicious", "non malicious", "no indication of malicious",
+            )
+        if any(kw in claim_corpus for kw in reputation_keywords) and not any(neg in claim_corpus for neg in neg_terms):
             if rec_field in ("security.action", "endpoint.process_blocked", "endpoint.file_quarantined", "action"):
                 return (
                     False,
@@ -439,6 +445,33 @@ class ModelClaimExtractor:
 
         return (True, "GROUNDED", "")
 
+    @staticmethod
+    def _match_deterministic_fact_value(claim_field: str, asserted_raw: str, fval: Any) -> bool:
+        a_str = str(asserted_raw or "").strip()
+        f_str = str(fval).strip()
+        if not a_str:
+            return False
+        if a_str.lower() == f_str.lower() or compare_evidence_values(claim_field, a_str, f_str):
+            return True
+        if isinstance(fval, (int, float)) and not isinstance(fval, bool):
+            nums = re.findall(r"\b\d+\b", a_str)
+            if len(nums) == 1 and int(nums[0]) == int(fval):
+                return True
+        if isinstance(fval, dict) and fval:
+            fmap_lower = {str(k).strip().lower(): int(v) if isinstance(v, (int, float)) else v for k, v in fval.items()}
+            # Support "443 (99), 53 (1)" or comma/semicolon-separated keys/pairs
+            pairs = re.findall(r"([A-Za-z0-9_.\-/: ]+?)\s*\((\d+)\)", a_str)
+            if pairs:
+                for k_raw, cnt_raw in pairs:
+                    k_norm = k_raw.strip(" ,;").lower()
+                    if k_norm not in fmap_lower or str(fmap_lower[k_norm]) != str(int(cnt_raw)):
+                        return False
+                return True
+            parts = [p.strip().lower() for p in re.split(r"[,;]+", a_str) if p.strip()]
+            if parts and all(p in fmap_lower for p in parts):
+                return True
+        return False
+
     @classmethod
     def ground_claims(
         cls,
@@ -477,7 +510,7 @@ class ModelClaimExtractor:
 
             # Case A: Model explicitly cited evidence ID(s)
             if claim.evidence_ids:
-                # Candidate deterministic FACT-* citation grounding (exact value match only)
+                # Candidate deterministic FACT-* citation grounding (exact / verified aggregate match)
                 if candidate_grounding and facts_by_id and all(str(eid).startswith("FACT-") for eid in claim.evidence_ids):
                     fact_matched = False
                     for eid in claim.evidence_ids:
@@ -489,7 +522,7 @@ class ModelClaimExtractor:
                             break
                         fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
                         f_str = str(fval)
-                        if str(claim.asserted_value or "").strip() == f_str.strip() or compare_evidence_values(claim.field, claim.asserted_value, f_str):
+                        if cls._match_deterministic_fact_value(claim.field, claim.asserted_value, fval):
                             fact_matched = True
                             matched_id = str(eid)
                             actual_val = f_str
@@ -519,6 +552,49 @@ class ModelClaimExtractor:
                             "reason": reason_diag,
                         })
                     continue
+
+                # Candidate aggregate/distribution fallback: if model cited incident-scoped EV-{incident_id}-*
+                # for a deterministic_event_summary field or aggregate summary value, verify against FACT-DIST-*.
+                inc_prefix = f"EV-{incident_id}-"
+                if candidate_grounding and facts_by_id and all(str(eid).startswith(inc_prefix) for eid in claim.evidence_ids):
+                    dist_field_map = {
+                        "distinct_source_ip_count": ("FACT-DIST-SRC-IPS",),
+                        "distinct_destination_ip_count": ("FACT-DIST-DEST-IPS",),
+                        "network.destination_ip": ("FACT-DIST-DEST-IPS",),
+                        "destination_port_distribution": ("FACT-DIST-DEST-PORTS",),
+                        "network.destination_port": ("FACT-DIST-DEST-PORTS",),
+                        "protocol_distribution": ("FACT-DIST-PROTOCOLS",),
+                        "firewall_action_distribution": ("FACT-DIST-FW-ACTIONS",),
+                        "event_type_distribution": ("FACT-DIST-EVENT-TYPES",),
+                        "destination_hostname_distribution": ("FACT-DIST-DEST-DOMAINS",),
+                        "website_category_distribution": ("FACT-DIST-WEB-CATEGORIES",),
+                        "destination_country_distribution": ("FACT-DIST-DEST-COUNTRIES",),
+                        "destination_org_distribution": ("FACT-DIST-DEST-ORGS",),
+                        "network.bytes_out": ("FACT-DIST-BYTES-SENT",),
+                        "bytes_sent": ("FACT-DIST-BYTES-SENT",),
+                        "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
+                    }
+                    cand_fids = dist_field_map.get(cls._norm_field_key(claim.field)) or dist_field_map.get(str(claim.field or "").lower())
+                    if cand_fids:
+                        matched_fact_id = None
+                        matched_fact_val = None
+                        for fid_c in cand_fids:
+                            f_obj = facts_by_id.get(fid_c)
+                            if f_obj is None:
+                                continue
+                            fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
+                            if cls._match_deterministic_fact_value(claim.field, claim.asserted_value, fval):
+                                matched_fact_id = fid_c
+                                matched_fact_val = str(fval)
+                                break
+                        if matched_fact_id:
+                            claim.is_grounded = True
+                            claim.grounding_status = "GROUNDED"
+                            claim.reason = f"Grounded via deterministic aggregate '{matched_fact_id}'."
+                            claim.matched_evidence_id = matched_fact_id
+                            claim.actual_observed_value = matched_fact_val
+                            grounded_count += 1
+                            continue
 
                 all_ids_valid = True
                 any_eid_value_matched = False
