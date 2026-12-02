@@ -455,3 +455,46 @@ def test_c2_traffic_scope_distribution_rfc1918_and_grounding():
         deterministic_facts=facts,
     )
     assert gr.grounding_ratio == 1.0
+
+
+def test_context_dependency_gaps_endpoint_handler():
+    from app.api.ais32_intelligence import get_cohort_context_and_dependency_gaps
+    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+    from app.models.rule import Rule
+
+    class _Scalars:
+        def __init__(self, rows):
+            self._rows = rows
+        def all(self):
+            return self._rows
+
+    class _Res:
+        def __init__(self, rows, single=None):
+            self._rows = rows
+            self._single = single
+        def scalar_one_or_none(self):
+            return self._single
+        def scalars(self):
+            return _Scalars(self._rows)
+
+    cohort = BenchmarkCohort(id="c1", cohort_key="AIS_4_1_DEV20", name="Dev20")
+    item = BenchmarkCohortItem(id="i1", cohort_id="c1", incident_db_id="inc1", fortisiem_incident_id="13445", rule_id="PH_RULE_X", rule_name="X", customer="GDC_NOC")
+    rule = Rule(id="r1", rule_id="PH_RULE_X", event_type="PH_RULE_X", name="X", pattern_logic="srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)")
+    calls = [
+        _Res([], single=cohort),
+        _Res([item]),
+        _Res([rule]),
+        _Res([]),
+        _Res([]),
+    ]
+
+    class _FakeDB:
+        async def execute(self, _q):
+            return calls.pop(0)
+
+    out = asyncio.run(get_cohort_context_and_dependency_gaps("AIS_4_1_DEV20", db=_FakeDB(), current_user=SimpleNamespace(username="admin")))
+    assert out["cohort_key"] == "AIS_4_1_DEV20"
+    assert out["dependencies"]["required_count"] == 1
+    assert out["dependencies"]["unresolved_count"] == 1
+    assert out["dependencies"]["missing"][0]["dependency_identifier"] == "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+    assert out["organizational_context"]["total_records_in_db"] == 0

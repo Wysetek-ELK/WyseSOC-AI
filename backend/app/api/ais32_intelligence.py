@@ -783,7 +783,7 @@ async def get_cohort_context_and_dependency_gaps(
     Returns one consolidated administrative inventory of missing FortiSIEM dependencies
     and verified organizational context gaps for a development/benchmark cohort.
     """
-    from app.models.ais31_benchmark import BenchmarkCohort, BenchmarkCohortItem
+    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
     from app.models.rule import Rule
     from app.models.rule_versioning import RuleDependency
     from app.services.deterministic_rule_engine import extract_rule_dependencies
