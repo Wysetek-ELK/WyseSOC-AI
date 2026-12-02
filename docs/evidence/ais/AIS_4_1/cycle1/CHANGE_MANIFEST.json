@@ -1,0 +1,288 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 1",
+  "candidate_profile": "AIS41-C1-CANDIDATE",
+  "baseline_commit": "b26f15b36d32cf7b4440f376152f80ad13bf2828",
+  "cycle1_initial_deploy_commit": "4644771d6d32e52d6af239c7d1281887695f9033",
+  "cycle1_final_runtime_commit": "e8f52d34b9627868df9f9492c93487f7d84431d8",
+  "production_policy_activated": false,
+  "isolation_invariant": "Baseline behavior (candidate_profile=None) preserved untouched; AIS41-C1-* profiles are opt-in development benchmark profiles.",
+  "files_modified": [
+    "backend/app/services/deterministic_evidence_engine.py",
+    "backend/app/services/intelligence_package_builder.py",
+    "backend/app/services/universal_prompt_engine.py",
+    "backend/app/services/verdict_semantics_engine.py",
+    "backend/app/services/model_claim_extractor.py",
+    "backend/app/services/modular_verdict_validator.py",
+    "backend/app/services/ais32_benchmark_service.py",
+    "backend/app/api/ais32_intelligence.py"
+  ],
+  "tests_added": [
+    "backend/tests/test_ais_4_1_cycle1_candidate.py"
+  ],
+  "unit_regression_verification": {
+    "suites": [
+      "backend/tests/test_ais_4_1_cycle1_candidate.py",
+      "backend/tests/test_ais_3_2_universal_intelligence.py",
+      "backend/tests/test_ais_3_2a_hybrid_governance.py",
+      "backend/tests/test_ais_3_2b_validation.py",
+      "backend/tests/test_ais_3_4_fasttrack.py",
+      "backend/tests/test_ais_3_6_readiness.py"
+    ],
+    "result": "50 passed in 57.00s"
+  },
+  "targeted_ablation_summary": {
+    "total_ablation_requests": 23,
+    "max_budget": 30,
+    "initial_ablations": {
+      "EXP1_PROMPT_GROUP_A": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C1-EXP1-PROMPT",
+        "run_key": "AIS41-C1-EXP1-20261202T095917Z",
+        "incidents": [
+          {
+            "fid": "6901",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "INVALID_MODEL_OUTPUT",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 8368
+          },
+          {
+            "fid": "4317",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 4497
+          },
+          {
+            "fid": "22284",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 5542
+          },
+          {
+            "fid": "5530",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 5519
+          },
+          {
+            "fid": "6562",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 5548
+          }
+        ]
+      },
+      "EXP2_EVIDENCE_GROUP_B": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C1-EXP2-EVIDENCE",
+        "run_key": "AIS41-C1-EXP2-20261202T095917Z",
+        "incidents": [
+          {
+            "fid": "155",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 6956
+          },
+          {
+            "fid": "8562",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.0,
+            "prompt_tokens": 7057
+          },
+          {
+            "fid": "12942",
+            "gt": "FALSE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "REJECTED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 7089
+          },
+          {
+            "fid": "18092",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 7269
+          }
+        ]
+      },
+      "EXP3_VALIDATOR_MODE_A": {
+        "mode": "MODE_A",
+        "profile": "AIS41-C1-EXP3-VALIDATOR",
+        "run_key": "AIS41-C1-EXP3-20261202T095917Z",
+        "incidents": [
+          {
+            "fid": "109",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "INSUFFICIENT_EVIDENCE",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6860
+          },
+          {
+            "fid": "4317",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "REJECTED",
+            "grounding_ratio": 0.667,
+            "prompt_tokens": 3869
+          }
+        ]
+      },
+      "EXP3_VALIDATOR_MODE_B": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C1-EXP3-VALIDATOR",
+        "run_key": "AIS41-C1-EXP3-20261202T095917Z",
+        "incidents": [
+          {
+            "fid": "18988",
+            "gt": "TRUE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7067
+          },
+          {
+            "fid": "22284",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6167
+          },
+          {
+            "fid": "6562",
+            "gt": "FALSE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6236
+          }
+        ]
+      },
+      "EXP4_CAND_GROUP_CE": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C1-CANDIDATE",
+        "run_key": "AIS41-C1-EXP4P-20261202T095917Z",
+        "incidents": [
+          {
+            "fid": "5594",
+            "gt": "TRUE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 6901
+          },
+          {
+            "fid": "11990",
+            "gt": "TRUE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 5948
+          },
+          {
+            "fid": "10548",
+            "gt": "INCONCLUSIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 7034
+          },
+          {
+            "fid": "12058",
+            "gt": "INCONCLUSIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.0,
+            "prompt_tokens": 6652
+          }
+        ]
+      }
+    },
+    "post_fix_spotcheck": {
+      "SPOT_MODE_A": [
+        {
+          "fid": "109",
+          "gt": "FALSE_POSITIVE",
+          "raw": "FALSE_POSITIVE",
+          "validated": "REQUIRES_ATTENTION",
+          "status": "INSUFFICIENT_EVIDENCE",
+          "grounding_ratio": 1.0,
+          "prompt_tokens": 5544
+        },
+        {
+          "fid": "4317",
+          "gt": "FALSE_POSITIVE",
+          "raw": "FALSE_POSITIVE",
+          "validated": "REQUIRES_ATTENTION",
+          "status": "REJECTED",
+          "grounding_ratio": 1.0,
+          "prompt_tokens": 3590
+        }
+      ],
+      "SPOT_MODE_B": [
+        {
+          "fid": "6901",
+          "gt": "FALSE_POSITIVE",
+          "raw": "TRUE_POSITIVE",
+          "validated": "REQUIRES_ATTENTION",
+          "status": "VERDICT_EVIDENCE_CONFLICT",
+          "grounding_ratio": 1.0,
+          "prompt_tokens": 4213
+        },
+        {
+          "fid": "8562",
+          "gt": "FALSE_POSITIVE",
+          "raw": "REQUIRES_ATTENTION",
+          "validated": "REQUIRES_ATTENTION",
+          "status": "VALIDATED",
+          "grounding_ratio": 1.0,
+          "prompt_tokens": 7285
+        },
+        {
+          "fid": "12942",
+          "gt": "FALSE_POSITIVE",
+          "raw": "REQUIRES_ATTENTION",
+          "validated": "REQUIRES_ATTENTION",
+          "status": "VALIDATED",
+          "grounding_ratio": 1.0,
+          "prompt_tokens": 7310
+        }
+      ]
+    }
+  },
+  "cycle0_integrity_verified": true
+}
