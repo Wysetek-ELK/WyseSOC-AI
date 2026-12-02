@@ -202,6 +202,7 @@ class GroundTruthReopenRequest(BaseModel):
     new_verdict: HumanVerdictType
     new_rationale: str = Field(..., min_length=15, max_length=10000)
     revision_reason: str = Field(..., min_length=10, max_length=2000)
+    new_evidence_sufficiency_status: Optional[EvidenceSufficiencyType] = None
 
 
 class GroundTruthUnlockRequest(BaseModel):

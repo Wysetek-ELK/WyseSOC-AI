@@ -204,8 +204,14 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_sem_c1 = candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
-        use_val_c1 = candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        use_sem_c1 = use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        use_val_c1 = use_c2 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        sem_mapping = VerdictSemanticsEngine.get_mapping_rule(
+            dynamic_contract.rule_archetype,
+            rule_id=dynamic_contract.fortisiem_rule_id,
+            candidate_profile=(candidate_profile if use_sem_c1 else None),
+        )
         canon_arch = VerdictSemanticsEngine.canonical_archetype(
             dynamic_contract.rule_archetype,
             rule_id=dynamic_contract.fortisiem_rule_id,
@@ -504,7 +510,11 @@ class ModularVerdictValidator:
                     )
                     explains_non_outage = any(
                         term in reason_l
-                        for term in ("intermittent", "normal collector", "no device logs", "off-peak", "early-morning", "non-working", "returned to normal", "continuous")
+                        for term in (
+                            "intermittent", "normal collector", "does not generate", "no device logs",
+                            "off-peak", "early-morning", "non-working", "returned to normal",
+                            "continuous", "phl_info", "delay alert", "delay notice", "transient",
+                        )
                     )
                     has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
                 if not (has_org_auth or has_telemetry_auth or has_recovery_signal or has_intermittent_collector_fp):
@@ -558,18 +568,37 @@ class ModularVerdictValidator:
                         # Allow FP if grounded claims show specific benign web/policy/telemetry justification
                         # (e.g. benign web category/CDN, zero bytes, authorized service domain, or proven event-type mismatch)
                         has_specific_benign_evidence = any(
-                            str(c.field or "").lower() in ("webcategory", "http.url", "network.destination_domain", "network.bytes_out", "security.message", "network.source_ip", "network.destination_ip")
+                            str(c.field or "").lower() in (
+                                "webcategory", "http.url", "network.destination_domain",
+                                "network.bytes_out", "network.bytes_in", "bytes_received",
+                                "security.message", "network.source_ip", "network.destination_ip",
+                                "website_category_distribution", "destination_ip_distribution",
+                                "destination_country_distribution", "firewall_action_distribution",
+                                "service_distribution", "network.service",
+                            )
                             for c in grounded_claims
                         )
                         if use_sem_c1 and not has_specific_benign_evidence:
                             has_event_mismatch_proof = any(
-                                str(c.field or "").lower() in ("security.event_type", "security.alert_title")
+                                str(c.field or "").lower() in ("security.event_type", "security.alert_title", "user.name", "network.source_country")
                                 for c in grounded_claims
                             ) and any(
                                 kw in reason_l
-                                for kw in ("misfire", "mismatch", "not a logon", "wrong event", "not a failure", "tunnel down", "tunnel teardown")
+                                for kw in (
+                                    "misfire", "mismatch", "not a logon", "not a user logon",
+                                    "wrong event", "not a failure", "tunnel down", "tunnel teardown",
+                                    "tunnel status", "does not apply to tunnel",
+                                )
                             )
                             if has_event_mismatch_proof:
+                                has_specific_benign_evidence = True
+                        if use_c2 and canon_arch == "FIREWALL_SECURITY" and not has_specific_benign_evidence:
+                            # Accept internal RFC1918-to-RFC1918 / zero-data-exchanged firewall denies if non-blanket claims ground destination/action/bytes
+                            has_fw_non_attack = any(
+                                str(c.field or "").lower() in ("firewall_action_distribution", "destination_ip_distribution", "bytes_received_total", "bytes_sent_total", "network.bytes_in", "network.bytes_out")
+                                for c in grounded_claims
+                            )
+                            if has_fw_non_attack:
                                 has_specific_benign_evidence = True
                         if not has_specific_benign_evidence:
                             final_verdict = "REQUIRES_ATTENTION"

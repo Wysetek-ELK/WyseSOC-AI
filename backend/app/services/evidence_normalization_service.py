@@ -9,8 +9,9 @@ from app.services.model_payload_allowlist import FORBIDDEN_GROUND_TRUTH_KEYS
 
 logger = logging.getLogger(__name__)
 
-# Regular expression for parsing key-value pairs from raw syslog/CEF logs
-KV_PATTERN = re.compile(r'([a-zA-Z0-9_\.\-]+)=(?:"([^"]*)"|\'([^\']*)\'|(\S+))')
+# Regular expression for parsing key-value pairs from raw syslog/CEF/FortiSIEM bracket logs
+KV_PATTERN = re.compile(r'([a-zA-Z0-9_\.\-]+)=(?:"([^"]*)"|\'([^\']*)\'|([^\s,]+))')
+BRACKET_KV_PATTERN = re.compile(r'\[([a-zA-Z0-9_\.\-]+)\]\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s,\[\]]+))')
 
 # Regex for extracting source/destination IPs, ports, and hosts from FortiSIEM incidentSrc/incidentTarget strings
 SRC_IP_RE = re.compile(r'(?:srcIpAddr|srcIp|src|sourceIp)\s*[:=]\s*([0-9a-fA-F\.:]+)', re.IGNORECASE)
@@ -20,16 +21,23 @@ DST_HOST_RE = re.compile(r'(?:destName|destinationName|destDomain|domain|hostNam
 
 
 def parse_key_value_string(raw_text: str) -> Dict[str, str]:
-    """Extracts key-value pairs from standard syslog, CEF, or key=value telemetry strings."""
+    """Extracts key-value pairs from standard syslog, CEF, key=value, or FortiSIEM [key]=value telemetry."""
     result: Dict[str, str] = {}
     if not raw_text or not isinstance(raw_text, str):
         return result
-    for match in KV_PATTERN.finditer(raw_text):
+    for match in BRACKET_KV_PATTERN.finditer(raw_text):
         k = match.group(1)
         v = match.group(2) if match.group(2) is not None else (
             match.group(3) if match.group(3) is not None else match.group(4)
         )
         if k and v is not None:
+            result[k.strip()] = v.strip()
+    for match in KV_PATTERN.finditer(raw_text):
+        k = match.group(1)
+        v = match.group(2) if match.group(2) is not None else (
+            match.group(3) if match.group(3) is not None else match.group(4)
+        )
+        if k and v is not None and k.strip() not in result:
             result[k.strip()] = v.strip()
     return result
 
@@ -158,6 +166,13 @@ FIELD_MAPPINGS: Dict[str, Dict[str, str]] = {
     "duration": {"field": "network.session_duration_sec", "type": "NETWORK_CONNECTION"},
     "devtype": {"field": "endpoint.device_type", "type": "ENDPOINT_TELEMETRY"},
     "srchwvendor": {"field": "endpoint.hardware_vendor", "type": "ENDPOINT_TELEMETRY"},
+    "eventspersec": {"field": "telemetry.events_per_sec", "type": "TELEMETRY_OBSERVATION"},
+    "events_per_sec": {"field": "telemetry.events_per_sec", "type": "TELEMETRY_OBSERVATION"},
+    "eventseverity": {"field": "telemetry.event_severity", "type": "TELEMETRY_OBSERVATION"},
+    "relaydevname": {"field": "telemetry.relay_device_name", "type": "TELEMETRY_OBSERVATION"},
+    "relaydevipaddr": {"field": "telemetry.relay_device_ip", "type": "TELEMETRY_OBSERVATION"},
+    "reptdevname": {"field": "endpoint.hostname", "type": "ENDPOINT_TELEMETRY"},
+    "reptdevipaddr": {"field": "endpoint.ip", "type": "ENDPOINT_TELEMETRY"},
 
     # Protocol & Direction
     "proto": {"field": "network.protocol", "type": "NETWORK_CONNECTION"},

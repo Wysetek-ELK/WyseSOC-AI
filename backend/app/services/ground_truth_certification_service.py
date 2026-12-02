@@ -1825,6 +1825,10 @@ class GroundTruthCertificationService:
         if not rev:
             raise ValueError(f"Review '{req.review_id}' not found.")
 
+        prev_suf = rev.evidence_sufficiency_status
+        new_suf = req.new_evidence_sufficiency_status or prev_suf
+        suf_note = f" [sufficiency: {prev_suf} -> {new_suf}]" if new_suf != prev_suf else ""
+
         revision = BenchmarkReviewRevision(
             review_id=rev.id,
             incident_id=rev.incident_id,
@@ -1833,12 +1837,13 @@ class GroundTruthCertificationService:
             previous_rationale=rev.analyst_notes,
             new_rationale=req.new_rationale.strip(),
             revised_by_user_id=reviewer_key,
-            revision_reason=req.revision_reason.strip(),
+            revision_reason=f"{req.revision_reason.strip()}{suf_note}",
         )
         db.add(revision)
 
         rev.analyst_verdict = req.new_verdict
         rev.analyst_notes = req.new_rationale.strip()
+        rev.evidence_sufficiency_status = new_suf
         rev.review_version = int(rev.review_version or 1) + 1
         db.add(rev)
 
@@ -2339,4 +2344,73 @@ class GroundTruthCertificationService:
                 "unexposed_count": unexposed_count,
                 "progress": holdout_prog.model_dump(),
             },
+        }
+
+    @classmethod
+    async def get_reconciliation_package(
+        cls,
+        db: AsyncSession,
+        cohort_key: str,
+        *,
+        incident_ids: Optional[List[str]] = None,
+        current_user: Any = None,
+    ) -> Dict[str, Any]:
+        """
+        Generates a strict blind-review reconciliation package (NO LLM verdicts or scores exposed)
+        highlighting discrepancies between verdict, analyst notes, evidence-sufficiency metadata,
+        and unresolved rule/organizational dependencies.
+        """
+        cohort = await cls._get_cohort_or_404(db, cohort_key)
+        items = (
+            await db.execute(
+                select(BenchmarkCohortItem)
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                .order_by(BenchmarkCohortItem.priority_rank.asc(), BenchmarkCohortItem.fortisiem_incident_id.asc())
+            )
+        ).scalars().all()
+        target_set = {str(x).strip() for x in (incident_ids or []) if str(x).strip()}
+        if target_set:
+            items = [it for it in items if str(it.fortisiem_incident_id) in target_set]
+
+        packages: List[Dict[str, Any]] = []
+        for it in items:
+            detail = await cls.get_incident_detail(db, cohort_key, it.fortisiem_incident_id, current_user)
+            my_rev = detail.my_review
+            rule_def = detail.rule_definition
+            missing_evs = list(detail.incident_overview.get("missing_evidence_notes") or []) if isinstance(detail.incident_overview, dict) else []
+            discrepancies: List[str] = []
+            if my_rev:
+                if my_rev.analyst_verdict == "INCONCLUSIVE" and my_rev.evidence_sufficiency_status == "SUFFICIENT":
+                    discrepancies.append("VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA")
+                notes_l = (my_rev.analyst_notes or "").lower()
+                if my_rev.analyst_verdict in ("FALSE_POSITIVE", "INCONCLUSIVE") and any(
+                    k in notes_l for k in ("confirmation", "validate whether", "could not be established", "recommended")
+                ):
+                    discrepancies.append("NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION")
+            packages.append({
+                "fortisiem_incident_id": it.fortisiem_incident_id,
+                "customer": it.customer,
+                "rule_id": it.rule_id,
+                "rule_name": it.rule_name,
+                "raw_events_count": len(detail.raw_logs or []),
+                "raw_evidence_sha256": detail.raw_evidence_sha256,
+                "rule_condition_summary": rule_def.get("condition_summary") if isinstance(rule_def, dict) else None,
+                "rule_description": rule_def.get("description") if isinstance(rule_def, dict) else None,
+                "blind_review_enforced": True,
+                "ai_verdict_hidden": True,
+                "current_review": my_rev.model_dump(mode="json") if my_rev else None,
+                "locked_reviewers_count": detail.locked_reviewers_count,
+                "certification_status": it.certification_status,
+                "discrepancies": discrepancies,
+                "missing_dependency_hints": missing_evs,
+                "revisions": detail.revisions,
+            })
+
+        return {
+            "cohort_key": cohort.cohort_key,
+            "blind_review_enforced": True,
+            "excluded_from_learning": True,
+            "total_items": len(packages),
+            "discrepancy_count": sum(1 for p in packages if p["discrepancies"]),
+            "items": packages,
         }

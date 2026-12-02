@@ -984,6 +984,197 @@ async def resolve_rule_dependency(
     }
 
 
+class DependencyBatchItem(BaseModel):
+    dependency_identifier: str = Field(..., max_length=160)
+    members: List[str] = Field(default_factory=list)
+    dependency_type: Optional[str] = None
+    group_type: Optional[str] = None
+    organization_scope: str = "GLOBAL"
+    scope_resolution_policy: str = "GLOBAL_FALLBACK"
+    provenance: str = "ADMIN_VERIFIED_EXPORT"
+    version_or_snapshot: Optional[str] = None
+    source_revision: Optional[str] = None
+    extracted_at: Optional[datetime] = None
+    effective_from: Optional[datetime] = None
+    effective_until: Optional[datetime] = None
+
+
+class DependencyBatchImportRequest(BaseModel):
+    items: List[DependencyBatchItem] = Field(default_factory=list)
+    csv_text: Optional[str] = Field(None, max_length=500000, description="Columns: dependency_identifier,organization_scope,members_pipe_or_semicolon,provenance")
+    xml_text: Optional[str] = Field(None, max_length=500000, description="FortiSIEM exported Group XML (<Group name=...><Member>...</Member></Group>)")
+    organization_scope: str = "GLOBAL"
+    provenance: str = "FORTISIEM_AUTHORIZED_EXPORT"
+
+
+@router.post("/dependencies/import-batch")
+async def import_rule_dependencies_batch(
+    req: DependencyBatchImportRequest,
+    request: Request,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Administrator-only: batch-imports verified FortiSIEM Group@/reference-list memberships from JSON, CSV,
+    or safe defusedxml XML exports through OfflineDependencyValidator with tenant isolation and zero fabrication.
+    """
+    import csv
+    import io
+    import re as _re
+    from app.services.dependency_resolution_service import (
+        OfflineDependencyValidator,
+        load_tenant_dependency_resolution,
+    )
+
+    batch_items: List[DependencyBatchItem] = list(req.items)
+
+    if req.csv_text and req.csv_text.strip():
+        reader = csv.DictReader(io.StringIO(req.csv_text.strip()))
+        for row in reader:
+            ident = str(row.get("dependency_identifier") or row.get("group") or "").strip()
+            if not ident:
+                continue
+            raw_m = str(row.get("members") or row.get("members_pipe_or_semicolon") or "").strip()
+            mem_list = [x.strip() for x in _re.split(r"[|;,\s]+", raw_m) if x.strip()]
+            batch_items.append(
+                DependencyBatchItem(
+                    dependency_identifier=ident,
+                    members=mem_list,
+                    dependency_type=row.get("dependency_type"),
+                    organization_scope=(row.get("organization_scope") or req.organization_scope or "GLOBAL").strip(),
+                    provenance=(row.get("provenance") or req.provenance or "CSV_EXPORT").strip(),
+                )
+            )
+
+    if req.xml_text and req.xml_text.strip():
+        if _re.search(r"<!\s*(?:DOCTYPE|ENTITY|ELEMENT|ATTLIST|NOTATION)\b", req.xml_text, _re.IGNORECASE):
+            raise HTTPException(status_code=400, detail="Unsafe XML declaration rejected.")
+        try:
+            from defusedxml import ElementTree as DefusedET
+            root = DefusedET.fromstring(req.xml_text.strip())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid XML dependency payload: {exc}")
+        for grp in root.findall(".//Group") + ([root] if root.tag == "Group" else []):
+            gname = str(grp.attrib.get("name") or grp.attrib.get("id") or "").strip()
+            if not gname:
+                continue
+            ident = gname if gname.startswith("Group@") else f"Group@{gname}"
+            mem_list = [str(m.text).strip() for m in grp.findall(".//Member") if m.text and str(m.text).strip()]
+            if not mem_list and grp.attrib.get("members"):
+                mem_list = [x.strip() for x in str(grp.attrib["members"]).split(",") if x.strip()]
+            batch_items.append(
+                DependencyBatchItem(
+                    dependency_identifier=ident,
+                    members=mem_list,
+                    organization_scope=str(grp.attrib.get("organization_scope") or req.organization_scope or "GLOBAL").strip(),
+                    provenance=req.provenance,
+                )
+            )
+
+    if not batch_items:
+        raise HTTPException(status_code=400, detail="No dependency items supplied.")
+
+    resolved_items: List[Dict[str, Any]] = []
+    errors: List[Dict[str, Any]] = []
+    allowed_scopes = _allowed_org_scopes(current_user)
+    now = utc_now()
+
+    for item in batch_items:
+        _enforce_org_scope_access(current_user, item.organization_scope)
+        clean_id = item.dependency_identifier.strip()
+        dep = (
+            await db.execute(
+                select(RuleDependency).where(
+                    RuleDependency.dependency_identifier == clean_id,
+                    RuleDependency.organization_scope == item.organization_scope.strip(),
+                )
+            )
+        ).scalars().first()
+        if not dep:
+            # Also match without 'Group@' prefix if DB row stored normalized suffix
+            alt_id = clean_id[6:] if clean_id.startswith("Group@") else f"Group@{clean_id}"
+            dep = (
+                await db.execute(
+                    select(RuleDependency).where(
+                        RuleDependency.dependency_identifier == alt_id,
+                        RuleDependency.organization_scope == item.organization_scope.strip(),
+                    )
+                )
+            ).scalars().first()
+        if not dep:
+            errors.append({"dependency_identifier": clean_id, "error": "Matching RuleDependency record not found in DB."})
+            continue
+
+        existing_tenant_res = await load_tenant_dependency_resolution(
+            db, siem_instance_id=dep.siem_instance_id, tenant_scope=dep.organization_scope
+        )
+        val_res = OfflineDependencyValidator.validate_payload(
+            {
+                "dependency_identifier": dep.dependency_identifier,
+                "dependency_type": item.dependency_type or dep.dependency_type,
+                "group_type": item.group_type or getattr(dep, "group_type", None) or dep.dependency_type,
+                "siem_instance_id": dep.siem_instance_id,
+                "organization_scope": dep.organization_scope,
+                "scope_resolution_policy": item.scope_resolution_policy,
+                "provenance": item.provenance,
+                "source": "FORTISIEM_BATCH_IMPORT",
+                "members": item.members,
+                "version_or_snapshot": item.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ"),
+                "source_revision": item.source_revision or item.version_or_snapshot or "manual-export",
+                "extracted_at": item.extracted_at or now,
+                "effective_from": item.effective_from,
+                "effective_until": item.effective_until,
+                "approval_state": "APPROVED",
+            },
+            known_groups=existing_tenant_res.resolved_map or None,
+            authorized_scopes=allowed_scopes,
+            allow_synthetic=False,
+            strict_provenance=True,
+        )
+        if not val_res["valid"]:
+            errors.append({"dependency_identifier": dep.dependency_identifier, "error": "; ".join(val_res["errors"])})
+            continue
+
+        dep.members_json = val_res["canonical_members"]
+        dep.membership_available = True
+        dep.approval_state = "APPROVED"
+        dep.resolution_status = "RESOLVED"
+        dep.scope_resolution_policy = val_res["scope_resolution_policy"]
+        dep.validation_status = val_res["validation_status"]
+        dep.membership_checksum = val_res["membership_checksum"]
+        dep.provenance = item.provenance
+        dep.version_or_snapshot = item.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
+        dep.effective_from = item.effective_from
+        dep.effective_until = item.effective_until
+        dep.last_verified_at = now
+        dep.updated_at = now
+        resolved_items.append({
+            "dependency_id": dep.id,
+            "dependency_identifier": dep.dependency_identifier,
+            "organization_scope": dep.organization_scope,
+            "members_count": len(dep.members_json),
+            "membership_checksum": dep.membership_checksum,
+        })
+
+    await db.commit()
+    await AuditService(db).log(
+        action="RULE_DEPENDENCY_BATCH_IMPORT",
+        user_id=current_user.id,
+        username=current_user.username,
+        entity_type="RULE_DEPENDENCY",
+        entity_id="batch",
+        details={"resolved_count": len(resolved_items), "error_count": len(errors)},
+        ip_address=request.client.host if request.client else None,
+    )
+    CacheService.invalidate_rule_intelligence_caches()
+    return {
+        "resolved_count": len(resolved_items),
+        "error_count": len(errors),
+        "resolved": resolved_items,
+        "errors": errors,
+    }
+
+
 @router.post("/reparse")
 async def reparse_authoritative_rules(
     request: Request,

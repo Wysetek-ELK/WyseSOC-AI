@@ -446,7 +446,76 @@ class ModelClaimExtractor:
         return (True, "GROUNDED", "")
 
     @staticmethod
-    def _match_deterministic_fact_value(claim_field: str, asserted_raw: str, fval: Any) -> bool:
+    def _parse_distribution_pairs(asserted_raw: str) -> Optional[Tuple[Dict[str, Optional[int]], bool]]:
+        """
+        Parses semantic distribution strings across equivalent human/model formats:
+          - "Advertising:25, Shopping:3, Society and Lifestyles:2"
+          - "Advertising (25), Shopping (3)"
+          - "Advertising=25, Shopping=3"
+          - "{'Advertising': 25, 'Shopping': 3}" / JSON dict
+          - "Advertising, Shopping" (keys-only subset)
+        Returns `(parsed_map, has_duplicate_or_conflict)`.
+        """
+        a_str = str(asserted_raw or "").strip()
+        if not a_str:
+            return None
+
+        # Try dict/JSON object first
+        if a_str.startswith("{") and a_str.endswith("}"):
+            import ast
+            try:
+                obj = json.loads(a_str)
+            except Exception:
+                try:
+                    obj = ast.literal_eval(a_str)
+                except Exception:
+                    obj = None
+            if isinstance(obj, dict) and obj:
+                parsed: Dict[str, Optional[int]] = {}
+                for k, v in obj.items():
+                    k_n = str(k).strip().lower()
+                    if not k_n:
+                        return None
+                    try:
+                        iv = int(v) if v is not None else None
+                    except (TypeError, ValueError):
+                        return None
+                    if k_n in parsed:
+                        return None, True
+                    parsed[k_n] = iv
+                return parsed, False
+
+        # Try explicit key (count) | key:count | key=count tokens across comma/semicolon-separated segments
+        segments = [s.strip() for s in re.split(r"[,;\n]+", a_str) if s.strip()]
+        if not segments:
+            return None
+        parsed_seg: Dict[str, Optional[int]] = {}
+        has_counts = False
+        has_bare = False
+        for seg in segments:
+            m_paren = re.match(r"^(.+?)\s*\((\d+)\)$", seg)
+            m_kv = re.match(r"^(.+?)\s*[:=]\s*(\d+)$", seg)
+            m = m_paren or m_kv
+            if m:
+                has_counts = True
+                k_n = m.group(1).strip().strip("'\"").lower()
+                iv = int(m.group(2))
+                if not k_n or k_n in parsed_seg:
+                    return ({}, True)
+                parsed_seg[k_n] = iv
+            else:
+                has_bare = True
+                k_n = seg.strip().strip("'\"").lower()
+                if not k_n or k_n in parsed_seg:
+                    return ({}, True)
+                parsed_seg[k_n] = None
+        if has_counts and has_bare:
+            # Mixed formatted counts & trailing fragment — disallow ambiguous partial parsing
+            return None
+        return parsed_seg, False
+
+    @classmethod
+    def _match_deterministic_fact_value(cls, claim_field: str, asserted_raw: str, fval: Any) -> bool:
         a_str = str(asserted_raw or "").strip()
         f_str = str(fval).strip()
         if not a_str:
@@ -454,21 +523,47 @@ class ModelClaimExtractor:
         if a_str.lower() == f_str.lower() or compare_evidence_values(claim_field, a_str, f_str):
             return True
         if isinstance(fval, (int, float)) and not isinstance(fval, bool):
+            # Support human byte units ONLY when field is a byte metric and unit is explicit (KB/MB/GB/TB)
+            field_l = str(claim_field or "").lower()
+            if "bytes" in field_l:
+                m_unit = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(b|bytes|kb|kib|mb|mib|gb|gib|tb|tib)\b", a_str, re.IGNORECASE)
+                if m_unit:
+                    qty = float(m_unit.group(1))
+                    unit = m_unit.group(2).lower()
+                    mult = {
+                        "b": 1, "bytes": 1,
+                        "kb": 1000, "kib": 1024,
+                        "mb": 1000**2, "mib": 1024**2,
+                        "gb": 1000**3, "gib": 1024**3,
+                        "tb": 1000**4, "tib": 1024**4,
+                    }[unit]
+                    est_bytes = qty * mult
+                    f_num = float(fval)
+                    if f_num > 0 and abs(est_bytes - f_num) / f_num <= 0.025:
+                        return True
+                    # Also check base-2 vs base-10 if model displayed GiB with GB label (within 8% when integer prefix >= 1e6)
+                    if unit in ("gb", "mb") and f_num >= 1_000_000:
+                        alt_mult = 1024**3 if unit == "gb" else 1024**2
+                        if abs(qty * alt_mult - f_num) / f_num <= 0.025:
+                            return True
             nums = re.findall(r"\b\d+\b", a_str)
             if len(nums) == 1 and int(nums[0]) == int(fval):
                 return True
         if isinstance(fval, dict) and fval:
-            fmap_lower = {str(k).strip().lower(): int(v) if isinstance(v, (int, float)) else v for k, v in fval.items()}
-            # Support "443 (99), 53 (1)" or comma/semicolon-separated keys/pairs
-            pairs = re.findall(r"([A-Za-z0-9_.\-/: ]+?)\s*\((\d+)\)", a_str)
-            if pairs:
-                for k_raw, cnt_raw in pairs:
-                    k_norm = k_raw.strip(" ,;").lower()
-                    if k_norm not in fmap_lower or str(fmap_lower[k_norm]) != str(int(cnt_raw)):
+            fmap_lower = {
+                str(k).strip().lower(): (int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v)
+                for k, v in fval.items()
+            }
+            parsed_info = cls._parse_distribution_pairs(a_str)
+            if parsed_info is not None:
+                pmap, has_dup_err = parsed_info
+                if has_dup_err or not pmap:
+                    return False
+                for k_n, cnt_opt in pmap.items():
+                    if k_n not in fmap_lower:
                         return False
-                return True
-            parts = [p.strip().lower() for p in re.split(r"[,;]+", a_str) if p.strip()]
-            if parts and all(p in fmap_lower for p in parts):
+                    if cnt_opt is not None and str(fmap_lower[k_n]) != str(int(cnt_opt)):
+                        return False
                 return True
         return False
 
@@ -559,19 +654,32 @@ class ModelClaimExtractor:
                 if candidate_grounding and facts_by_id and all(str(eid).startswith(inc_prefix) for eid in claim.evidence_ids):
                     dist_field_map = {
                         "distinct_source_ip_count": ("FACT-DIST-SRC-IPS",),
+                        "source_ip_distribution": ("FACT-DIST-SRC-IP-TOP",),
+                        "network_source_ip": ("FACT-DIST-SRC-IPS", "FACT-DIST-SRC-IP-TOP"),
                         "distinct_destination_ip_count": ("FACT-DIST-DEST-IPS",),
-                        "network.destination_ip": ("FACT-DIST-DEST-IPS",),
+                        "destination_ip_distribution": ("FACT-DIST-DEST-IP-TOP",),
+                        "network_destination_ip": ("FACT-DIST-DEST-IPS", "FACT-DIST-DEST-IP-TOP"),
                         "destination_port_distribution": ("FACT-DIST-DEST-PORTS",),
-                        "network.destination_port": ("FACT-DIST-DEST-PORTS",),
+                        "network_destination_port": ("FACT-DIST-DEST-PORTS",),
                         "protocol_distribution": ("FACT-DIST-PROTOCOLS",),
                         "firewall_action_distribution": ("FACT-DIST-FW-ACTIONS",),
                         "event_type_distribution": ("FACT-DIST-EVENT-TYPES",),
                         "destination_hostname_distribution": ("FACT-DIST-DEST-DOMAINS",),
                         "website_category_distribution": ("FACT-DIST-WEB-CATEGORIES",),
+                        "source_country_distribution": ("FACT-DIST-SRC-COUNTRIES",),
                         "destination_country_distribution": ("FACT-DIST-DEST-COUNTRIES",),
                         "destination_org_distribution": ("FACT-DIST-DEST-ORGS",),
-                        "network.bytes_out": ("FACT-DIST-BYTES-SENT",),
+                        "service_distribution": ("FACT-DIST-SERVICES",),
+                        "policy_distribution": ("FACT-DIST-POLICIES",),
+                        "event_severity_distribution": ("FACT-DIST-SEVERITIES",),
+                        "events_per_sec_metrics": ("FACT-DIST-EPS",),
+                        "telemetry_events_per_sec": ("FACT-DIST-EPS",),
+                        "network_bytes_out": ("FACT-DIST-BYTES-SENT",),
                         "bytes_sent": ("FACT-DIST-BYTES-SENT",),
+                        "bytes_sent_total": ("FACT-DIST-BYTES-SENT",),
+                        "network_bytes_in": ("FACT-DIST-BYTES-RECV",),
+                        "bytes_received": ("FACT-DIST-BYTES-RECV",),
+                        "bytes_received_total": ("FACT-DIST-BYTES-RECV",),
                         "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
                     }
                     cand_fids = dist_field_map.get(cls._norm_field_key(claim.field)) or dist_field_map.get(str(claim.field or "").lower())

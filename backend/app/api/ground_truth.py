@@ -143,6 +143,26 @@ async def attach_ground_truth_evidence(
         raise HTTPException(status_code=400, detail=str(ve))
 
 
+@router.get("/cohorts/{cohort_key}/reconciliation-package", response_model=Dict[str, Any])
+async def get_ground_truth_reconciliation_package(
+    cohort_key: str,
+    incident_ids: Optional[str] = Query(None, description="Comma-separated FortiSIEM incident IDs"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_analyst),
+):
+    """
+    Returns blind, non-leaky reconciliation review package (NO AI verdicts exposed) for owner verification
+    of verdicts, analyst notes, evidence-sufficiency metadata, and unresolved dependencies.
+    """
+    try:
+        fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
+        return await GroundTruthCertificationService.get_reconciliation_package(
+            db, cohort_key, incident_ids=fids, current_user=current_user
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+
 # =========================================================================
 # AIS 3.1: FROZEN HOLDOUT MANIFEST, TOKEN AUDIT, CHECKPOINTED RUNNER & EVALUATION
 # =========================================================================

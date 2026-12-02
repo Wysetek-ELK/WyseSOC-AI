@@ -386,12 +386,23 @@ class OrganizationalContextService:
         matched: List[Dict[str, Any]] = []
         authorizes_activity = False
 
+        def _naive_utc(dt_val: Optional[datetime]) -> Optional[datetime]:
+            if dt_val is None:
+                return None
+            if getattr(dt_val, "tzinfo", None) is not None:
+                from datetime import timezone as _tz
+                return dt_val.astimezone(_tz.utc).replace(tzinfo=None)
+            return dt_val
+
+        now_cmp = _naive_utc(now)
         for rec in rows:
             if allowed_set and rec.context_type.upper() not in allowed_set:
                 continue
-            if rec.valid_from and now < rec.valid_from:
+            vf_cmp = _naive_utc(rec.valid_from)
+            vu_cmp = _naive_utc(rec.valid_until)
+            if vf_cmp and now_cmp and now_cmp < vf_cmp:
                 continue
-            if rec.valid_until and now > rec.valid_until:
+            if vu_cmp and now_cmp and now_cmp > vu_cmp:
                 continue
 
             pat = (rec.match_pattern or rec.context_value or "").strip()

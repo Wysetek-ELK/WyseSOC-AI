@@ -280,6 +280,83 @@ AIS41_C1_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
     "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
 }
 
+# AIS 4.1 Cycle 2 balanced candidate semantic mappings (isolated behind AIS41-C2-* profiles)
+AIS41_C2_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
+    "OPERATIONAL_MONITORING": SemanticMappingRule(
+        rule_key="SEM_OPERATIONAL_MONITORING_C2",
+        archetype="OPERATIONAL_MONITORING",
+        detection_objective_type="OPERATIONAL_HEALTH",
+        tp_semantics=(
+            "Confirmed persistent collector/agent failure, process crash, or genuine unexpected telemetry outage "
+            "(not explained by informational PHL_INFO delay notices during normal intermittent forwarding or continuous off-peak logging)."
+        ),
+        fp_semantics=(
+            "Informational (PHL_INFO) collector/device delay from intermittent log forwarding when no device sends logs, "
+            "normal off-peak low EPS with continuous log ingestion, planned maintenance, or resumed telemetry."
+        ),
+        inconclusive_semantics="Collector/device status or time-series ingestion context is missing or contradictory.",
+        operational_is_tp_when_confirmed=True,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=False,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "CONFIGURATION_MONITORING": SemanticMappingRule(
+        rule_key="SEM_CONFIGURATION_MONITORING_C2",
+        archetype="CONFIGURATION_MONITORING",
+        detection_objective_type="CONFIGURATION_AUDIT",
+        tp_semantics=(
+            "Confirmed security-control configuration modification (object/policy/external-resource change) "
+            "without a verified approved change ticket or maintenance window in verified_organizational_context."
+        ),
+        fp_semantics=(
+            "Configuration modification corroborated by a verified approved change ticket or scheduled maintenance window "
+            "in verified_organizational_context or authoritative ITSM telemetry."
+        ),
+        inconclusive_semantics="Configuration target object/action or user context cannot be determined from supplied events.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=True,
+        blocked_traffic_can_still_be_tp=False,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "FIREWALL_SECURITY": SemanticMappingRule(
+        rule_key="SEM_FIREWALL_SECURITY_C2",
+        archetype="FIREWALL_SECURITY",
+        detection_objective_type="SECURITY_THREAT",
+        tp_semantics=(
+            "Confirmed sustained external perimeter probing, excessive denies from external sources targeting exposed firewall IPs, "
+            "or active malicious/policy-violating traffic (even when blocked by perimeter controls)."
+        ),
+        fp_semantics=(
+            "Internal-to-internal denied OS/service noise with zero exchanged data and no external exposure, "
+            "or traffic verified authorized in organizational context (never assume blocked alone means benign)."
+        ),
+        inconclusive_semantics="Source/destination scope, firewall action, or authorization context is genuinely ambiguous.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=True,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "AUTHENTICATION_SECURITY": SemanticMappingRule(
+        rule_key="SEM_AUTHENTICATION_SECURITY_C2",
+        archetype="AUTHENTICATION_SECURITY",
+        detection_objective_type="SECURITY_THREAT",
+        tp_semantics=(
+            "Confirmed cleartext credential/management protocol exposure (FTP/Telnet/POP3/IMAP) permitted outbound to an external host "
+            "with bidirectional exchange, or confirmed brute-force/impossible-travel logon without verified exemption."
+        ),
+        fp_semantics=(
+            "Event type fails rule authentication criteria (e.g., tunnel teardown event misfiring a logon rule) "
+            "or verified authorized user/VPN/guest-network exception in organizational context."
+        ),
+        inconclusive_semantics="Authentication identity, source/destination scope, or exemption status is missing.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=True,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
+}
+
 
 # Canonicalize granular/legacy archetype names to the 11 universal archetypes
 CANONICAL_ARCHETYPE_MAP: Dict[str, str] = {
@@ -342,6 +419,8 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
+        if candidate_profile and str(candidate_profile).startswith("AIS41-C2-") and canon in AIS41_C2_SEMANTIC_OVERRIDES:
+            return AIS41_C2_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and canon in AIS41_C1_SEMANTIC_OVERRIDES:
             return AIS41_C1_SEMANTIC_OVERRIDES[canon]
         return DEFAULT_SEMANTIC_MAPPINGS.get(canon, DEFAULT_SEMANTIC_MAPPINGS["GENERIC_UNKNOWN"])
@@ -391,16 +470,18 @@ class VerdictSemanticsEngine:
         oi = _enum_val(OperationalImpact, operational_impact, OperationalImpact.UNKNOWN)
 
         issues: List[str] = []
+        is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
 
         # Consistency checks between internal dimensions and proposed verdict
         if prop == "FALSE_POSITIVE":
             if ac == ActivityCharacterization.MALICIOUS:
                 issues.append("Proposed FALSE_POSITIVE contradicts activity_characterization=MALICIOUS.")
             if mapping.archetype == "OPERATIONAL_MONITORING" and dv == DetectionValidity.CONFIRMED and ac == ActivityCharacterization.OPERATIONAL_ISSUE and au != AuthorizationStatus.VERIFIED_AUTHORIZED:
-                issues.append(
-                    "Confirmed operational monitoring outage/delay without verified maintenance authorization "
-                    "maps to TRUE_POSITIVE (operational detection), not FALSE_POSITIVE."
-                )
+                if not is_c2 or oi == OperationalImpact.CONFIRMED:
+                    issues.append(
+                        "Confirmed operational monitoring outage/delay without verified maintenance authorization "
+                        "maps to TRUE_POSITIVE (operational detection), not FALSE_POSITIVE."
+                    )
         elif prop == "TRUE_POSITIVE":
             if dv == DetectionValidity.NOT_CONFIRMED:
                 if not (
@@ -411,9 +492,10 @@ class VerdictSemanticsEngine:
             if ac == ActivityCharacterization.BENIGN_AUTHORIZED and au == AuthorizationStatus.VERIFIED_AUTHORIZED:
                 issues.append("Proposed TRUE_POSITIVE contradicts BENIGN_AUTHORIZED + VERIFIED_AUTHORIZED.")
             if ac == ActivityCharacterization.OPERATIONAL_ISSUE and not mapping.operational_is_tp_when_confirmed:
-                issues.append(
-                    f"Archetype {canon_arch} does not map purely benign OPERATIONAL_ISSUE to TRUE_POSITIVE."
-                )
+                if not (is_c2 and mapping.archetype == "CONFIGURATION_MONITORING"):
+                    issues.append(
+                        f"Archetype {canon_arch} does not map purely benign OPERATIONAL_ISSUE to TRUE_POSITIVE."
+                    )
 
         # Derive expected verdict from semantic dimensions when dimensions are explicitly populated
         derived = prop

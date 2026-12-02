@@ -418,7 +418,10 @@ class DeterministicEvidenceNormalizer:
                     field_availability=field_states,
                     evidence_provenance="SOURCE_RECORDED",
                     evidence_limitations=limitations,
-                    raw_attributes=dict(attrs),
+                    raw_attributes={
+                        **{k: v for k, v in kv_parsed.items() if str(k).lower() not in FORBIDDEN_GROUND_TRUTH_KEYS},
+                        **{k: v for k, v in attrs.items() if str(k).lower() not in FORBIDDEN_GROUND_TRUTH_KEYS},
+                    },
                 )
             )
 
@@ -639,7 +642,10 @@ class DeterministicMathEngine:
         ev_types: Counter[str] = Counter()
         dst_hosts: Counter[str] = Counter()
         web_cats: Counter[str] = Counter()
+        src_countries: Counter[str] = Counter()
         dst_countries: Counter[str] = Counter()
+        services: Counter[str] = Counter()
+        severities: Counter[str] = Counter()
         users: Counter[str] = Counter()
         policies: Counter[str] = Counter()
         directions: Counter[str] = Counter()
@@ -648,6 +654,7 @@ class DeterministicMathEngine:
         ts_iso_pairs: List[Tuple[int, str]] = []
         sent_vals: List[int] = []
         recv_vals: List[int] = []
+        eps_vals: List[Tuple[int, float]] = []
 
         for ev in dedup_events:
             if ev.source_ip:
@@ -678,6 +685,15 @@ class DeterministicMathEngine:
             if ev.bytes_received is not None:
                 recv_vals.append(ev.bytes_received)
 
+            sc = _attr_val(ev, ("srccountry", "source_country", "srcGeoCountry", "sourceCountry"))
+            if sc:
+                src_countries[sc] += 1
+            svc = _attr_val(ev, ("service", "network.service", "app"))
+            if svc:
+                services[svc] += 1
+            esv = _attr_val(ev, ("eventSeverity", "event_severity", "severity"))
+            if esv:
+                severities[esv] += 1
             u = _attr_val(ev, ("user", "srcuser", "username", "xauthuser", "userName"))
             if u:
                 users[u] += 1
@@ -687,6 +703,18 @@ class DeterministicMathEngine:
             dorg = _attr_val(ev, ("dstorg", "destOrg", "destination_org", "dstOwner", "org"))
             if dorg:
                 dst_orgs[dorg] += 1
+
+            ev_ts_ns = (
+                ev.device_timestamp_epoch_ns
+                if ev.device_timestamp_epoch_ns is not None
+                else (ev.original_eventtime_ns if ev.original_eventtime_ns is not None else ((ev.event_receive_timestamp_ms * 1_000_000) if ev.event_receive_timestamp_ms is not None else 0))
+            )
+            eps_raw = _attr_val(ev, ("eventsPerSec", "events_per_sec"))
+            if eps_raw is not None:
+                try:
+                    eps_vals.append((int(ev_ts_ns), float(eps_raw)))
+                except ValueError:
+                    pass
 
             if ev.device_timestamp_epoch_ns is not None:
                 ts_iso_pairs.append((ev.device_timestamp_epoch_ns, ev.device_timestamp or str(ev.device_timestamp_epoch_ns)))
@@ -728,11 +756,26 @@ class DeterministicMathEngine:
             "event_type_distribution": _top_map(ev_types, 8),
             "destination_hostname_distribution": _top_map(dst_hosts, 12),
             "website_category_distribution": _top_map(web_cats, 10),
+            "source_country_distribution": _top_map(src_countries, 10),
             "destination_country_distribution": _top_map(dst_countries, 10),
             "destination_org_distribution": _top_map(dst_orgs, 10),
+            "service_distribution": _top_map(services, 10),
+            "event_severity_distribution": _top_map(severities, 6),
             "user_distribution": _top_map(users, 8),
             "policy_distribution": _top_map(policies, 8),
             "transfer_direction_distribution": _top_map(directions, 6),
+            "events_per_sec_metrics": (
+                {
+                    "count": len(eps_vals),
+                    "min": round(min(v for _, v in eps_vals), 2),
+                    "max": round(max(v for _, v in eps_vals), 2),
+                    "avg": round(sum(v for _, v in eps_vals) / len(eps_vals), 2),
+                    "first": round(sorted(eps_vals, key=lambda x: x[0])[0][1], 2),
+                    "last": round(sorted(eps_vals, key=lambda x: x[0])[-1][1], 2),
+                }
+                if eps_vals
+                else None
+            ),
             "bytes_sent": (
                 {
                     "total": sum(sent_vals),
@@ -760,16 +803,24 @@ class DeterministicMathEngine:
             "completeness_status": "FACT-DIST-POPULATION-STATUS",
             "total_observed_events": "FACT-DIST-OBSERVED-EVENTS",
             "distinct_source_ip_count": "FACT-DIST-SRC-IPS",
+            "source_ip_distribution": "FACT-DIST-SRC-IP-TOP",
             "distinct_destination_ip_count": "FACT-DIST-DEST-IPS",
+            "destination_ip_distribution": "FACT-DIST-DEST-IP-TOP",
             "destination_port_distribution": "FACT-DIST-DEST-PORTS",
             "protocol_distribution": "FACT-DIST-PROTOCOLS",
             "firewall_action_distribution": "FACT-DIST-FW-ACTIONS",
             "event_type_distribution": "FACT-DIST-EVENT-TYPES",
             "destination_hostname_distribution": "FACT-DIST-DEST-DOMAINS",
             "website_category_distribution": "FACT-DIST-WEB-CATEGORIES",
+            "source_country_distribution": "FACT-DIST-SRC-COUNTRIES",
             "destination_country_distribution": "FACT-DIST-DEST-COUNTRIES",
             "destination_org_distribution": "FACT-DIST-DEST-ORGS",
+            "service_distribution": "FACT-DIST-SERVICES",
+            "policy_distribution": "FACT-DIST-POLICIES",
+            "event_severity_distribution": "FACT-DIST-SEVERITIES",
+            "events_per_sec_metrics": "FACT-DIST-EPS",
             "bytes_sent_total": "FACT-DIST-BYTES-SENT",
+            "bytes_received_total": "FACT-DIST-BYTES-RECV",
         }
 
         rep_refs = [e.evidence_id for e in dedup_events[:10]]
@@ -778,18 +829,28 @@ class DeterministicMathEngine:
             ("FACT-DIST-POPULATION-STATUS", "population_completeness_classification", comp_label, "status", "completeness_classification", f"observed={observed_count}, orig_trigger={orig_trig}"),
             ("FACT-DIST-OBSERVED-EVENTS", "total_observed_events", observed_count, "events", "count(events)", ""),
             ("FACT-DIST-SRC-IPS", "distinct_source_ip_count", len(src_ips), "distinct_ips", "count_distinct(source_ip)", f"top={_top_map(src_ips, 6)}"),
+            ("FACT-DIST-SRC-IP-TOP", "source_ip_distribution", _top_map(src_ips, 6), "events_by_src_ip", "value_counts(source_ip)", ""),
             ("FACT-DIST-DEST-IPS", "distinct_destination_ip_count", len(dst_ips), "distinct_ips", "count_distinct(destination_ip)", f"top={_top_map(dst_ips, 6)}"),
+            ("FACT-DIST-DEST-IP-TOP", "destination_ip_distribution", _top_map(dst_ips, 6), "events_by_dst_ip", "value_counts(destination_ip)", ""),
             ("FACT-DIST-DEST-PORTS", "destination_port_distribution", _top_map(dst_ports, 8), "events_by_port", "value_counts(destination_port)", ""),
             ("FACT-DIST-PROTOCOLS", "protocol_distribution", _top_map(protos, 8), "events_by_protocol", "value_counts(protocol)", ""),
             ("FACT-DIST-FW-ACTIONS", "firewall_action_distribution", _top_map(actions, 8), "events_by_action", "value_counts(firewall_action)", ""),
             ("FACT-DIST-EVENT-TYPES", "event_type_distribution", _top_map(ev_types, 8), "events_by_type", "value_counts(event_type)", ""),
             ("FACT-DIST-DEST-DOMAINS", "destination_hostname_distribution", _top_map(dst_hosts, 8), "events_by_domain", "value_counts(destination_hostname)", ""),
             ("FACT-DIST-WEB-CATEGORIES", "website_category_distribution", _top_map(web_cats, 8), "events_by_category", "value_counts(website_category)", ""),
+            ("FACT-DIST-SRC-COUNTRIES", "source_country_distribution", _top_map(src_countries, 8), "events_by_src_country", "value_counts(source_country)", ""),
             ("FACT-DIST-DEST-COUNTRIES", "destination_country_distribution", _top_map(dst_countries, 8), "events_by_country", "value_counts(destination_country)", ""),
             ("FACT-DIST-DEST-ORGS", "destination_org_distribution", _top_map(dst_orgs, 8), "events_by_org", "value_counts(destination_org)", ""),
+            ("FACT-DIST-SERVICES", "service_distribution", _top_map(services, 8), "events_by_service", "value_counts(service)", ""),
+            ("FACT-DIST-POLICIES", "policy_distribution", _top_map(policies, 8), "events_by_policy", "value_counts(policy_name)", ""),
+            ("FACT-DIST-SEVERITIES", "event_severity_distribution", _top_map(severities, 6), "events_by_severity", "value_counts(eventSeverity)", ""),
         ]
         if sent_vals:
             fact_specs.append(("FACT-DIST-BYTES-SENT", "network.bytes_out_total", sum(sent_vals), "bytes", "sum(bytes_sent)", ""))
+        if recv_vals:
+            fact_specs.append(("FACT-DIST-BYTES-RECV", "network.bytes_in_total", sum(recv_vals), "bytes", "sum(bytes_received)", ""))
+        if eps_vals:
+            fact_specs.append(("FACT-DIST-EPS", "events_per_sec_metrics", summary["events_per_sec_metrics"], "eps", "summary(eventsPerSec)", ""))
         for fid_t, ftype, fval, unit, op_name, _note in fact_specs:
             if isinstance(fval, dict) and not fval:
                 continue

@@ -753,7 +753,10 @@ class AIS32BenchmarkService:
                 normalization_result=composed["norm_result"],
                 allow_simulation=True,
             )
-            use_val_c1 = candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+            use_val_c1 = (
+                bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+                or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+            )
             intel_pkg_for_facts = composed.get("intelligence_package")
             det_facts_c1 = (
                 list(intel_pkg_for_facts.verified_technical_facts)

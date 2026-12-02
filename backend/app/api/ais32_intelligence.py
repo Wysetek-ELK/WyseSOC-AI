@@ -590,7 +590,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
@@ -771,3 +771,94 @@ async def get_ais33_readiness(
     current_user: User = Depends(get_current_active_user),
 ):
     return AIS32BenchmarkService.compute_ais33_holdout_plan()
+
+
+@router.get("/cohorts/{cohort_key}/context-dependency-gaps")
+async def get_cohort_context_and_dependency_gaps(
+    cohort_key: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """
+    Returns one consolidated administrative inventory of missing FortiSIEM dependencies
+    and verified organizational context gaps for a development/benchmark cohort.
+    """
+    from app.models.ais31_benchmark import BenchmarkCohort, BenchmarkCohortItem
+    from app.models.rule import Rule
+    from app.models.rule_versioning import RuleDependency
+    from app.services.deterministic_rule_engine import extract_rule_dependencies
+
+    cohort = (
+        await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+    ).scalar_one_or_none()
+    if not cohort:
+        raise HTTPException(status_code=404, detail=f"Cohort '{cohort_key}' not found.")
+
+    items = (
+        await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
+    ).scalars().all()
+    rule_ids = {str(it.rule_id) for it in items if it.rule_id}
+    rules = (await db.execute(select(Rule).where(Rule.event_type.in_(rule_ids) | Rule.rule_id.in_(rule_ids)))).scalars().all()
+    rule_by_key: Dict[str, Rule] = {}
+    for r in rules:
+        if r.event_type:
+            rule_by_key[r.event_type] = r
+        if r.rule_id:
+            rule_by_key[r.rule_id] = r
+
+    dep_rows = (await db.execute(select(RuleDependency))).scalars().all()
+    dep_by_ident = {d.dependency_identifier: d for d in dep_rows}
+
+    required_deps: Dict[str, List[str]] = {}
+    for it in items:
+        r = rule_by_key.get(str(it.rule_id))
+        txt = f"{getattr(r, 'pattern_logic', '') or ''}\n{getattr(r, 'raw_rule_text', '') or ''}" if r else ""
+        for ref in extract_rule_dependencies(txt):
+            required_deps.setdefault(ref, []).append(str(it.fortisiem_incident_id))
+
+    resolved_list: List[Dict[str, Any]] = []
+    missing_list: List[Dict[str, Any]] = []
+    for ident, fids in sorted(required_deps.items()):
+        d = dep_by_ident.get(ident) or dep_by_ident.get(ident[6:] if ident.startswith("Group@") else f"Group@{ident}")
+        entry = {
+            "dependency_identifier": ident,
+            "incident_ids": sorted(set(fids)),
+            "dependency_type": d.dependency_type if d else "UNKNOWN",
+            "resolution_status": d.resolution_status if d else "UNREGISTERED",
+            "members_count": len(d.members_json or []) if d and isinstance(d.members_json, list) else 0,
+            "organization_scope": d.organization_scope if d else "GLOBAL",
+        }
+        if d and d.resolution_status == "RESOLVED" and d.membership_available:
+            resolved_list.append(entry)
+        else:
+            missing_list.append(entry)
+
+    org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
+    customers = sorted({str(it.customer or "DEFAULT") for it in items})
+    return {
+        "cohort_key": cohort.cohort_key,
+        "customers": customers,
+        "dependencies": {
+            "required_count": len(required_deps),
+            "resolved_count": len(resolved_list),
+            "unresolved_count": len(missing_list),
+            "resolved": resolved_list,
+            "missing": missing_list,
+        },
+        "organizational_context": {
+            "total_records_in_db": len(org_rows),
+            "approved_verified_records": sum(
+                1 for o in org_rows if o.approval_status == "APPROVED" and o.verification_status == "VERIFIED"
+            ),
+            "recommended_categories": [
+                {"context_type": "INTERNAL_IP_RANGE", "customers": customers},
+                {"context_type": "NETWORK_ZONE", "customers": customers},
+                {"context_type": "AUTHORIZED_SCANNER", "customers": customers},
+                {"context_type": "ASSET_INVENTORY", "customers": customers},
+                {"context_type": "APPROVED_CONFIG_CHANGE", "customers": customers},
+                {"context_type": "MAINTENANCE_WINDOW", "customers": customers},
+                {"context_type": "APPROVED_EXTERNAL_DESTINATION", "customers": customers},
+                {"context_type": "AUTHORIZED_DATA_TRANSFER", "customers": customers},
+            ],
+        },
+    }
