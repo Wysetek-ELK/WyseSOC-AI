@@ -563,8 +563,9 @@ class UniversalPromptEngine:
                 ordered_facts = dist_f + other_f[: max(4, 24 - len(dist_f))]
             else:
                 ordered_facts = intel_pkg.verified_technical_facts[:12]
+            ref_cap = 2 if use_prompt_c2 else 5
             facts_lines = [
-                f"- {f.fact_id} ({f.fact_type}): {f.fact_value} {f.unit or ''} [status={f.verification_status}, refs={','.join(f.evidence_references[:5])}]".strip()
+                f"- {f.fact_id} ({f.fact_type}): {f.fact_value} {f.unit or ''} [status={f.verification_status}, refs={','.join(f.evidence_references[:ref_cap])}]".strip()
                 for f in ordered_facts
             ]
             corr_exec = intel_pkg.correlation_execution
@@ -1040,6 +1041,9 @@ class UniversalPromptEngine:
                     continue
             if step_idx <= 9:
                 changed_s9 = False
+                if isinstance(work_payload.get("deterministic_event_summary"), dict) and "verified_fact_ids" in work_payload["deterministic_event_summary"]:
+                    work_payload["deterministic_event_summary"].pop("verified_fact_ids", None)
+                    changed_s9 = True
                 if isinstance(work_rule_spec, dict) and (work_rule_spec.get("description") or work_rule_spec.get("aggregation_logic")):
                     work_rule_spec["description"] = ""
                     work_rule_spec["aggregation_logic"] = ""
