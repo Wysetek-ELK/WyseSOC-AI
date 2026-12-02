@@ -588,6 +588,10 @@ async def execute_ais32_run(
     max_incidents: Optional[int] = Query(None, ge=1, le=100),
     max_completion_tokens: Optional[int] = Query(None, ge=256, le=2048),
     allow_provisional_gt2: bool = Query(False),
+    candidate_profile: Optional[str] = Query(
+        None,
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE)$",
+    ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
@@ -621,6 +625,7 @@ async def execute_ais32_run(
                         max_incidents=max_incidents,
                         max_completion_tokens=max_completion_tokens,
                         allow_provisional_gt2=allow_provisional_gt2,
+                        candidate_profile=candidate_profile,
                     )
             except Exception as bg_exc:
                 _ACTIVE_RUN_TASKS[task_key]["error"] = str(bg_exc)
@@ -652,6 +657,7 @@ async def execute_ais32_run(
             max_incidents=max_incidents,
             max_completion_tokens=max_completion_tokens,
             allow_provisional_gt2=allow_provisional_gt2,
+            candidate_profile=candidate_profile,
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
@@ -694,11 +700,14 @@ async def get_ais32_run_status(
 async def evaluate_ais32_run(
     run_key: str,
     mode: Optional[str] = Query(None),
+    include_model_reasoning: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
     try:
-        return await AIS32BenchmarkService.evaluate_run(db, run_key=run_key, mode=mode)
+        return await AIS32BenchmarkService.evaluate_run(
+            db, run_key=run_key, mode=mode, include_model_reasoning=include_model_reasoning
+        )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 

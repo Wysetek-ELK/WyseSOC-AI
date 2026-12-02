@@ -10,7 +10,7 @@
     "supervisor_access": "UNAVAILABLE"
   },
   "evaluation_protocol": {
-    "human_ground_truth_status": "AWAITING_OWNER_HUMAN_GROUND_TRUTH",
+    "human_ground_truth_status": "OWNER_SINGLE_REVIEW_LOCKED_20_OF_20",
     "reviewer_model": "SINGLE_OWNER_DEVELOPMENT_GROUND_TRUTH",
     "rule_version_basis": "CURRENT_RULE_REPLAY",
     "blind_review_enforced": true,
@@ -96,7 +96,9 @@
       "eligibility_notes": "9 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_APP_DNS_SERVER, Group@PH_SYS_DEVICE_FSM...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "e9b4ca046ba18e778a258d6bc931b6a9cad6bae5789fd9e3a38e1efe3ae275fb",
       "rule_definition_sha256": "1d458e9576237f257e57b3e5ab2b23916bfb41d9310dbc0fdd1df9333d9f18d2",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:03:23.106562"
     },
     {
       "rank": 2,
@@ -131,7 +133,9 @@
       "eligibility_notes": "6 unresolved FortiSIEM dependency groups (Group@PH_SYS_DEVICE_FIREWALL, Group@PH_SYS_EVENT_BiNetflowTraffic, Group@PH_SYS_EVENT_NetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "ef8dae7e97ab13b8bf9cf3826aeea1430aa151b5d957dfcc6a5bbf1d53b7c0c8",
       "rule_definition_sha256": "76792d49fe6058bf29ba22b1b8815caba97626296c06d0e63f7a8a606cc10fd1",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:24:08.298867"
     },
     {
       "rank": 3,
@@ -159,7 +163,9 @@
       "eligibility_notes": "Rule lacks AUTHORITATIVE_XML provenance (source_type=None); OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "c35edc67972063e9f6e2a823ed77becd70039876ad52f877ee0d288874348618",
       "rule_definition_sha256": "",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:35:25.546262"
     },
     {
       "rank": 4,
@@ -190,7 +196,9 @@
       "eligibility_notes": "2 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_DEVICE_FSM); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "efc1dc1e40d7649144823b8b10bcf375852161281e571cb09b70e2c9708572f6",
       "rule_definition_sha256": "5605816406a84607003128f9cc063c88db560496eaaef712dda78739d0117f46",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:36:51.306970"
     },
     {
       "rank": 5,
@@ -222,7 +230,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_BiNetflowTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_PermitNetTraffic); Rule uses statistical/baseline anomaly functions (baseline history unavailable in static snapshot); Deterministic execution status=COMPLETE_UNSUPPORTED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "781fd84698c416a0383e0f3fae23c4d6941d8f50819d3b55e6ec5e28c7c05f65",
       "rule_definition_sha256": "6b97c5daf9d9485a8db8474c8041ee9d04ebd907a10a5fca638e61e364ca320b",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:41:14.921368"
     },
     {
       "rank": 6,
@@ -250,7 +260,9 @@
       "eligibility_notes": "Rule lacks AUTHORITATIVE_XML provenance (source_type=None); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "860ab045b7d0b5ada116cd225a2e7bf1e1bbff0c05331a519bdf42c4d6a9378c",
       "rule_definition_sha256": "",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T04:48:01.253536"
     },
     {
       "rank": 7,
@@ -282,7 +294,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_COUNTRY_GROUP_MYHOME, Group@PH_SYS_EVENT_VPNLogoff, Group@PH_SYS_EVENT_VPNLogonSuccess); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "52c8faa4056632add9cc07e64b7758c1483d30d52333d1af014bdac92c1c184f",
       "rule_definition_sha256": "33119605ea76cb72d6c91f7cfdf6ce42a43f22d40ff729a6c7d4a6c56d6d1d53",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:05:23.735529"
     },
     {
       "rank": 8,
@@ -317,7 +331,9 @@
       "eligibility_notes": "6 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_DEVICE_FSM, Group@PH_SYS_EVENT_BiNetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "53fd9fe7e02f8cc29a49cfec3b44ab484d7a30b51610252f7340c729c5f023c0",
       "rule_definition_sha256": "7c8e2fb97f792fefc5d936b0c59ea459a2857de3469c2f4f71e0e7e9edf74635",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:09:58.943726"
     },
     {
       "rank": 9,
@@ -349,7 +365,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_SYS_DEVICE_FIREWALL, Group@PH_SYS_EVENT_DenyNetTraffic, Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET); Rule uses statistical/baseline anomaly functions (baseline history unavailable in static snapshot); Deterministic execution status=COMPLETE_UNSUPPORTED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "ae5018b9a03ef314636462abc8503ebd07e44edf9c3f3c587826c72939eeafee",
       "rule_definition_sha256": "7bedf8e1a0f848fd5fe630a45487d796329562fb6e8ff7499f9d0b8b4a3b5385",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:14:23.837119"
     },
     {
       "rank": 10,
@@ -379,7 +397,9 @@
       "eligibility_notes": "1 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_ConfigChange); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "cdb23bff61f499b70481a60b56a9545040ccdb5b8f8c5f233f936a85a3ea7be2",
       "rule_definition_sha256": "8a6346f1f0e16ba3f3c4742a957bf6d71e732ad9b2f29ca189145b59804ad734",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:16:16.873878"
     },
     {
       "rank": 11,
@@ -410,7 +430,9 @@
       "eligibility_notes": "2 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_DenyNetTraffic, Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "588361e7dd7067311b3f8ebdb3c4b2d97a9efad96ce99a311107b7354f487dd1",
       "rule_definition_sha256": "af10f5c1e19f60a346aeb6d85bdbbc9e928b51476d35dfcda0fe89b59add6e8b",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:19:35.492702"
     },
     {
       "rank": 12,
@@ -445,7 +467,9 @@
       "eligibility_notes": "6 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_DEVICE_FSM, Group@PH_SYS_EVENT_BiNetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "274d6efb75c51b272012a0af3c60d97c8a99efa14fcbf1f6b7fa13bc27cf83d8",
       "rule_definition_sha256": "366607575859475b91ddc59ed4b272b696b0edb528ba1d78a3a1e98602dadfe8",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:54:31.027399"
     },
     {
       "rank": 13,
@@ -477,7 +501,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_DenyWebTraffic, Group@PH_SYS_EVENT_PermitWebTraffic, Group@PH_SYS_EVENT_WebsiteCategoryViolation); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "2d235608006280217922cc5eef30ba8019f5f2672b28ad0297894a109b39fc0b",
       "rule_definition_sha256": "ca45726ed2e63ed1110aecfd507c6bfceb503baf0a21d8c11e553680e5d20c4c",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T05:59:29.128213"
     },
     {
       "rank": 14,
@@ -509,7 +535,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_DenyWebTraffic, Group@PH_SYS_EVENT_PermitWebTraffic, Group@PH_SYS_EVENT_WebsiteCategoryViolation); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "a27d8558263c6468102bd4944108d389006121183917473668ee97de246802cb",
       "rule_definition_sha256": "9a18bbd37ea7751d4bef7142c048a52825b50eb08419ac649aa3de6789999567",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:03:10.039592"
     },
     {
       "rank": 15,
@@ -541,7 +569,9 @@
       "eligibility_notes": "3 unresolved FortiSIEM dependency groups (Group@PH_SYS_EVENT_DenyWebTraffic, Group@PH_SYS_EVENT_PermitWebTraffic, Group@PH_SYS_EVENT_WebsiteCategoryViolation); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "8a6b8fb1d68fedaf51d888308205789ae66284bc548dcd802ae844bf50dcbe58",
       "rule_definition_sha256": "c9b65edad784c7ea078d0d252472adb66cabb8a92f5aa4af5d12d19e7938c6fe",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:07:01.215649"
     },
     {
       "rank": 16,
@@ -575,7 +605,9 @@
       "eligibility_notes": "5 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_DEVICE_FSM, Group@PH_SYS_EVENT_BiNetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "413d9cb57a714f872b667c381e2b8b0300e9da170f8fe878891feec80c2f5de4",
       "rule_definition_sha256": "86dc02b40fc86aa0aceaf914ef7be2cf64d1decb58d5d1f68f4c2322c66bcb04",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:14:46.556436"
     },
     {
       "rank": 17,
@@ -614,7 +646,9 @@
       "eligibility_notes": "10 unresolved FortiSIEM dependency groups (Group@PH_SYS_APP_ACCELOPS, Group@PH_SYS_APP_DNS_SERVER, Group@PH_SYS_DEVICE_FIREWALL...); Deterministic execution status=COMPLETE_PARTIALLY_SUPPORTED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "7aecca29e84a370c0a7c81c724a342ebf3e7b589eb149941a8431e29d1ebf276",
       "rule_definition_sha256": "fcf371ccefa97fbfd587e64bf47333f1d378c95c09b525908efbe35f138d518b",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:17:14.823289"
     },
     {
       "rank": 18,
@@ -648,7 +682,9 @@
       "eligibility_notes": "5 unresolved FortiSIEM dependency groups (Group@PH_SYS_DEVICE_FIREWALL, Group@PH_SYS_EVENT_BiNetflowTraffic, Group@PH_SYS_EVENT_NetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "333d7657b588e37cc98c25c1547059cf4ba6bfa577407a624dfc2e2f40c9bd9e",
       "rule_definition_sha256": "830fe207f83f79b98cc779304c0581193a1238904c6286ec1737f3ae988c2cea",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:24:33.678343"
     },
     {
       "rank": 19,
@@ -683,7 +719,9 @@
       "eligibility_notes": "6 unresolved FortiSIEM dependency groups (Group@PH_COUNTRY_GROUP_MYHOME, Group@PH_SYS_DEVICE_FIREWALL, Group@PH_SYS_EVENT_BiNetflowTraffic...); Deterministic execution status=DEPENDENCY_REQUIRED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "c7c643d206dd388040e1bfe244db7acdc156fe95fa585cc54a3ba779ef70a5cd",
       "rule_definition_sha256": "93937c034bd1eb9e93387945a91a8911c67b0937e40b9eb62b99529c794ec470",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:28:36.952034"
     },
     {
       "rank": 20,
@@ -711,7 +749,63 @@
       "eligibility_notes": "Rule uses statistical/baseline anomaly functions (baseline history unavailable in static snapshot); Deterministic execution status=COMPLETE_UNSUPPORTED; OrgContext=0 records in DB; evaluated under CURRENT_RULE_REPLAY",
       "raw_evidence_sha256": "35dcd2b9ccf4c6a38222142dc8df3717d48f78d0c2ea37cdbee5746fa7d5f764",
       "rule_definition_sha256": "42ffc617f4f141984344c0f4e57336a1997ae3bfa26eacc7ff89abf21b115642",
-      "human_review_status": "PENDING_OWNER_REVIEW"
+      "human_review_status": "LOCKED_GT2_SINGLE_REVIEW",
+      "human_review_locked": true,
+      "human_review_timestamp": "2026-12-02T06:36:13.730117"
     }
-  ]
+  ],
+  "cycle0_review_verification": {
+    "verified_at_utc": "2026-12-02T07:51:48.773612+00:00",
+    "checkpoint1_manifest_sha256": "a1624cdf70067c27eaa00d65544ac315e95164d0fdb6fadd17a7443fc2f5bc4f",
+    "runtime_commit_verified": "b26f15b36d32cf7b4440f376152f80ad13bf2828",
+    "server1_application": "http://172.26.41.240",
+    "server2_model": "Qwen/Qwen3-14B-AWQ",
+    "locked_reviews": 20,
+    "total_cohort": 20,
+    "reviewer_id": "admin",
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "gt3_certified_count": 0,
+    "conflicts_count": 0,
+    "detection_correctness_distribution": {
+      "MATCHED": 20,
+      "NOT_MATCHED": 0,
+      "UNKNOWN": 0
+    },
+    "verdict_distribution": {
+      "FALSE_POSITIVE": 15,
+      "TRUE_POSITIVE": 3,
+      "INCONCLUSIVE": 2
+    },
+    "evidence_sufficiency_distribution_reported": {
+      "SUFFICIENT": 20
+    },
+    "gt_quality_concerns": [
+      {
+        "fortisiem_incident_id": "8531",
+        "recorded_verdict": "FALSE_POSITIVE",
+        "recorded_sufficiency": "SUFFICIENT",
+        "concern": "Review notes explicitly state business purpose and initiating application cannot be established from logs and require firewall team confirmation; conflicts with SUFFICIENT classification."
+      },
+      {
+        "fortisiem_incident_id": "12331",
+        "recorded_verdict": "FALSE_POSITIVE",
+        "recorded_sufficiency": "SUFFICIENT",
+        "concern": "Review notes restate 9-port internal TCP scan with timeout without benign justification or scanner authorization context; minor reference typo (Event ID 5594)."
+      },
+      {
+        "fortisiem_incident_id": "10548",
+        "recorded_verdict": "INCONCLUSIVE",
+        "recorded_sufficiency": "SUFFICIENT",
+        "concern": "Metadata inconsistency: verdict is INCONCLUSIVE (authorization confirmation required) while evidence_sufficiency_status is tagged SUFFICIENT."
+      },
+      {
+        "fortisiem_incident_id": "12058",
+        "recorded_verdict": "INCONCLUSIVE",
+        "recorded_sufficiency": "SUFFICIENT",
+        "concern": "Metadata inconsistency: verdict is INCONCLUSIVE (transfer purpose validation required) while evidence_sufficiency_status is tagged SUFFICIENT."
+      }
+    ],
+    "note": "Original frozen membership, membership_sha256, members_canonical_sha256, and original evidence/rule checksums preserved intact. Live DB item hash schema uses GroundTruthCertificationService._sha256_canonical; event counts (raw_logs_cnt == raw_event_count) matched 20/20."
+  }
 }

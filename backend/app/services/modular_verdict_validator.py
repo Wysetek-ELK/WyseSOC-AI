@@ -146,6 +146,15 @@ ARCHETYPE_VALIDATOR_PROFILES: Dict[str, ArchetypeValidatorProfile] = {
         allows_blocked_traffic_as_tp=False,
         required_signal_fields=("security.event_type",),
     ),
+    "WEB_FILTER_POLICY": ArchetypeValidatorProfile(
+        module_name="WebFilterPolicyValidator",
+        canonical_archetype="WEB_FILTER_POLICY",
+        requires_endpoint_process_for_tp=False,
+        requires_affirmative_auth_for_fp=False,
+        allows_siem_reported_detection_tp=False,
+        allows_blocked_traffic_as_tp=False,
+        required_signal_fields=("network.source_ip", "network.destination_ip", "security.action", "webCategory", "network.destination_domain", "security.event_type"),
+    ),
 }
 
 
@@ -188,13 +197,20 @@ class ModularVerdictValidator:
         model_output: Optional[Dict[str, Any]] = None,
         structured_check: Optional[Dict[str, Any]] = None,
         allow_provisional_contracts: bool = True,
+        candidate_profile: Optional[str] = None,
     ) -> VerdictValidationResult:
         """
         Executes modular validation across all checks and returns rich VerdictValidationResult.
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        canon_arch = VerdictSemanticsEngine.canonical_archetype(dynamic_contract.rule_archetype)
+        use_sem_c1 = candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        use_val_c1 = candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        canon_arch = VerdictSemanticsEngine.canonical_archetype(
+            dynamic_contract.rule_archetype,
+            rule_id=dynamic_contract.fortisiem_rule_id,
+            candidate_profile=(candidate_profile if use_sem_c1 else None),
+        )
 
         # Preserve exact legacy CrowdStrike / Prisma SASE validator behavior
         if (
@@ -381,6 +397,9 @@ class ModularVerdictValidator:
             activity_characterization=mo.get("activity_characterization"),
             authorization_status=mo.get("authorization_status"),
             operational_impact=mo.get("operational_impact"),
+            allow_unconfirmed_detection_for_behavioral_tp=use_val_c1,
+            rule_id=dynamic_contract.fortisiem_rule_id,
+            candidate_profile=(candidate_profile if use_sem_c1 else None),
         )
         if not sem_eval.is_semantically_consistent and clean_prop in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
             final_verdict = "REQUIRES_ATTENTION"
@@ -473,7 +492,22 @@ class ModularVerdictValidator:
                     for r in normalization_result.records
                     for term in ("resumed", "normal", "ok", "recovered")
                 )
-                if not (has_org_auth or has_telemetry_auth or has_recovery_signal):
+                has_intermittent_collector_fp = False
+                if use_sem_c1:
+                    is_collector_delay_rule = any(
+                        tok in rule_id_l
+                        for tok in ("no_logs_via_ao", "no_logs_from_device", "decreasing_eps", "collector_delay")
+                    ) or any(
+                        tok in str(r.observed_value or "").lower()
+                        for r in normalization_result.records
+                        for tok in ("ph_dev_mon_log_all_device_delay_high", "ph_dev_mon_log_device_delay_high", "collector")
+                    )
+                    explains_non_outage = any(
+                        term in reason_l
+                        for term in ("intermittent", "normal collector", "no device logs", "off-peak", "early-morning", "non-working", "returned to normal", "continuous")
+                    )
+                    has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
+                if not (has_org_auth or has_telemetry_auth or has_recovery_signal or has_intermittent_collector_fp):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
                     reason_codes.append("OPERATIONAL_TP_MISCLASSIFIED_AS_FP")

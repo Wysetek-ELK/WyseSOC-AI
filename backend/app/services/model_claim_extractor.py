@@ -132,6 +132,9 @@ class ModelClaimExtractor:
         incident_id: str,
         raw_verdict_output: Dict[str, Any],
         normalization_result: EvidenceNormalizationResult,
+        *,
+        candidate_grounding: bool = False,
+        deterministic_facts: Optional[List[Any]] = None,
     ) -> ClaimGroundingResult:
         """
         Parses claims from the model verdict and grounds each against canonical evidence.
@@ -212,7 +215,38 @@ class ModelClaimExtractor:
                     claim_text=f"Observed process execution of {proc.lower()}",
                 ))
 
-        return cls.ground_claims(incident_id, claims, normalization_result)
+        return cls.ground_claims(
+            incident_id,
+            claims,
+            normalization_result,
+            candidate_grounding=candidate_grounding,
+            deterministic_facts=deterministic_facts,
+        )
+
+    @staticmethod
+    def _norm_field_key(field_name: str) -> str:
+        return re.sub(r"[\s.\-]+", "_", str(field_name or "").lower().strip())
+
+    @classmethod
+    def _are_fields_compatible_c1(cls, rec_field: str, claim_field: str) -> bool:
+        if rec_field == claim_field or claim_field == "unknown":
+            return True
+        nr = cls._norm_field_key(rec_field)
+        nc = cls._norm_field_key(claim_field)
+        if nr == nc or nr.replace("_", "") == nc.replace("_", ""):
+            return True
+        alias_groups = (
+            {"process_name", "process_file_name", "process"},
+            {"file_name", "filename", "file_path", "target_filename"},
+            {"process_file_path", "process_image_path", "process_executable_path", "process_command_line"},
+            {"process_parent_name", "parent_name", "parent_file_name", "parent_process"},
+            {"file_hash_sha256", "file_sha256", "sha256"},
+            {"telemetry_xauthuser", "user_name", "xauthuser"},
+            {"telemetry_user_group", "user_group", "telemetry_usergroup"},
+            {"telemetry_host_ip", "endpoint_ip", "network_source_ip"},
+            {"telemetry_object_path", "telemetry_objectpath", "config_object"},
+        )
+        return any(nr in g and nc in g for g in alias_groups)
 
     @classmethod
     def verify_semantic_predicate(
@@ -220,6 +254,8 @@ class ModelClaimExtractor:
         claim: ModelSupportingClaim,
         matched_rec: CanonicalEvidenceRecord,
         all_records: List[CanonicalEvidenceRecord],
+        *,
+        candidate_grounding: bool = False,
     ) -> Tuple[bool, str, str]:
         """
         Validates that cited evidence supports the COMPLETE factual predicate asserted in the claim,
@@ -351,7 +387,20 @@ class ModelClaimExtractor:
         sec_action_keywords = ("blocked", "quarantined", "terminated", "dropped", "prevented")
         if any(kw in claim_corpus for kw in sec_action_keywords) and not any(neg in claim_corpus for neg in ("not blocked", "unblocked", "not quarantined")):
             action_fields = ("security.action", "endpoint.process_blocked", "endpoint.file_quarantined", "action", "security.event_type")
-            if not any(rec_field.startswith(af) or af == rec_field for af in action_fields):
+            has_action_field = any(rec_field.startswith(af) or af == rec_field for af in action_fields)
+            if not has_action_field and candidate_grounding:
+                if rec_field == "security.message" and any(tok in rec_val for tok in ("denied", "blocked", "drop", "quarantined")):
+                    has_action_field = True
+                elif matched_rec.source_event_id:
+                    same_ev_action = any(
+                        r.source_event_id == matched_rec.source_event_id
+                        and any(r.source_field.lower().startswith(af) or af == r.source_field.lower() for af in action_fields)
+                        and any(tok in str(r.observed_value or "").lower() for tok in ("block", "deny", "denied", "drop", "quarantine", "terminat"))
+                        for r in all_records
+                    )
+                    if same_ev_action:
+                        has_action_field = True
+            if not has_action_field:
                 return (
                     False,
                     "UNSUPPORTED_PREDICATE",
@@ -396,12 +445,20 @@ class ModelClaimExtractor:
         incident_id: str,
         claims: List[ModelSupportingClaim],
         normalization_result: EvidenceNormalizationResult,
+        *,
+        candidate_grounding: bool = False,
+        deterministic_facts: Optional[List[Any]] = None,
     ) -> ClaimGroundingResult:
         """
         Grounds parsed or structured claims directly against canonical evidence.
         """
         evidence_by_id: Dict[str, CanonicalEvidenceRecord] = {r.evidence_id: r for r in normalization_result.records}
         evidence_by_field: Dict[str, List[CanonicalEvidenceRecord]] = normalization_result.evidence_by_field
+        facts_by_id: Dict[str, Any] = {}
+        for f_obj in (deterministic_facts or []):
+            fid_k = getattr(f_obj, "fact_id", None) if not isinstance(f_obj, dict) else f_obj.get("fact_id")
+            if fid_k:
+                facts_by_id[str(fid_k)] = f_obj
 
         # 3. Ground Each Claim against Canonical Evidence
         grounded_count = 0
@@ -420,7 +477,52 @@ class ModelClaimExtractor:
 
             # Case A: Model explicitly cited evidence ID(s)
             if claim.evidence_ids:
+                # Candidate deterministic FACT-* citation grounding (exact value match only)
+                if candidate_grounding and facts_by_id and all(str(eid).startswith("FACT-") for eid in claim.evidence_ids):
+                    fact_matched = False
+                    for eid in claim.evidence_ids:
+                        f_obj = facts_by_id.get(str(eid))
+                        if f_obj is None:
+                            status = "EVIDENCE_REFERENCE_NOT_FOUND"
+                            reason_diag = f"Cited deterministic fact '{eid}' does not exist."
+                            fact_matched = False
+                            break
+                        fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
+                        f_str = str(fval)
+                        if str(claim.asserted_value or "").strip() == f_str.strip() or compare_evidence_values(claim.field, claim.asserted_value, f_str):
+                            fact_matched = True
+                            matched_id = str(eid)
+                            actual_val = f_str
+                        else:
+                            status = "EVIDENCE_VALUE_MISMATCH"
+                            reason_diag = f"Deterministic fact '{eid}' value is '{f_str}', not '{claim.asserted_value}'."
+                            fact_matched = False
+                            break
+                    if fact_matched:
+                        is_grounded = True
+                        status = "GROUNDED"
+                        reason_diag = f"Grounded via deterministic fact '{matched_id}'."
+                    claim.is_grounded = is_grounded
+                    claim.grounding_status = status
+                    claim.reason = reason_diag
+                    claim.matched_evidence_id = matched_id
+                    claim.actual_observed_value = actual_val
+                    if is_grounded:
+                        grounded_count += 1
+                    else:
+                        unsupported_count += 1
+                        unsupported_details.append({
+                            "claim_type": claim.claim_type,
+                            "field": claim.field,
+                            "asserted_value": claim.asserted_value,
+                            "grounding_status": status,
+                            "reason": reason_diag,
+                        })
+                    continue
+
                 all_ids_valid = True
+                any_eid_value_matched = False
+                first_mismatch_diag = ""
                 for eid in claim.evidence_ids:
                     rec = evidence_by_id.get(eid)
                     if not rec:
@@ -448,38 +550,42 @@ class ModelClaimExtractor:
                         reason_diag = f"Cited evidence ID '{eid}' belongs to different incident '{rec.incident_id}'."
                         break
 
-                    actual_val = str(rec.observed_value)
-                    matched_id = rec.evidence_id
+                    actual_val_now = str(rec.observed_value)
 
                     # Check type-aware value match and field alias compatibility
-                    clean_rec_f = rec.source_field.lower().replace(".", "_")
-                    clean_claim_f = claim.field.lower().replace(".", "_")
-                    fields_compatible = (
-                        rec.source_field == claim.field
-                        or claim.field == "unknown"
-                        or clean_rec_f == clean_claim_f
-                        or (clean_rec_f in ("process_name", "process_file_name", "process") and clean_claim_f in ("process_name", "process_file_name", "process"))
-                        or (clean_rec_f in ("file_name", "filename", "file_path", "target_filename") and clean_claim_f in ("file_name", "filename", "file_path", "target_filename"))
-                        or (clean_rec_f in ("process_file_path", "process_image_path", "process_executable_path", "process_command_line") and clean_claim_f in ("process_file_path", "process_image_path", "process_executable_path", "process_command_line"))
-                        or (clean_rec_f in ("process_parent_name", "parent_name", "parent_file_name", "parent_process") and clean_claim_f in ("process_parent_name", "parent_name", "parent_file_name", "parent_process"))
-                        or (clean_rec_f in ("file_hash_sha256", "file_sha256", "sha256") and clean_claim_f in ("file_hash_sha256", "file_sha256", "sha256"))
-                    )
+                    if candidate_grounding:
+                        fields_compatible = cls._are_fields_compatible_c1(rec.source_field, claim.field)
+                    else:
+                        clean_rec_f = rec.source_field.lower().replace(".", "_")
+                        clean_claim_f = claim.field.lower().replace(".", "_")
+                        fields_compatible = (
+                            rec.source_field == claim.field
+                            or claim.field == "unknown"
+                            or clean_rec_f == clean_claim_f
+                            or (clean_rec_f in ("process_name", "process_file_name", "process") and clean_claim_f in ("process_name", "process_file_name", "process"))
+                            or (clean_rec_f in ("file_name", "filename", "file_path", "target_filename") and clean_claim_f in ("file_name", "filename", "file_path", "target_filename"))
+                            or (clean_rec_f in ("process_file_path", "process_image_path", "process_executable_path", "process_command_line") and clean_claim_f in ("process_file_path", "process_image_path", "process_executable_path", "process_command_line"))
+                            or (clean_rec_f in ("process_parent_name", "parent_name", "parent_file_name", "parent_process") and clean_claim_f in ("process_parent_name", "parent_name", "parent_file_name", "parent_process"))
+                            or (clean_rec_f in ("file_hash_sha256", "file_sha256", "sha256") and clean_claim_f in ("file_hash_sha256", "file_sha256", "sha256"))
+                        )
 
                     path_check_needed = is_path_field(claim.field) or is_path_field(rec.source_field) or looks_like_path_value(claim.asserted_value)
+                    this_eid_matched = False
                     if fields_compatible and path_check_needed:
                         ok_direct, method, na, no = compare_paths_strict(
                             claim.asserted_value,
-                            actual_val,
+                            actual_val_now,
                             claim_field=claim.field,
                             obs_field=rec.source_field,
                         )
                         if ok_direct:
+                            this_eid_matched = True
                             audit_entry = {
                                 "claim_id": claim_ref_id,
                                 "source_event_id": rec.source_event_id,
                                 "source_field": rec.source_field,
-                                "original_value": actual_val,
-                                "normalized_value": no.normalized if no else actual_val,
+                                "original_value": actual_val_now,
+                                "normalized_value": no.normalized if no else actual_val_now,
                                 "comparison_method": method,
                                 "alias_provenance": None,
                                 "validation_status": "GROUNDED",
@@ -494,38 +600,60 @@ class ModelClaimExtractor:
                                 all_records=normalization_result.records,
                             )
                             if corrob:
+                                this_eid_matched = True
                                 audit_entry = corrob
                             else:
-                                all_ids_valid = False
-                                status = "EVIDENCE_VALUE_MISMATCH"
-                                reason_diag = (
+                                local_diag = (
                                     f"Path mismatch ({method}) for '{claim.field}': claimed '{claim.asserted_value}', "
-                                    f"actual is '{actual_val}'."
+                                    f"actual is '{actual_val_now}'."
                                 )
-                                audit_entry = {
-                                    "claim_id": claim_ref_id,
-                                    "source_event_id": rec.source_event_id,
-                                    "source_field": rec.source_field,
-                                    "original_value": actual_val,
-                                    "normalized_value": no.normalized if no else actual_val,
-                                    "comparison_method": method,
-                                    "alias_provenance": None,
-                                    "validation_status": "EVIDENCE_VALUE_MISMATCH",
-                                    "validation_reason": reason_diag,
-                                }
-                                break
-                    elif compare_evidence_values(claim.field, claim.asserted_value, actual_val) and fields_compatible:
-                        pass
+                                if not candidate_grounding or len(claim.evidence_ids) == 1:
+                                    all_ids_valid = False
+                                    status = "EVIDENCE_VALUE_MISMATCH"
+                                    reason_diag = local_diag
+                                    audit_entry = {
+                                        "claim_id": claim_ref_id,
+                                        "source_event_id": rec.source_event_id,
+                                        "source_field": rec.source_field,
+                                        "original_value": actual_val_now,
+                                        "normalized_value": no.normalized if no else actual_val_now,
+                                        "comparison_method": method,
+                                        "alias_provenance": None,
+                                        "validation_status": "EVIDENCE_VALUE_MISMATCH",
+                                        "validation_reason": reason_diag,
+                                    }
+                                    break
+                                if not first_mismatch_diag:
+                                    first_mismatch_diag = local_diag
+                    elif compare_evidence_values(claim.field, claim.asserted_value, actual_val_now) and fields_compatible:
+                        this_eid_matched = True
                     else:
-                        all_ids_valid = False
-                        status = "EVIDENCE_VALUE_MISMATCH"
                         if not fields_compatible and claim.field != "unknown":
-                            reason_diag = f"Evidence ID '{eid}' records '{rec.source_field}' ('{actual_val}'), not '{claim.field}' ('{claim.asserted_value}')."
+                            local_diag = f"Evidence ID '{eid}' records '{rec.source_field}' ('{actual_val_now}'), not '{claim.field}' ('{claim.asserted_value}')."
                         else:
-                            reason_diag = f"Value mismatch for '{claim.field}': claimed '{claim.asserted_value}', actual is '{actual_val}'."
-                        break
+                            local_diag = f"Value mismatch for '{claim.field}': claimed '{claim.asserted_value}', actual is '{actual_val_now}'."
+                        if not candidate_grounding or len(claim.evidence_ids) == 1:
+                            all_ids_valid = False
+                            status = "EVIDENCE_VALUE_MISMATCH"
+                            reason_diag = local_diag
+                            break
+                        if not first_mismatch_diag:
+                            first_mismatch_diag = local_diag
 
-                if all_ids_valid and matched_id:
+                    if this_eid_matched:
+                        any_eid_value_matched = True
+                        matched_id = rec.evidence_id
+                        actual_val = actual_val_now
+                    elif matched_id is None:
+                        matched_id = rec.evidence_id
+                        actual_val = actual_val_now
+
+                if all_ids_valid and not any_eid_value_matched:
+                    all_ids_valid = False
+                    status = "EVIDENCE_VALUE_MISMATCH"
+                    reason_diag = first_mismatch_diag or "None of the cited evidence IDs matched the asserted field/value."
+
+                if all_ids_valid and matched_id and any_eid_value_matched:
                     is_grounded = True
                     status = "GROUNDED"
                     reason_diag = (
@@ -608,6 +736,7 @@ class ModelClaimExtractor:
                         claim=claim,
                         matched_rec=matched_rec,
                         all_records=normalization_result.records,
+                        candidate_grounding=candidate_grounding,
                     )
                     if not pred_valid:
                         is_grounded = False

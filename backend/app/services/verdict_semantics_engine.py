@@ -219,6 +219,65 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         blocked_traffic_can_still_be_tp=True,
         approval_state=SemanticPolicyApprovalState.PROVISIONAL,
     ),
+    "WEB_FILTER_POLICY": SemanticMappingRule(
+        rule_key="SEM_WEB_FILTER_POLICY",
+        archetype="WEB_FILTER_POLICY",
+        detection_objective_type="POLICY_ENFORCEMENT",
+        tp_semantics=(
+            "Confirmed successful access to malicious/C2/phishing domains, active security-control bypass, "
+            "or corroborated threat-intelligence match with established communication."
+        ),
+        fp_semantics=(
+            "Blocked/denied outbound browser or background requests to ordinary consumer, advertising, social, "
+            "or streaming categories with zero received payload and no threat-intelligence or bypass indicators."
+        ),
+        inconclusive_semantics="Destination domain/URL, category, firewall action, or threat indicators are missing or ambiguous.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=False,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+}
+
+# AIS 4.1 Cycle 1 neutral candidate semantic overrides (isolated behind candidate_profile)
+AIS41_C1_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
+    "OPERATIONAL_MONITORING": SemanticMappingRule(
+        rule_key="SEM_OPERATIONAL_MONITORING_C1",
+        archetype="OPERATIONAL_MONITORING",
+        detection_objective_type="OPERATIONAL_HEALTH",
+        tp_semantics=(
+            "Confirmed genuine collector or device logging failure/outage causing unexpected telemetry loss "
+            "(not explained by intermittent collector forwarding, off-peak quiet hours, or planned maintenance)."
+        ),
+        fp_semantics=(
+            "Normal intermittent collector forwarding (e.g., collector awaiting device logs), expected off-peak "
+            "volume variance with continuous ingestion, planned maintenance, or resumed telemetry."
+        ),
+        inconclusive_semantics="Collector/device logging state or time-series context is missing or contradictory.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=False,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "FIREWALL_SECURITY": SemanticMappingRule(
+        rule_key="SEM_FIREWALL_SECURITY_C1",
+        archetype="FIREWALL_SECURITY",
+        detection_objective_type="SECURITY_THREAT",
+        tp_semantics=(
+            "Confirmed external threat attempt, threat-intelligence match, or sustained unauthorized probing "
+            "establishing malicious or security-relevant intent (even if denied by perimeter controls)."
+        ),
+        fp_semantics=(
+            "Telemetry establishes benign routine application/browser noise, non-routable/bogon retries with zero "
+            "response, or verified authorized traffic — without assuming blocked alone means benign."
+        ),
+        inconclusive_semantics="Source/destination intent, threat indicators, or authorization context is genuinely insufficient.",
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=False,
+        blocked_traffic_can_still_be_tp=True,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
 }
 
 
@@ -261,13 +320,30 @@ class VerdictSemanticsEngine:
     """Evaluates and reconciles multi-dimensional verdict semantics with external TP/FP/REQUIRES_ATTENTION."""
 
     @classmethod
-    def canonical_archetype(cls, archetype: Optional[str]) -> str:
+    def canonical_archetype(
+        cls,
+        archetype: Optional[str],
+        *,
+        rule_id: Optional[str] = None,
+        candidate_profile: Optional[str] = None,
+    ) -> str:
         raw = str(archetype or "GENERIC_UNKNOWN").upper().strip()
+        rid_l = str(rule_id or "").lower()
+        if candidate_profile and (raw in ("POLICY_VIOLATION", "WEB_FILTER_POLICY") or "web_pol" in rid_l):
+            return "WEB_FILTER_POLICY"
         return CANONICAL_ARCHETYPE_MAP.get(raw, "GENERIC_UNKNOWN")
 
     @classmethod
-    def get_mapping_rule(cls, archetype: Optional[str]) -> SemanticMappingRule:
-        canon = cls.canonical_archetype(archetype)
+    def get_mapping_rule(
+        cls,
+        archetype: Optional[str],
+        *,
+        rule_id: Optional[str] = None,
+        candidate_profile: Optional[str] = None,
+    ) -> SemanticMappingRule:
+        canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
+        if candidate_profile and canon in AIS41_C1_SEMANTIC_OVERRIDES:
+            return AIS41_C1_SEMANTIC_OVERRIDES[canon]
         return DEFAULT_SEMANTIC_MAPPINGS.get(canon, DEFAULT_SEMANTIC_MAPPINGS["GENERIC_UNKNOWN"])
 
     @classmethod
@@ -285,13 +361,20 @@ class VerdictSemanticsEngine:
         authorization_status: Optional[str] = None,
         operational_impact: Optional[str] = None,
         mapping_override: Optional[SemanticMappingRule] = None,
+        allow_unconfirmed_detection_for_behavioral_tp: bool = False,
+        rule_id: Optional[str] = None,
+        candidate_profile: Optional[str] = None,
     ) -> VerdictSemanticsEvaluation:
         """
         Validates internal semantic dimensions against the proposed external verdict
         according to the archetype's semantic mapping rule.
         """
-        mapping = mapping_override or cls.get_mapping_rule(archetype)
-        canon_arch = cls.canonical_archetype(archetype)
+        mapping = mapping_override or cls.get_mapping_rule(
+            archetype, rule_id=rule_id, candidate_profile=candidate_profile
+        )
+        canon_arch = cls.canonical_archetype(
+            archetype, rule_id=rule_id, candidate_profile=candidate_profile
+        )
         prop = str(proposed_verdict or "REQUIRES_ATTENTION").upper().strip()
         if prop in ("INCONCLUSIVE", "INSUFFICIENT_EVIDENCE", "REQUIRES_ANALYST_ATTENTION"):
             prop = "REQUIRES_ATTENTION"
@@ -320,7 +403,11 @@ class VerdictSemanticsEngine:
                 )
         elif prop == "TRUE_POSITIVE":
             if dv == DetectionValidity.NOT_CONFIRMED:
-                issues.append("Proposed TRUE_POSITIVE contradicts detection_validity=NOT_CONFIRMED.")
+                if not (
+                    allow_unconfirmed_detection_for_behavioral_tp
+                    and ac in (ActivityCharacterization.MALICIOUS, ActivityCharacterization.SUSPICIOUS)
+                ):
+                    issues.append("Proposed TRUE_POSITIVE contradicts detection_validity=NOT_CONFIRMED.")
             if ac == ActivityCharacterization.BENIGN_AUTHORIZED and au == AuthorizationStatus.VERIFIED_AUTHORIZED:
                 issues.append("Proposed TRUE_POSITIVE contradicts BENIGN_AUTHORIZED + VERIFIED_AUTHORIZED.")
             if ac == ActivityCharacterization.OPERATIONAL_ISSUE and not mapping.operational_is_tp_when_confirmed:

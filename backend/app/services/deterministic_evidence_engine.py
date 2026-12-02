@@ -573,6 +573,217 @@ class DeterministicMathEngine:
         }
         return facts, summary
 
+    @staticmethod
+    def compute_multi_event_distribution_summary(
+        *,
+        events: List[NormalizedEventEvidence],
+        population_completeness: Optional[PopulationCompletenessResult] = None,
+        incident_metadata: Optional[Dict[str, Any]] = None,
+        rule_version: str = "1",
+    ) -> Tuple[Dict[str, Any], List[VerifiedTechnicalFact]]:
+        """
+        AIS 4.1 Cycle 1 deterministic multi-event aggregation over deduplicated raw events.
+        Preserves distinct source/destination/port/protocol/action/domain/category/user distributions,
+        time window, and explicit population completeness status without summing cumulative counters.
+        """
+        from collections import Counter
+
+        im = incident_metadata or {}
+        supplied_count = len(events)
+
+        # Deduplicate strictly by event identity in case duplicate wrapper objects appear
+        seen_ev_keys: Set[str] = set()
+        dedup_events: List[NormalizedEventEvidence] = []
+        for idx, ev in enumerate(events):
+            dedup_k = f"{ev.evidence_id}:{ev.raw_event_hash or idx}"
+            if dedup_k in seen_ev_keys:
+                continue
+            seen_ev_keys.add(dedup_k)
+            dedup_events.append(ev)
+
+        observed_count = len(dedup_events)
+        orig_trig = population_completeness.original_triggering_count if population_completeness else None
+        if orig_trig is None:
+            raw_ic = im.get("incidentCount") or im.get("original_trigger_count")
+            try:
+                orig_trig = int(raw_ic) if raw_ic is not None else None
+            except (ValueError, TypeError):
+                orig_trig = None
+
+        pop_status = population_completeness.status if population_completeness else PopulationStatus.UNKNOWN
+        if pop_status == PopulationStatus.COMPLETE:
+            comp_label = "COMPLETE_OBSERVED_POPULATION"
+        elif (
+            pop_status == PopulationStatus.INCOMPLETE
+            or (orig_trig is not None and orig_trig > observed_count)
+            or observed_count == 100
+        ):
+            comp_label = "PARTIAL_OBSERVED_SAMPLE"
+        else:
+            comp_label = "SOURCE_POPULATION_UNKNOWN"
+
+        def _attr_val(ev: NormalizedEventEvidence, keys: Tuple[str, ...]) -> Optional[str]:
+            attrs_l = {str(k).strip().lower(): v for k, v in (ev.raw_attributes or {}).items()}
+            for k in keys:
+                val = attrs_l.get(k.lower())
+                if val not in (None, "", "null"):
+                    return str(val).strip()
+            return None
+
+        src_ips: Counter[str] = Counter()
+        dst_ips: Counter[str] = Counter()
+        src_ports: Counter[int] = Counter()
+        dst_ports: Counter[int] = Counter()
+        protos: Counter[str] = Counter()
+        actions: Counter[str] = Counter()
+        ev_types: Counter[str] = Counter()
+        dst_hosts: Counter[str] = Counter()
+        web_cats: Counter[str] = Counter()
+        dst_countries: Counter[str] = Counter()
+        users: Counter[str] = Counter()
+        policies: Counter[str] = Counter()
+        directions: Counter[str] = Counter()
+        dst_orgs: Counter[str] = Counter()
+
+        ts_iso_pairs: List[Tuple[int, str]] = []
+        sent_vals: List[int] = []
+        recv_vals: List[int] = []
+
+        for ev in dedup_events:
+            if ev.source_ip:
+                src_ips[ev.source_ip] += 1
+            if ev.destination_ip:
+                dst_ips[ev.destination_ip] += 1
+            if ev.source_port is not None:
+                src_ports[ev.source_port] += 1
+            if ev.destination_port is not None:
+                dst_ports[ev.destination_port] += 1
+            if ev.protocol:
+                protos[ev.protocol] += 1
+            if ev.firewall_action:
+                actions[ev.firewall_action] += 1
+            et_lbl = ev.normalized_event_type or ev.raw_event_type
+            if et_lbl:
+                ev_types[et_lbl] += 1
+            if ev.destination_hostname:
+                dst_hosts[ev.destination_hostname] += 1
+            if ev.website_category:
+                web_cats[ev.website_category] += 1
+            if ev.destination_country:
+                dst_countries[ev.destination_country] += 1
+            if ev.direction:
+                directions[ev.direction] += 1
+            if ev.bytes_sent is not None:
+                sent_vals.append(ev.bytes_sent)
+            if ev.bytes_received is not None:
+                recv_vals.append(ev.bytes_received)
+
+            u = _attr_val(ev, ("user", "srcuser", "username", "xauthuser", "userName"))
+            if u:
+                users[u] += 1
+            pol = _attr_val(ev, ("policyname", "policy_name", "policyid", "policyId"))
+            if pol:
+                policies[pol] += 1
+            dorg = _attr_val(ev, ("dstorg", "destOrg", "destination_org", "dstOwner", "org"))
+            if dorg:
+                dst_orgs[dorg] += 1
+
+            if ev.device_timestamp_epoch_ns is not None:
+                ts_iso_pairs.append((ev.device_timestamp_epoch_ns, ev.device_timestamp or str(ev.device_timestamp_epoch_ns)))
+            elif ev.original_eventtime_ns is not None:
+                ts_iso_pairs.append((ev.original_eventtime_ns, str(ev.original_eventtime_ns)))
+            elif ev.event_receive_timestamp_ms is not None:
+                ts_iso_pairs.append((ev.event_receive_timestamp_ms * 1_000_000, str(ev.event_receive_timestamp_ms)))
+
+        ts_iso_pairs.sort(key=lambda x: x[0])
+        earliest_ts = ts_iso_pairs[0][1] if ts_iso_pairs else None
+        latest_ts = ts_iso_pairs[-1][1] if ts_iso_pairs else None
+        span_sec = ((ts_iso_pairs[-1][0] - ts_iso_pairs[0][0]) // 1_000_000_000) if len(ts_iso_pairs) >= 2 else (0 if len(ts_iso_pairs) == 1 else None)
+
+        def _top_map(counter: Counter[Any], limit: int = 12) -> Dict[str, int]:
+            return {str(k): int(v) for k, v in counter.most_common(limit)}
+
+        time_window_obj = {
+            "earliest": earliest_ts,
+            "latest": latest_ts,
+            "observed_span_seconds": span_sec,
+        }
+
+        summary: Dict[str, Any] = {
+            "total_observed_events": observed_count,
+            "supplied_input_events": supplied_count,
+            "original_trigger_count": orig_trig,
+            "completeness_status": comp_label,
+            "sample_cap_100_detected": bool(observed_count == 100 and comp_label != "COMPLETE_OBSERVED_POPULATION"),
+            "distinct_source_ip_count": len(src_ips),
+            "source_ip_distribution": _top_map(src_ips, 10),
+            "distinct_destination_ip_count": len(dst_ips),
+            "destination_ip_distribution": _top_map(dst_ips, 12),
+            "distinct_source_port_count": len(src_ports),
+            "source_port_distribution": _top_map(src_ports, 8),
+            "distinct_destination_port_count": len(dst_ports),
+            "destination_port_distribution": _top_map(dst_ports, 10),
+            "protocol_distribution": _top_map(protos, 8),
+            "firewall_action_distribution": _top_map(actions, 8),
+            "event_type_distribution": _top_map(ev_types, 8),
+            "destination_hostname_distribution": _top_map(dst_hosts, 12),
+            "website_category_distribution": _top_map(web_cats, 10),
+            "destination_country_distribution": _top_map(dst_countries, 10),
+            "destination_org_distribution": _top_map(dst_orgs, 10),
+            "user_distribution": _top_map(users, 8),
+            "policy_distribution": _top_map(policies, 8),
+            "transfer_direction_distribution": _top_map(directions, 6),
+            "bytes_sent": (
+                {
+                    "total": sum(sent_vals),
+                    "min": min(sent_vals),
+                    "max": max(sent_vals),
+                    "events_with_bytes_sent": len(sent_vals),
+                }
+                if sent_vals
+                else None
+            ),
+            "bytes_received": (
+                {
+                    "total": sum(recv_vals),
+                    "min": min(recv_vals),
+                    "max": max(recv_vals),
+                    "events_with_bytes_received": len(recv_vals),
+                }
+                if recv_vals
+                else None
+            ),
+            "time_window": time_window_obj,
+        }
+
+        rep_refs = [e.evidence_id for e in dedup_events[:10]]
+        dist_facts: List[VerifiedTechnicalFact] = []
+        fact_specs = [
+            ("FACT-DIST-POPULATION-STATUS", "population_completeness_classification", comp_label, "status", "completeness_classification", f"observed={observed_count}, orig_trigger={orig_trig}"),
+            ("FACT-DIST-DEST-IPS", "distinct_destination_ip_count", len(dst_ips), "distinct_ips", "count_distinct(destination_ip)", f"top={_top_map(dst_ips, 6)}"),
+            ("FACT-DIST-DEST-PORTS", "destination_port_distribution", _top_map(dst_ports, 8), "events_by_port", "value_counts(destination_port)", ""),
+            ("FACT-DIST-FW-ACTIONS", "firewall_action_distribution", _top_map(actions, 8), "events_by_action", "value_counts(firewall_action)", ""),
+            ("FACT-DIST-DEST-DOMAINS", "destination_hostname_distribution", _top_map(dst_hosts, 8), "events_by_domain", "value_counts(destination_hostname)", ""),
+            ("FACT-DIST-WEB-CATEGORIES", "website_category_distribution", _top_map(web_cats, 8), "events_by_category", "value_counts(website_category)", ""),
+        ]
+        for fid_t, ftype, fval, unit, op_name, _note in fact_specs:
+            if isinstance(fval, dict) and not fval:
+                continue
+            dist_facts.append(
+                VerifiedTechnicalFact(
+                    fact_id=fid_t,
+                    fact_type=ftype,
+                    fact_value=fval,
+                    unit=unit,
+                    evidence_references=rep_refs,
+                    derivation_method=f"{op_name} | pop_n={observed_count} | status={comp_label} | window={earliest_ts}..{latest_ts}",
+                    verification_status="VERIFIED",
+                    parser_version=ENGINE_VERSION,
+                    rule_version=rule_version,
+                )
+            )
+        return summary, dist_facts
+
 
 class EvidenceCompletenessEngine:
     """

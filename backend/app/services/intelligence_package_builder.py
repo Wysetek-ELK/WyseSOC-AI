@@ -163,6 +163,7 @@ class IntelligencePackageBuilder:
         resolved_dependencies: Optional[Dict[str, List[str]]] = None,
         historical_version_status: Optional[str] = None,
         rule_provenance: Optional[Dict[str, Any]] = None,
+        include_multi_event_summary: bool = False,
     ) -> VerifiedIntelligencePackage:
         clean_meta = HistoricalGroundTruthValidator.sanitize_incident_for_inference(dict(incident_metadata or {}))
         clean_meta["incident_id"] = str(incident_id)
@@ -186,6 +187,16 @@ class IntelligencePackageBuilder:
             retrieval_metadata=retrieval_metadata,
             incident_metadata=clean_meta,
         )
+
+        if include_multi_event_summary:
+            dist_summary, dist_facts = DeterministicMathEngine.compute_multi_event_distribution_summary(
+                events=norm_events,
+                population_completeness=pop_comp,
+                incident_metadata=clean_meta,
+                rule_version=str(rule_version or "1"),
+            )
+            facts.extend(dist_facts)
+            math_summary["multi_event_distribution_summary"] = dist_summary
 
         # 4. Deterministic Rule Execution (only if rule_text has executable IF/WHERE/Expression)
         has_executable_logic = has_executable_rule_syntax(rule_text)

@@ -378,6 +378,7 @@ class AIS32BenchmarkService:
         allow_repair_retry: bool = True,
         allow_provisional_gt2: bool = False,
         response_format: Optional[Dict[str, Any]] = None,
+        candidate_profile: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Executes real GPU (or explicit test transport) evaluation for MODE_A or MODE_B
@@ -549,6 +550,7 @@ class AIS32BenchmarkService:
                 resolved_dependencies=fsi_deps,
                 historical_version_status=fsi_hist_ver_status,
                 rule_provenance=fsi_rule_prov,
+                candidate_profile=candidate_profile,
             )
 
             if composed["overflow_error"]:
@@ -751,10 +753,19 @@ class AIS32BenchmarkService:
                 normalization_result=composed["norm_result"],
                 allow_simulation=True,
             )
+            use_val_c1 = candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+            intel_pkg_for_facts = composed.get("intelligence_package")
+            det_facts_c1 = (
+                list(intel_pkg_for_facts.verified_technical_facts)
+                if intel_pkg_for_facts is not None
+                else None
+            )
             grounding = ModelClaimExtractor.extract_and_ground_claims(
                 incident_id=it.fortisiem_incident_id,
                 raw_verdict_output=parsed_obj,
                 normalization_result=composed["norm_result"],
+                candidate_grounding=use_val_c1,
+                deterministic_facts=det_facts_c1,
             )
             val_res = ModularVerdictValidator.validate(
                 incident_id=it.fortisiem_incident_id,
@@ -769,6 +780,7 @@ class AIS32BenchmarkService:
                 model_output=parsed_obj,
                 structured_check=struct_chk,
                 allow_provisional_contracts=True,
+                candidate_profile=candidate_profile,
             )
             trust_res = VerdictTrustworthinessEngine.evaluate_verdict_trust(
                 incident_payload=composed["budgeted_payload"],
@@ -823,6 +835,24 @@ class AIS32BenchmarkService:
                     execution_provenance_verified=bool(raw_env.get("ok")),
                 )
                 gov_audit_dict = gov_audit.model_dump(mode="json")
+                if candidate_profile:
+                    # Section 13: Record behavioral shadow assessment separately from unchanged operational governance
+                    gov_codes = set(gov_audit_dict.get("governance_reason_codes") or [])
+                    replay_uncertain_only = bool(
+                        gov_codes & {"HISTORICAL_RULE_VERSION_UNVERIFIED", "UNRESOLVED_RULE_DEPENDENCIES", "UNSUPPORTED_RULE_SEMANTICS"}
+                    )
+                    shadow_verdict = (
+                        val_res.final_verdict
+                        if (val_res.is_decisive_accepted and val_res.final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and replay_uncertain_only)
+                        else gov_audit_dict["governed_verdict"]
+                    )
+                    gov_audit_dict["behavioral_shadow_assessment"] = {
+                        "mode": "DEVELOPMENT_SHADOW",
+                        "publication_status": "NOT_PUBLISHED_SHADOW_ONLY",
+                        "shadow_verdict": shadow_verdict,
+                        "rule_replay_uncertainty_codes": sorted(gov_codes & {"HISTORICAL_RULE_VERSION_UNVERIFIED", "UNRESOLVED_RULE_DEPENDENCIES", "UNSUPPORTED_RULE_SEMANTICS", "AUTHORIZATION_MATERIALLY_UNRESOLVED"}),
+                        "validator_decisive_accepted": bool(val_res.is_decisive_accepted),
+                    }
                 db.add(
                     GovernanceDecisionRecord(
                         incident_id=it.fortisiem_incident_id,
@@ -905,6 +935,8 @@ class AIS32BenchmarkService:
                     "trust_reconciliation": reconciled,
                     "governance_audit": gov_audit_dict,
                     "attempt_audit": attempt_audit,
+                    "candidate_profile": candidate_profile,
+                    "prompt_version": composed.get("prompt_version"),
                 },
                 parsed_output_json=parsed_obj,
                 wire_system_prompt=composed["sys_prompt"],
@@ -1314,7 +1346,14 @@ class AIS32BenchmarkService:
         }
 
     @classmethod
-    async def evaluate_run(cls, db: AsyncSession, *, run_key: str, mode: Optional[str] = None) -> Dict[str, Any]:
+    async def evaluate_run(
+        cls,
+        db: AsyncSession,
+        *,
+        run_key: str,
+        mode: Optional[str] = None,
+        include_model_reasoning: bool = False,
+    ) -> Dict[str, Any]:
         """Evaluates an AIS 3.2 execution run against real cohort labels with baseline comparisons."""
         stmt = select(IntelligenceExecutionRecord).where(IntelligenceExecutionRecord.run_key == run_key)
         if mode:
@@ -1435,6 +1474,11 @@ class AIS32BenchmarkService:
                 "token_audit": r.token_audit_json,
                 "evidence_audit": r.evidence_audit_json,
                 "validator_detail": r.validator_detail_json,
+                **(
+                    {"parsed_output": r.parsed_output_json}
+                    if include_model_reasoning
+                    else {}
+                ),
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             })
 
