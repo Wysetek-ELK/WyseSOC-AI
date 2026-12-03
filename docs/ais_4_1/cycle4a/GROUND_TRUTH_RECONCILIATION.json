@@ -1,0 +1,94 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:25:00+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "target_incident_ids": ["8531", "12331", "10548", "12058", "11990"],
+  "blind_review_enforced": true,
+  "prior_human_labels_sealed": true,
+  "ai_verdict_hidden": true,
+  "excluded_from_learning": true,
+  "gt_certification_status": "AWAITING_HUMAN_BLIND_GT3_REVIEW (0/5 certified at GT-3; original GT2_SINGLE_REVIEW preserved and sealed in blind API responses)",
+  "cycle4a_hardening": [
+    "Sealed sibling BenchmarkReviewRevision verdicts in GroundTruthCertificationService.get_incident_detail prior to GT-3 completion.",
+    "Added seal_prior_human_labels=True default to GET /api/ground-truth/cohorts/{cohort_key}/reconciliation-package so prior uncertified human verdicts remain sealed during blind reconciliation.",
+    "Added Resolved FortiSIEM Dependencies display alongside Unresolved Dependencies in GroundTruthCertificationPanel.tsx drawer.",
+    "Verified 0 console errors and 68/68 HTTP 200 responses on live /human-review-queue."
+  ],
+  "reconciliation_package_summary": {
+    "total_items": 5,
+    "discrepancy_count": 3,
+    "items": [
+      {
+        "fortisiem_incident_id": "8531",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_BOGON_TRAFFIC",
+        "rule_source_type": "AUTHORITATIVE_XML",
+        "raw_events_count": 1,
+        "resolved_dependencies_count": 1,
+        "unresolved_dependencies_count": 5,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "locked_reviewers_count": 1,
+        "prior_human_labels_sealed": true,
+        "ai_verdict_hidden": true,
+        "discrepancies": ["NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"]
+      },
+      {
+        "fortisiem_incident_id": "12331",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+        "rule_source_type": "AUTHORITATIVE_XML",
+        "raw_events_count": 25,
+        "resolved_dependencies_count": 1,
+        "unresolved_dependencies_count": 4,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "locked_reviewers_count": 1,
+        "prior_human_labels_sealed": true,
+        "ai_verdict_hidden": true,
+        "discrepancies": []
+      },
+      {
+        "fortisiem_incident_id": "11990",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_FGT_Config_Change",
+        "rule_source_type": "AUTHORITATIVE_XML",
+        "raw_events_count": 4,
+        "resolved_dependencies_count": 0,
+        "unresolved_dependencies_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "locked_reviewers_count": 1,
+        "prior_human_labels_sealed": true,
+        "ai_verdict_hidden": true,
+        "discrepancies": []
+      },
+      {
+        "fortisiem_incident_id": "10548",
+        "customer": "GDC_NOC",
+        "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+        "rule_source_type": "AUTHORITATIVE_XML",
+        "raw_events_count": 4,
+        "resolved_dependencies_count": 1,
+        "unresolved_dependencies_count": 4,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "locked_reviewers_count": 1,
+        "prior_human_labels_sealed": true,
+        "ai_verdict_hidden": true,
+        "discrepancies": ["VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA", "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"]
+      },
+      {
+        "fortisiem_incident_id": "12058",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+        "rule_source_type": "AUTHORITATIVE_XML",
+        "raw_events_count": 18,
+        "resolved_dependencies_count": 1,
+        "unresolved_dependencies_count": 5,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "locked_reviewers_count": 1,
+        "prior_human_labels_sealed": true,
+        "ai_verdict_hidden": true,
+        "discrepancies": ["VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA"]
+      }
+    ]
+  },
+  "gui_navigation": "http://172.26.41.240/human-review-queue -> Ground Truth Certification -> Cohort: AIS_4_1_DEV20"
+}

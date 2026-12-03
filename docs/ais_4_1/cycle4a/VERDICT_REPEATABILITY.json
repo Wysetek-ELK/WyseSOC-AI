@@ -1,0 +1,33 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:30:00+00:00",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "temperature": 0.0,
+  "sequential_execution_enforcement": {
+    "implemented": true,
+    "mechanism": "Application-level asyncio.Lock + Redis cooperative GPU slot lock (acquire_sequential_gpu_slot) preventing overlapping LLM benchmark dispatches to Server 2.",
+    "concurrent_benchmark_executions": 0,
+    "verified_by_unit_test": "backend/tests/test_ais_4_1_cycle4a.py"
+  },
+  "cycle4a_three_run_mode_b_repeatability": {
+    "status": "PAUSED_AWAITING_HUMAN_INPUT",
+    "runs_executed": 0,
+    "runs_planned": 3,
+    "blocking_reason": "Waiting for authoritative FortiSIEM Group@ imports, human approval of proposed/manual Demo-SOC & GDC_NOC organizational context, and blind GT-3 reconciliation of 8531, 12331, 10548, 12058, 11990."
+  },
+  "cycle3_baseline_repeatability_summary": {
+    "total_incidents": 20,
+    "raw_unanimous_count": 20,
+    "raw_repeatability_pct": 100.0,
+    "validated_unanimous_count": 20,
+    "validated_repeatability_pct": 100.0,
+    "operational_unanimous_count": 20,
+    "operational_repeatability_pct": 100.0,
+    "binary_flips_across_frozen_runs": 0
+  },
+  "cycle4_targeted_pilot_overlap_baseline": {
+    "reference": "docs/ais_4_1/cycle4/VERDICT_REPEATABILITY.json",
+    "incidents_13445_and_12942": "Identical verdicts (REQUIRES_ATTENTION) and token counts (13445: 7389/436; 12942: 7148/624).",
+    "incidents_18988_and_8562": "Impacted by Cycle 4 concurrent benchmark timeouts (180011ms) prior to Cycle 4a sequential GPU slot lock."
+  }
+}

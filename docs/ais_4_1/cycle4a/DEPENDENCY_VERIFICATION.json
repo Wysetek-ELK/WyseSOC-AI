@@ -1,0 +1,107 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:25:00+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "fortisiem_supervisor_connectivity": {
+    "supervisor_available": true,
+    "configured": true,
+    "host": "https://172.26.26.31",
+    "username": "super/test",
+    "verify_ssl": false,
+    "latency_ms": 18,
+    "probe_endpoint": "https://172.26.26.31/phoenix/rest/incident/incidentDetail",
+    "probe_status_code": 404,
+    "db_dependency_rows_observed": 248
+  },
+  "cmdb_vs_authoritative_group_determination": {
+    "do_cmdb_ips_represent_authoritative_group_memberships": false,
+    "determination_summary": "NO. /phoenix/rest/cmdbDeviceInfo/devices returns managed CMDB device inventory entries, NOT FortiSIEM Group@ membership lists. In Cycle 4, Group@PH_SYS_APP_ACCELOPS was heuristically aliased from FSM CMDB IPs (reset to UNRESOLVED in Cycle 4a), and keyword matching on 'fortinet' matched 'Fortinet FortiSIEM ANY' nodes (172.26.26.31, 172.26.26.41, 172.26.26.42, 172.26.26.50, 172.26.41.41) into Group@PH_SYS_DEVICE_FIREWALL alongside actual FortiOS firewalls (172.26.31.254, 172.27.31.254, 45.64.199.219). All CMDB-derived rows are tagged CMDB_DEVICE_INVENTORY_INFERRED (authoritative_group_membership=false, approval_state=PENDING_REVIEW) until authoritative FortiSIEM Group XML/CSV exports are imported.",
+    "authoritative_group_count": 0,
+    "cmdb_inferred_count": 2,
+    "unresolved_count": 18,
+    "total_required": 20,
+    "fabricated_members_count": 0
+  },
+  "live_cmdb_devices_discovered": [
+    {"ip": "172.26.26.200", "name": "HOST-172.26.26.200", "device_type": "Microsoft Windows Server 2019 ANY", "organization": "GLOBAL"},
+    {"ip": "172.26.26.31", "name": "onprem_supervisor.local", "device_type": "Fortinet FortiSIEM ANY", "organization": "GLOBAL"},
+    {"ip": "172.26.26.41", "name": "onpremworker1.local", "device_type": "Fortinet FortiSIEM ANY", "organization": "GLOBAL"},
+    {"ip": "172.26.26.42", "name": "onpremworker2.local", "device_type": "Fortinet FortiSIEM ANY", "organization": "GLOBAL"},
+    {"ip": "172.26.26.51", "name": "HOST-172.26.26.51", "device_type": "Generic Unix ANY", "organization": "Demo-SOC"},
+    {"ip": "172.26.31.254", "name": "HOST-172.26.31.254", "device_type": "Fortinet FortiOS ANY", "organization": "Demo-SOC"},
+    {"ip": "172.27.31.254", "name": "HOST-172.27.31.254", "device_type": "Fortinet FortiOS ANY", "organization": "Demo-SOC"},
+    {"ip": "172.26.26.50", "name": "OnpremDemoCollector", "device_type": "Fortinet FortiSIEM ANY", "organization": "Demo-SOC"},
+    {"ip": "172.26.41.41", "name": "GDC-NOC_Collector", "device_type": "Fortinet FortiSIEM ANY", "organization": "GDC_NOC"},
+    {"ip": "45.64.199.219", "name": "HOST-45.64.199.219", "device_type": "Fortinet FortiOS ANY", "organization": "GDC_NOC"}
+  ],
+  "live_read_only_rest_probes": [
+    {"endpoint": "/phoenix/rest/config/Domain", "accept": "application/xml", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/config/Domain", "accept": "application/json", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/config/domain", "accept": "application/xml", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/organization/all", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/organization/all", "accept": "application/json", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/cmdbDeviceInfo/devices", "params": null, "status_code": 200, "bytes": 1386},
+    {"endpoint": "/phoenix/rest/cmdbDeviceInfo/devices", "params": {"organization": "Demo-SOC"}, "status_code": 200, "bytes": 1380},
+    {"endpoint": "/phoenix/rest/cmdbDeviceInfo/devices", "params": {"organization": "GDC_NOC"}, "status_code": 200, "bytes": 726},
+    {"endpoint": "/phoenix/rest/watchlist/all", "accept": "application/xml", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/h5/lists", "accept": "application/json", "status_code": 403, "bytes": 980},
+    {"endpoint": "/phoenix/rest/pub/namedValue", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/namedValue/all", "accept": "application/xml", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/config/eventType", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/pub/eventType", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/resource/eventType", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/pub/group", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/group/all", "accept": "application/xml", "status_code": 404, "bytes": 3925},
+    {"endpoint": "/phoenix/rest/pub/rule", "accept": "application/xml", "status_code": 406, "bytes": 1114},
+    {"endpoint": "/phoenix/rest/config/rule", "accept": "application/xml", "status_code": 404, "bytes": 3925}
+  ],
+  "cmdb_inferred_dependencies": [
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "dependency_type": "DEVICE_GROUP",
+      "authoritative_group_membership": false,
+      "membership_origins": ["CMDB_DEVICE_INVENTORY_INFERRED"],
+      "completeness_status": "CMDB_HEURISTIC_NOT_AUTHORITATIVE_GROUP",
+      "tenant_scopes_present": ["Demo-SOC", "GDC_NOC", "GLOBAL"],
+      "members_count": 8,
+      "members_observed": ["172.26.26.31", "172.26.26.41", "172.26.26.42", "172.26.26.50", "172.26.31.254", "172.26.41.41", "172.27.31.254", "45.64.199.219"],
+      "caveat": "Includes FortiSIEM nodes due to 'fortinet' substring match in CMDB deviceType alongside FortiOS firewalls (172.26.31.254, 172.27.31.254, 45.64.199.219); requires authoritative Group XML export."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "dependency_type": "DEVICE_GROUP",
+      "authoritative_group_membership": false,
+      "membership_origins": ["CMDB_DEVICE_INVENTORY_INFERRED"],
+      "completeness_status": "CMDB_HEURISTIC_NOT_AUTHORITATIVE_GROUP",
+      "tenant_scopes_present": ["Demo-SOC", "GDC_NOC", "GLOBAL"],
+      "members_count": 5,
+      "members_observed": ["172.26.26.31", "172.26.26.41", "172.26.26.42", "172.26.26.50", "172.26.41.41"],
+      "caveat": "Derived from CMDB Fortinet FortiSIEM ANY entries across GLOBAL/Demo-SOC/GDC_NOC; requires authoritative Group XML export."
+    }
+  ],
+  "unresolved_dependencies": [
+    {"dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"},
+    {"dependency_identifier": "Group@PH_SYS_APP_ACCELOPS", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups", "cycle4a_note": "Reset from Cycle 4 CMDB-aliased state to UNRESOLVED."},
+    {"dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"},
+    {"dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH", "dependency_type": "DEVICE_GROUP", "fortisiem_ui_path": "CMDB > Groups > Device Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation", "dependency_type": "EVENT_GROUP", "fortisiem_ui_path": "Resources > Event Types > Groups"},
+    {"dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"},
+    {"dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"},
+    {"dependency_identifier": "Group@PH_SYS_NETWORK_GUEST", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"},
+    {"dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS", "dependency_type": "REFERENCE_LIST", "fortisiem_ui_path": "Admin > Settings > System > Named Values / Network & Application Groups"}
+  ],
+  "import_endpoint": "POST /api/rules/dependencies/import-batch"
+}

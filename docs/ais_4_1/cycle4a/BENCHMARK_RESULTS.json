@@ -1,0 +1,52 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:30:00+00:00",
+  "status": "PAUSED_AWAITING_HUMAN_INPUT",
+  "cohort_key": "AIS_4_1_DEV20",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "context_limit_tokens": 8192,
+  "server_2_unchanged": true,
+  "production_policy_unchanged": true,
+  "candidate_profile": {
+    "policy_version": "AIS41-C4A-CANDIDATE",
+    "opt_in_only": true,
+    "prompt_intent": "Distinguishes correlation rule satisfaction, security threat assessment, and verified organizational authorization without inventing missing memberships or forcing binary verdicts."
+  },
+  "human_blockers_preventing_execution": [
+    "Authoritative FortiSIEM Group@ exports not yet imported (0/20 authoritative; 2 CMDB-inferred non-authoritative; 18 UNRESOLVED)",
+    "Organizational context records awaiting human verification/approval (27 PENDING/PROPOSED in PostgreSQL; 0 APPROVED; 8 manual authorization categories required)",
+    "Independent blind GT-3 reconciliation incomplete for incidents 8531, 12331, 10548, 12058, 11990 (0/5 GT3_CERTIFIED; original GT2_SINGLE_REVIEW preserved and sealed)"
+  ],
+  "cycle4a_executions": {
+    "targeted_pilots_executed": 0,
+    "mode_a_executed": 0,
+    "mode_b_runs_executed": 0,
+    "concurrent_benchmark_executions": 0
+  },
+  "runtime_and_metric_integrity_readiness": {
+    "sequential_gpu_lock": "Implemented loop-scoped asyncio.Lock + Redis cooperative lock (acquire_sequential_gpu_slot, _get_vllm_dispatch_lock) in AIS32BenchmarkService / Ais27BenchmarkRunner.",
+    "timeout_and_retry_accounting": "Split httpx.Timeout(connect=15, read=timeout, write=30, pool=15) with bounded transient timeout retry and persistent attempt/token auditing on both COMPLETED and FAILED rows.",
+    "zero_binary_selective_accuracy_display": "Returns N/A when conclusive_decisions == 0 across backend metric computation and Studio UI.",
+    "gt_override_reconciliation_support": "evaluate_run() supports gt_override_map so original GT-2 and reconciled GT-3 metrics can be computed and reported separately without mutating historical GT records."
+  },
+  "baseline_reference": {
+    "cohort_original_gt_breakdown": {
+      "total_incidents": 20,
+      "true_positive": 3,
+      "false_positive": 15,
+      "inconclusive": 2
+    },
+    "historical_cycles_reference": "docs/ais_4_1/cycle4/BENCHMARK_RESULTS.json",
+    "cycle3_mode_a_token_summary": {
+      "requests": 21,
+      "retries": 1,
+      "cumulative_tokens": 132061
+    },
+    "cycle3_mode_b_r3_token_summary": {
+      "requests": 20,
+      "retries": 0,
+      "cumulative_tokens": 147636,
+      "max_prompt_tokens": 7363
+    }
+  }
+}

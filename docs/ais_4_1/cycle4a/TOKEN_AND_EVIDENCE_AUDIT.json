@@ -1,0 +1,47 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:30:00+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "context_limit_tokens": 8192,
+  "cycle4a_gpu_execution_audit": {
+    "status": "PAUSED_AWAITING_HUMAN_INPUT",
+    "gpu_requests_sent_cycle4a": 0,
+    "retries_cycle4a": 0,
+    "prompt_tokens_cycle4a": 0,
+    "completion_tokens_cycle4a": 0,
+    "context_overflows_cycle4a": 0,
+    "concurrent_benchmark_executions_cycle4a": 0,
+    "note": "Zero Cycle 4a GPU benchmark requests were issued to Server 2 (Qwen/Qwen3-14B-AWQ) while authoritative Group@ exports, org context approvals, and blind GT-3 reviews remain pending."
+  },
+  "runtime_accounting_improvements": {
+    "failed_row_token_and_retry_accounting": "AIS32BenchmarkService persists attempt counts and token usage on FAILED execution rows in addition to COMPLETED rows; compute_full_metrics aggregates retries and tokens across all rows.",
+    "timeout_handling": "Split httpx.Timeout(connect=15, read=timeout, write=30, pool=15) with transient timeout retry and sequential dispatch slot lock.",
+    "zero_binary_selective_accuracy": "Reported as N/A when conclusive_decisions == 0."
+  },
+  "evidence_completeness_state_on_server1": {
+    "server1_commit": "ee2f64d621779063c117542610f2d009b558f4ea",
+    "fortisiem_cmdb_devices_discovered": 10,
+    "cohort_dependencies_total": 20,
+    "authoritative_group_dependencies": 0,
+    "cmdb_inferred_dependencies": 2,
+    "unresolved_dependencies": 18,
+    "org_context_pending_proposed": 27,
+    "org_context_approved": 0,
+    "blind_gt3_completed_for_5_target_incidents": 0
+  },
+  "cycle3_and_cycle4_baseline_reference": {
+    "cycle3_mode_a": {
+      "requests": 21,
+      "retries": 1,
+      "cumulative_tokens": 132061
+    },
+    "cycle3_mode_b_r3": {
+      "requests": 20,
+      "retries": 0,
+      "cumulative_tokens": 147636,
+      "max_prompt_tokens": 7363,
+      "context_overflows": 0
+    },
+    "cycle4_pilot_reference": "docs/ais_4_1/cycle4/TOKEN_AND_EVIDENCE_AUDIT.json"
+  }
+}

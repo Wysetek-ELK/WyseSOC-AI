@@ -1,0 +1,105 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:25:00+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "database_state": {
+    "total_records_in_db": 27,
+    "pending_proposed_records": 27,
+    "approved_verified_records": 0,
+    "auto_authorized_count": 0
+  },
+  "discovery_execution": {
+    "endpoint": "POST /api/ais32/org-context/discover?cohort_key=AIS_4_1_DEV20&include_fortisiem_cmdb=true&persist=true",
+    "proposed_count": 23,
+    "persisted_new_count": 21,
+    "skipped_duplicates_from_initial_pass": 2,
+    "total_in_registry_for_human_gui_review": 27,
+    "verification_status": "PROPOSED",
+    "approval_status": "PENDING"
+  },
+  "proposed_records_summary": {
+    "INTERNAL_IP_RANGE_count": 7,
+    "INTERNAL_IP_RANGE_by_tenant": {
+      "Demo-SOC": [
+        "172.26.27.0/24",
+        "172.26.41.0/24",
+        "172.27.29.0/24"
+      ],
+      "GDC_NOC": [
+        "172.25.24.0/24",
+        "172.25.25.0/24",
+        "172.25.26.0/24",
+        "172.25.27.0/24"
+      ]
+    },
+    "ASSET_INVENTORY_count": 20,
+    "ASSET_INVENTORY_sources": [
+      "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "VERIFIED_EVENT_ATTRIBUTES",
+      "VERIFIED_INCIDENT_TELEMETRY"
+    ]
+  },
+  "missing_manual_context_required": [
+    {
+      "context_type": "AUTHORIZED_DNS_SERVER",
+      "customers": ["Demo-SOC", "GDC_NOC"],
+      "needed_for_incidents": ["12440", "155", "18092", "8562"],
+      "observed_candidates_requiring_human_confirmation": ["172.25.25.45", "172.25.27.98", "172.26.41.49", "172.27.29.100"],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "AUTHORIZED_SCANNER",
+      "customers": ["Demo-SOC", "GDC_NOC"],
+      "needed_for_incidents": ["12331", "12942", "8562"],
+      "observed_candidates_requiring_human_confirmation": ["172.25.25.14", "172.25.27.98", "172.27.29.50"],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "APPROVED_EXTERNAL_DESTINATION",
+      "customers": ["Demo-SOC", "GDC_NOC"],
+      "needed_for_incidents": ["10548", "12058"],
+      "observed_candidates_requiring_human_confirmation": ["13.107.139.11", "172.40.20.250"],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "AUTHORIZED_DATA_TRANSFER",
+      "customers": ["Demo-SOC", "GDC_NOC"],
+      "needed_for_incidents": ["10548", "12058"],
+      "observed_candidates_requiring_human_confirmation": ["13.107.139.11", "172.40.20.250"],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "APPROVED_CONFIG_CHANGE",
+      "customers": ["Demo-SOC"],
+      "needed_for_incidents": ["11990"],
+      "observed_candidates_requiring_human_confirmation": [],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "MAINTENANCE_WINDOW",
+      "customers": ["Demo-SOC"],
+      "needed_for_incidents": ["109", "11990"],
+      "observed_candidates_requiring_human_confirmation": [],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "CUSTOMER_EXCEPTION",
+      "customers": ["Demo-SOC"],
+      "needed_for_incidents": ["109"],
+      "observed_candidates_requiring_human_confirmation": [],
+      "auto_discovery_possible": false
+    },
+    {
+      "context_type": "SECURITY_POLICY",
+      "customers": ["Demo-SOC"],
+      "needed_for_incidents": ["18988"],
+      "observed_candidates_requiring_human_confirmation": [],
+      "auto_discovery_possible": false
+    }
+  ],
+  "gui_navigation": "http://172.26.41.240/agent-intelligence-studio -> Overview -> Org Context (0 approved)"
+}

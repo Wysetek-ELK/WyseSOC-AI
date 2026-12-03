@@ -1,0 +1,64 @@
+{
+  "phase": "AIS 4.1 - Cycle 4a",
+  "generated_at_utc": "2026-12-03T15:30:00+00:00",
+  "overall_cycle4a_status": "PHASE_1_COMPLETE_PAUSED_AWAITING_HUMAN_INPUT",
+  "gates": [
+    {
+      "gate_id": "C4A-G1",
+      "name": "FortiSIEM Dependency Verification & Authenticity Audit",
+      "target": "Verify 3 Cycle 4 deps, determine CMDB vs authoritative Group@, attempt authorized read-only retrieval of remaining 17",
+      "status": "PARTIAL_EXTERNAL_BLOCKER",
+      "observed_result": "0/20 authoritative Group@; 2 CMDB-inferred (PH_SYS_DEVICE_FIREWALL, PH_SYS_DEVICE_FSM tagged CMDB_DEVICE_INVENTORY_INFERRED / PENDING_REVIEW); 18 UNRESOLVED (PH_SYS_APP_ACCELOPS reset from Cycle 4 heuristic). CMDB determined NOT authoritative. 19 non-CMDB FortiSIEM REST endpoints returned 403/404/406; 10 CMDB devices discovered across GLOBAL, Demo-SOC, GDC_NOC; 0 fabricated members.",
+      "evidence": "docs/ais_4_1/cycle4a/DEPENDENCY_VERIFICATION.json"
+    },
+    {
+      "gate_id": "C4A-G2",
+      "name": "Organizational Context Auto-Discovery & Governance Registry",
+      "target": "Auto-discover Demo-SOC & GDC_NOC context as PROPOSED (never auto-authorized), identify missing categories, present in GUI",
+      "status": "INFRASTRUCTURE_PASS_REVIEW_PENDING",
+      "observed_result": "27 PENDING/PROPOSED records persisted in PostgreSQL (7 INTERNAL_IP_RANGE across Demo-SOC & GDC_NOC + 20 ASSET_INVENTORY), 0 APPROVED, 8 missing_manual_context_required categories identified, Discover/Approve/Reject UI live on Server 1.",
+      "evidence": "docs/ais_4_1/cycle4a/ORGANIZATIONAL_CONTEXT_MANIFEST.json"
+    },
+    {
+      "gate_id": "C4A-G3",
+      "name": "Independent Blind GT-3 Reconciliation Queue Preparation",
+      "target": "Prepare 8531, 12331, 10548, 12058, 11990 with sealed prior human labels & hidden AI verdicts",
+      "status": "INFRASTRUCTURE_PASS_REVIEW_PENDING",
+      "observed_result": "Blind review sealing verified (sibling BenchmarkReviewRevision verdicts sealed; prior_human_labels_sealed=true; ai_verdict_hidden=true; current_review=null; revisions=[]). Live /human-review-queue verified (0 console errors, 68/68 HTTP 200). 0/5 human GT-3 reviews submitted yet.",
+      "evidence": "docs/ais_4_1/cycle4a/GROUND_TRUTH_RECONCILIATION.json"
+    },
+    {
+      "gate_id": "C4A-G4",
+      "name": "Runtime, Sequential GPU Control & Metric Integrity",
+      "target": "Sequential GPU lock (0 concurrent), split timeouts, FAILED token/retry audit, N/A selective accuracy on 0 binary verdicts, 8192 limit preserved",
+      "status": "PASS",
+      "observed_result": "Implemented and verified via backend pytest (test_ais_4_1_cycle4a.py & test_ais_4_1_cycle4_candidate.py: 13 passed) and live Server 1 deployment (ee2f64d621779063c117542610f2d009b558f4ea).",
+      "evidence": [
+        "backend/tests/test_ais_4_1_cycle4a.py",
+        "docs/ais_4_1/cycle4a/TOKEN_AND_EVIDENCE_AUDIT.json"
+      ]
+    },
+    {
+      "gate_id": "C4A-G5",
+      "name": "Evidence-Enriched Sequential LLM Benchmark (Mode A + 3x Mode B on AIS_4_1_DEV20)",
+      "target": "Yield >=83.33%, TP Recall 100%, Selective Accuracy 100%, Unsupported binary verdicts 0, 3-run repeatability 100%, Context overflows 0, Concurrent executions 0",
+      "status": "PAUSED_AWAITING_HUMAN_INPUT",
+      "observed_result": "0 Cycle 4a GPU benchmark runs executed yet. Paused pending C4A-G1 FortiSIEM exports, C4A-G2 org context approvals, and C4A-G3 blind GT-3 reviews.",
+      "evidence": [
+        "docs/ais_4_1/cycle4a/BENCHMARK_RESULTS.json",
+        "docs/ais_4_1/cycle4a/VERDICT_REPEATABILITY.json",
+        "docs/ais_4_1/cycle4a/HUMAN_INPUT_REQUIRED.md"
+      ]
+    }
+  ],
+  "aspirational_targets_tracker": {
+    "authoritative_dependency_resolution": {"target": "20/20 where obtainable", "current": "0/20 authoritative (2 CMDB-inferred, 18 UNRESOLVED)"},
+    "validated_correct_verdict_yield": {"target": ">=83.33%", "current": "PAUSED_AWAITING_HUMAN_INPUT"},
+    "validated_tp_recall": {"target": "100%", "current": "PAUSED_AWAITING_HUMAN_INPUT"},
+    "selective_accuracy": {"target": "100%", "current": "PAUSED_AWAITING_HUMAN_INPUT"},
+    "unsupported_binary_verdicts": {"target": 0, "current": "PAUSED_AWAITING_HUMAN_INPUT"},
+    "three_run_repeatability": {"target": "100%", "current": "PAUSED_AWAITING_HUMAN_INPUT"},
+    "context_overflows": {"target": 0, "current": 0},
+    "concurrent_benchmark_executions": {"target": 0, "current": 0}
+  }
+}
