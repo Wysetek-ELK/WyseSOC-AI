@@ -505,3 +505,88 @@ def test_c4_validator_accepts_browsing_scan_fp_and_rejects_restricted_port_scan_
     )
     assert val_rej.final_verdict == "REQUIRES_ATTENTION"
     assert val_rej.validation_status == "INSUFFICIENT_EVIDENCE"
+
+
+@pytest.mark.asyncio
+async def test_acquire_dependencies_from_siem_sqlite_nested_devicetype_and_scope():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.database import Base
+    from app.models.rule_versioning import RuleDependency
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    session_maker = async_sessionmaker(engine, expire_on_commit=False)
+    async with session_maker() as db:
+        db.add(
+            RuleDependency(
+                dependency_identifier="Group@PH_SYS_DEVICE_FIREWALL",
+                dependency_type="DEVICE_GROUP",
+                organization_scope="GLOBAL",
+                resolution_status="UNRESOLVED",
+            )
+        )
+        db.add(
+            RuleDependency(
+                dependency_identifier="Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+                dependency_type="REFERENCE_LIST",
+                organization_scope="DEFAULT",
+                resolution_status="UNRESOLVED",
+            )
+        )
+        await db.commit()
+
+        svc = FortiSIEMService(db)
+
+        class _Resp:
+            def __init__(self, status_code=200, text=""):
+                self.status_code = status_code
+                self.text = text
+                self.content = text.encode("utf-8")
+
+        async def _fake_get(self_client, url, **kwargs):
+            if "Domain" in url:
+                return _Resp(
+                    200,
+                    "<domains><domain><name>DEFAULT</name><domainId>1</domainId><includeRange>192.168.1.0/24</includeRange></domain>"
+                    "<domain><name>Demo-SOC</name><domainId>2</domainId><includeRange>10.10.0.0/16</includeRange></domain></domains>",
+                )
+            if "cmdbDeviceInfo" in url:
+                return _Resp(
+                    200,
+                    "<devices><device><name>fw1</name><accessIp>10.1.1.1</accessIp>"
+                    "<deviceType><vendor>Fortinet</vendor><model>FortiGate-100F</model></deviceType></device></devices>",
+                )
+            return _Resp(404, "not found")
+
+        with patch.object(
+            FortiSIEMService,
+            "check_supervisor_connectivity",
+            new=AsyncMock(return_value={"supervisor_available": True, "latency_ms": 12}),
+        ), patch("httpx.AsyncClient.get", new=_fake_get):
+            out = await svc.acquire_dependencies_from_siem(
+                dependency_identifiers=[
+                    "Group@PH_SYS_DEVICE_FIREWALL",
+                    "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+                    "Group@PH_SYS_EVENT_Logon_Failure",
+                ]
+            )
+
+        assert out["supervisor_available"] is True
+        assert out["persistence_errors"] == []
+        assert out["resolved_count"] == 3
+        resolved_idents = {(r["dependency_identifier"], r["organization_scope"]) for r in out["resolved"]}
+        assert ("Group@PH_SYS_DEVICE_FIREWALL", "GLOBAL") in resolved_idents
+        assert ("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", "GLOBAL") in resolved_idents
+        assert ("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", "Demo-SOC") in resolved_idents
+        assert out["unresolved"] == ["Group@PH_SYS_EVENT_Logon_Failure"]
+
+        rows = (await db.execute(select(RuleDependency))).scalars().all()
+        fw_row = next(r for r in rows if r.dependency_identifier == "Group@PH_SYS_DEVICE_FIREWALL")
+        assert fw_row.resolution_status == "RESOLVED"
+        assert fw_row.members_json == ["10.1.1.1"]
+
+    await engine.dispose()
