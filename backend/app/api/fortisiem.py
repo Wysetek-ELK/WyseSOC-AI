@@ -424,3 +424,23 @@ async def fetch_incident_raw_events(
     service = FortiSIEMService(db)
     result = await service.fetch_incident_events(incident_id, force_refresh=force_refresh)
     return FortiSIEMFetchEventsResponse(**result)
+
+
+@router.post("/sync-dependencies", response_model=Dict[str, Any])
+async def sync_fortisiem_dependencies(
+    dependency_identifiers: Optional[List[str]] = Query(None, description="Optional list of Group@ identifiers to resolve"),
+    customers: Optional[List[str]] = Query(None, description="Optional customer/organization scopes to probe"),
+    current_user: User = Depends(require_role(["Administrator"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Administrator-only: attempts read-only acquisition of FortiSIEM Group@ dependencies
+    using the exact same connector configuration and credentials as `/api/fortisiem/test-connection`.
+    Never fabricates dependency members; returns exact manual export guidance for any
+    dependencies not exposed by FortiSIEM REST endpoints.
+    """
+    service = FortiSIEMService(db)
+    return await service.acquire_dependencies_from_siem(
+        dependency_identifiers=dependency_identifiers,
+        customers=customers,
+    )

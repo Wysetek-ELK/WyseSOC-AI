@@ -111,6 +111,7 @@ class FortiSIEMService:
         Preserves existing authoritative rule definitions and attempts read-only
         retrieval of complete rule definitions from FortiSIEM rule APIs when configured.
         """
+        self.sync_runtime_settings()
         # 1. Fetch current local rules into memory
         rules_res = await self.db.execute(select(Rule))
         local_rules = rules_res.scalars().all()
@@ -782,6 +783,7 @@ class FortiSIEMService:
         """
         if not getattr(settings, "FORTISIEM_REMOTE_RULE_FETCH_ENABLED", False):
             return None
+        self.sync_runtime_settings()
         if not (settings.FORTISIEM_HOST and settings.FORTISIEM_HOST.strip()):
             return None
 
@@ -1420,6 +1422,7 @@ class FortiSIEMService:
         Fetches incident JSON from FortiSIEM REST API.
         Falls back to local fixture archive if SIEM host is unconfigured or in offline fallback mode.
         """
+        self.sync_runtime_settings()
         clean_id = str(incident_id).strip()
         if not clean_id:
             raise HTTPException(status_code=400, detail="Incident ID cannot be empty.")
@@ -1862,6 +1865,7 @@ class FortiSIEMService:
         Ingests incidents into PostgreSQL, registers investigations, tracks high-water mark,
         and optionally auto-triggers Verdictum AI evaluations via LLM.
         """
+        self.sync_runtime_settings()
         discovered_incidents: List[Dict[str, Any]] = []
         source_mode = "LIVE"
 
@@ -2520,6 +2524,7 @@ class FortiSIEMService:
         Tests connection and authentication against the specified FortiSIEM Supervisor.
         """
         import time
+        cls.sync_runtime_settings()
         clean_host = host.strip().rstrip("/")
         if not clean_host:
             raise HTTPException(status_code=400, detail="FortiSIEM Host URL/IP is required.")
@@ -2989,3 +2994,347 @@ class FortiSIEMService:
                 "remote_verified": False,
                 "message": f"FortiSIEM write-back error requiring reconciliation: {exc}",
             }
+
+    @classmethod
+    async def check_supervisor_connectivity(cls, timeout: float = 4.0) -> Dict[str, Any]:
+        """
+        Checks live FortiSIEM Supervisor connectivity using the exact same connector
+        configuration and credentials as the GUI connection test (non-mutating).
+        """
+        cfg = cls.get_config()
+        host = str(cfg.get("host") or "").strip()
+        username = str(cfg.get("username") or "").strip()
+        if not host or not username:
+            return {
+                "supervisor_available": False,
+                "configured": False,
+                "host": host or None,
+                "username": username or None,
+                "is_password_set": bool(cfg.get("is_password_set")),
+                "latency_ms": None,
+                "status_code": None,
+                "blocking_reason": "FortiSIEM Supervisor host or username is not configured.",
+            }
+        try:
+            probe = await cls.test_siem_connection(
+                host=host,
+                username=username,
+                password=None,
+                verify_ssl=bool(cfg.get("verify_ssl", False)),
+                timeout=min(float(cfg.get("timeout") or timeout), timeout),
+            )
+            ok = bool(probe.get("success"))
+            return {
+                "supervisor_available": ok,
+                "configured": True,
+                "host": host,
+                "username": username,
+                "is_password_set": bool(cfg.get("is_password_set")),
+                "verify_ssl": bool(cfg.get("verify_ssl", False)),
+                "latency_ms": probe.get("latency_ms"),
+                "status_code": probe.get("status_code"),
+                "endpoint": (probe.get("details") or {}).get("endpoint"),
+                "blocking_reason": None if ok else str(probe.get("message") or "Supervisor connectivity probe failed."),
+            }
+        except HTTPException as he:
+            return {
+                "supervisor_available": False,
+                "configured": bool(host),
+                "host": host or None,
+                "username": username or None,
+                "is_password_set": bool(cfg.get("is_password_set")),
+                "latency_ms": None,
+                "status_code": he.status_code,
+                "blocking_reason": str(he.detail),
+            }
+        except Exception as exc:
+            return {
+                "supervisor_available": False,
+                "configured": bool(host),
+                "host": host or None,
+                "username": username or None,
+                "is_password_set": bool(cfg.get("is_password_set")),
+                "latency_ms": None,
+                "status_code": None,
+                "blocking_reason": str(exc),
+            }
+
+    @staticmethod
+    def _build_manual_dependency_export_guide(missing_identifiers: List[str]) -> List[Dict[str, Any]]:
+        """Returns exact FortiSIEM GUI export & Verdictum import requirements for unresolved Group@ dependencies."""
+        guide: List[Dict[str, Any]] = []
+        for ident in sorted(set(missing_identifiers)):
+            clean = ident if ident.startswith("Group@") else f"Group@{ident}"
+            upper = clean.upper()
+            if "EVENT_" in upper:
+                fsiem_path = "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)"
+                exp_fmt = "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)"
+                dep_type = "EVENT_GROUP"
+            elif "DEVICE_" in upper:
+                fsiem_path = "CMDB > Groups > Device Groups (export device IP/hostname members)"
+                exp_fmt = "Device IPs/CIDRs or CMDB XML export"
+                dep_type = "DEVICE_GROUP"
+            elif "NETWORK_" in upper or "APP_" in upper or "COUNTRY_" in upper:
+                fsiem_path = "Admin > Settings > System > Named Values / Network & Application Groups"
+                exp_fmt = "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML"
+                dep_type = "REFERENCE_LIST"
+            else:
+                fsiem_path = "Resources / CMDB Groups"
+                exp_fmt = "Verified member values JSON/CSV/XML"
+                dep_type = "REFERENCE_LIST"
+            guide.append({
+                "dependency_identifier": clean,
+                "dependency_type": dep_type,
+                "fortisiem_ui_export_path": fsiem_path,
+                "expected_member_format": exp_fmt,
+                "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch",
+            })
+        return guide
+
+    async def acquire_dependencies_from_siem(
+        self,
+        *,
+        dependency_identifiers: Optional[List[str]] = None,
+        customers: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Attempts read-only dependency acquisition from the configured FortiSIEM Supervisor
+        reusing the exact same connector configuration, credentials, SSL, and timeout settings
+        as `test_siem_connection`. Never fabricates dependency members; validates any retrieved
+        entries via `OfflineDependencyValidator` before persisting to `RuleDependency`.
+        """
+        from defusedxml import ElementTree as DefusedET
+        from app.models.rule_versioning import RuleDependency
+        from app.services.dependency_resolution_service import (
+            OfflineDependencyValidator,
+            normalize_tenant_scope,
+        )
+
+        self.sync_runtime_settings()
+        conn = await self.check_supervisor_connectivity(timeout=min(float(settings.FORTISIEM_TIMEOUT or 25.0), 10.0))
+        if not conn.get("supervisor_available"):
+            return {
+                "supervisor_available": False,
+                "connection": conn,
+                "endpoint_probes": [],
+                "resolved_count": 0,
+                "resolved": [],
+                "unresolved_count": len(dependency_identifiers or []),
+                "unresolved": sorted(set(dependency_identifiers or [])),
+                "manual_export_requirements": self._build_manual_dependency_export_guide(list(dependency_identifiers or [])),
+            }
+
+        base_url = str(settings.FORTISIEM_HOST or "").strip().rstrip("/")
+        auth = (
+            (settings.FORTISIEM_USERNAME, settings.FORTISIEM_PASSWORD)
+            if settings.FORTISIEM_USERNAME and settings.FORTISIEM_PASSWORD
+            else None
+        )
+        probe_results: List[Dict[str, Any]] = []
+        discovered_by_scope: Dict[Tuple[str, str], List[str]] = {}
+        domain_records: List[Dict[str, Any]] = []
+        cmdb_devices: List[Dict[str, Any]] = []
+        watchlists_found: List[Dict[str, Any]] = []
+
+        async with httpx.AsyncClient(
+            verify=bool(settings.FORTISIEM_VERIFY_SSL),
+            timeout=float(settings.FORTISIEM_TIMEOUT or 25.0),
+        ) as client:
+            # 1. Organizations / Domains + IP ranges (/phoenix/rest/config/Domain)
+            for domain_ep in ("/phoenix/rest/config/Domain", "/phoenix/rest/config/domain"):
+                try:
+                    res = await client.get(f"{base_url}{domain_ep}", auth=auth, headers={"Accept": "application/xml, application/json"})
+                    probe_results.append({"endpoint": domain_ep, "status_code": res.status_code, "bytes": len(res.content or b"")})
+                    if res.status_code == 200 and res.text.strip():
+                        txt = res.text.strip()
+                        if txt.startswith("<"):
+                            root = DefusedET.fromstring(txt.encode("utf-8"), forbid_dtd=True, forbid_entities=True, forbid_external=True)
+                            for dom in root.findall(".//domain") + root.findall(".//Domain"):
+                                d_name = str(dom.findtext("name") or dom.attrib.get("name") or "").strip()
+                                inc_r = str(dom.findtext("includeRange") or "").strip()
+                                exc_r = str(dom.findtext("excludeRange") or "").strip()
+                                cust_id = str(dom.findtext("domainId") or dom.attrib.get("id") or "").strip()
+                                domain_records.append({
+                                    "name": d_name,
+                                    "domain_id": cust_id,
+                                    "include_range": inc_r,
+                                    "exclude_range": exc_r,
+                                })
+                                if d_name and inc_r:
+                                    members = [x.strip() for x in re.split(r"[,;\s]+", inc_r) if x.strip()]
+                                    if members:
+                                        scope = "GLOBAL" if d_name.lower() in ("super", "global") else d_name
+                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = members
+                        else:
+                            payload = res.json()
+                            dom_list = payload if isinstance(payload, list) else (payload.get("data") or payload.get("domains") or [])
+                            for dom in dom_list:
+                                if not isinstance(dom, dict):
+                                    continue
+                                d_name = str(dom.get("name") or dom.get("custName") or "").strip()
+                                inc_r = str(dom.get("includeRange") or "").strip()
+                                domain_records.append({"name": d_name, "domain_id": dom.get("domainId"), "include_range": inc_r})
+                                if d_name and inc_r:
+                                    members = [x.strip() for x in re.split(r"[,;\s]+", inc_r) if x.strip()]
+                                    if members:
+                                        scope = "GLOBAL" if d_name.lower() in ("super", "global") else d_name
+                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = members
+                        break
+                except Exception as exc:
+                    probe_results.append({"endpoint": domain_ep, "status_code": None, "error": str(exc)[:160]})
+
+            # 2. CMDB Device Inventory (/phoenix/rest/cmdbDeviceInfo/devices)
+            dev_queries: List[Tuple[str, Optional[Dict[str, str]]]] = [("/phoenix/rest/cmdbDeviceInfo/devices", None)]
+            for cust in (customers or []):
+                if cust and cust not in ("GLOBAL", "DEFAULT"):
+                    dev_queries.append(("/phoenix/rest/cmdbDeviceInfo/devices", {"organization": cust}))
+            for dev_ep, dev_params in dev_queries:
+                try:
+                    res = await client.get(
+                        f"{base_url}{dev_ep}",
+                        params=dev_params,
+                        auth=auth,
+                        headers={"Accept": "application/xml, application/json"},
+                    )
+                    probe_results.append({
+                        "endpoint": dev_ep,
+                        "params": dev_params,
+                        "status_code": res.status_code,
+                        "bytes": len(res.content or b""),
+                    })
+                    if res.status_code == 200 and res.text.strip():
+                        txt = res.text.strip()
+                        if txt.startswith("<"):
+                            root = DefusedET.fromstring(txt.encode("utf-8"), forbid_dtd=True, forbid_entities=True, forbid_external=True)
+                            for dev in root.findall(".//device") + root.findall(".//Device"):
+                                ip = str(dev.findtext("accessIp") or dev.attrib.get("accessIp") or "").strip()
+                                dtype = str(dev.findtext("deviceType") or dev.findtext("type") or "").strip()
+                                name = str(dev.findtext("name") or "").strip()
+                                org = str(dev.findtext("organization") or (dev_params or {}).get("organization") or "GLOBAL").strip()
+                                if ip:
+                                    cmdb_devices.append({"ip": ip, "name": name, "device_type": dtype, "organization": org})
+                        else:
+                            payload = res.json()
+                            dlist = payload if isinstance(payload, list) else (payload.get("data") or payload.get("devices") or [])
+                            for dev in dlist:
+                                if not isinstance(dev, dict):
+                                    continue
+                                ip = str(dev.get("accessIp") or dev.get("ip") or "").strip()
+                                dtype = str(dev.get("deviceType") or dev.get("type") or "").strip()
+                                name = str(dev.get("name") or "").strip()
+                                org = str(dev.get("organization") or (dev_params or {}).get("organization") or "GLOBAL").strip()
+                                if ip:
+                                    cmdb_devices.append({"ip": ip, "name": name, "device_type": dtype, "organization": org})
+                except Exception as exc:
+                    probe_results.append({"endpoint": dev_ep, "params": dev_params, "status_code": None, "error": str(exc)[:160]})
+
+            if cmdb_devices:
+                fw_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("fortigate", "firewall", "asa", "paloalto", "checkpoint", "fortinet"))})
+                rs_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("router", "switch", "cisco ios", "juniper"))})
+                fsm_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("fortisiem", "accelops", "supervisor", "collector", "worker"))})
+                if fw_ips:
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_FIREWALL", "GLOBAL")] = fw_ips
+                if rs_ips:
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_ROUTER_SWITCH", "GLOBAL")] = rs_ips
+                if fsm_ips:
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_FSM", "GLOBAL")] = fsm_ips
+                    discovered_by_scope[("Group@PH_SYS_APP_ACCELOPS", "GLOBAL")] = fsm_ips
+
+            # 3. Watchlists / Named Resource Lists
+            for wl_ep in ("/phoenix/rest/watchlist/all", "/phoenix/rest/h5/lists", "/phoenix/rest/pub/namedValue"):
+                try:
+                    res = await client.get(f"{base_url}{wl_ep}", auth=auth, headers={"Accept": "application/json, application/xml"})
+                    probe_results.append({"endpoint": wl_ep, "status_code": res.status_code, "bytes": len(res.content or b"")})
+                    if res.status_code == 200 and res.text.strip():
+                        watchlists_found.append({"endpoint": wl_ep, "preview": res.text[:300]})
+                except Exception as exc:
+                    probe_results.append({"endpoint": wl_ep, "status_code": None, "error": str(exc)[:160]})
+
+        # Persist ONLY genuinely retrieved & OfflineDependencyValidator-verified memberships
+        dep_rows = (await self.db.execute(select(RuleDependency))).scalars().all()
+        by_ident_scope = {(d.dependency_identifier, normalize_tenant_scope(d.organization_scope)): d for d in dep_rows}
+        now = utc_now()
+        resolved_out: List[Dict[str, Any]] = []
+        validation_errors: List[Dict[str, Any]] = []
+
+        target_set = {x if x.startswith("Group@") else f"Group@{x}" for x in (dependency_identifiers or [])}
+        for (ident, scope), raw_members in discovered_by_scope.items():
+            if target_set and ident not in target_set:
+                continue
+            existing_dep = by_ident_scope.get((ident, scope)) or by_ident_scope.get((ident, "GLOBAL"))
+            dtype = existing_dep.dependency_type if existing_dep else (
+                "DEVICE_GROUP" if "DEVICE_" in ident else ("EVENT_GROUP" if "EVENT_" in ident else "REFERENCE_LIST")
+            )
+            val = OfflineDependencyValidator.validate_payload(
+                {
+                    "dependency_identifier": ident,
+                    "dependency_type": dtype,
+                    "group_type": dtype,
+                    "siem_instance_id": "default",
+                    "organization_scope": scope,
+                    "scope_resolution_policy": "TENANT_OVERRIDE" if scope != "GLOBAL" else "GLOBAL_FALLBACK",
+                    "provenance": "FORTISIEM_LIVE_API",
+                    "source": "FORTISIEM_SUPERVISOR_REST",
+                    "members": raw_members,
+                    "version_or_snapshot": now.strftime("siem-%Y%m%dT%H%M%SZ"),
+                    "source_revision": "live-rest",
+                    "extracted_at": now,
+                    "approval_state": "APPROVED",
+                },
+                allow_synthetic=False,
+                strict_provenance=True,
+            )
+            if not val["valid"]:
+                validation_errors.append({"dependency_identifier": ident, "organization_scope": scope, "errors": val["errors"]})
+                continue
+
+            target_row = by_ident_scope.get((ident, scope))
+            if target_row is None:
+                target_row = RuleDependency(
+                    dependency_identifier=ident,
+                    dependency_type=dtype,
+                    siem_instance_id="default",
+                    organization_scope=scope,
+                    referencing_rule_count=existing_dep.referencing_rule_count if existing_dep else 0,
+                    referencing_event_types_json=list(existing_dep.referencing_event_types_json or []) if existing_dep else [],
+                )
+                self.db.add(target_row)
+            target_row.members_json = val["canonical_members"]
+            target_row.membership_available = True
+            target_row.approval_state = "APPROVED"
+            target_row.resolution_status = "RESOLVED"
+            target_row.scope_resolution_policy = val["scope_resolution_policy"]
+            target_row.validation_status = val["validation_status"]
+            target_row.membership_checksum = val["membership_checksum"]
+            target_row.provenance = "FORTISIEM_LIVE_API"
+            target_row.source = "FORTISIEM_SUPERVISOR_REST"
+            target_row.version_or_snapshot = now.strftime("siem-%Y%m%dT%H%M%SZ")
+            target_row.last_verified_at = now
+            target_row.updated_at = now
+            resolved_out.append({
+                "dependency_identifier": ident,
+                "organization_scope": scope,
+                "members_count": len(val["canonical_members"]),
+                "membership_checksum": val["membership_checksum"],
+            })
+
+        if resolved_out:
+            await self.db.commit()
+
+        resolved_idents = {r["dependency_identifier"] for r in resolved_out}
+        unresolved_idents = sorted(ident for ident in target_set if ident not in resolved_idents) if target_set else []
+        return {
+            "supervisor_available": True,
+            "connection": conn,
+            "domains_discovered": len(domain_records),
+            "domain_records": domain_records,
+            "cmdb_devices_discovered": len(cmdb_devices),
+            "watchlists_discovered": len(watchlists_found),
+            "endpoint_probes": probe_results,
+            "resolved_count": len(resolved_out),
+            "resolved": resolved_out,
+            "validation_errors": validation_errors,
+            "unresolved_count": len(unresolved_idents),
+            "unresolved": unresolved_idents,
+            "manual_export_requirements": self._build_manual_dependency_export_guide(unresolved_idents),
+        }

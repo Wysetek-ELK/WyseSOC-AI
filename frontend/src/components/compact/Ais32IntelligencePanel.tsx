@@ -635,13 +635,13 @@ export function Ais32IntelligencePanel({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             {[
               { label: "Mode A — Neutral Baseline", data: evalModeA, metricsOverride: threeWayEval?.mode_a_standalone },
-              { label: "Mode B — Universal Rule-Aware Engine", data: evalModeB, metricsOverride: threeWayEval?.mode_b_hybrid_llm },
+              { label: "Mode B — Universal Rule-Aware Engine", data: evalModeB, metricsOverride: threeWayEval?.mode_b_hybrid_llm, validatedOverride: threeWayEval?.mode_b_validated_app },
               { label: "Mode C — Governed Hybrid Intelligence", data: evalModeB, metricsOverride: threeWayEval?.mode_c_governed_hybrid || evalModeB?.effective_operational_metrics },
             ].map((slot) => {
               const rawM = slot.metricsOverride || slot.data?.raw_llm_metrics;
-              const valM = slot.data?.validated_app_metrics;
+              const valM = (slot as any).validatedOverride || slot.data?.validated_app_metrics;
               const effM = slot.data?.effective_operational_metrics;
-              const displayMetrics = slot.label.startsWith("Mode C") ? effM || rawM : rawM;
+              const displayMetrics = slot.label.startsWith("Mode C") ? effM || rawM : (slot.label.startsWith("Mode B") ? valM || rawM : rawM);
               return (
                 <div key={slot.label} className="p-3 rounded-lg border border-slate-800 bg-slate-900/70 space-y-2">
                   <div className="flex items-center justify-between">
@@ -685,12 +685,19 @@ export function Ais32IntelligencePanel({
                       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300 pt-1 border-t border-slate-800/70">
                         <div>Sample N: <span className="text-white">{displayMetrics?.human_certified_sample_count ?? displayMetrics?.total_eligible_incidents ?? "N/A"}</span></div>
                         <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : "N/A — insufficient certified ground truth"}</span></div>
+                        <div>Overall Binary (Yield): <span className="text-cyan-300">{displayMetrics?.binary_label_correct_decision_yield_pct != null ? `${displayMetrics.binary_label_correct_decision_yield_pct}% (${displayMetrics?.denominator_labels?.binary_label_correct_decision_yield ?? "N/A"})` : "N/A"}</span></div>
+                        <div>3-Class Overall Acc: <span className="text-cyan-300">{displayMetrics?.three_class_agreement_pct != null ? `${displayMetrics.three_class_agreement_pct}%` : "N/A"}</span></div>
+                        <div>TP Prec / Rec / F1: <span className="text-emerald-300">{displayMetrics?.tp_precision_pct ?? "N/A"}% / {displayMetrics?.tp_recall_all_tps_pct ?? "N/A"}% / {displayMetrics?.tp_f1_pct ?? "N/A"}%</span></div>
+                        <div>Decision Cov: <span className="text-cyan-300">{displayMetrics?.decision_coverage_pct ?? "N/A"}% ({displayMetrics?.denominator_labels?.binary_label_decision_coverage ?? "N/A"})</span></div>
                         <div>Valid Struct: <span className="text-cyan-300">{displayMetrics?.valid_structured_outputs ?? 0}/{displayMetrics?.successful_inference_requests ?? 0} (1st:{displayMetrics?.first_attempt_valid_outputs ?? 0}, Trunc:{displayMetrics?.final_truncations ?? 0})</span></div>
                         <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}% (Model:{displayMetrics?.model_abstention_count ?? 0}, Gov:{displayMetrics?.governance_abstention_count ?? 0})</span></div>
                         <div>Upstream Fail: <span className="text-rose-300">{displayMetrics?.failed_inference_requests ?? 0} (Ovfl:{displayMetrics?.context_budget_rejection_count ?? 0})</span></div>
                         <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}% (Held:{displayMetrics?.governance_hold_count ?? 0}, NotIssued:{displayMetrics?.not_issued_count ?? 0})</span></div>
                         <div>Published: <span className="text-cyan-300">{displayMetrics?.published_verdict_count ?? "N/A"} (Def:{displayMetrics?.published_definitive_verdict_count ?? 0}, Rev:{displayMetrics?.published_analyst_review_count ?? 0})</span></div>
                         <div>Unsupported Claims: <span className="text-slate-200">{displayMetrics?.unsupported_claim_total ?? 0}</span></div>
+                        <div>GPU Req / Retries: <span className="text-slate-200">{displayMetrics?.total_gpu_requests ?? displayMetrics?.successful_inference_requests ?? 0} / {displayMetrics?.total_retries ?? 0}</span></div>
+                        <div>Max Prompt / Limit: <span className="text-slate-200">{displayMetrics?.max_single_request_prompt_tokens ?? 0} / {displayMetrics?.configured_context_limit ?? 8192}</span></div>
+                        <div className="col-span-2">Cumulative Tokens: <span className="text-slate-200">{displayMetrics?.cumulative_tokens ?? ((displayMetrics?.total_prompt_tokens ?? 0) + (displayMetrics?.total_completion_tokens ?? 0))} (P:{displayMetrics?.total_prompt_tokens ?? 0} + C:{displayMetrics?.total_completion_tokens ?? 0})</span></div>
                         <div className="col-span-2">Abstentions (TP/FP/Inc): <span className="text-amber-200">{displayMetrics?.tp_abstentions ?? 0}/{displayMetrics?.fp_abstentions ?? 0}/{displayMetrics?.inconclusive_escalated ?? 0}</span></div>
                       </div>
                     </div>

@@ -35,6 +35,7 @@ logger = logging.getLogger("ai_verdict.org_context")
 
 SUPPORTED_CONTEXT_TYPES = (
     "AUTHORIZED_SCANNER",
+    "AUTHORIZED_DNS_SERVER",
     "SECURITY_ASSESSMENT_SYSTEM",
     "INTERNAL_IP_RANGE",
     "ASSET_INVENTORY",
@@ -64,6 +65,7 @@ ALL_SUPPORTED_CONTEXT_TYPES = SUPPORTED_CONTEXT_TYPES + EXTENDED_CONTEXT_TYPES
 
 _AUTH_ELIGIBLE_CONTEXT_TYPES = frozenset({
     "AUTHORIZED_SCANNER",
+    "AUTHORIZED_DNS_SERVER",
     "SECURITY_ASSESSMENT_SYSTEM",
     "APPROVED_ADMIN_TOOL",
     "APPROVED_SOFTWARE",
@@ -112,9 +114,10 @@ def _scope_allows_incident(
     hosts: List[str],
     users: List[str],
     ips: List[str],
+    ports: Optional[List[str]] = None,
     rule_id: str,
 ) -> Tuple[bool, Optional[str]]:
-    """Enforces optional host/user/rule/IP scope restrictions in metadata_json (never blanket whitelists)."""
+    """Enforces optional host/user/rule/IP/port scope restrictions in metadata_json (never blanket whitelists)."""
     if not isinstance(meta, dict) or not meta:
         return True, None
     allowed_hosts = [str(x).strip().lower() for x in (meta.get("allowed_hosts") or []) if str(x).strip()]
@@ -129,6 +132,10 @@ def _scope_allows_incident(
     allowed_ips = [str(x).strip() for x in (meta.get("allowed_ips") or []) if str(x).strip()]
     if allowed_ips and not any(_ip_matches_pattern(ip, aip) for ip in ips for aip in allowed_ips):
         return False, "Observed IP outside allowed_ips scope"
+    allowed_ports = [str(x).strip() for x in (meta.get("allowed_ports") or []) if str(x).strip()]
+    obs_ports = [str(p).strip() for p in (ports or []) if str(p).strip()]
+    if allowed_ports and obs_ports and not any(p in allowed_ports for p in obs_ports):
+        return False, "Observed port outside allowed_ports scope"
     return True, None
 
 
@@ -381,6 +388,7 @@ class OrganizationalContextService:
         hosts = [str(x).strip().lower() for x in (observed_entities.get("hosts") or []) if x]
         users = [str(x).strip().lower() for x in (observed_entities.get("users") or []) if x]
         processes = [str(x).strip().lower() for x in (observed_entities.get("processes") or []) if x]
+        ports = [str(x).strip() for x in (observed_entities.get("ports") or []) if x]
         rule_id = str(observed_entities.get("rule_id") or "").strip().lower()
 
         matched: List[Dict[str, Any]] = []
@@ -429,7 +437,7 @@ class OrganizationalContextService:
             if hit_reason:
                 rec_meta = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
                 in_scope, scope_msg = _scope_allows_incident(
-                    rec_meta, hosts=hosts, users=users, ips=ips, rule_id=rule_id
+                    rec_meta, hosts=hosts, users=users, ips=ips, ports=ports, rule_id=rule_id
                 )
                 # INTERNAL_IP_RANGE, ASSET_INVENTORY, CRITICAL_ASSET, NETWORK_ZONE, PROHIBITED_SOFTWARE,
                 # THREAT_CONTEXT, and SECURITY_POLICY provide enrichment, NOT automatic benign authorization!

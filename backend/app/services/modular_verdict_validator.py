@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
+        use_c4 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4-"))
+        use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         use_sem_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
         use_val_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
@@ -768,6 +769,37 @@ class ModularVerdictValidator:
                                     for c in grounded_claims
                                 )
                                 if has_internal_claim and (scope_fact is None or scope_is_strictly_internal) and has_zero_bytes_claim and bytes_are_zero and fw_is_denied:
+                                    has_specific_benign_evidence = True
+                            elif use_c4 and canon_arch == "NETWORK_RECONNAISSANCE":
+                                ports_fact = facts_map.get("FACT-DIST-DEST-PORTS")
+                                fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
+                                br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
+                                svc_fact = facts_map.get("FACT-DIST-SERVICES")
+                                web_ports_only = (
+                                    isinstance(ports_fact, dict)
+                                    and bool(ports_fact)
+                                    and all(str(p).strip() in ("80", "443", "53") for p in ports_fact.keys())
+                                )
+                                no_deny = (
+                                    isinstance(fw_fact, dict)
+                                    and bool(fw_fact)
+                                    and not any(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped") for k in fw_fact.keys())
+                                )
+                                browsing_svc = (
+                                    isinstance(svc_fact, dict)
+                                    and bool(svc_fact)
+                                    and all(str(k).strip().lower() in ("browsing", "https", "http", "dns") for k in svc_fact.keys())
+                                )
+                                has_web_scan_claim = any(
+                                    str(c.field or "").lower() in (
+                                        "destination_port_distribution", "network.destination_port",
+                                        "service_distribution", "network.service",
+                                        "scan.policy_and_service", "scan.tcp_behavior_summary",
+                                        "bytes_received_total", "network.bytes_in_total",
+                                    )
+                                    for c in grounded_claims
+                                )
+                                if web_ports_only and no_deny and browsing_svc and isinstance(br_fact, (int, float)) and br_fact > 0 and has_web_scan_claim:
                                     has_specific_benign_evidence = True
                         else:
                             # Allow FP if grounded claims show specific benign web/policy/telemetry justification

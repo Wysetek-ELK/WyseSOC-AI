@@ -233,6 +233,7 @@ class ModelClaimExtractor:
         "FACT-DIST-SRC-IP-TOP": "source_ip_distribution",
         "FACT-DIST-DEST-IPS": "distinct_destination_ip_count",
         "FACT-DIST-DEST-IP-TOP": "destination_ip_distribution",
+        "FACT-DIST-DEST-PORT-COUNT": "distinct_destination_port_count",
         "FACT-DIST-DEST-PORTS": "destination_port_distribution",
         "FACT-DIST-TRAFFIC-SCOPE": "traffic_scope_distribution",
         "FACT-DIST-PROTOCOLS": "protocol_distribution",

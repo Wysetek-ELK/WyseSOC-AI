@@ -1051,22 +1051,51 @@ async def import_rule_dependencies_batch(
             raise HTTPException(status_code=400, detail="Unsafe XML declaration rejected.")
         try:
             from defusedxml import ElementTree as DefusedET
-            root = DefusedET.fromstring(req.xml_text.strip())
+            root = DefusedET.fromstring(
+                req.xml_text.strip().encode("utf-8"),
+                forbid_dtd=True,
+                forbid_entities=True,
+                forbid_external=True,
+            )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Invalid XML dependency payload: {exc}")
-        for grp in root.findall(".//Group") + ([root] if root.tag == "Group" else []):
-            gname = str(grp.attrib.get("name") or grp.attrib.get("id") or "").strip()
+        group_tags = ("Group", "NamedValue", "EventGroup", "DeviceGroup", "NetworkGroup", "ApplicationGroup", "group", "namedValue")
+        group_elems: List[Any] = []
+        if root.tag.split("}")[-1] in group_tags:
+            group_elems.append(root)
+        for tag in group_tags:
+            group_elems.extend(root.findall(f".//{tag}"))
+        seen_xml_elems = set()
+        for grp in group_elems:
+            if id(grp) in seen_xml_elems:
+                continue
+            seen_xml_elems.add(id(grp))
+            gname = str(
+                grp.attrib.get("name")
+                or grp.attrib.get("id")
+                or grp.findtext("name")
+                or grp.findtext("Name")
+                or ""
+            ).strip()
             if not gname:
                 continue
             ident = gname if gname.startswith("Group@") else f"Group@{gname}"
-            mem_list = [str(m.text).strip() for m in grp.findall(".//Member") if m.text and str(m.text).strip()]
+            mem_list: List[str] = []
+            for mtag in ("Member", "member", "value", "Value", "ip", "IP", "eventType", "EventType", "item"):
+                for m in grp.findall(f".//{mtag}"):
+                    if m.text and str(m.text).strip():
+                        mem_list.append(str(m.text).strip())
             if not mem_list and grp.attrib.get("members"):
                 mem_list = [x.strip() for x in str(grp.attrib["members"]).split(",") if x.strip()]
+            if not mem_list and grp.findtext("values"):
+                mem_list = [x.strip() for x in _re.split(r"[,;\s]+", str(grp.findtext("values"))) if x.strip()]
+            mem_list = list(dict.fromkeys(mem_list))
             batch_items.append(
                 DependencyBatchItem(
                     dependency_identifier=ident,
                     members=mem_list,
-                    organization_scope=str(grp.attrib.get("organization_scope") or req.organization_scope or "GLOBAL").strip(),
+                    dependency_type=str(grp.attrib.get("type") or "").strip() or None,
+                    organization_scope=str(grp.attrib.get("organization_scope") or grp.attrib.get("organization") or req.organization_scope or "GLOBAL").strip(),
                     provenance=req.provenance,
                 )
             )
@@ -1101,6 +1130,27 @@ async def import_rule_dependencies_batch(
                     )
                 )
             ).scalars().first()
+        if not dep and item.organization_scope.strip() != "GLOBAL":
+            # Clone metadata from GLOBAL dependency placeholder when registering tenant-scoped override
+            global_dep = (
+                await db.execute(
+                    select(RuleDependency).where(
+                        RuleDependency.dependency_identifier.in_([clean_id, clean_id[6:] if clean_id.startswith("Group@") else f"Group@{clean_id}"]),
+                        RuleDependency.organization_scope == "GLOBAL",
+                    )
+                )
+            ).scalars().first()
+            if global_dep:
+                dep = RuleDependency(
+                    dependency_identifier=global_dep.dependency_identifier,
+                    dependency_type=item.dependency_type or global_dep.dependency_type,
+                    siem_instance_id=global_dep.siem_instance_id,
+                    organization_scope=item.organization_scope.strip(),
+                    referencing_rule_count=global_dep.referencing_rule_count,
+                    referencing_event_types_json=list(global_dep.referencing_event_types_json or []),
+                )
+                db.add(dep)
+                await db.flush()
         if not dep:
             errors.append({"dependency_identifier": clean_id, "error": "Matching RuleDependency record not found in DB."})
             continue

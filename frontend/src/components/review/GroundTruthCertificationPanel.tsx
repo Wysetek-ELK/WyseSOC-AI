@@ -967,21 +967,51 @@ export function GroundTruthCertificationPanel() {
                   {(detail.incident_overview?.rule_version_basis ||
                     Array.isArray(detail.incident_overview?.unresolved_dependencies) ||
                     Array.isArray(detail.incident_overview?.missing_evidence_summary)) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                        <span className="text-slate-500 block text-[10px]">Rule Basis &amp; Org Context</span>
-                        <span className="font-mono text-slate-300">
-                          {detail.incident_overview.rule_version_basis || "CURRENT_RULE_REPLAY"} ({detail.incident_overview.rule_source_type || "UNKNOWN"}) • Approved Org Context: {detail.incident_overview.organizational_context_records_count ?? 0}
-                        </span>
+                    <div className="space-y-2 text-[11px]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                          <span className="text-slate-500 block text-[10px]">Rule Basis &amp; Org Context</span>
+                          <span className="font-mono text-slate-300">
+                            {detail.incident_overview.rule_version_basis || "CURRENT_RULE_REPLAY"} ({detail.incident_overview.rule_source_type || "UNKNOWN"}) • Approved Org Context: {detail.incident_overview.organizational_context_records_count ?? 0}
+                          </span>
+                        </div>
+                        <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                          <span className="text-slate-500 block text-[10px]">Dependencies &amp; Missing Evidence</span>
+                          <span className="font-mono text-amber-300">
+                            {(detail.incident_overview.missing_evidence_summary || []).length > 0
+                              ? detail.incident_overview.missing_evidence_summary.join("; ")
+                              : "No missing evidence flagged"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                        <span className="text-slate-500 block text-[10px]">Dependencies &amp; Missing Evidence</span>
-                        <span className="font-mono text-amber-300">
-                          {(detail.incident_overview.missing_evidence_summary || []).length > 0
-                            ? detail.incident_overview.missing_evidence_summary.join("; ")
-                            : "No missing evidence flagged"}
-                        </span>
-                      </div>
+                      {Array.isArray(detail.incident_overview?.unresolved_dependencies) && detail.incident_overview.unresolved_dependencies.length > 0 && (
+                        <div className="p-2 rounded bg-slate-950 border border-amber-900/50">
+                          <span className="text-amber-300 block text-[10px] mb-1">
+                            Unresolved FortiSIEM Dependencies ({detail.incident_overview.unresolved_dependencies.length})
+                          </span>
+                          <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                            {detail.incident_overview.unresolved_dependencies.map((dep: string) => (
+                              <span key={dep} className="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-800/60 text-amber-200">
+                                {dep}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {Array.isArray(detail.incident_overview?.organizational_context_records) && detail.incident_overview.organizational_context_records.length > 0 && (
+                        <div className="p-2 rounded bg-slate-950 border border-indigo-900/50">
+                          <span className="text-indigo-300 block text-[10px] mb-1">
+                            Approved Organizational Context ({detail.incident_overview.organizational_context_records.length})
+                          </span>
+                          <div className="space-y-1 font-mono text-[10px] text-slate-300">
+                            {detail.incident_overview.organizational_context_records.map((ctx: any, idx: number) => (
+                              <div key={idx}>
+                                [{ctx.context_type}] {ctx.context_value}{ctx.description ? ` — ${ctx.description}` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                   {showRuleJson && (

@@ -590,7 +590,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
@@ -787,6 +787,7 @@ async def get_cohort_context_and_dependency_gaps(
     from app.models.rule import Rule
     from app.models.rule_versioning import RuleDependency
     from app.services.deterministic_rule_engine import extract_rule_dependencies
+    from app.services.fortisiem_service import FortiSIEMService
 
     cohort = (
         await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
@@ -836,15 +837,26 @@ async def get_cohort_context_and_dependency_gaps(
 
     org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
     customers = sorted({str(it.customer or "DEFAULT") for it in items})
+    supervisor_status = await FortiSIEMService.check_supervisor_connectivity(timeout=4.0)
+    manual_export_requirements = FortiSIEMService._build_manual_dependency_export_guide(
+        [m["dependency_identifier"] for m in missing_list]
+    )
     return {
         "cohort_key": cohort.cohort_key,
         "customers": customers,
+        "fortisiem_supervisor_available": bool(supervisor_status.get("supervisor_available")),
+        "fortisiem_supervisor_status": {
+            **supervisor_status,
+            "db_dependency_rows_observed": len(dep_rows),
+            "resolved_cohort_dependencies": len(resolved_list),
+        },
         "dependencies": {
             "required_count": len(required_deps),
             "resolved_count": len(resolved_list),
             "unresolved_count": len(missing_list),
             "resolved": resolved_list,
             "missing": missing_list,
+            "manual_export_requirements": manual_export_requirements,
         },
         "organizational_context": {
             "total_records_in_db": len(org_rows),
@@ -858,8 +870,11 @@ async def get_cohort_context_and_dependency_gaps(
                 {"context_type": "ASSET_INVENTORY", "customers": customers},
                 {"context_type": "APPROVED_CONFIG_CHANGE", "customers": customers},
                 {"context_type": "MAINTENANCE_WINDOW", "customers": customers},
+                {"context_type": "AUTHORIZED_DNS_SERVER", "customers": customers},
                 {"context_type": "APPROVED_EXTERNAL_DESTINATION", "customers": customers},
                 {"context_type": "AUTHORIZED_DATA_TRANSFER", "customers": customers},
+                {"context_type": "CUSTOMER_EXCEPTION", "customers": customers},
+                {"context_type": "SECURITY_POLICY", "customers": customers},
             ],
         },
     }

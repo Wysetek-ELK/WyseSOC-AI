@@ -388,6 +388,33 @@ AIS41_C3_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
     "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
 }
 
+# AIS 4.1 Cycle 4 evidence-enriched neutral candidate semantic mappings (isolated behind AIS41-C4-* profiles)
+AIS41_C4_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
+    **AIS41_C3_SEMANTIC_OVERRIDES,
+    "NETWORK_RECONNAISSANCE": SemanticMappingRule(
+        rule_key="SEM_NETWORK_RECONNAISSANCE_C4",
+        archetype="NETWORK_RECONNAISSANCE",
+        detection_objective_type="RECONNAISSANCE_DETECTION",
+        tp_semantics=(
+            "Unauthorized multi-port or multi-host probing across restricted/service ports "
+            "with unanswered/timeout/denied probes and verified unauthorized status or malicious threat intel."
+        ),
+        fp_semantics=(
+            "Source IP verified as AUTHORIZED_SCANNER / SECURITY_ASSESSMENT_SYSTEM / MAINTENANCE_WINDOW "
+            "in verified_organizational_context, OR strictly permitted bidirectional HTTPS/DNS browsing "
+            "(service=Browsing, ports strictly in {80,443,53}, substantial bytes_received, 0 denied flows)."
+        ),
+        inconclusive_semantics=(
+            "Multi-port restricted-service scanning or unverified scanner source without verified organizational "
+            "scanner authorization or threat intelligence."
+        ),
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=True,
+        blocked_traffic_can_still_be_tp=True,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+}
+
 
 # Canonicalize granular/legacy archetype names to the 11 universal archetypes
 CANONICAL_ARCHETYPE_MAP: Dict[str, str] = {
@@ -450,6 +477,8 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
+        if candidate_profile and str(candidate_profile).startswith("AIS41-C4-") and canon in AIS41_C4_SEMANTIC_OVERRIDES:
+            return AIS41_C4_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
             return AIS41_C3_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C2-") and canon in AIS41_C2_SEMANTIC_OVERRIDES:
@@ -505,7 +534,8 @@ class VerdictSemanticsEngine:
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        is_c2_or_c3 = is_c2 or is_c3
+        is_c4 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4-"))
+        is_c2_or_c3 = is_c2 or is_c3 or is_c4
 
         # Consistency checks between internal dimensions and proposed verdict
         if prop == "FALSE_POSITIVE":

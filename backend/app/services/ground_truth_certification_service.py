@@ -2377,7 +2377,11 @@ class GroundTruthCertificationService:
             detail = await cls.get_incident_detail(db, cohort_key, it.fortisiem_incident_id, current_user)
             my_rev = detail.my_review
             rule_def = detail.rule_definition
-            missing_evs = list(detail.incident_overview.get("missing_evidence_notes") or []) if isinstance(detail.incident_overview, dict) else []
+            inc_ov = detail.incident_overview if isinstance(detail.incident_overview, dict) else {}
+            missing_evs = list(inc_ov.get("missing_evidence_summary") or inc_ov.get("missing_evidence_notes") or [])
+            unresolved_deps = list(inc_ov.get("unresolved_dependencies") or [])
+            resolved_deps = list(inc_ov.get("resolved_dependencies") or [])
+            org_ctx_recs = list(inc_ov.get("organizational_context_records") or [])
             discrepancies: List[str] = []
             if my_rev:
                 if my_rev.analyst_verdict == "INCONCLUSIVE" and my_rev.evidence_sufficiency_status == "SUFFICIENT":
@@ -2387,6 +2391,8 @@ class GroundTruthCertificationService:
                     k in notes_l for k in ("confirmation", "validate whether", "could not be established", "recommended")
                 ):
                     discrepancies.append("NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION")
+            rule_cond = rule_def.get("condition_summary") if isinstance(rule_def, dict) else getattr(rule_def, "condition_summary", None)
+            rule_desc = rule_def.get("description") if isinstance(rule_def, dict) else getattr(rule_def, "description", None)
             packages.append({
                 "fortisiem_incident_id": it.fortisiem_incident_id,
                 "customer": it.customer,
@@ -2394,8 +2400,25 @@ class GroundTruthCertificationService:
                 "rule_name": it.rule_name,
                 "raw_events_count": len(detail.raw_logs or []),
                 "raw_evidence_sha256": detail.raw_evidence_sha256,
-                "rule_condition_summary": rule_def.get("condition_summary") if isinstance(rule_def, dict) else None,
-                "rule_description": rule_def.get("description") if isinstance(rule_def, dict) else None,
+                "rule_condition_summary": rule_cond,
+                "rule_description": rule_desc,
+                "rule_source_type": inc_ov.get("rule_source_type"),
+                "unresolved_dependencies": unresolved_deps,
+                "resolved_dependencies": resolved_deps,
+                "organizational_context_records": org_ctx_recs,
+                "raw_events_preview": [
+                    {
+                        "index": lg.index,
+                        "event_id": lg.event_id,
+                        "event_type": lg.event_type,
+                        "timestamp": lg.timestamp,
+                        "source_ip": lg.source_ip,
+                        "destination_ip": lg.destination_ip,
+                        "host": lg.host,
+                        "raw_log": (lg.raw_log or "")[:400],
+                    }
+                    for lg in (detail.raw_logs or [])[:5]
+                ],
                 "blind_review_enforced": True,
                 "ai_verdict_hidden": True,
                 "current_review": my_rev.model_dump(mode="json") if my_rev else None,

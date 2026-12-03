@@ -596,7 +596,7 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith("AIS41-C4-")))
             use_val_c1 = (
                 use_c3
                 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
@@ -1309,18 +1309,33 @@ class AIS32BenchmarkService:
         p95 = round(sorted_lat[min(len(sorted_lat) - 1, int(0.95 * len(sorted_lat)))], 2) if sorted_lat else None
         grounding_vals = [float(r.get("grounding_ratio") or 0.0) for r in completed]
         retries = sum(int(r.get("retry_count") or 0) for r in completed)
+        total_gpu_requests = sum(max(1, int(r.get("attempts") or 1)) for r in completed) + sum(
+            max(0, int(r.get("attempts") or 0))
+            for r in rows
+            if str(r.get("execution_status") or "").upper() == "FAILED"
+        )
         total_in_tokens = sum(int(r.get("prompt_tokens") or 0) for r in completed)
         total_out_tokens = sum(int(r.get("completion_tokens") or 0) for r in completed)
-        single_req_prompt_vals = [
-            int(
-                (r.get("token_audit") or {}).get("max_single_request_prompt_tokens")
-                or (r.get("attempt_audit") or {}).get("first_attempt_prompt_tokens")
-                or r.get("prompt_tokens")
-                or 0
+        single_req_prompt_vals = []
+        for r in completed:
+            att_usage = (r.get("attempt_audit") or {}).get("attempt_usage") or []
+            att_max = max((int(a.get("prompt_tokens") or 0) for a in att_usage if isinstance(a, dict)), default=0)
+            single_req_prompt_vals.append(
+                max(
+                    att_max,
+                    int(
+                        (r.get("token_audit") or {}).get("max_single_request_prompt_tokens")
+                        or (r.get("attempt_audit") or {}).get("first_attempt_prompt_tokens")
+                        or r.get("prompt_tokens")
+                        or 0
+                    ),
+                )
             )
-            for r in completed
-        ]
         max_single_req_prompt = max(single_req_prompt_vals) if single_req_prompt_vals else 0
+        try:
+            configured_ctx_limit = int(LLMConfigService.resolve_runtime_token_budget().get("effective_max_context") or 8192)
+        except Exception:
+            configured_ctx_limit = 8192
 
         undefined_metrics: List[str] = []
         if tp + fp == 0:
@@ -1416,6 +1431,10 @@ class AIS32BenchmarkService:
                 "full_cohort_analyst_review_rate": f"{pred_review_count}/{total}",
             },
             "decision_coverage_pct": _pct(conclusive, bin_gt_n),
+            "selective_accuracy_pct": _pct(correct_bin, conclusive),
+            "overall_binary_accuracy_pct": _pct(correct_bin, bin_gt_n),
+            "correct_verdict_yield_pct": _pct(correct_bin, bin_gt_n),
+            "full_cohort_overall_accuracy_pct": _pct(three_class_agree, bin_gt_n + inc_gt_n),
             "conclusive_accuracy_pct": _pct(correct_bin, conclusive),
             "conclusive_accuracy_ci95": _wilson_pct(correct_bin, conclusive),
             "end_to_end_correct_binary_rate_pct": _pct(correct_bin, bin_gt_n),
@@ -1447,9 +1466,13 @@ class AIS32BenchmarkService:
             "median_latency_ms": round(statistics.median(latencies), 2) if latencies else None,
             "p95_latency_ms": p95,
             "retry_rate_pct": _pct(retries, len(completed)),
+            "total_gpu_requests": total_gpu_requests,
+            "total_retries": retries,
             "total_prompt_tokens": total_in_tokens,
             "total_completion_tokens": total_out_tokens,
+            "cumulative_tokens": total_in_tokens + total_out_tokens,
             "max_single_request_prompt_tokens": max_single_req_prompt,
+            "configured_context_limit": configured_ctx_limit,
             "avg_input_tokens": round(total_in_tokens / len(completed), 1) if completed else None,
             "avg_output_tokens": round(total_out_tokens / len(completed), 1) if completed else None,
             "undefined_metrics": undefined_metrics,
@@ -1832,6 +1855,7 @@ class AIS32BenchmarkService:
             "gt_provenance_breakdown": eval_b.get("gt_provenance_breakdown", {}),
             "mode_a_standalone": eval_a["raw_llm_metrics"],
             "mode_b_hybrid_llm": eval_b["raw_llm_metrics"],
+            "mode_b_validated_app": eval_b["validated_app_metrics"],
             "mode_c_governed_hybrid": eval_b["effective_operational_metrics"],
             "governance_effectiveness": gov_eff,
             "baselines": eval_b["baselines"],
