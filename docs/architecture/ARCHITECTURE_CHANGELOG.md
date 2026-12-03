@@ -1,5 +1,17 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.1 Cycle 3: Validator Precision Correction, TP Intelligence, Token Accounting & 3-Run Repeatability (2026-12-03)
+
+- **Architectural Topology Status:** `NO CORE TOPOLOGY, DATABASE SCHEMA, OR SERVER 2 CHANGE — VERIFIED` (Changes strictly isolated behind opt-in candidate profile `AIS41-C3-CANDIDATE` across prompt, claim extraction, modular validation, token audit, and Studio UI panels; production baseline policy unchanged; Server 2 `Qwen/Qwen3-14B-AWQ` untouched).
+- **Affected Intelligence Components & Data Flows (`0216177`, `945888f`):**
+  - `verdict_semantics_engine.py`: Added `AIS41_C3_SEMANTIC_OVERRIDES` replacing default unverified `CONFIGURATION_MONITORING` TP assumption with honest abstention unless tampering or verified change approval is present.
+  - `model_claim_extractor.py`: Added deterministic `FACT-*`/`EV-*` canonical field resolution with `validation_audit_trail`, cross-incident `EV-*` prefix rejection, `telemetry_event_severity` alias support, dict `asserted_value` handling, and false successful-connection predicate rejection while preserving strict `etc.`/mismatch rejections.
+  - `modular_verdict_validator.py`: Added strict C3 `FIREWALL_SECURITY` FP validation (internal-only + denied + 0 bytes; rejects private-to-private alone), deterministic fact contradiction checks, and unsubstantiated TP guards (`CONFIGURATION_MONITORING`, `DATA_TRANSFER`, `NETWORK_RECONNAISSANCE`).
+  - `universal_prompt_engine.py`: Added `v4.1-c3-neutral` concise neutral policy, priority retention for `telemetry.event_severity`/`events_per_sec`/bytes/countries/`webcategory`/`security.policy_name`, and pre-compaction / `compaction_transformations` audit fields.
+  - `ais32_benchmark_service.py` & `ais32_intelligence.py`: Added single bounded neutral evidence-format repair retry, per-attempt vs cumulative token accounting (`max_single_request_prompt_tokens`, `attempt_usage`, `inference_request_ids`), and canonical `(mode, fid)` deduplication.
+  - `Ais32IntelligencePanel.tsx` & `lib/api.ts`: Surfaced candidate isolation badge, Yield%, TP/FP/Inconclusive abstention breakdown, multi-run repeatability summary, and unresolved DEV20 dependency/org-context blockers.
+- **Verified Runtime Evidence (`docs/ais_4_1/cycle3/`):** `65/65` backend tests, `101/101` frontend tests, `21/21` Next.js routes, `0` context overflows across `80/80` live benchmark requests (`Mode A`, `Mode B Runs 1-3`) + `11` pilot requests, Mode B P1 (`N=18`) `7/18` (`38.89%`) validated yield (`100%` selective binary accuracy, `0` binary errors, `0%` validator rejection rate, `5594` cleartext FTP TP grounded `1.0`), `20/20` (`100%`) 3-run repeatability across frozen Runs 1–3 (`0` flips), and honest `0%` fail-closed Mode C pending external `Group@` dependencies (`0/20`), verified org context (`0`), owner GT reconciliation (`0/5`), and blind GT-3 (`0/20`).
+
 ## VIM 1.0 Dual-Server Infrastructure Monitoring, Native NVIDIA GPU Collector, Prometheus & Secure Transport (2026-12-03)
 
 - **Architecture Before Change:** Server 1 (`172.26.41.240`) sampled only local `psutil` host stats and probed Server 2 vLLM `/metrics` directly (`system_monitor_service.py`), yielding `Unavailable` for GPU Compute Load, Physical GPU VRAM (`No NVML/DCGM`), GPU temperature, and Server 2 CPU/RAM/disk while falsely showing `GPU LIVE` in `ServerInfrastructureMonitor.tsx` and fabricating baseline rows in `SystemServerSample`. No Prometheus server or Server 1 Node Exporter existed, and Server 2 Node Exporter (`:9100`) used plaintext HTTP.

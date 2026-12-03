@@ -1,0 +1,56 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 3",
+  "generated_at_utc": "2026-12-03T09:14:27.694784+00:00",
+  "commits": [
+    {
+      "sha": "02161771922cda603265bbb46702030a2a87f8b8",
+      "message": "ais41-c3: add isolated AIS41-C3-CANDIDATE validator precision, TP intelligence, token accounting, and Studio UI updates"
+    },
+    {
+      "sha": "945888f6645357e6c43b7a95c9b8dba7732bda91",
+      "message": "ais41-c3: refine AIS41-C3 neutral firewall/operational criteria and byte-total validator aliases"
+    }
+  ],
+  "candidate_profile": "AIS41-C3-CANDIDATE",
+  "production_policy_activated": false,
+  "server2_modified": false,
+  "frozen_dev20_modified": false,
+  "modified_files": [
+    {
+      "path": "backend/app/services/verdict_semantics_engine.py",
+      "summary": "Added AIS41_C3_SEMANTIC_OVERRIDES removing unverified configuration-monitoring default TP and enabling honest neutrally calibrated AIS41-C3-* semantics."
+    },
+    {
+      "path": "backend/app/services/model_claim_extractor.py",
+      "summary": "Added deterministic FACT-*/EV-* canonical field resolution with validation_audit_trail, cross-incident EV-* prefix guard, telemetry_event_severity compatibility, dict asserted_value handling, and false successful-connection predicate rejection."
+    },
+    {
+      "path": "backend/app/services/modular_verdict_validator.py",
+      "summary": "Enforced strict C3 FIREWALL_SECURITY FP rules (requiring strict INTERNAL_TO_INTERNAL + denied + 0 bytes + alias support; rejecting blanket private-to-private), deterministic fact contradiction checks, and CONFIGURATION_MONITORING / DATA_TRANSFER / NETWORK_RECONNAISSANCE TP substantiation guards."
+    },
+    {
+      "path": "backend/app/services/universal_prompt_engine.py",
+      "summary": "Added PROMPT_ENGINE_VERSION_C3 (v4.1-c3-neutral) and concise UNIVERSAL_NEUTRAL_POLICY_AIS41_C3 (~10% smaller system prompt), priority retention for telemetry.event_severity/events_per_sec/bytes/countries/webcategory, pre-compaction audit fields, and explicit distribution/citation instructions."
+    },
+    {
+      "path": "backend/app/services/ais32_benchmark_service.py",
+      "summary": "Added 1 bounded neutral evidence-format repair retry on C3 schema-valid unsupported claims, max_single_request_prompt_tokens vs cumulative token accounting + attempt_usage audit, and canonical (mode, fid) deduplication in evaluate_run."
+    },
+    {
+      "path": "backend/app/api/ais32_intelligence.py",
+      "summary": "Allowed opt-in AIS41-C3-* candidate profiles in /api/ais32/runs/execute."
+    },
+    {
+      "path": "backend/tests/test_ais_4_1_cycle3_candidate.py",
+      "summary": "Comprehensive Cycle 3 unit & regression test suite (11 tests covering B2-B5, C1-C3, neutrality, isolation, token accounting, Mode C fail-closed)."
+    },
+    {
+      "path": "frontend/src/lib/api.ts",
+      "summary": "Added getContextDependencyGaps API client."
+    },
+    {
+      "path": "frontend/src/components/compact/Ais32IntelligencePanel.tsx",
+      "summary": "Added isolated candidate badge, Yield%, Abstentions (TP/FP/Inc), Multi-Run Repeatability panel, and Unresolved Context/Dependency Blockers UI."
+    }
+  ]
+}

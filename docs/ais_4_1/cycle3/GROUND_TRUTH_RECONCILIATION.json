@@ -1,0 +1,275 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 3",
+  "generated_at_utc": "2026-12-03T09:14:27.694784+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "gt_provenance_breakdown": {
+    "GT2_SINGLE_REVIEW": 20
+  },
+  "independent_gt3_certifications": 0,
+  "owner_reconciliation_package": {
+    "cohort_key": "AIS_4_1_DEV20",
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "total_items": 5,
+    "discrepancy_count": 3,
+    "items": [
+      {
+        "fortisiem_incident_id": "8531",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_BOGON_TRAFFIC",
+        "rule_name": "Traffic to bogon networks",
+        "raw_events_count": 1,
+        "raw_evidence_sha256": "90135f586eceb11bf0f7a0d77dc9a6128c6342ac60ab914b16c66ac37cc02dba",
+        "rule_condition_summary": null,
+        "rule_description": null,
+        "blind_review_enforced": true,
+        "ai_verdict_hidden": true,
+        "current_review": {
+          "review_id": "adf59ac5-d87c-4695-8e48-385dfccabe9a",
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "analyst_notes": "We reviewed the alert and the associated FortiGate traffic logs. The rule triggered on outbound TCP/8000 traffic from an internal host (172.26.27.50) towards 192.0.2.50, which belongs to the reserved documentation range (RFC 5737) and is not routable on the internet. The traffic passed through firewall GDC-MSSP-FW2 under the \"Full_Access\" policy. Approximately 100 repeated connection attempts were observed, all ending in a timeout, with 104 bytes sent and 0 bytes received, so no successful communication or data exchange occurred. However, the business purpose of this traffic and the application initiating it could not be established from the available logs. Confirmation from the firewall team is required to validate the source host, the application using TCP/8000, and the business justification for the communication",
+          "evidence_references": [
+            "devname: GDC-MSSP-FW2 (FG120GTK26016257)",
+            "policy: Full_Access, service: tcp/8000, action: timeout",
+            "sentbyte: 104, rcvdbyte: 0, about 100 events",
+            "destination: RFC 5737 reserved range, not routable, no response"
+          ],
+          "additional_evidence_json": [],
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "is_draft": false,
+          "certification_round": 1,
+          "certification_version": 1,
+          "created_at": "2026-12-02T04:24:08.298867"
+        },
+        "locked_reviewers_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "discrepancies": [
+          "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+        ],
+        "missing_dependency_hints": [],
+        "revisions": []
+      },
+      {
+        "fortisiem_incident_id": "12331",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+        "rule_name": "Heavy TCP Port Scan: Single Destination",
+        "raw_events_count": 25,
+        "raw_evidence_sha256": "1221247751671a6195fabebd7eb8b210fe66125d1288c76115cc4ab47b625ec0",
+        "rule_condition_summary": null,
+        "rule_description": null,
+        "blind_review_enforced": true,
+        "ai_verdict_hidden": true,
+        "current_review": {
+          "review_id": "01cfdf27-cd62-4be4-8eda-0abc356f2833",
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "analyst_notes": "Traffic logs indicate multiple TCP connection attempts from internal host 172.27.29.50 to destination 172.20.22.92 across several ports, including 135, 993, 79, 22, 445, 23, 21, 111 and 161. The activity was observed under user chandnip through the Cyble-Internet-Access firewall policy.\n\nThe available event shows action=\"timeout\", with 48 bytes sent and 0 bytes received.",
+          "evidence_references": [
+            "Event ID: 5594",
+            "Source IP: 172.27.29.50",
+            "Destination IP: 172.20.22.92",
+            "Policy Name: Cyble-Internet-Access",
+            "User: chandnip",
+            "Group: Cyble-Access"
+          ],
+          "additional_evidence_json": [],
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "is_draft": false,
+          "certification_round": 1,
+          "certification_version": 1,
+          "created_at": "2026-12-02T05:09:58.943726"
+        },
+        "locked_reviewers_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "discrepancies": [],
+        "missing_dependency_hints": [],
+        "revisions": []
+      },
+      {
+        "fortisiem_incident_id": "11990",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_FGT_Config_Change",
+        "rule_name": "FortiGate: Config Change Detected",
+        "raw_events_count": 4,
+        "raw_evidence_sha256": "e2f226d2d7761fa8ca84edb23e2a03b14872316a69ebfc3866d4e4021e06fbaf",
+        "rule_condition_summary": null,
+        "rule_description": null,
+        "blind_review_enforced": true,
+        "ai_verdict_hidden": true,
+        "current_review": {
+          "review_id": "06ddfb47-2332-4755-8dcc-ff2e038d3a70",
+          "reviewer_id": "admin",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "analyst_notes": "FortiGate logs confirm that user rohitp modified the external resource object Test on firewall GDC-MSSP-FW2 (172.26.31.254) through the GUI from IP 172.26.27.51. The object's status was changed from Enabled to Disabled on 24-Nov-2026 at 12:40:48 IST.\n\nConfirmation from the firewall team is required to validate whether this configuration change was authorized and planned.",
+          "evidence_references": [
+            "Firewall: GDC-MSSP-FW2",
+            "Reporting IP: 172.26.31.254",
+            "User: rohitp",
+            "Source IP: 172.26.27.51",
+            "Action: Edit",
+            "Configuration Object: Test",
+            "Object Type: system.external-resource",
+            "Attribute Changed: status (enable \u2192 disable)"
+          ],
+          "additional_evidence_json": [],
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "is_draft": false,
+          "certification_round": 1,
+          "certification_version": 1,
+          "created_at": "2026-12-02T05:16:16.873878"
+        },
+        "locked_reviewers_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "discrepancies": [],
+        "missing_dependency_hints": [],
+        "revisions": []
+      },
+      {
+        "fortisiem_incident_id": "10548",
+        "customer": "GDC_NOC",
+        "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+        "rule_name": "Large Outbound Transfer",
+        "raw_events_count": 4,
+        "raw_evidence_sha256": "cdcf96ab507d82fc001d9d50d5b2e1565870302f7fd89af1837af071603b5072",
+        "rule_condition_summary": null,
+        "rule_description": null,
+        "blind_review_enforced": true,
+        "ai_verdict_hidden": true,
+        "current_review": {
+          "review_id": "3f7ff7f4-1353-455f-a3ad-a9897110a8a1",
+          "reviewer_id": "admin",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "analyst_notes": "FortiGate logs indicate an SSH connection from internal host 172.25.27.99 to destination 172.40.20.250 over TCP port 22 through the IPsec VPN tunnel. The session was accepted under policy vpn_59.152.58.211_local_0 and remained active for approximately 57 minutes.\n\nA total of 71,208 bytes sent and 236,749 bytes received were recorded. The activity represents SSH-based communication over the VPN. Confirmation is required to validate whether the connection and data transfer were authorized.",
+          "evidence_references": [
+            "Source IP: 172.25.27.99",
+            "Destination IP: 172.40.20.250",
+            "Protocol: TCP (6)",
+            "Service: SSH",
+            "Destination Port: 22",
+            "Connection Type: IPsec VPN",
+            "Firewall Action: Accept",
+            "Policy: vpn_59.152.58.211_local_0",
+            "Duration: 3,429 seconds (~57 minutes)",
+            "Data Sent: 71,208 bytes",
+            "Data Received: 236,749 bytes"
+          ],
+          "additional_evidence_json": [],
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "is_draft": false,
+          "certification_round": 1,
+          "certification_version": 1,
+          "created_at": "2026-12-02T06:24:33.678343"
+        },
+        "locked_reviewers_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "discrepancies": [
+          "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA",
+          "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+        ],
+        "missing_dependency_hints": [],
+        "revisions": []
+      },
+      {
+        "fortisiem_incident_id": "12058",
+        "customer": "Demo-SOC",
+        "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+        "rule_name": "Large Outbound Transfer To Outside My Country",
+        "raw_events_count": 18,
+        "raw_evidence_sha256": "c695faf56bd7f313c4a7200228b0c36eec70003d4cd922f7f211192b18f7479e",
+        "rule_condition_summary": null,
+        "rule_description": null,
+        "blind_review_enforced": true,
+        "ai_verdict_hidden": true,
+        "current_review": {
+          "review_id": "df9f8275-9933-4bd2-8d78-012bd2541bd1",
+          "reviewer_id": "admin",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "analyst_notes": "FortiGate logs indicate an outbound HTTPS connection from internal host 172.26.27.50 to external IP 13.107.139.11, identified as Microsoft Corporation (US), over TCP port 443. The connection was allowed under the Full_Access firewall policy and remained active for approximately 49 minutes. A total of 69.9 MB was sent and 12.3 MB was received during the session. The destination belongs to Microsoft infrastructure, and the observed traffic used HTTPS. The activity may be associated with legitimate Microsoft services or applications; however, the purpose of the data transfer should be validated with the user or endpoint team.",
+          "evidence_references": [
+            "Source IP: 172.26.27.50",
+            "Destination IP: 13.107.139.11",
+            "Destination Organization: Microsoft Corporation (US)",
+            "Protocol: TCP (6)",
+            "Service: HTTPS",
+            "Destination Port: 443",
+            "Firewall Action: Accept",
+            "Firewall Policy: Full_Access (Policy ID: 1)",
+            "Connection Duration: 2,984 seconds (~49 minutes)",
+            "Data Sent: 69.9 MB",
+            "Data Received: 12.3 MB"
+          ],
+          "additional_evidence_json": [],
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "is_draft": false,
+          "certification_round": 1,
+          "certification_version": 1,
+          "created_at": "2026-12-02T06:28:36.952034"
+        },
+        "locked_reviewers_count": 1,
+        "certification_status": "GT2_SINGLE_REVIEW",
+        "discrepancies": [
+          "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA"
+        ],
+        "missing_dependency_hints": [],
+        "revisions": []
+      }
+    ]
+  },
+  "cycle3_truthfulness_impact": {
+    "11990_correction": "In Cycle 2, DEV20 incident 11990 (PH_RULE_FGT_Config_Change, GT=TRUE_POSITIVE) was forced to TRUE_POSITIVE solely due to empty org context. In Cycle 3, without verified change-management ITSM authorization OR affirmative tampering evidence, AIS41-C3-CANDIDATE honestly abstains (REQUIRES_ATTENTION) across all 3 runs.",
+    "human_review_required_for": [
+      "8531",
+      "12331",
+      "10548",
+      "12058",
+      "11990"
+    ]
+  }
+}

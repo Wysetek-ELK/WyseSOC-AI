@@ -1,0 +1,824 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 3",
+  "generated_at_utc": "2026-12-03T09:14:27.694784+00:00",
+  "frozen_commit": "945888f6645357e6c43b7a95c9b8dba7732bda91",
+  "candidate_profile": "AIS41-C3-CANDIDATE",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "temperature": 0.0,
+  "runs": [
+    {
+      "run_index": 1,
+      "run_key": "AIS41-C3-DEV20-20261203T063814Z",
+      "completed": 20,
+      "overflows": 0,
+      "failures": 0
+    },
+    {
+      "run_index": 2,
+      "run_key": "AIS41-C3-DEV20-R2-20261203T075353Z",
+      "completed": 20,
+      "overflows": 0,
+      "failures": 0
+    },
+    {
+      "run_index": 3,
+      "run_key": "AIS41-C3-DEV20-R3-20261203T083114Z",
+      "completed": 20,
+      "overflows": 0,
+      "failures": 0
+    }
+  ],
+  "summary": {
+    "total_incidents": 20,
+    "raw_unanimous_count": 20,
+    "raw_repeatability_pct": 100.0,
+    "validated_unanimous_count": 20,
+    "validated_repeatability_pct": 100.0,
+    "operational_unanimous_count": 20,
+    "operational_repeatability_pct": 100.0,
+    "binary_flips_across_frozen_runs": 0,
+    "pilot_vs_frozen_run_note": "During pre-freeze Pilot 1 (commit 0216177), incident 18988 produced TRUE_POSITIVE; after the surgical prompt refinement in commit 945888f (same temperature=0.0), 18988 unanimously abstained (REQUIRES_ATTENTION) across all three frozen benchmark runs (Runs 1, 2, 3), demonstrating sensitivity of borderline probing heuristics to prompt phrasing while maintaining 100% run-to-run repeatability under frozen weights/prompts."
+  },
+  "incidents": [
+    {
+      "fortisiem_incident_id": "109",
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7359,
+        7359,
+        7359
+      ],
+      "latencies_ms": [
+        116616.09,
+        130015.35,
+        116065.07
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "155",
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "archetype": "DNS_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        6995,
+        6995,
+        6995
+      ],
+      "latencies_ms": [
+        104551.79,
+        82771.25,
+        88347.22
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "archetype": "OPERATIONAL_MONITORING",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        5552,
+        5552,
+        5552
+      ],
+      "latencies_ms": [
+        94973.0,
+        93477.04,
+        94729.25
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "archetype": "FIREWALL_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        6878,
+        6878,
+        6878
+      ],
+      "latencies_ms": [
+        102073.78,
+        103971.43,
+        103540.05
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "human_gt_verdict": "TRUE_POSITIVE",
+      "raw_verdicts": [
+        "TRUE_POSITIVE",
+        "TRUE_POSITIVE",
+        "TRUE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "TRUE_POSITIVE",
+        "TRUE_POSITIVE",
+        "TRUE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7194,
+        7194,
+        7194
+      ],
+      "latencies_ms": [
+        123345.17,
+        121805.05,
+        119779.25
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "archetype": "FIREWALL_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7301,
+        7301,
+        7301
+      ],
+      "latencies_ms": [
+        112531.13,
+        125736.82,
+        113882.0
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "archetype": "OPERATIONAL_MONITORING",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        5091,
+        5091,
+        5091
+      ],
+      "latencies_ms": [
+        91082.94,
+        89578.68,
+        104608.5
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "archetype": "DATA_TRANSFER",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7087,
+        7087,
+        7087
+      ],
+      "latencies_ms": [
+        110086.29,
+        108337.41,
+        108338.72
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_single_prompt_tokens": [
+        6982,
+        6982,
+        6982
+      ],
+      "latencies_ms": [
+        119254.72,
+        120722.36,
+        134602.48
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "archetype": "DATA_TRANSFER",
+      "human_gt_verdict": "INCONCLUSIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7363,
+        7363,
+        7363
+      ],
+      "latencies_ms": [
+        128533.4,
+        112747.06,
+        115818.94
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "archetype": "CONFIGURATION_MONITORING",
+      "human_gt_verdict": "TRUE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        6322,
+        6322,
+        6322
+      ],
+      "latencies_ms": [
+        97625.67,
+        102475.53,
+        100724.47
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "archetype": "DATA_TRANSFER",
+      "human_gt_verdict": "INCONCLUSIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "max_single_prompt_tokens": [
+        6743,
+        6743,
+        6743
+      ],
+      "latencies_ms": [
+        108967.14,
+        105994.7,
+        110630.34
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_single_prompt_tokens": [
+        6832,
+        6832,
+        6832
+      ],
+      "latencies_ms": [
+        110009.76,
+        111871.14,
+        111634.51
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "archetype": "DATA_TRANSFER",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "NOT_ISSUED",
+        "NOT_ISSUED",
+        "NOT_ISSUED"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7167,
+        7167,
+        7167
+      ],
+      "latencies_ms": [
+        113796.25,
+        112218.35,
+        113616.47
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "max_single_prompt_tokens": [
+        7177,
+        7177,
+        7177
+      ],
+      "latencies_ms": [
+        123584.39,
+        129374.5,
+        131143.16
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "13445",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "archetype": "FIREWALL_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "NOT_ISSUED",
+        "NOT_ISSUED",
+        "NOT_ISSUED"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7202,
+        7202,
+        7202
+      ],
+      "latencies_ms": [
+        124733.6,
+        111963.66,
+        111853.37
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "archetype": "DNS_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "NOT_ISSUED",
+        "NOT_ISSUED",
+        "NOT_ISSUED"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        6983,
+        6983,
+        6983
+      ],
+      "latencies_ms": [
+        109238.55,
+        110296.43,
+        111907.17
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "archetype": "FIREWALL_SECURITY",
+      "human_gt_verdict": "TRUE_POSITIVE",
+      "raw_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "validated_verdicts": [
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION",
+        "REQUIRES_ATTENTION"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7220,
+        7220,
+        7220
+      ],
+      "latencies_ms": [
+        110537.85,
+        112123.72,
+        108763.18
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "archetype": "OPERATIONAL_MONITORING",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "NOT_ISSUED",
+        "NOT_ISSUED",
+        "NOT_ISSUED"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        6342,
+        6342,
+        6342
+      ],
+      "latencies_ms": [
+        103140.87,
+        103167.11,
+        118080.79
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "archetype": "FIREWALL_SECURITY",
+      "human_gt_verdict": "FALSE_POSITIVE",
+      "raw_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "validated_verdicts": [
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE"
+      ],
+      "operational_verdicts": [
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW",
+        "ANALYST_REVIEW"
+      ],
+      "grounding_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "max_single_prompt_tokens": [
+        7131,
+        7131,
+        7131
+      ],
+      "latencies_ms": [
+        110875.06,
+        112504.04,
+        112422.58
+      ],
+      "raw_unanimous": true,
+      "validated_unanimous": true,
+      "operational_unanimous": true
+    }
+  ]
+}

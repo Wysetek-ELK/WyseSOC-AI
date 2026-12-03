@@ -1,0 +1,95 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 3",
+  "generated_at_utc": "2026-12-03T09:14:27.694784+00:00",
+  "gates": [
+    {
+      "gate": "A1_HISTORICAL_CHECKSUMS",
+      "status": "PASS",
+      "evidence": {
+        "cycle0": {
+          "total": 4,
+          "verified": 4,
+          "mismatches": [],
+          "all_ok": true
+        },
+        "cycle1": {
+          "total": 4,
+          "verified": 4,
+          "mismatches": [],
+          "all_ok": true
+        },
+        "cycle2": {
+          "total": 6,
+          "verified": 6,
+          "mismatches": [],
+          "all_ok": true
+        }
+      }
+    },
+    {
+      "gate": "A2_FROZEN_DEV20_IMMUTABLE",
+      "status": "PASS",
+      "evidence": "membership_sha256=7a5c94407e9c647d2583e8ad5201186baf7f8f1ac16afd4bc07eec9ade8c2aa5"
+    },
+    {
+      "gate": "A3_CANDIDATE_ISOLATED_PROD_UNCHANGED",
+      "status": "PASS",
+      "evidence": "AIS41-C3-CANDIDATE opt-in only; active production policy unchanged."
+    },
+    {
+      "gate": "B_VALIDATOR_PRECISION_NO_FALSE_REJECTIONS",
+      "status": "PASS",
+      "evidence": "Cycle 3 Mode B validator rejection rate reduced from 3/8 (37.5%) to 0/7 (0.0%); offline replay verifies 13445 field resolution and strict rejection of 5530 etc. / 21614 mismatched severity."
+    },
+    {
+      "gate": "C_TP_INTELLIGENCE_IMPROVED_AND_HONEST",
+      "status": "PASS",
+      "evidence": "5594 cleartext FTP validated TRUE_POSITIVE (gr=1.0) in 3/3 runs; 11990 config change abstains without org context."
+    },
+    {
+      "gate": "D_FORTISIEM_DEPENDENCY_RESOLUTION",
+      "status": "BLOCKED_EXTERNAL",
+      "evidence": "0/20 resolved (requires FortiSIEM Supervisor 172.26.26.31 connectivity / export)."
+    },
+    {
+      "gate": "E_ORG_CONTEXT_POPULATION",
+      "status": "BLOCKED_EXTERNAL",
+      "evidence": "0 verified records (requires customer/SOC owner import)."
+    },
+    {
+      "gate": "F_GT_RECONCILIATION_AND_GT3",
+      "status": "BLOCKED_EXTERNAL",
+      "evidence": "0/5 owner reconciliations; 0/20 GT-3 independent certifications."
+    },
+    {
+      "gate": "G_TOKEN_ACCOUNTING_AND_CANONICAL_RECONCILIATION",
+      "status": "PASS",
+      "evidence": "22284 Mode A 11575 cumulative explained & max_single_request_prompt_tokens=5813 separated; 6906->6978 (+72) traced to commit afdabf7; 0/80 context overflows."
+    },
+    {
+      "gate": "K_LIVE_DEV20_BENCHMARK_COMPLETION",
+      "status": "PASS",
+      "evidence": "80/80 live benchmark requests + 11 pilot requests completed with 0 overflows and 0 failures on Qwen/Qwen3-14B-AWQ."
+    },
+    {
+      "gate": "L_MODE_B_THREE_RUN_REPEATABILITY",
+      "status": "PASS",
+      "evidence": "20/20 (100.0%) raw, validated, and operational agreement across Runs 1, 2, 3 (0 flips)."
+    },
+    {
+      "gate": "H_MODE_C_FAIL_CLOSED",
+      "status": "PASS",
+      "evidence": "Mode C keeps 0% autonomous binary publication while dependencies/org context are unresolved; Behavioral Shadow achieves 7/18 (38.89%)."
+    },
+    {
+      "gate": "P_UPLA_GATES_AND_SERVER2_UNTOUCHED",
+      "status": "PASS",
+      "evidence": "UPLA Gate 1 & Gate 2 approved/verified at commit 945888f; Server 2 Qwen/Qwen3-14B-AWQ untouched and ONLINE."
+    },
+    {
+      "gate": "CYCLE4_PILOT_READINESS_PROMOTION",
+      "status": "BLOCKED_EXTERNAL",
+      "evidence": "Blocked until external dependency extraction, org context registration, owner GT reconciliation, and GT-3 certification are completed."
+    }
+  ]
+}
