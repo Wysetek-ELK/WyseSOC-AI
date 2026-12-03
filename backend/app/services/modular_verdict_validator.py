@@ -743,7 +743,12 @@ class ModularVerdictValidator:
                                     and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
                                 )
                                 has_zero_bytes_claim = any(
-                                    str(c.field or "").lower() in ("bytes_sent_total", "bytes_received_total", "network.bytes_in", "network.bytes_out")
+                                    str(c.field or "").lower() in (
+                                        "bytes_sent_total", "bytes_received_total",
+                                        "network.bytes_in", "network.bytes_out",
+                                        "network.bytes_in_total", "network.bytes_out_total",
+                                        "total_sent_bytes", "total_received_bytes",
+                                    )
                                     and str(c.asserted_value or "").strip().lower() in ("0", "0 bytes", "0b")
                                     for c in grounded_claims
                                 )
