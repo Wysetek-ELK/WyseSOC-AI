@@ -1,0 +1,539 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "target_incident_ids": [
+    "8531",
+    "12331",
+    "10548",
+    "12058",
+    "11990"
+  ],
+  "cycle4_reconciliation_fixes": [
+    "Fixed GroundTruthCertificationService.get_reconciliation_package attribute extraction on RuleDefinitionView (replacing broken isinstance(rule_def, dict) check and wrong missing_evidence_notes key).",
+    "Populated rule_condition_summary, rule_description, rule_source_type, unresolved_dependencies, resolved_dependencies, organizational_context_records, and raw_events_preview.",
+    "Updated GroundTruthCertificationPanel.tsx drawer to display unresolved Group@ dependencies and approved org context cleanly during blind review without exposing any AI verdicts."
+  ],
+  "blind_review_enforced": true,
+  "excluded_from_learning": true,
+  "total_items": 5,
+  "discrepancy_count": 3,
+  "gt_certification_status": "AWAITING_HUMAN_BLIND_GT3_REVIEW (0/5 certified at GT-3; original GT2_SINGLE_REVIEW preserved)",
+  "items": [
+    {
+      "fortisiem_incident_id": "8531",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "rule_name": "Traffic to bogon networks",
+      "raw_events_count": 1,
+      "raw_evidence_sha256": "90135f586eceb11bf0f7a0d77dc9a6128c6342ac60ab914b16c66ac37cc02dba",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr IN (Group@PH_SYS_NETWORK_BOGON_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\nCOUNT(*)>=1\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry\nTime window: 600s",
+      "rule_description": "Detects outbound permitted traffic to bogon networks. These are IP address spaces not yet allocated by IANA and may indicate that the source host is compromised. Note that these addresses change frequently.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_BOGON_NET",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746816413409",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-23T02:48:58",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 23 08:18:51 172.26.31.254 date=2026-11-23 time=08:18:51 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795402131045737248 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=64431 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.0.2.50 dstport=8000 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Reserv"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "current_review": {
+        "review_id": "adf59ac5-d87c-4695-8e48-385dfccabe9a",
+        "reviewer_id": "admin",
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "We reviewed the alert and the associated FortiGate traffic logs. The rule triggered on outbound TCP/8000 traffic from an internal host (172.26.27.50) towards 192.0.2.50, which belongs to the reserved documentation range (RFC 5737) and is not routable on the internet. The traffic passed through firewall GDC-MSSP-FW2 under the \"Full_Access\" policy. Approximately 100 repeated connection attempts were observed, all ending in a timeout, with 104 bytes sent and 0 bytes received, so no successful communication or data exchange occurred. However, the business purpose of this traffic and the application initiating it could not be established from the available logs. Confirmation from the firewall team is required to validate the source host, the application using TCP/8000, and the business justification for the communication",
+        "evidence_references": [
+          "devname: GDC-MSSP-FW2 (FG120GTK26016257)",
+          "policy: Full_Access, service: tcp/8000, action: timeout",
+          "sentbyte: 104, rcvdbyte: 0, about 100 events",
+          "destination: RFC 5737 reserved range, not routable, no response"
+        ],
+        "additional_evidence_json": [],
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true
+        },
+        "is_locked": true,
+        "is_draft": false,
+        "certification_round": 1,
+        "certification_version": 1,
+        "created_at": "2026-12-02T04:24:08.298867"
+      },
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+      ],
+      "missing_dependency_hints": [
+        "5 unresolved FortiSIEM dependency groups",
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "rule_name": "Heavy TCP Port Scan: Single Destination",
+      "raw_events_count": 25,
+      "raw_evidence_sha256": "1221247751671a6195fabebd7eb8b210fe66125d1288c76115cc4ab47b625ec0",
+      "rule_condition_summary": "IF\nipProto = 6 AND srcIpPort >= 1024 AND eventType NOT IN (\"Win-Security-5156\", \"ASA-302014\", \"PIX-302014\",\"FWSM-302014\") AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic) AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\nCOUNT(DISTINCT destIpPort)>=20\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry\nTime window: 120s",
+      "rule_description": "Detects a host performing a port scan - this involves excessive permitted TCP connections from the same source to many distinct ports on a host in a short period of time. The thresholds are at least 20 distinct ports in a 2 minute window",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746825539995",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:57 172.27.31.254 date=2026-11-24 time=15:04:57 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512897364212959 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=24111 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=135 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Re"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746825589302",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:59 172.27.31.254 date=2026-11-24 time=15:04:59 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512899144208739 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=2001 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=25 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Rese"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746825888311",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:05:00 172.27.31.254 date=2026-11-24 time=15:05:00 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512900094207859 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=17938 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=79 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Res"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746825888342",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:05:01 172.27.31.254 date=2026-11-24 time=15:05:01 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512900804207239 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=37297 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=1917 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"R"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746825787859",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:59 172.27.31.254 date=2026-11-24 time=15:04:59 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512898964204559 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=3080 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=1025 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Re"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "current_review": {
+        "review_id": "01cfdf27-cd62-4be4-8eda-0abc356f2833",
+        "reviewer_id": "admin",
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "Traffic logs indicate multiple TCP connection attempts from internal host 172.27.29.50 to destination 172.20.22.92 across several ports, including 135, 993, 79, 22, 445, 23, 21, 111 and 161. The activity was observed under user chandnip through the Cyble-Internet-Access firewall policy.\n\nThe available event shows action=\"timeout\", with 48 bytes sent and 0 bytes received.",
+        "evidence_references": [
+          "Event ID: 5594",
+          "Source IP: 172.27.29.50",
+          "Destination IP: 172.20.22.92",
+          "Policy Name: Cyble-Internet-Access",
+          "User: chandnip",
+          "Group: Cyble-Access"
+        ],
+        "additional_evidence_json": [],
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true
+        },
+        "is_locked": true,
+        "is_draft": false,
+        "certification_round": 1,
+        "certification_version": 1,
+        "created_at": "2026-12-02T05:09:58.943726"
+      },
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "4 unresolved FortiSIEM dependency groups",
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "raw_events_count": 4,
+      "raw_evidence_sha256": "e2f226d2d7761fa8ca84edb23e2a03b14872316a69ebfc3866d4e4021e06fbaf",
+      "rule_condition_summary": "IF\nreptModel = \"FortiOS\" AND eventType IN (Group@PH_SYS_EVENT_ConfigChange) AND osObjName IS NOT NULL AND configValue IS NOT NULL\nWHERE\nCOUNT(*)>=1\nGROUP BY\nreptDevIpAddr, osObjName, objectPath, configValue, user\nTime window: 300s",
+      "rule_description": "Triggers when a FortiOS Config Change event is seen",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_ConfigChange"
+      ],
+      "resolved_dependencies": [],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746824329077",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:05:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:35:23 172.26.31.254 date=2026-11-24 time=12:35:23 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795503923620756955 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"GUI(172.26.27.51)\" action=\"Edit\" cfgtid=127467998 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.e"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746824449414",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:05:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:35:24 172.26.31.254 date=2026-11-24 time=12:35:23 devname=\"GDC-MSSP-FW1\" devid=\"FG120GTK26016637\" eventtime=1795503923424710327 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"ha_daemon\" action=\"Edit\" cfgtid=135987627 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.external-"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746824592405",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:10:58",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:40:48 172.26.31.254 date=2026-11-24 time=12:40:48 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795504248826190860 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"GUI(172.26.27.51)\" action=\"Edit\" cfgtid=127468000 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.e"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746824453614",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:10:58",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:40:49 172.26.31.254 date=2026-11-24 time=12:40:48 devname=\"GDC-MSSP-FW1\" devid=\"FG120GTK26016637\" eventtime=1795504248629034096 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"ha_daemon\" action=\"Edit\" cfgtid=135987629 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.external-"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "current_review": {
+        "review_id": "06ddfb47-2332-4755-8dcc-ff2e038d3a70",
+        "reviewer_id": "admin",
+        "analyst_verdict": "TRUE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "FortiGate logs confirm that user rohitp modified the external resource object Test on firewall GDC-MSSP-FW2 (172.26.31.254) through the GUI from IP 172.26.27.51. The object's status was changed from Enabled to Disabled on 24-Nov-2026 at 12:40:48 IST.\n\nConfirmation from the firewall team is required to validate whether this configuration change was authorized and planned.",
+        "evidence_references": [
+          "Firewall: GDC-MSSP-FW2",
+          "Reporting IP: 172.26.31.254",
+          "User: rohitp",
+          "Source IP: 172.26.27.51",
+          "Action: Edit",
+          "Configuration Object: Test",
+          "Object Type: system.external-resource",
+          "Attribute Changed: status (enable \u2192 disable)"
+        ],
+        "additional_evidence_json": [],
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true
+        },
+        "is_locked": true,
+        "is_draft": false,
+        "certification_round": 1,
+        "certification_version": 1,
+        "created_at": "2026-12-02T05:16:16.873878"
+      },
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "1 unresolved FortiSIEM dependency groups",
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "rule_name": "Large Outbound Transfer",
+      "raw_events_count": 4,
+      "raw_evidence_sha256": "cdcf96ab507d82fc001d9d50d5b2e1565870302f7fd89af1837af071603b5072",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\nSUM(sentBytes64)>=2000000000\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry, destGeoOrg\nTime window: 600s",
+      "rule_description": "Detects a large outbound transfer (larger than 2GB in 10 minutes) from an internal host to an external destination",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427091533789",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:18:14",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:48:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429093589906580 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427091435286",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:20:14",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:50:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429213892282185 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427091487700",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:22:15",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:52:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429334190695183 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427091488994",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:24:15",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:54:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429454496194658 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "current_review": {
+        "review_id": "3f7ff7f4-1353-455f-a3ad-a9897110a8a1",
+        "reviewer_id": "admin",
+        "analyst_verdict": "INCONCLUSIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "FortiGate logs indicate an SSH connection from internal host 172.25.27.99 to destination 172.40.20.250 over TCP port 22 through the IPsec VPN tunnel. The session was accepted under policy vpn_59.152.58.211_local_0 and remained active for approximately 57 minutes.\n\nA total of 71,208 bytes sent and 236,749 bytes received were recorded. The activity represents SSH-based communication over the VPN. Confirmation is required to validate whether the connection and data transfer were authorized.",
+        "evidence_references": [
+          "Source IP: 172.25.27.99",
+          "Destination IP: 172.40.20.250",
+          "Protocol: TCP (6)",
+          "Service: SSH",
+          "Destination Port: 22",
+          "Connection Type: IPsec VPN",
+          "Firewall Action: Accept",
+          "Policy: vpn_59.152.58.211_local_0",
+          "Duration: 3,429 seconds (~57 minutes)",
+          "Data Sent: 71,208 bytes",
+          "Data Received: 236,749 bytes"
+        ],
+        "additional_evidence_json": [],
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true
+        },
+        "is_locked": true,
+        "is_draft": false,
+        "certification_round": 1,
+        "certification_version": 1,
+        "created_at": "2026-12-02T06:24:33.678343"
+      },
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA",
+        "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+      ],
+      "missing_dependency_hints": [
+        "4 unresolved FortiSIEM dependency groups",
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "rule_name": "Large Outbound Transfer To Outside My Country",
+      "raw_events_count": 18,
+      "raw_evidence_sha256": "c695faf56bd7f313c4a7200228b0c36eec70003d4cd922f7f211192b18f7479e",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic) AND destGeoCountry NOT IN (Group@PH_COUNTRY_GROUP_MYHOME)\nWHERE\nSUM(sentBytes64)>=2000000000\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry, destGeoOrg\nTime window: 600s",
+      "rule_description": "Detects a large outbound transfer (larger than 2GB in 10 minutes) from an internal host to an external destination that is outside my country. The rule is written for United States and may need to be tuned for other countries.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [
+        "Group@PH_COUNTRY_GROUP_MYHOME",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746824605841",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307277739077 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50139 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746824648233",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307277741483 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=64552 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746824743672",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307333738195 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=59613 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746824696679",
+          "event_type": "FortiGate-traffic-end-forward-server-rst",
+          "timestamp": "2026-11-24T07:28:28",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:21 172.26.31.254 date=2026-11-24 time=12:58:21 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505301225738580 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50137 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746824743626",
+          "event_type": "FortiGate-traffic-end-forward-server-rst",
+          "timestamp": "2026-11-24T07:28:28",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:22 172.26.31.254 date=2026-11-24 time=12:58:21 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505301521736956 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50136 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "current_review": {
+        "review_id": "df9f8275-9933-4bd2-8d78-012bd2541bd1",
+        "reviewer_id": "admin",
+        "analyst_verdict": "INCONCLUSIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "FortiGate logs indicate an outbound HTTPS connection from internal host 172.26.27.50 to external IP 13.107.139.11, identified as Microsoft Corporation (US), over TCP port 443. The connection was allowed under the Full_Access firewall policy and remained active for approximately 49 minutes. A total of 69.9 MB was sent and 12.3 MB was received during the session. The destination belongs to Microsoft infrastructure, and the observed traffic used HTTPS. The activity may be associated with legitimate Microsoft services or applications; however, the purpose of the data transfer should be validated with the user or endpoint team.",
+        "evidence_references": [
+          "Source IP: 172.26.27.50",
+          "Destination IP: 13.107.139.11",
+          "Destination Organization: Microsoft Corporation (US)",
+          "Protocol: TCP (6)",
+          "Service: HTTPS",
+          "Destination Port: 443",
+          "Firewall Action: Accept",
+          "Firewall Policy: Full_Access (Policy ID: 1)",
+          "Connection Duration: 2,984 seconds (~49 minutes)",
+          "Data Sent: 69.9 MB",
+          "Data Received: 12.3 MB"
+        ],
+        "additional_evidence_json": [],
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true
+        },
+        "is_locked": true,
+        "is_draft": false,
+        "certification_round": 1,
+        "certification_version": 1,
+        "created_at": "2026-12-02T06:28:36.952034"
+      },
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA"
+      ],
+      "missing_dependency_hints": [
+        "5 unresolved FortiSIEM dependency groups",
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    }
+  ]
+}

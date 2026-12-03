@@ -1,0 +1,571 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "configured_max_model_len": 8192,
+  "target_input_budget": 7424,
+  "reserved_completion_tokens": 768,
+  "metric_and_token_fixes_verified": [
+    "Added total_gpu_requests, total_retries, cumulative_tokens, configured_context_limit, selective_accuracy_pct, overall_binary_accuracy_pct, correct_verdict_yield_pct, full_cohort_overall_accuracy_pct, and mode_b_validated_app to backend AIS32BenchmarkService and frontend Ais32IntelligencePanel.tsx.",
+    "Fixed coverage-aware TP precision/recall/F1 so Cycle 3 Mode B tp_f1_pct=50.0 (previously misreported externally as 100.0%)."
+  ],
+  "cycle3_mode_a": {
+    "total_gpu_requests": 21,
+    "total_retries": 1,
+    "retry_rate_pct": 5.0,
+    "total_prompt_tokens": 119968,
+    "total_completion_tokens": 12093,
+    "cumulative_tokens": 132061,
+    "max_single_request_prompt_tokens": 6786,
+    "configured_context_limit": 8192,
+    "context_budget_rejection_count": 0
+  },
+  "cycle3_mode_b_r3": {
+    "run_key": "AIS41-C3-DEV20-R3-20261203T083114Z",
+    "mode": "MODE_B",
+    "incidents_in_run": 20,
+    "raw_llm_metrics": {
+      "total_gpu_requests": 20,
+      "total_retries": 0,
+      "retry_rate_pct": 0.0,
+      "total_prompt_tokens": 136921,
+      "total_completion_tokens": 10715,
+      "cumulative_tokens": 147636,
+      "max_single_request_prompt_tokens": 7363,
+      "configured_context_limit": 8192,
+      "context_budget_rejection_count": 0,
+      "inference_execution_failure_count": 0,
+      "critical_evidence_loss_count": 0
+    },
+    "per_incident_audit": [
+      {
+        "fortisiem_incident_id": "6901",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 5091,
+        "completion_tokens": 506,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 4780,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-95c705a8fdbcd71b"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "155",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6995,
+        "completion_tokens": 603,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 167506,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-9ae83789167131a3"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "8531",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7087,
+        "completion_tokens": 473,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 10255,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-814eaaaf3421af29"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "4317",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 5552,
+        "completion_tokens": 505,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 5423,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-9283ef4e1029c758"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "12440",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7167,
+        "completion_tokens": 520,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 105345,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-858f6e9da981df93"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "12331",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6832,
+        "completion_tokens": 544,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 68593,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-b922b5e57c753cb3"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "5594",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7194,
+        "completion_tokens": 640,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 13869,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-8b7d54b3275e2a35"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "109",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7359,
+        "completion_tokens": 522,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 17784,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-af1a8398bcd784ff"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "13445",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7202,
+        "completion_tokens": 486,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 177717,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-bcde0b2d1b26dca9"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "11990",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6322,
+        "completion_tokens": 489,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 10122,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-97060c6f4ed415fb"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "18988",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7220,
+        "completion_tokens": 493,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 235153,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-a4f1447c741565c0"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "8562",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6982,
+        "completion_tokens": 650,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 329008,
+        "rebudget_iterations": 5,
+        "inference_request_ids": [
+          "chatcmpl-bc3008ac416fb112"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "22284",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7131,
+        "completion_tokens": 500,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 23296,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-a53242a1e9bd5f20"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "5530",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6878,
+        "completion_tokens": 428,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 75222,
+        "rebudget_iterations": 5,
+        "inference_request_ids": [
+          "chatcmpl-8ce5176b098f65a3"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "6562",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7301,
+        "completion_tokens": 500,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 28160,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-b5dc1a0ce77af224"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "12942",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7177,
+        "completion_tokens": 756,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 308095,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-b76d7a3e3cd82920"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "12058",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6743,
+        "completion_tokens": 546,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 64209,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-92fcec1c47509a6c"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "18092",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6983,
+        "completion_tokens": 522,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 211395,
+        "rebudget_iterations": 4,
+        "inference_request_ids": [
+          "chatcmpl-b6ad26cab38f32bd"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "10548",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7363,
+        "completion_tokens": 515,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 21001,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-b38363380f1b81d3"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "21614",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 6342,
+        "completion_tokens": 517,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 27787,
+        "rebudget_iterations": 0,
+        "inference_request_ids": [
+          "chatcmpl-9f7bde49c9fa38b6"
+        ],
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "cycle4_pilot_1": {
+    "run_key": "AIS41-C4-PILOT-20261203T133541Z",
+    "mode": "MODE_B",
+    "incidents_in_run": 5,
+    "raw_llm_metrics": {
+      "total_gpu_requests": 5,
+      "total_retries": 0,
+      "retry_rate_pct": 0.0,
+      "total_prompt_tokens": 28785,
+      "total_completion_tokens": 2040,
+      "cumulative_tokens": 30825,
+      "max_single_request_prompt_tokens": 7389,
+      "configured_context_limit": 8192,
+      "context_budget_rejection_count": 0,
+      "inference_execution_failure_count": 1,
+      "critical_evidence_loss_count": 0
+    },
+    "per_incident_audit": [
+      {
+        "fortisiem_incident_id": "109",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7093,
+        "completion_tokens": 504,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 17784,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-ba608c3a33cdfd53"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "13445",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7389,
+        "completion_tokens": 436,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 177717,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-a25d99faafdacc89"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "8562",
+        "execution_status": "FAILED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 329008,
+        "rebudget_iterations": 5,
+        "inference_request_ids": null,
+        "finish_reason": null
+      },
+      {
+        "fortisiem_incident_id": "18988",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7155,
+        "completion_tokens": 476,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 235153,
+        "rebudget_iterations": 5,
+        "inference_request_ids": [
+          "chatcmpl-a0b74c16c92e96ee"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "12942",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7148,
+        "completion_tokens": 624,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 308095,
+        "rebudget_iterations": 5,
+        "inference_request_ids": [
+          "chatcmpl-a5bf792ae82b84cd"
+        ],
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "cycle4_pilot_2_targeted": {
+    "run_key": "AIS41-C4-TGT-20261203T133957Z",
+    "mode": "MODE_B",
+    "incidents_in_run": 4,
+    "raw_llm_metrics": {
+      "total_gpu_requests": 4,
+      "total_retries": 0,
+      "retry_rate_pct": 0.0,
+      "total_prompt_tokens": 14537,
+      "total_completion_tokens": 1060,
+      "cumulative_tokens": 15597,
+      "max_single_request_prompt_tokens": 7389,
+      "configured_context_limit": 8192,
+      "context_budget_rejection_count": 0,
+      "inference_execution_failure_count": 2,
+      "critical_evidence_loss_count": 0
+    },
+    "per_incident_audit": [
+      {
+        "fortisiem_incident_id": "13445",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7389,
+        "completion_tokens": 436,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 177717,
+        "rebudget_iterations": 1,
+        "inference_request_ids": [
+          "chatcmpl-aea4379c5ab373ae"
+        ],
+        "finish_reason": "stop"
+      },
+      {
+        "fortisiem_incident_id": "18988",
+        "execution_status": "FAILED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 235153,
+        "rebudget_iterations": 5,
+        "inference_request_ids": null,
+        "finish_reason": null
+      },
+      {
+        "fortisiem_incident_id": "8562",
+        "execution_status": "FAILED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 329008,
+        "rebudget_iterations": 5,
+        "inference_request_ids": null,
+        "finish_reason": null
+      },
+      {
+        "fortisiem_incident_id": "12942",
+        "execution_status": "COMPLETED",
+        "attempts": 1,
+        "retry_count": 0,
+        "prompt_tokens": 7148,
+        "completion_tokens": 624,
+        "max_context_tokens": 8192,
+        "target_input_budget": 7424,
+        "context_overflow_detected": false,
+        "original_evidence_tokens": 308095,
+        "rebudget_iterations": 5,
+        "inference_request_ids": [
+          "chatcmpl-8278a359f3b99159"
+        ],
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "context_overflows_observed": 0
+}

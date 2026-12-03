@@ -1,0 +1,187 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "supported_context_types": {
+    "supported_types": [
+      "AUTHORIZED_SCANNER",
+      "AUTHORIZED_DNS_SERVER",
+      "SECURITY_ASSESSMENT_SYSTEM",
+      "INTERNAL_IP_RANGE",
+      "ASSET_INVENTORY",
+      "CRITICAL_ASSET",
+      "SERVER_CLASSIFICATION",
+      "SERVICE_ACCOUNT",
+      "APPROVED_ADMIN_TOOL",
+      "APPROVED_SOFTWARE",
+      "CUSTOMER_EXCEPTION",
+      "MAINTENANCE_WINDOW",
+      "APPROVED_CONFIG_CHANGE",
+      "IDENTITY_INFO",
+      "NETWORK_ZONE",
+      "APPROVED_EXTERNAL_DESTINATION",
+      "AUTHORIZED_DATA_TRANSFER",
+      "DEVICE_OWNERSHIP"
+    ]
+  },
+  "cycle4_enhancements": [
+    "Added AUTHORIZED_DNS_SERVER to OrganizationalContextService SUPPORTED_CONTEXT_TYPES and _AUTH_ELIGIBLE_CONTEXT_TYPES.",
+    "Added ports / allowed_ports matching in _scope_allows_incident and resolve_relevant_context.",
+    "Mapped AUTHORIZED_DNS_SERVER and SECURITY_POLICY in RuleIntelligenceEngine.ARCHETYPE_ORG_CONTEXT_MAP.",
+    "Enforced strict human approval gate: approval_status == APPROVED required before any verdict usage; missing context remains UNKNOWN."
+  ],
+  "database_state": {
+    "total_records_in_db": 0,
+    "approved_verified_records": 0,
+    "records": {
+      "total": 0,
+      "items": []
+    }
+  },
+  "required_human_inputs_by_category": [
+    {
+      "context_type": "INTERNAL_IP_RANGE",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "155",
+        "12440",
+        "13445",
+        "18092",
+        "18988",
+        "8531",
+        "8562",
+        "12331",
+        "12942"
+      ]
+    },
+    {
+      "context_type": "AUTHORIZED_DNS_SERVER",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "155",
+        "18092",
+        "12440"
+      ]
+    },
+    {
+      "context_type": "AUTHORIZED_SCANNER",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "8562",
+        "12331",
+        "12942"
+      ]
+    },
+    {
+      "context_type": "APPROVED_CONFIG_CHANGE",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "11990"
+      ]
+    },
+    {
+      "context_type": "MAINTENANCE_WINDOW",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "11990",
+        "109"
+      ]
+    },
+    {
+      "context_type": "APPROVED_EXTERNAL_DESTINATION",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "10548",
+        "12058",
+        "5594"
+      ]
+    },
+    {
+      "context_type": "AUTHORIZED_DATA_TRANSFER",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "10548",
+        "12058"
+      ]
+    },
+    {
+      "context_type": "NETWORK_ZONE",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "13445",
+        "18988",
+        "8531"
+      ]
+    },
+    {
+      "context_type": "ASSET_INVENTORY",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "155",
+        "18092",
+        "12440",
+        "11990"
+      ]
+    },
+    {
+      "context_type": "CUSTOMER_EXCEPTION",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "109",
+        "8562",
+        "12942"
+      ]
+    },
+    {
+      "context_type": "SECURITY_POLICY",
+      "customers": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "needed_for_incidents": [
+        "13445",
+        "18988"
+      ]
+    }
+  ],
+  "api_endpoints": {
+    "list": "GET /api/ais32/org-context",
+    "create": "POST /api/ais32/org-context",
+    "approve_or_revoke": "POST /api/ais32/org-context/{record_id}/decision",
+    "bulk_import": "POST /api/ais32/org-context/import"
+  }
+}

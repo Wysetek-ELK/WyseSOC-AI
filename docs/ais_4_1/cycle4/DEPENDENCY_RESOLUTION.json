@@ -1,0 +1,470 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "cycle3_false_negative_root_cause": [
+    "/api/ais32/cohorts/{cohort_key}/context-dependency-gaps only read PostgreSQL RuleDependency without checking live FortiSIEMService connectivity.",
+    "FortiSIEMService had zero Group@/CMDB dependency acquisition methods.",
+    "FortiSIEMService.test_siem_connection and several sync methods omitted sync_runtime_settings() and persisted in-memory config unevenly across workers."
+  ],
+  "cycle4_connectivity_and_reuse_fixes": {
+    "shared_connector": "backend/app/services/fortisiem_service.py (sync_runtime_settings, check_supervisor_connectivity, acquire_dependencies_from_siem)",
+    "api_endpoint": "POST /api/fortisiem/sync-dependencies",
+    "xml_importer_enhancement": "POST /api/rules/dependencies/import-batch enhanced for Group, NamedValue, EventGroup, DeviceGroup, NetworkGroup, ApplicationGroup XML tags + tenant-scoped cloning",
+    "live_supervisor_status": {
+      "supervisor_available": true,
+      "configured": true,
+      "host": "https://172.26.26.31",
+      "username": "super/test",
+      "is_password_set": true,
+      "verify_ssl": false,
+      "latency_ms": 23,
+      "status_code": 404,
+      "endpoint": "https://172.26.26.31/phoenix/rest/incident/incidentDetail",
+      "blocking_reason": null,
+      "db_dependency_rows_observed": 244,
+      "resolved_cohort_dependencies": 3
+    },
+    "fortisiem_supervisor_available": true
+  },
+  "live_rest_acquisition_probes": [
+    {
+      "endpoint": "/phoenix/rest/config/Domain",
+      "status_code": 406,
+      "bytes": 1114
+    },
+    {
+      "endpoint": "/phoenix/rest/config/domain",
+      "status_code": 406,
+      "bytes": 1114
+    },
+    {
+      "endpoint": "/phoenix/rest/cmdbDeviceInfo/devices",
+      "params": null,
+      "status_code": 200,
+      "bytes": 1386
+    },
+    {
+      "endpoint": "/phoenix/rest/watchlist/all",
+      "status_code": 200,
+      "bytes": 13152
+    },
+    {
+      "endpoint": "/phoenix/rest/h5/lists",
+      "status_code": 403,
+      "bytes": 980
+    },
+    {
+      "endpoint": "/phoenix/rest/pub/namedValue",
+      "status_code": 404,
+      "bytes": 3925
+    },
+    {
+      "endpoint": "/phoenix/rest/config/eventType",
+      "status_code": 404,
+      "bytes": 3925
+    },
+    {
+      "endpoint": "/phoenix/rest/pub/group",
+      "status_code": 404,
+      "bytes": 3925
+    }
+  ],
+  "watchlists_sample_count": 1,
+  "summary": {
+    "required_dependencies": 20,
+    "resolved_count": 3,
+    "unresolved_count": 17,
+    "fabricated_members_count": 0
+  },
+  "resolved_dependencies": [
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+      "incident_ids": [
+        "12331",
+        "12942",
+        "155",
+        "18092",
+        "4317",
+        "8562"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "RESOLVED",
+      "members_count": 3,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "incident_ids": [
+        "10548",
+        "12058",
+        "13445",
+        "18092",
+        "8531"
+      ],
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "RESOLVED",
+      "members_count": 3,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "incident_ids": [
+        "12331",
+        "12942",
+        "155",
+        "18092",
+        "4317",
+        "8562"
+      ],
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "RESOLVED",
+      "members_count": 3,
+      "organization_scope": "GLOBAL"
+    }
+  ],
+  "unresolved_dependencies": [
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "incident_ids": [
+        "109",
+        "12058"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+      "incident_ids": [
+        "155",
+        "18092"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "incident_ids": [
+        "18092"
+      ],
+      "dependency_type": "DEVICE_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "12942",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+      "incident_ids": [
+        "11990"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+      "incident_ids": [
+        "13445",
+        "155",
+        "18092",
+        "18988"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+      "incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "12942",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+      "incident_ids": [
+        "109"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "incident_ids": [
+        "109"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "dependency_type": "EVENT_GROUP",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+      "incident_ids": [
+        "8531"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12942",
+        "13445",
+        "155",
+        "18092",
+        "18988",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "incident_ids": [
+        "5594"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+      "incident_ids": [
+        "155"
+      ],
+      "dependency_type": "REFERENCE_LIST",
+      "resolution_status": "UNRESOLVED",
+      "members_count": 0,
+      "organization_scope": "GLOBAL"
+    }
+  ],
+  "manual_export_requirements": [
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "dependency_type": "DEVICE_GROUP",
+      "fortisiem_ui_export_path": "CMDB > Groups > Device Groups (export device IP/hostname members)",
+      "expected_member_format": "Device IPs/CIDRs or CMDB XML export",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "dependency_type": "EVENT_GROUP",
+      "fortisiem_ui_export_path": "Resources > Event Types > Groups (or Admin > General Settings > Event Groups)",
+      "expected_member_format": "EventType identifiers (CSV/XML/JSON list of exact FortiSIEM eventType values)",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+      "dependency_type": "REFERENCE_LIST",
+      "fortisiem_ui_export_path": "Admin > Settings > System > Named Values / Network & Application Groups",
+      "expected_member_format": "IPs/CIDRs/ranges, country names/codes, or FortiSIEM Group XML",
+      "verdictum_import_endpoint": "POST /api/rules/dependencies/import-batch"
+    }
+  ]
+}

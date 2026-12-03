@@ -1,0 +1,92 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "overall_cycle4_status": "PAUSED_AWAITING_HUMAN_INPUT_AND_EXTERNAL_DEPENDENCIES",
+  "operational_gates": [
+    {
+      "gate": "FortiSIEM Supervisor Connectivity Parity",
+      "status": "PASS",
+      "evidence": "fortisiem_supervisor_available=true (23ms, host=https://172.26.26.31, shared FortiSIEMService connector)."
+    },
+    {
+      "gate": "FortiSIEM Group@ Dependency Acquisition",
+      "status": "PARTIAL_EXTERNAL_BLOCKER",
+      "evidence": "3/20 resolved live from FortiSIEM CMDB (PH_SYS_DEVICE_FIREWALL, PH_SYS_DEVICE_FSM, PH_SYS_APP_ACCELOPS); 17/20 blocked on FortiSIEM REST 406/403/404 requiring manual export/import."
+    },
+    {
+      "gate": "Verified Organizational Context Registry",
+      "status": "BLOCKED_AWAITING_HUMAN_INPUT",
+      "evidence": "11 context types + port scoping implemented with strict human APPROVED gate; 0 records currently registered/approved in DB."
+    },
+    {
+      "gate": "Human Blind GT-3 Reconciliation Package & UI",
+      "status": "INFRASTRUCTURE_PASS_REVIEW_PENDING",
+      "evidence": "All 5 incidents (8531, 12331, 10548, 12058, 11990) render blind with rule logic, unresolved deps, org-context count, and raw logs in /human-review-queue; 0/5 GT-3 reviewed by humans yet."
+    },
+    {
+      "gate": "Metric, TP F1 & Token Accounting Parity (Backend + Studio UI)",
+      "status": "PASS",
+      "evidence": "Verified coverage-aware tp_f1_pct=50.0 on Cycle 3 R3, cumulative_tokens/GPU requests/retries/8192 limit exposed and matching live Studio UI."
+    },
+    {
+      "gate": "Live Agent Intelligence Studio & Human Review Queue UI",
+      "status": "PASS",
+      "evidence": "Browser audit on http://172.26.41.240 observed 0 console errors, 0 HTTP 4xx/5xx responses across Studio Overview, Accuracy & Learning, and Human Review Queue."
+    },
+    {
+      "gate": "Execution Constraints (Server 2 Untouched, Opt-In C4, Prod Policy Unchanged)",
+      "status": "PASS",
+      "evidence": "Qwen/Qwen3-14B-AWQ on Server 2 untouched; AIS41-C4-CANDIDATE strictly opt-in; production policy unchanged; no incident IDs or GT hardcoded."
+    }
+  ],
+  "optimization_targets_vs_cycle3_and_checkpoint": [
+    {
+      "metric": "Validated correct verdicts (N=18)",
+      "cycle3": "7/18",
+      "cycle4_target": ">= 15/18",
+      "cycle4_status": "PAUSED_AWAITING_HUMAN_INPUT (0/4 + 0/2 in targeted pilots on unresolved subset)"
+    },
+    {
+      "metric": "Validated correct yield",
+      "cycle3": "38.89%",
+      "cycle4_target": ">= 83.33%",
+      "cycle4_status": "PAUSED_AWAITING_HUMAN_INPUT"
+    },
+    {
+      "metric": "TP recall (all GT TPs)",
+      "cycle3": "33.33% (1/3)",
+      "cycle4_target": "100%",
+      "cycle4_status": "PAUSED_AWAITING_HUMAN_INPUT (18988 abstained without PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET/DenyNetTraffic)"
+    },
+    {
+      "metric": "Selective accuracy",
+      "cycle3": "100% (7/7)",
+      "cycle4_target": "100%",
+      "cycle4_status": "100% preserved (no incorrect binary verdicts issued)"
+    },
+    {
+      "metric": "Binary verdict errors",
+      "cycle3": 0,
+      "cycle4_target": 0,
+      "cycle4_status": "0 in targeted pilots (PASS)"
+    },
+    {
+      "metric": "Repeatability",
+      "cycle3": "100% (3/3)",
+      "cycle4_target": "100%",
+      "cycle4_status": "100% on completed pairs (13445, 12942); full 3x Mode B paused awaiting blockers"
+    },
+    {
+      "metric": "Context overflows",
+      "cycle3": 0,
+      "cycle4_target": 0,
+      "cycle4_status": "0 across all Cycle 4 requests (PASS; max 7389 <= 7424 input / 8192 total)"
+    },
+    {
+      "metric": "Unsupported verdicts",
+      "cycle3": 0,
+      "cycle4_target": 0,
+      "cycle4_status": "0 published unsupported verdicts (PASS)"
+    }
+  ]
+}

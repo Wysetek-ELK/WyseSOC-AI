@@ -1,0 +1,104 @@
+{
+  "phase": "AIS 4.1 - Cycle 4",
+  "generated_at_utc": "2026-12-03T14:07:48.585241+00:00",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "temperature": 0.0,
+  "cycle3_baseline_repeatability_summary": {
+    "total_incidents": 20,
+    "raw_unanimous_count": 20,
+    "raw_repeatability_pct": 100.0,
+    "validated_unanimous_count": 20,
+    "validated_repeatability_pct": 100.0,
+    "operational_unanimous_count": 20,
+    "operational_repeatability_pct": 100.0,
+    "binary_flips_across_frozen_runs": 0,
+    "pilot_vs_frozen_run_note": "During pre-freeze Pilot 1 (commit 0216177), incident 18988 produced TRUE_POSITIVE; after the surgical prompt refinement in commit 945888f (same temperature=0.0), 18988 unanimously abstained (REQUIRES_ATTENTION) across all three frozen benchmark runs (Runs 1, 2, 3), demonstrating sensitivity of borderline probing heuristics to prompt phrasing while maintaining 100% run-to-run repeatability under frozen weights/prompts."
+  },
+  "cycle4_targeted_pilot_overlap_repeatability": {
+    "note": "Incidents 13445 and 12942 completed in both pilot runs with identical raw/validated verdicts and identical prompt/completion token counts; 18988 succeeded in pilot_1 and timed out at 180011ms in pilot_2 due to Server 2 concurrency.",
+    "incidents": [
+      {
+        "fortisiem_incident_id": "13445",
+        "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+        "pilot_1": {
+          "execution_status": "COMPLETED",
+          "raw_llm_verdict": "REQUIRES_ATTENTION",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 7389,
+          "completion_tokens": 436
+        },
+        "pilot_2_targeted": {
+          "execution_status": "COMPLETED",
+          "raw_llm_verdict": "REQUIRES_ATTENTION",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 7389,
+          "completion_tokens": 436
+        },
+        "deterministic_verdict_and_token_match": true
+      },
+      {
+        "fortisiem_incident_id": "12942",
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "pilot_1": {
+          "execution_status": "COMPLETED",
+          "raw_llm_verdict": "REQUIRES_ATTENTION",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 7148,
+          "completion_tokens": 624
+        },
+        "pilot_2_targeted": {
+          "execution_status": "COMPLETED",
+          "raw_llm_verdict": "REQUIRES_ATTENTION",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 7148,
+          "completion_tokens": 624
+        },
+        "deterministic_verdict_and_token_match": true
+      },
+      {
+        "fortisiem_incident_id": "18988",
+        "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+        "pilot_1": {
+          "execution_status": "COMPLETED",
+          "raw_llm_verdict": "REQUIRES_ATTENTION",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 7155,
+          "completion_tokens": 476
+        },
+        "pilot_2_targeted": {
+          "execution_status": "FAILED",
+          "raw_llm_verdict": null,
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        "deterministic_verdict_and_token_match": false
+      },
+      {
+        "fortisiem_incident_id": "8562",
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "pilot_1": {
+          "execution_status": "FAILED",
+          "raw_llm_verdict": null,
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        "pilot_2_targeted": {
+          "execution_status": "FAILED",
+          "raw_llm_verdict": null,
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        "deterministic_verdict_and_token_match": false
+      }
+    ]
+  },
+  "cycle4_three_run_mode_b_repeatability": {
+    "status": "PAUSED_AWAITING_HUMAN_INPUT",
+    "runs_executed": 0,
+    "runs_planned": 3,
+    "blocking_reason": "Dependent full DEV20 repeatability runs paused awaiting 17 missing Group@ exports, approved org context, and human GT-3 reconciliation."
+  }
+}
