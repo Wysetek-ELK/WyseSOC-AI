@@ -45,4 +45,9 @@ temp_chrome_*
 # Scratch scripts and temporary evaluation outputs
 scratch/
 
+# Extracted FortiSIEM raw dependency data & private auth artifacts (Task 1)
+data/fortisiem-dependencies/
+*.ppk
+*fortisiem*ed25519*
+
 
