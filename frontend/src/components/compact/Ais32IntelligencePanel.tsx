@@ -919,48 +919,48 @@ export function Ais32IntelligencePanel({
       {/* Tenant-Scoped Organizational Context Manager Modal */}
       {orgModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
+          <div className="w-full max-w-6xl bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col gap-4 max-h-[90vh]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
+              <div className="min-w-0">
                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Database className="w-4 h-4 text-indigo-400" />
+                  <Database className="w-4 h-4 text-indigo-400 shrink-0" />
                   Verified Organizational Context Registry (Tenant-Isolated)
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   Only Administrator-approved, non-expired records enter prompts. Internal IP != authorized; absent context = UNKNOWN.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {isAdmin && !isViewer && (
                   <button
                     type="button"
                     disabled={discoveringOrg}
                     onClick={handleDiscoverOrgProposals}
-                    className="px-2.5 py-1 rounded bg-cyan-800 hover:bg-cyan-700 disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1"
+                    className="px-2.5 py-1 rounded bg-cyan-800 hover:bg-cyan-700 disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
                   >
                     <RefreshCw className={`w-3 h-3 ${discoveringOrg ? "animate-spin" : ""}`} />
                     {discoveringOrg ? "Discovering..." : "Discover Proposed Context"}
                   </button>
                 )}
-                <button type="button" onClick={() => setOrgModalOpen(false)} className="text-slate-400 hover:text-white">
+                <button type="button" onClick={() => setOrgModalOpen(false)} className="text-slate-400 hover:text-white p-1">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {!isViewer && (
-              <form onSubmit={handleCreateOrgContext} className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 rounded-lg bg-slate-900/70 border border-slate-800 text-xs">
+              <form onSubmit={handleCreateOrgContext} className="grid grid-cols-1 md:grid-cols-12 gap-2 p-3 rounded-lg bg-slate-900/70 border border-slate-800 text-xs shrink-0">
                 <input
                   type="text"
                   value={newCustomer}
                   onChange={(e) => setNewCustomer(e.target.value)}
                   placeholder="Tenant / Customer"
-                  className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 />
                 <select
                   value={newType}
                   onChange={(e) => setNewType(e.target.value)}
-                  className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 >
                   {(orgTypes.length > 0 ? orgTypes : ["AUTHORIZED_SCANNER"]).map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -971,34 +971,34 @@ export function Ais32IntelligencePanel({
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
                   placeholder="Context Value (e.g. Qualys)"
-                  className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 />
                 <input
                   type="text"
                   value={newPattern}
                   onChange={(e) => setNewPattern(e.target.value)}
                   placeholder="IP/CIDR/Domain/Host Pattern"
-                  className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 />
                 <button
                   type="submit"
                   disabled={savingOrg}
-                  className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-1"
+                  className="md:col-span-1 w-full px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
               </form>
             )}
 
-            <div className="overflow-x-auto rounded-lg border border-slate-800">
+            <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-slate-800">
               <table className="w-full text-left text-[11px] border-collapse">
-                <thead className="bg-slate-900 text-slate-400 border-b border-slate-800">
+                <thead className="sticky top-0 z-10 bg-slate-900 text-slate-400 border-b border-slate-800">
                   <tr>
-                    <th className="p-2">Tenant</th>
-                    <th className="p-2">Type</th>
-                    <th className="p-2">Value / Pattern</th>
-                    <th className="p-2">Status</th>
-                    <th className="p-2">Admin Decision</th>
+                    <th className="p-2.5 whitespace-nowrap">Tenant</th>
+                    <th className="p-2.5 whitespace-nowrap">Type</th>
+                    <th className="p-2.5">Value / Pattern</th>
+                    <th className="p-2.5 whitespace-nowrap">Status</th>
+                    <th className="p-2.5 whitespace-nowrap">Admin Decision</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70 text-slate-300">
@@ -1010,12 +1010,12 @@ export function Ais32IntelligencePanel({
                     </tr>
                   ) : (
                     orgItems.map((item) => (
-                      <tr key={item.id}>
-                        <td className="p-2 font-mono">{item.customer}</td>
-                        <td className="p-2 font-mono text-cyan-300">{item.context_type}</td>
-                        <td className="p-2">
+                      <tr key={item.id} className="align-top">
+                        <td className="p-2.5 font-mono whitespace-nowrap">{item.customer}</td>
+                        <td className="p-2.5 font-mono text-cyan-300 whitespace-nowrap">{item.context_type}</td>
+                        <td className="p-2.5 min-w-[260px] break-words">
                           <span className="font-semibold">{item.context_value}</span>
-                          <span className="block font-mono text-[10px] text-slate-500">{item.match_pattern}</span>
+                          <span className="block font-mono text-[10px] text-slate-500 break-all">{item.match_pattern}</span>
                           <span className="block text-[10px] text-slate-400">
                             Source: <code className="text-slate-300">{item.source_system}</code> • Verif: <code className="text-slate-300">{item.verification_status}</code>
                           </span>
@@ -1023,43 +1023,45 @@ export function Ais32IntelligencePanel({
                             <span className="block text-[10px] text-slate-500 mt-0.5">{item.description}</span>
                           )}
                         </td>
-                        <td className="p-2 font-mono">
-                          <span className={`px-1.5 py-0.5 rounded text-[10px] ${
+                        <td className="p-2.5 font-mono whitespace-nowrap">
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] ${
                             item.approval_status === "APPROVED" ? "bg-emerald-950 text-emerald-300" : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
                           }`}>
                             {item.approval_status}
                           </span>
                         </td>
-                        <td className="p-2 flex items-center gap-1.5">
-                          {isAdmin && item.approval_status !== "APPROVED" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleDecideOrg(item.id, "APPROVE")}
-                                className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px]"
-                              >
-                                Approve
-                              </button>
-                              {item.approval_status === "PENDING" && (
+                        <td className="p-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            {isAdmin && item.approval_status !== "APPROVED" && (
+                              <>
                                 <button
                                   type="button"
-                                  onClick={() => handleDecideOrg(item.id, "REJECT")}
-                                  className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                  onClick={() => handleDecideOrg(item.id, "APPROVE")}
+                                  className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px]"
                                 >
-                                  Reject
+                                  Approve
                                 </button>
-                              )}
-                            </>
-                          )}
-                          {isAdmin && item.approval_status === "APPROVED" && (
-                            <button
-                              type="button"
-                              onClick={() => handleDecideOrg(item.id, "REVOKE")}
-                              className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
-                            >
-                              Revoke
-                            </button>
-                          )}
+                                {item.approval_status === "PENDING" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDecideOrg(item.id, "REJECT")}
+                                    className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                  >
+                                    Reject
+                                  </button>
+                                )}
+                              </>
+                            )}
+                            {isAdmin && item.approval_status === "APPROVED" && (
+                              <button
+                                type="button"
+                                onClick={() => handleDecideOrg(item.id, "REVOKE")}
+                                className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
