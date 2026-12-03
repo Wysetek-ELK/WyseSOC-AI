@@ -1,0 +1,33 @@
+{
+  "phase": "VIM_1_0",
+  "timestamp": "2026-12-03T09:54:00+05:30",
+  "overall_status": "VIM_1_0_BLOCKED",
+  "gates": [
+    {"id": "VIM-G01", "requirement": "Existing Agent Mission Control architecture audited before modification", "status": "PASS", "evidence": "docs/VIM_1_0/01_EXISTING_ARCHITECTURE_AND_ROOT_CAUSE.md & before_agent_mission_control.png"},
+    {"id": "VIM-G02", "requirement": "Existing reusable components identified and preserved", "status": "PASS", "evidence": "Reused AgentMissionControlPage, InferenceControlPage, SystemMonitorService/InferenceHealthMonitor, provenance.py, CacheService, health.py"},
+    {"id": "VIM-G03", "requirement": "Server 1 live CPU, RAM, disk and network monitoring", "status": "BLOCKED", "evidence": "Backend Prometheus queries & UI implemented and unit-tested; live Server 1 Node Exporter + Prometheus deployment pending UPLA Gate 1/2"},
+    {"id": "VIM-G04", "requirement": "Server 2 live CPU, RAM, disk and network monitoring", "status": "BLOCKED", "evidence": "Prometheus host queries & UI implemented and unit-tested; live Server 2 Prometheus scrape pending Server 1/2 setup"},
+    {"id": "VIM-G05", "requirement": "Real NVIDIA GPU compute utilization", "status": "BLOCKED", "evidence": "verdictum_gpu_collector.py verified via 4 unit tests; live Server 2 deployment pending Server 2 SSH/operator execution"},
+    {"id": "VIM-G06", "requirement": "Correct physical GPU VRAM used, total and free", "status": "BLOCKED", "evidence": "MiB->bytes (1048576) & GiB calculations unit-tested; live Server 2 verification pending deployment"},
+    {"id": "VIM-G07", "requirement": "Real GPU temperature and power telemetry", "status": "BLOCKED", "evidence": "Collector, backend, and UI implemented & unit-tested; live Server 2 verification pending deployment"},
+    {"id": "VIM-G08", "requirement": "Existing vLLM metrics preserved", "status": "PASS", "evidence": "Verified before-change live /api/system/servers/live KV cache (33.6%) & queue (1 running), plus test_llm_multiworker_sync.py & test_vim_monitoring.py"},
+    {"id": "VIM-G09", "requirement": "GPU hardware and KV cache metrics correctly separated", "status": "PASS", "evidence": "Verified in system_monitor_service.py, ServerInfrastructureMonitor.tsx, test_vim_monitoring.py, vim-monitoring-ui.test.mjs"},
+    {"id": "VIM-G10", "requirement": "Native GPU collector enabled and automatically recoverable", "status": "BLOCKED", "evidence": "verdictum-gpu-collector.service/.timer + recovery unit tests passed; live Server 2 enablement pending deployment"},
+    {"id": "VIM-G11", "requirement": "Node Exporter textfile integration validated", "status": "BLOCKED", "evidence": "setup_server2_monitoring.sh & verify_server2_monitoring.sh implemented; live Server 2 verification pending deployment"},
+    {"id": "VIM-G12", "requirement": "Prometheus live collection operational", "status": "BLOCKED", "evidence": "prometheus.yml & setup_server1_monitoring.sh implemented; live Server 1 deployment pending UPLA Gate 1/2"},
+    {"id": "VIM-G13", "requirement": "Historical storage and retention configuration verified", "status": "BLOCKED", "evidence": "30d / 10GB retention configured in prometheus.service; live TSDB check pending deployment (7d empirical coverage requires 7d runtime)"},
+    {"id": "VIM-G14", "requirement": "Existing 1H, 6H, 24H and 7D query controls operational", "status": "PASS", "evidence": "API & UI 1h/6h/24h/7d query_range & gap preservation verified in test_vim_monitoring.py & vim-monitoring-ui.test.mjs"},
+    {"id": "VIM-G15", "requirement": "Encrypted remote metrics communication verified", "status": "BLOCKED", "evidence": "mTLS PKI script, node-exporter-web-config.yml, nginx-vllm-metrics-mtls.conf, prometheus.yml tls_config implemented; live TLS handshake test pending deployment"},
+    {"id": "VIM-G16", "requirement": "Unauthorized monitoring access rejected", "status": "PASS", "evidence": "Backend 401 unauthenticated & 403 analyst /sources verified in test_vim_monitoring.py; UFW/mTLS pending live deployment"},
+    {"id": "VIM-G17", "requirement": "Existing application RBAC preserved", "status": "PASS", "evidence": "isAdmin & AdminRouteGuard verified in ais-4-0-ui.test.mjs & vim-monitoring-ui.test.mjs"},
+    {"id": "VIM-G18", "requirement": "Stale and missing telemetry handled accurately", "status": "PASS", "evidence": "assess_freshness, stale textfile test, partial outage test, and gap UI tests passed"},
+    {"id": "VIM-G19", "requirement": "No fabricated production metrics", "status": "PASS", "evidence": "Removed _seed_historical_baseline & _generate_fallback_history_points; N/A/NaN/Inf never converted to 0"},
+    {"id": "VIM-G20", "requirement": "Agent Mission Control live browser verification", "status": "BLOCKED", "evidence": "Before-implementation screenshot captured; after-implementation live verification pending deployment"},
+    {"id": "VIM-G21", "requirement": "Monitoring overhead measured", "status": "BLOCKED", "evidence": "Requires live deployment on Server 1 and Server 2"},
+    {"id": "VIM-G22", "requirement": "Existing inference configuration and service preserved", "status": "PASS", "evidence": "Zero changes to vllm-server.service, prompts, verdict semantics, or model configs"},
+    {"id": "VIM-G23", "requirement": "Ongoing AIS workflows protected", "status": "PASS", "evidence": "Isolated branch feat/vim-1.0-infrastructure-monitoring; 27/27 AIS deployment gate tests passed"},
+    {"id": "VIM-G24", "requirement": "Automated regression tests passed", "status": "PASS", "evidence": "32/32 monitoring/GPU tests + 27/27 gate tests + 7/7 frontend UI tests + 21/21 Next.js build + 0 ESLint errors"},
+    {"id": "VIM-G25", "requirement": "Remote deployment and rollback procedures verified", "status": "BLOCKED", "evidence": "Rollback scripts created; live remote deploy awaits UPLA Gate 1/2 and Server 2 access"},
+    {"id": "VIM-G26", "requirement": "Documentation and evidence package completed", "status": "PASS", "evidence": "docs/VIM_1_0/* and canonical architecture docs validated by validate_architecture_docs.py"}
+  ]
+}

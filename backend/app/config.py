@@ -125,6 +125,18 @@ class Settings(BaseSettings):
     SERVER1_HOST: str = os.getenv("SERVER1_HOST", "")
     SERVER1_OUTBOUND_IP: str = os.getenv("SERVER1_OUTBOUND_IP", "")
 
+    # VIM 1.0: Central Prometheus & Infrastructure Monitoring Settings
+    PROMETHEUS_BASE_URL: str = os.getenv("PROMETHEUS_BASE_URL", "")
+    PROMETHEUS_ALLOWED_HOSTS: str = os.getenv("PROMETHEUS_ALLOWED_HOSTS", "127.0.0.1,localhost,::1")
+    PROMETHEUS_TIMEOUT_SECONDS: float = float(os.getenv("PROMETHEUS_TIMEOUT_SECONDS", "3.0"))
+    PROMETHEUS_MAX_RETRIES: int = int(os.getenv("PROMETHEUS_MAX_RETRIES", "1"))
+    PROMETHEUS_RETENTION_DAYS: int = int(os.getenv("PROMETHEUS_RETENTION_DAYS", "30"))
+    MONITORING_GPU_STALE_SECONDS: int = int(os.getenv("MONITORING_GPU_STALE_SECONDS", "15"))
+    MONITORING_SERVER2_STALE_SECONDS: int = int(os.getenv("MONITORING_SERVER2_STALE_SECONDS", "15"))
+    MONITORING_SERVER1_STALE_SECONDS: int = int(os.getenv("MONITORING_SERVER1_STALE_SECONDS", "45"))
+    MONITORING_LIVE_CACHE_TTL_SECONDS: float = float(os.getenv("MONITORING_LIVE_CACHE_TTL_SECONDS", "4.0"))
+    MONITORING_HISTORY_CACHE_TTL_SECONDS: float = float(os.getenv("MONITORING_HISTORY_CACHE_TTL_SECONDS", "15.0"))
+
     # Phase 4: Database Connection Pooling & Migration Hardening
     DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "20"))
     DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "10"))

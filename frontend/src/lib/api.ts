@@ -3218,15 +3218,26 @@ return res.json();
   },
 
   // =================== DUAL-SERVER INFRASTRUCTURE MONITORING ===================
-  async getServersLive(): Promise < ServersLiveResponse > {
-  const res = await fetchWithAuth(`${API_BASE}/system/servers/live`);
-  if(!res.ok) throw new Error("Failed to fetch live server metrics");
-  return res.json();
-},
+  async getServersLive(signal?: AbortSignal): Promise<ServersLiveResponse> {
+    const res = await fetchWithAuth(`${API_BASE}/system/servers/live`, { signal });
+    if (!res.ok) throw new Error("Failed to fetch live server metrics");
+    return res.json();
+  },
 
-  async getServersHistory(window: string = "24h"): Promise < ServersHistoryResponse > {
-    const res = await fetchWithAuth(`${API_BASE}/system/servers/history?window=${window}`);
-    if(!res.ok) throw new Error("Failed to fetch server historical telemetry");
+  async getServersHistory(
+    window: string = "24h",
+    metric: string = "overview",
+    signal?: AbortSignal
+  ): Promise<ServersHistoryResponse> {
+    const params = new URLSearchParams({ window, metric });
+    const res = await fetchWithAuth(`${API_BASE}/system/servers/history?${params.toString()}`, { signal });
+    if (!res.ok) throw new Error("Failed to fetch server historical telemetry");
+    return res.json();
+  },
+
+  async getMonitoringSources(signal?: AbortSignal): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/system/servers/sources`, { signal });
+    if (!res.ok) throw new Error("Failed to fetch monitoring sources");
     return res.json();
   },
 
@@ -4005,15 +4016,29 @@ export interface RuleMaturity {
   latest_test_date?: string;
 }
 
+export interface NormalizedMetricDescriptor {
+  metric_id: string;
+  server_id: string;
+  value: number | string | null;
+  unit: string;
+  source: string;
+  sample_timestamp?: string | null;
+  last_success_timestamp?: string | null;
+  freshness_status: "LIVE" | "STALE" | "UNAVAILABLE" | "OFFLINE" | "ERROR" | "UNSUPPORTED" | string;
+  availability_status: "LIVE" | "STALE" | "UNAVAILABLE" | "OFFLINE" | "ERROR" | "UNSUPPORTED" | string;
+  diagnostic_reason?: string | null;
+}
+
 export interface ServerMetricItem {
   server_id: string;
   server_name: string;
+  logical_hostname?: string;
   timestamp: string;
-  status: "ONLINE" | "OFFLINE" | "DEGRADED";
-  cpu_percent: number;
-  memory_percent: number;
-  memory_used_gb: number;
-  memory_total_gb: number;
+  status: "ONLINE" | "OFFLINE" | "DEGRADED" | string;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  memory_used_gb: number | null;
+  memory_total_gb: number | null;
   disk_percent?: number | null;
   disk_used_gb?: number | null;
   disk_total_gb?: number | null;
@@ -4023,49 +4048,79 @@ export interface ServerMetricItem {
   gpu_memory_total_gb?: number | null;
   gpu_temp_c?: number | null;
   latency_ms?: number | null;
-  active_requests?: number;
+  active_requests?: number | null;
   details?: Record<string, any>;
+  normalized_metrics?: Record<string, NormalizedMetricDescriptor>;
 }
 
 export interface ServersLiveResponse {
   timestamp: string;
   server_1: ServerMetricItem;
   server_2: ServerMetricItem;
-  system_health: "OPTIMAL" | "ATTENTION_REQUIRED";
+  system_health: "OPTIMAL" | "ATTENTION_REQUIRED" | string;
+  prometheus_configured?: boolean;
 }
 
 export interface ServerHistoryDataPoint {
   timestamp: string;
   time_label: string;
-  cpu_percent: number;
-  memory_percent: number;
-  memory_used_gb: number;
-  memory_total_gb: number;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  memory_used_gb?: number | null;
+  memory_total_gb?: number | null;
   disk_percent?: number | null;
+  net_rx_bps?: number | null;
+  net_tx_bps?: number | null;
   status: string;
   gpu_percent?: number | null;
   gpu_memory_percent?: number | null;
   gpu_memory_used_gb?: number | null;
   gpu_temp_c?: number | null;
+  gpu_power_watts?: number | null;
+  kv_cache_usage_percent?: number | null;
+  tokens_per_second?: number | null;
   latency_ms?: number | null;
-  active_requests: number;
+  active_requests?: number | null;
+}
+
+export interface StatBucket {
+  avg: number | null;
+  max: number | null;
+  min: number | null;
+  latest?: number | null;
+  sample_count?: number;
 }
 
 export interface ServersHistoryResponse {
   window: "1h" | "6h" | "24h" | "7d";
+  metric?: string;
+  resolution_seconds?: number;
+  prometheus_available?: boolean;
+  available_range_start?: string | null;
+  available_range_end?: string | null;
+  retention_days_configured?: number;
+  aggregation_semantics?: string;
   cutoff: string;
   server_1_series: ServerHistoryDataPoint[];
   server_2_series: ServerHistoryDataPoint[];
   stats: {
     server_1: {
-      cpu: { avg: number; max: number; min: number };
-      memory: { avg: number; max: number; min: number };
+      cpu: StatBucket;
+      memory: StatBucket;
+      disk?: StatBucket;
+      net_rx_bps?: StatBucket;
       samples_count: number;
     };
     server_2: {
-      gpu: { avg: number; max: number; min: number };
-      gpu_vram: { avg: number; max: number; min: number };
-      latency: { avg: number; max: number; min: number };
+      cpu?: StatBucket;
+      memory?: StatBucket;
+      gpu: StatBucket;
+      gpu_vram: StatBucket;
+      gpu_temp?: StatBucket;
+      gpu_power?: StatBucket;
+      kv_cache?: StatBucket;
+      tokens_per_second?: StatBucket;
+      latency: StatBucket;
       samples_count: number;
     };
   };

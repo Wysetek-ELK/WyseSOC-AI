@@ -1,12 +1,14 @@
 import json
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_current_user, require_admin
 from app.database import get_db
 from app.models.user import User
-from app.api.deps import get_current_user, require_admin
+from app.services.prometheus_client import ALLOWED_HISTORY_METRICS, WINDOW_RESOLUTION_MAP
 from app.services.system_monitor_service import SystemMonitorService
 
 router = APIRouter(prefix="/system/servers", tags=["System Server Telemetry"])
@@ -26,14 +28,38 @@ async def get_live_server_metrics(
 @router.get("/history")
 async def get_historical_server_metrics(
     window: str = Query("24h", description="Time window: 1h, 6h, 24h, 7d"),
+    metric: str = Query("overview", description="Metric selector key"),
+    resolution_seconds: Optional[int] = Query(None, ge=5, le=3600, description="Optional bounded step in seconds"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Fetch historical utilization time-series for Server 1 and Server 2."""
-    if window not in ("1h", "6h", "24h", "7d"):
-        window = "24h"
+    if window not in WINDOW_RESOLUTION_MAP:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid window '{window}'. Allowed: {sorted(WINDOW_RESOLUTION_MAP.keys())}",
+        )
+    if metric not in ALLOWED_HISTORY_METRICS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid metric '{metric}'. Allowed: {sorted(ALLOWED_HISTORY_METRICS)}",
+        )
     service = SystemMonitorService(db)
-    return await service.get_historical_metrics(window=window)
+    return await service.get_historical_metrics(
+        window=window,
+        metric=metric,
+        resolution_seconds=resolution_seconds,
+    )
+
+
+@router.get("/sources")
+async def get_monitoring_sources(
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only diagnostic endpoint for Prometheus and exporter scrape health."""
+    service = SystemMonitorService(db)
+    return await service.get_monitoring_sources_status()
 
 
 @router.get("/architecture-docs")
@@ -66,4 +92,3 @@ async def get_canonical_architecture_docs(
             },
         ],
     }
-

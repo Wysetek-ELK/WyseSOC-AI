@@ -1,0 +1,33 @@
+[Unit]
+Description=Verdictum AI Native NVIDIA GPU Telemetry Collector
+After=network.target nvidia-persistenced.service
+ConditionFileIsExecutable=/usr/bin/nvidia-smi
+
+[Service]
+Type=oneshot
+User=prometheus
+Group=prometheus
+SupplementaryGroups=video render
+ExecStart=/usr/bin/python3 /opt/verdictum-monitoring/verdictum_gpu_collector.py --once --textfile-dir /var/lib/prometheus/node-exporter --timeout 3.0
+TimeoutStartSec=10
+
+# Minimally privileged systemd hardening preserving GPU device read-only telemetry
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/prometheus/node-exporter
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @obsolete
+
+StandardOutput=journal
+StandardError=journal

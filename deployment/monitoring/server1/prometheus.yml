@@ -1,0 +1,79 @@
+# Verdictum AI VIM 1.0 — Central Prometheus Configuration (Server 1)
+# Localhost-only binding (127.0.0.1:9090); mTLS scraping of Server 2.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    cluster: verdictum-production
+
+scrape_configs:
+  - job_name: prometheus
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - 127.0.0.1:9090
+        labels:
+          server: verdictum-app-01
+
+  - job_name: verdictum_app_node
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - 127.0.0.1:9100
+        labels:
+          server: verdictum-app-01
+          server_id: server-1
+          role: application
+
+  - job_name: verdictum_app_backend
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 127.0.0.1:8000
+        labels:
+          server: verdictum-app-01
+          server_id: server-1
+          role: backend-api
+
+  - job_name: verdictum_cortex_node
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    scheme: https
+    tls_config:
+      ca_file: /etc/prometheus/pki/ca.crt
+      cert_file: /etc/prometheus/pki/prometheus-client.crt
+      key_file: /etc/prometheus/pki/prometheus-client.key
+      server_name: verdictum-cortex-01
+      insecure_skip_verify: false
+    static_configs:
+      - targets:
+          - 13.204.214.64:9100
+        labels:
+          server: verdictum-cortex-01
+          server_id: server-2
+          role: inference-gpu
+
+  - job_name: verdictum_cortex_vllm
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    scheme: https
+    metrics_path: /metrics
+    tls_config:
+      ca_file: /etc/prometheus/pki/ca.crt
+      cert_file: /etc/prometheus/pki/prometheus-client.crt
+      key_file: /etc/prometheus/pki/prometheus-client.key
+      server_name: verdictum-cortex-01
+      insecure_skip_verify: false
+    static_configs:
+      - targets:
+          - 13.204.214.64:9101
+        labels:
+          server: verdictum-cortex-01
+          server_id: server-2
+          role: vllm-engine
