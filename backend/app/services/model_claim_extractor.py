@@ -1,3 +1,4 @@
+import json
 import re
 import logging
 from typing import List, Dict, Any, Optional, Tuple
@@ -135,6 +136,7 @@ class ModelClaimExtractor:
         *,
         candidate_grounding: bool = False,
         deterministic_facts: Optional[List[Any]] = None,
+        resolve_canonical_fields: bool = False,
     ) -> ClaimGroundingResult:
         """
         Parses claims from the model verdict and grounds each against canonical evidence.
@@ -221,7 +223,155 @@ class ModelClaimExtractor:
             normalization_result,
             candidate_grounding=candidate_grounding,
             deterministic_facts=deterministic_facts,
+            resolve_canonical_fields=resolve_canonical_fields,
         )
+
+    FACT_ID_TO_CANONICAL_FIELD: Dict[str, str] = {
+        "FACT-DIST-POPULATION-STATUS": "completeness_status",
+        "FACT-DIST-OBSERVED-EVENTS": "total_observed_events",
+        "FACT-DIST-SRC-IPS": "distinct_source_ip_count",
+        "FACT-DIST-SRC-IP-TOP": "source_ip_distribution",
+        "FACT-DIST-DEST-IPS": "distinct_destination_ip_count",
+        "FACT-DIST-DEST-IP-TOP": "destination_ip_distribution",
+        "FACT-DIST-DEST-PORTS": "destination_port_distribution",
+        "FACT-DIST-TRAFFIC-SCOPE": "traffic_scope_distribution",
+        "FACT-DIST-PROTOCOLS": "protocol_distribution",
+        "FACT-DIST-FW-ACTIONS": "firewall_action_distribution",
+        "FACT-DIST-EVENT-TYPES": "event_type_distribution",
+        "FACT-DIST-DEST-DOMAINS": "destination_hostname_distribution",
+        "FACT-DIST-WEB-CATEGORIES": "website_category_distribution",
+        "FACT-DIST-SRC-COUNTRIES": "source_country_distribution",
+        "FACT-DIST-DEST-COUNTRIES": "destination_country_distribution",
+        "FACT-DIST-DEST-ORGS": "destination_org_distribution",
+        "FACT-DIST-SERVICES": "service_distribution",
+        "FACT-DIST-POLICIES": "policy_distribution",
+        "FACT-DIST-SEVERITIES": "event_severity_distribution",
+        "FACT-DIST-EPS": "events_per_sec_metrics",
+        "FACT-DIST-BYTES-SENT": "bytes_sent_total",
+        "FACT-DIST-BYTES-RECV": "bytes_received_total",
+        "FACT-SUPPLIED-EVENT-COUNT": "supplied_event_count",
+        "FACT-OBSERVED-DISTINCT-SRC": "observed_distinct_source_count",
+        "FACT-TOTAL-SENT-BYTES": "total_sent_bytes",
+        "FACT-TOTAL-RECEIVED-BYTES": "total_received_bytes",
+    }
+
+    FACT_TYPE_TO_CANONICAL_FIELD: Dict[str, str] = {
+        "population_completeness_classification": "completeness_status",
+        "network.bytes_out_total": "bytes_sent_total",
+        "network.bytes_in_total": "bytes_received_total",
+    }
+
+    @classmethod
+    def resolve_canonical_field_for_claim(
+        cls,
+        *,
+        incident_id: str,
+        claim: ModelSupportingClaim,
+        evidence_by_id: Dict[str, CanonicalEvidenceRecord],
+        facts_by_id: Dict[str, Any],
+        claim_ref_id: str,
+    ) -> Tuple[bool, str, Optional[str], Optional[Dict[str, Any]]]:
+        """
+        Deterministically resolves a FACT-* or EV-* identifier erroneously placed in `claim.field`
+        using only existing canonical metadata of the current incident.
+        Rejects unknown, cross-incident, or conflicting field-to-evidence mappings.
+        """
+        orig_field = str(claim.field or "").strip()
+        if not orig_field:
+            return True, "UNCHANGED", None, None
+
+        # Case 1: Model placed a FACT-* ID in the structured `field` attribute
+        if orig_field.upper().startswith("FACT-"):
+            fact_id_key = orig_field.upper()
+            f_obj = facts_by_id.get(fact_id_key)
+            if f_obj is None:
+                return (
+                    False,
+                    "EVIDENCE_REFERENCE_NOT_FOUND",
+                    f"Canonical field identifier '{orig_field}' does not exist in incident facts.",
+                    None,
+                )
+            f_type = str(getattr(f_obj, "fact_type", "") if not isinstance(f_obj, dict) else f_obj.get("fact_type", "")).strip()
+            resolved = cls.FACT_ID_TO_CANONICAL_FIELD.get(fact_id_key) or cls.FACT_TYPE_TO_CANONICAL_FIELD.get(f_type) or f_type
+            if not resolved:
+                return (
+                    False,
+                    "FIELD_MAPPING_CONFLICT",
+                    f"Canonical field identifier '{orig_field}' has no unambiguous canonical field mapping.",
+                    None,
+                )
+            if claim.evidence_ids:
+                # Reject if cited evidence_ids do not include orig_field or cite an unrelated fact/EV record
+                if fact_id_key not in [str(e).strip().upper() for e in claim.evidence_ids]:
+                    return (
+                        False,
+                        "FIELD_MAPPING_CONFLICT",
+                        f"Field identifier '{orig_field}' conflicts with cited evidence_ids {claim.evidence_ids}.",
+                        None,
+                    )
+                byte_fact_pair = {"FACT-DIST-BYTES-SENT", "FACT-DIST-BYTES-RECV", "FACT-TOTAL-SENT-BYTES", "FACT-TOTAL-RECEIVED-BYTES"}
+                for eid in claim.evidence_ids:
+                    eid_u = str(eid).strip().upper()
+                    if eid_u == fact_id_key:
+                        continue
+                    if fact_id_key in byte_fact_pair and eid_u in byte_fact_pair:
+                        continue
+                    return (
+                        False,
+                        "FIELD_MAPPING_CONFLICT",
+                        f"Field identifier '{orig_field}' conflicts with cited evidence ID '{eid}'.",
+                        None,
+                    )
+            audit = {
+                "claim_id": claim_ref_id,
+                "original_field": orig_field,
+                "normalized_field": resolved,
+                "evidence_ids": list(claim.evidence_ids),
+                "comparison_method": "CANONICAL_FACT_FIELD_RESOLUTION",
+                "alias_provenance": "DeterministicMathEngine.verified_fact_ids",
+                "validation_status": "NORMALIZED",
+                "validation_reason": f"Resolved canonical field '{orig_field}' -> '{resolved}' via current-incident fact metadata.",
+            }
+            return True, "RESOLVED", resolved, audit
+
+        # Case 2: Model placed an EV-* ID in the structured `field` attribute
+        if orig_field.upper().startswith("EV-"):
+            if not orig_field.startswith(f"EV-{incident_id}-") and orig_field not in evidence_by_id:
+                return (
+                    False,
+                    "EVIDENCE_REFERENCE_NOT_FOUND",
+                    f"Field identifier '{orig_field}' does not belong to current incident '{incident_id}'.",
+                    None,
+                )
+            rec = evidence_by_id.get(orig_field)
+            if rec is None or str(rec.incident_id) != str(incident_id):
+                return (
+                    False,
+                    "EVIDENCE_REFERENCE_NOT_FOUND",
+                    f"Field identifier '{orig_field}' does not exist in current incident telemetry.",
+                    None,
+                )
+            if claim.evidence_ids and any(str(eid).strip() != orig_field for eid in claim.evidence_ids):
+                return (
+                    False,
+                    "FIELD_MAPPING_CONFLICT",
+                    f"Field identifier '{orig_field}' conflicts with cited evidence_ids {claim.evidence_ids}.",
+                    None,
+                )
+            resolved = rec.source_field
+            audit = {
+                "claim_id": claim_ref_id,
+                "original_field": orig_field,
+                "normalized_field": resolved,
+                "evidence_ids": list(claim.evidence_ids),
+                "comparison_method": "CANONICAL_EV_FIELD_RESOLUTION",
+                "alias_provenance": f"CanonicalEvidenceRecord({orig_field})",
+                "validation_status": "NORMALIZED",
+                "validation_reason": f"Resolved canonical field '{orig_field}' -> '{resolved}' via current-incident evidence record.",
+            }
+            return True, "RESOLVED", resolved, audit
+
+        return True, "UNCHANGED", None, None
 
     @staticmethod
     def _norm_field_key(field_name: str) -> str:
@@ -245,6 +395,9 @@ class ModelClaimExtractor:
             {"telemetry_user_group", "user_group", "telemetry_usergroup"},
             {"telemetry_host_ip", "endpoint_ip", "network_source_ip"},
             {"telemetry_object_path", "telemetry_objectpath", "config_object"},
+            {"event_severity", "telemetry_event_severity", "security_severity"},
+            {"bytes_sent_total", "network_bytes_out_total", "network_bytes_out"},
+            {"bytes_received_total", "network_bytes_in_total", "network_bytes_in"},
         )
         return any(nr in g and nc in g for g in alias_groups)
 
@@ -443,6 +596,35 @@ class ModelClaimExtractor:
                 f"Claim type is NETWORK_CONNECTION, but cited evidence is '{matched_rec.evidence_type}'."
             )
 
+        # 6. False Successful Connection / Data Exfiltration Predicate
+        succ_conn_keywords = (
+            "successful connection", "connection succeeded", "established session",
+            "allowed connection", "permitted connection", "data exfiltrated", "bidirectional exchange",
+        )
+        if any(kw in claim_corpus for kw in succ_conn_keywords) and not any(
+            neg in claim_corpus for neg in ("no successful", "unsuccessful", "not established", "denied", "blocked", "timeout", "zero bytes", "no data")
+        ):
+            deny_tokens = ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout")
+            is_denied_rec = (
+                rec_field in ("security.action", "action", "security.event_type")
+                and any(dt in rec_val for dt in deny_tokens)
+            )
+            same_ev_denied = bool(
+                matched_rec.source_event_id
+                and any(
+                    r.source_event_id == matched_rec.source_event_id
+                    and r.source_field.lower() in ("security.action", "action")
+                    and any(dt in str(r.observed_value or "").lower() for dt in deny_tokens)
+                    for r in all_records
+                )
+            )
+            if is_denied_rec or same_ev_denied:
+                return (
+                    False,
+                    "UNSUPPORTED_PREDICATE",
+                    f"Claim asserts successful/allowed connection ('{claim_text or asserted_val}'), but telemetry confirms denied/blocked/timeout action."
+                )
+
         return (True, "GROUNDED", "")
 
     @staticmethod
@@ -515,8 +697,11 @@ class ModelClaimExtractor:
         return parsed_seg, False
 
     @classmethod
-    def _match_deterministic_fact_value(cls, claim_field: str, asserted_raw: str, fval: Any) -> bool:
-        a_str = str(asserted_raw or "").strip()
+    def _match_deterministic_fact_value(cls, claim_field: str, asserted_raw: Any, fval: Any) -> bool:
+        if isinstance(asserted_raw, dict):
+            a_str = json.dumps(asserted_raw, sort_keys=True, ensure_ascii=False)
+        else:
+            a_str = str(asserted_raw or "").strip()
         f_str = str(fval).strip()
         if not a_str:
             return False
@@ -576,6 +761,7 @@ class ModelClaimExtractor:
         *,
         candidate_grounding: bool = False,
         deterministic_facts: Optional[List[Any]] = None,
+        resolve_canonical_fields: bool = False,
     ) -> ClaimGroundingResult:
         """
         Grounds parsed or structured claims directly against canonical evidence.
@@ -603,6 +789,58 @@ class ModelClaimExtractor:
             actual_val = None
             audit_entry: Optional[Dict[str, Any]] = None
 
+            if resolve_canonical_fields:
+                ok_res, res_status, res_val, res_audit = cls.resolve_canonical_field_for_claim(
+                    incident_id=incident_id,
+                    claim=claim,
+                    evidence_by_id=evidence_by_id,
+                    facts_by_id=facts_by_id,
+                    claim_ref_id=claim_ref_id,
+                )
+                if not ok_res:
+                    claim.is_grounded = False
+                    claim.grounding_status = res_status
+                    claim.reason = res_val or "Canonical field resolution rejected."
+                    unsupported_count += 1
+                    unsupported_details.append({
+                        "claim_type": claim.claim_type,
+                        "field": claim.field,
+                        "asserted_value": claim.asserted_value,
+                        "grounding_status": res_status,
+                        "reason": claim.reason,
+                    })
+                    continue
+                if res_val:
+                    claim.field = res_val
+                    claim_ref_id = f"CLM-{idx:02d}-{claim.field}"
+                if res_audit:
+                    validation_audit_trail.append(res_audit)
+
+            # Enforce strict cross-incident EV-* rejection across all branches
+            cross_inc_eids = []
+            for eid in (claim.evidence_ids or []):
+                eid_s = str(eid)
+                if eid_s.startswith("EV-"):
+                    rec_c = evidence_by_id.get(eid_s)
+                    if rec_c is not None:
+                        if str(rec_c.incident_id) != str(incident_id):
+                            cross_inc_eids.append(eid_s)
+                    elif not eid_s.startswith(f"EV-{incident_id}-"):
+                        cross_inc_eids.append(eid_s)
+            if cross_inc_eids:
+                claim.is_grounded = False
+                claim.grounding_status = "EVIDENCE_REFERENCE_NOT_FOUND"
+                claim.reason = f"Cross-incident evidence ID(s) rejected: {', '.join(cross_inc_eids)} (expected incident '{incident_id}')."
+                unsupported_count += 1
+                unsupported_details.append({
+                    "claim_type": claim.claim_type,
+                    "field": claim.field,
+                    "asserted_value": claim.asserted_value,
+                    "grounding_status": "EVIDENCE_REFERENCE_NOT_FOUND",
+                    "reason": claim.reason,
+                })
+                continue
+
             # Case A: Model explicitly cited evidence ID(s)
             if claim.evidence_ids:
                 # Candidate deterministic FACT-* citation grounding (exact / verified aggregate match)
@@ -615,6 +853,15 @@ class ModelClaimExtractor:
                             reason_diag = f"Cited deterministic fact '{eid}' does not exist."
                             fact_matched = False
                             break
+                        if resolve_canonical_fields:
+                            expected_f = cls.FACT_ID_TO_CANONICAL_FIELD.get(str(eid).upper())
+                            if expected_f and not cls._are_fields_compatible_c1(expected_f, claim.field):
+                                byte_pair = {"bytes_sent_total", "bytes_received_total"}
+                                if not (expected_f in byte_pair and cls._norm_field_key(claim.field) in byte_pair):
+                                    status = "EVIDENCE_VALUE_MISMATCH"
+                                    reason_diag = f"Cited deterministic fact '{eid}' maps to '{expected_f}', not '{claim.field}'."
+                                    fact_matched = False
+                                    break
                         fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
                         f_str = str(fval)
                         if cls._match_deterministic_fact_value(claim.field, claim.asserted_value, fval):

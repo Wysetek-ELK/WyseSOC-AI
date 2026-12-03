@@ -43,6 +43,20 @@ export function Ais32IntelligencePanel({
   const [evalModeA, setEvalModeA] = useState<Record<string, any> | null>(null);
   const [evalModeB, setEvalModeB] = useState<Record<string, any> | null>(null);
   const [threeWayEval, setThreeWayEval] = useState<Record<string, any> | null>(null);
+  const [repeatabilitySummary, setRepeatabilitySummary] = useState<{
+    runCount: number;
+    runKeys: string[];
+    totalIncidents: number;
+    exactAgreementCount: number;
+    agreementPct: number | null;
+    stableCorrectCount: number;
+    binaryTotal: number;
+  } | null>(null);
+  const [evidenceGaps, setEvidenceGaps] = useState<{
+    cohort_key: string;
+    dependencies?: { required_count?: number; resolved_count?: number; unresolved_count?: number };
+    organizational_context?: { approved_verified_records?: number };
+  } | null>(null);
   const [runKeyInput, setRunKeyInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -90,6 +104,9 @@ export function Ais32IntelligencePanel({
             const ev = await ais32Api.evaluateRun(latest.run_key, latest.mode);
             if (latest.mode === "MODE_A") setEvalModeA(ev);
             else setEvalModeB(ev);
+            if (isAdmin && ev?.cohort_key) {
+              ais32Api.getContextDependencyGaps(ev.cohort_key).then(setEvidenceGaps).catch(() => {});
+            }
           } catch {
             // Non-fatal if latest run eval restricted to Admin
           }
@@ -200,16 +217,60 @@ export function Ais32IntelligencePanel({
   const handleEvaluateRunKey = async () => {
     if (!runKeyInput.trim()) return;
     setErrorMsg(null);
+    setRepeatabilitySummary(null);
     try {
-      const rk = runKeyInput.trim();
+      const keys = runKeyInput.split(",").map((s) => s.trim()).filter(Boolean);
+      const rk = keys[0];
       const [resA, resB, res3] = await Promise.allSettled([
         ais32Api.evaluateRun(rk, "MODE_A"),
         ais32Api.evaluateRun(rk, "MODE_B"),
         ais32Api.evaluateThreeWay(rk),
       ]);
       if (resA.status === "fulfilled") setEvalModeA(resA.value);
-      if (resB.status === "fulfilled") setEvalModeB(resB.value);
+      if (resB.status === "fulfilled") {
+        setEvalModeB(resB.value);
+        if (isAdmin && resB.value?.cohort_key) {
+          ais32Api.getContextDependencyGaps(resB.value.cohort_key).then(setEvidenceGaps).catch(() => {});
+        }
+      }
       if (res3.status === "fulfilled") setThreeWayEval(res3.value);
+      if (keys.length >= 2 && resB.status === "fulfilled") {
+        const extraRuns = await Promise.allSettled(
+          keys.slice(1).map((k) => ais32Api.evaluateRun(k, "MODE_B"))
+        );
+        const allModeB = [resB.value, ...extraRuns.filter((r): r is PromiseFulfilledResult<Record<string, any>> => r.status === "fulfilled").map((r) => r.value)];
+        if (allModeB.length >= 2) {
+          const byFid: Record<string, string[]> = {};
+          const gtByFid: Record<string, string> = {};
+          allModeB.forEach((run) => {
+            const itemsList = (run.incident_results || []) as Array<{
+              fortisiem_incident_id?: string;
+              validated_verdict?: string;
+              human_gt_verdict?: string;
+            }>;
+            itemsList.forEach((it) => {
+              const fid = String(it.fortisiem_incident_id || "");
+              if (!fid) return;
+              byFid[fid] = byFid[fid] || [];
+              byFid[fid].push(String(it.validated_verdict || "REQUIRES_ATTENTION"));
+              if (it.human_gt_verdict) gtByFid[fid] = String(it.human_gt_verdict);
+            });
+          });
+          const fids = Object.keys(byFid);
+          const agreed = fids.filter((f) => new Set(byFid[f]).size === 1).length;
+          const binFids = fids.filter((f) => gtByFid[f] === "TRUE_POSITIVE" || gtByFid[f] === "FALSE_POSITIVE");
+          const stableCorrect = binFids.filter((f) => byFid[f].length === allModeB.length && byFid[f].every((v) => v === gtByFid[f])).length;
+          setRepeatabilitySummary({
+            runCount: allModeB.length,
+            runKeys: allModeB.map((r) => r.run_key),
+            totalIncidents: fids.length,
+            exactAgreementCount: agreed,
+            agreementPct: fids.length > 0 ? Math.round((agreed / fids.length) * 10000) / 100 : null,
+            stableCorrectCount: stableCorrect,
+            binaryTotal: binFids.length,
+          });
+        }
+      }
       if (resA.status === "rejected" && resB.status === "rejected") {
         setErrorMsg(`No evaluation results found for run key '${rk}'`);
       }
@@ -550,7 +611,7 @@ export function Ais32IntelligencePanel({
                 AIS 3.2 Paired Evaluation — Mode A (Baseline) vs Mode B (Rule-Aware)
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300">
-                Development Evaluation (Not GT-3 Certified)
+                Candidate Benchmark Only — Production Policy Isolated (Not GT-3 Certified)
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -558,8 +619,8 @@ export function Ais32IntelligencePanel({
                 type="text"
                 value={runKeyInput}
                 onChange={(e) => setRunKeyInput(e.target.value)}
-                placeholder="Run Key (e.g. AIS32-MODE_B-...)"
-                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs font-mono text-slate-200 w-52"
+                placeholder="Run Key(s) (comma-sep for repeatability)"
+                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs font-mono text-slate-200 w-60"
               />
               <button
                 type="button"
@@ -598,7 +659,7 @@ export function Ais32IntelligencePanel({
                               <th className="py-1">Layer</th>
                               <th className="py-1">Cov%</th>
                               <th className="py-1">Conc Acc%</th>
-                              <th className="py-1">E2E%</th>
+                              <th className="py-1">Yield%</th>
                               <th className="py-1">TP / FP Rec%</th>
                             </tr>
                           </thead>
@@ -630,6 +691,7 @@ export function Ais32IntelligencePanel({
                         <div>HOLD Rate: <span className="text-rose-300">{displayMetrics?.hold_rate_pct ?? "0"}% (Held:{displayMetrics?.governance_hold_count ?? 0}, NotIssued:{displayMetrics?.not_issued_count ?? 0})</span></div>
                         <div>Published: <span className="text-cyan-300">{displayMetrics?.published_verdict_count ?? "N/A"} (Def:{displayMetrics?.published_definitive_verdict_count ?? 0}, Rev:{displayMetrics?.published_analyst_review_count ?? 0})</span></div>
                         <div>Unsupported Claims: <span className="text-slate-200">{displayMetrics?.unsupported_claim_total ?? 0}</span></div>
+                        <div className="col-span-2">Abstentions (TP/FP/Inc): <span className="text-amber-200">{displayMetrics?.tp_abstentions ?? 0}/{displayMetrics?.fp_abstentions ?? 0}/{displayMetrics?.inconclusive_escalated ?? 0}</span></div>
                       </div>
                     </div>
                   ) : (
@@ -641,6 +703,31 @@ export function Ais32IntelligencePanel({
               );
             })}
           </div>
+
+          {(repeatabilitySummary || evidenceGaps) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              {repeatabilitySummary && (
+                <div className="p-2.5 rounded-lg border border-cyan-900/60 bg-cyan-950/20 text-slate-200 space-y-1">
+                  <div className="font-semibold text-cyan-300">
+                    Mode B Repeatability ({repeatabilitySummary.runCount} Runs)
+                  </div>
+                  <div className="font-mono text-[10px]">
+                    Exact Agreement: {repeatabilitySummary.exactAgreementCount}/{repeatabilitySummary.totalIncidents} ({repeatabilitySummary.agreementPct}%) • Stable-Correct Binary: {repeatabilitySummary.stableCorrectCount}/{repeatabilitySummary.binaryTotal}
+                  </div>
+                </div>
+              )}
+              {evidenceGaps && (
+                <div className="p-2.5 rounded-lg border border-amber-900/60 bg-amber-950/20 text-slate-200 space-y-1">
+                  <div className="font-semibold text-amber-300">
+                    Unresolved Evidence Blockers ({evidenceGaps.cohort_key})
+                  </div>
+                  <div className="font-mono text-[10px]">
+                    FortiSIEM Deps: {evidenceGaps.dependencies?.resolved_count ?? 0}/{evidenceGaps.dependencies?.required_count ?? 0} resolved ({evidenceGaps.dependencies?.unresolved_count ?? 0} missing) • Approved Org Context: {evidenceGaps.organizational_context?.approved_verified_records ?? 0}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {ais33Plan && (
             <div className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">

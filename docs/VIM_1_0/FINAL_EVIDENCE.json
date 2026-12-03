@@ -2,24 +2,27 @@
   "phase": "VIM_1_0",
   "outcome": "VIM_1_0_BLOCKED",
   "branch": "feat/vim-1.0-infrastructure-monitoring",
-  "base_commit": "b33bc88482cdbf99a24f58cdf7dc2777508ca6e7",
-  "generated_at": "2026-12-03T09:54:00+05:30",
-  "live_baseline": {
+  "deployed_commit_sha": "aac70c6ac02e47a17a3e9a4d1f4a7fc10115b19b",
+  "upla_execution_id": "upla-20261203-042922-5f3cc1",
+  "generated_at": "2026-12-03T10:08:00+05:30",
+  "live_verification": {
     "server1_url": "http://172.26.41.240",
     "health_status": "healthy",
     "model_name": "Qwen/Qwen3-14B-AWQ",
-    "before_screenshot": "docs/VIM_1_0/evidence/before_agent_mission_control.png"
+    "console_errors": 0,
+    "before_screenshot": "docs/VIM_1_0/evidence/before_agent_mission_control.png",
+    "after_app_deploy_screenshot": "docs/VIM_1_0/evidence/after_app_deploy_agent_mission_control.png"
   },
   "automated_tests": {
     "backend_monitoring_and_gpu": "32 passed in 38.40s",
-    "backend_deployment_gate": "27 passed in 23.15s",
+    "backend_deployment_gate": "27 passed in 23.15s (local & Server 1 remote)",
     "frontend_ui_tests": "7 passed in 88ms",
     "frontend_eslint_modified": "0 errors, 0 warnings",
     "frontend_next_build": "21/21 routes compiled",
     "architecture_docs_validator": "PASS (sha256=c4cfa7b9f5fc33ee...)"
   },
-  "deployment_blockers": [
-    "UPLA Gate 1 (GitHub Sync) and Gate 2 (Server 1 Remote Deployment) require explicit human YES approval via native ask_question.",
-    "Server 2 (verdict-llm, 13.204.214.64) is not reachable directly from workstation and is not registered in protected .upla/config.json; requires Server 1->Server 2 SSH or operator execution of deployment/monitoring/server2/setup_server2_monitoring.sh and PKI sync."
+  "remaining_blockers": [
+    "Server 1 OS-level Node Exporter & Central Prometheus setup (setup_server1_monitoring.sh + PROMETHEUS_BASE_URL in /opt/wysesoc-ai/backend/.env) requires host root execution.",
+    "Server 2 (verdict-llm, 13.204.214.64) OS-level GPU collector, Node Exporter mTLS, and Nginx :9101 proxy (setup_server2_monitoring.sh + PKI sync) requires direct Server 2 SSH/operator execution."
   ]
 }

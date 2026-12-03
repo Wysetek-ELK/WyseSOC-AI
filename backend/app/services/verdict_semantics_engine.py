@@ -357,6 +357,37 @@ AIS41_C2_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
     "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
 }
 
+# AIS 4.1 Cycle 3 balanced neutral candidate semantic mappings (isolated behind AIS41-C3-* profiles)
+AIS41_C3_SEMANTIC_OVERRIDES: Dict[str, SemanticMappingRule] = {
+    "OPERATIONAL_MONITORING": AIS41_C2_SEMANTIC_OVERRIDES["OPERATIONAL_MONITORING"],
+    "CONFIGURATION_MONITORING": SemanticMappingRule(
+        rule_key="SEM_CONFIGURATION_MONITORING_C3",
+        archetype="CONFIGURATION_MONITORING",
+        detection_objective_type="CONFIGURATION_AUDIT",
+        tp_semantics=(
+            "Confirmed configuration modification with affirmative evidence of unauthorized, out-of-policy, "
+            "or high-risk security tampering (e.g., disabled security protections, rogue admin account, "
+            "or explicit unauthorized/off-hours anomaly in telemetry or verified context). "
+            "Absence of an ITSM change ticket alone does NOT establish unauthorized or malicious intent."
+        ),
+        fp_semantics=(
+            "Configuration modification corroborated by a verified approved change ticket or scheduled maintenance window "
+            "in verified_organizational_context or authoritative ITSM telemetry."
+        ),
+        inconclusive_semantics=(
+            "Configuration change occurred and triggered monitoring, but change authorization / ticket status "
+            "is unavailable or unverified (requires analyst verification rather than assuming unauthorized)."
+        ),
+        operational_is_tp_when_confirmed=False,
+        requires_authorization_for_fp=True,
+        blocked_traffic_can_still_be_tp=False,
+        approval_state=SemanticPolicyApprovalState.PROVISIONAL,
+    ),
+    "FIREWALL_SECURITY": AIS41_C2_SEMANTIC_OVERRIDES["FIREWALL_SECURITY"],
+    "AUTHENTICATION_SECURITY": AIS41_C2_SEMANTIC_OVERRIDES["AUTHENTICATION_SECURITY"],
+    "WEB_FILTER_POLICY": DEFAULT_SEMANTIC_MAPPINGS["WEB_FILTER_POLICY"],
+}
+
 
 # Canonicalize granular/legacy archetype names to the 11 universal archetypes
 CANONICAL_ARCHETYPE_MAP: Dict[str, str] = {
@@ -419,6 +450,8 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
+        if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
+            return AIS41_C3_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C2-") and canon in AIS41_C2_SEMANTIC_OVERRIDES:
             return AIS41_C2_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and canon in AIS41_C1_SEMANTIC_OVERRIDES:
@@ -471,13 +504,15 @@ class VerdictSemanticsEngine:
 
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
+        is_c2_or_c3 = is_c2 or is_c3
 
         # Consistency checks between internal dimensions and proposed verdict
         if prop == "FALSE_POSITIVE":
             if ac == ActivityCharacterization.MALICIOUS:
                 issues.append("Proposed FALSE_POSITIVE contradicts activity_characterization=MALICIOUS.")
             if mapping.archetype == "OPERATIONAL_MONITORING" and dv == DetectionValidity.CONFIRMED and ac == ActivityCharacterization.OPERATIONAL_ISSUE and au != AuthorizationStatus.VERIFIED_AUTHORIZED:
-                if not is_c2 or oi == OperationalImpact.CONFIRMED:
+                if not is_c2_or_c3 or oi == OperationalImpact.CONFIRMED:
                     issues.append(
                         "Confirmed operational monitoring outage/delay without verified maintenance authorization "
                         "maps to TRUE_POSITIVE (operational detection), not FALSE_POSITIVE."

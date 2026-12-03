@@ -5182,6 +5182,15 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  async getContextDependencyGaps(cohortKey: string): Promise<{
+    cohort_key: string;
+    dependencies?: { required_count?: number; resolved_count?: number; unresolved_count?: number };
+    organizational_context?: { approved_verified_records?: number };
+  }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/cohorts/${encodeURIComponent(cohortKey)}/context-dependency-gaps`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
 };
 
 

@@ -595,7 +595,19 @@ class AIS32BenchmarkService:
                 await db.commit()
                 continue
 
-            # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated)
+            # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
+            use_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
+            use_val_c1 = (
+                use_c3
+                or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+                or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+            )
+            intel_pkg_for_facts = composed.get("intelligence_package")
+            det_facts_c1 = (
+                list(intel_pkg_for_facts.verified_technical_facts)
+                if intel_pkg_for_facts is not None
+                else None
+            )
             attempts = 0
             retry_count = 0
             total_latency = 0.0
@@ -604,6 +616,8 @@ class AIS32BenchmarkService:
             raw_env: Dict[str, Any] = {}
             valid_ev_ids = {r.evidence_id for r in composed["norm_result"].records}
             struct_chk: Dict[str, Any] = {}
+            grounding = None
+            evidence_repair_diag: Optional[str] = None
             attempt_audit: Dict[str, Any] = {
                 "first_attempt_valid": None,
                 "first_attempt_truncated": False,
@@ -616,6 +630,9 @@ class AIS32BenchmarkService:
                 "reasoning_tokens": None,
                 "thinking_enabled": False,
                 "has_think_tags": False,
+                "attempt_usage": [],
+                "inference_request_ids": [],
+                "evidence_repair_triggered": False,
             }
             attempt1_wire_tokens = int((composed.get("wire_token_audit") or {}).get("token_count") or 0)
 
@@ -627,14 +644,21 @@ class AIS32BenchmarkService:
                 if attempt == 2:
                     retry_count = 1
                     is_trunc_1 = bool(attempt_audit["first_attempt_truncated"])
-                    repair_suffix = (
-                        "\n\n[CORRECTIVE RETRY — OUTPUT TRUNCATED/INVALID: "
-                        "Keep reason <= 40 words, rule_criteria_assessment <= 20 words, "
-                        "recommended_action <= 20 words, max 1-2 short supporting_claims (<= 14 words), "
-                        "analyst_questions=[]. Return ONE complete valid JSON object ending cleanly with }.]"
-                        if is_trunc_1
-                        else f"\n\n[REPAIR_INSTRUCTION: Previous response was invalid JSON ({'; '.join(struct_chk.get('issues') or [])[:150]}). Return ONE complete valid JSON object citing valid EV-* IDs.]"
-                    )
+                    if evidence_repair_diag:
+                        repair_suffix = (
+                            f"\n\n[EVIDENCE_FORMAT_REPAIR: {evidence_repair_diag} "
+                            "Return ONE complete valid JSON object using exact canonical field names (never FACT-*/EV-* in 'field'), "
+                            "exact EV-*/FACT-DIST-* IDs, and exact Key:Count distribution entries without 'etc.' or ellipsis.]"
+                        )
+                    elif is_trunc_1:
+                        repair_suffix = (
+                            "\n\n[CORRECTIVE RETRY — OUTPUT TRUNCATED/INVALID: "
+                            "Keep reason <= 40 words, rule_criteria_assessment <= 20 words, "
+                            "recommended_action <= 20 words, max 1-2 short supporting_claims (<= 14 words), "
+                            "analyst_questions=[]. Return ONE complete valid JSON object ending cleanly with }.]"
+                        )
+                    else:
+                        repair_suffix = f"\n\n[REPAIR_INSTRUCTION: Previous response was invalid JSON ({'; '.join(struct_chk.get('issues') or [])[:150]}). Return ONE complete valid JSON object citing valid EV-* IDs.]"
                     candidate_usr = f"{usr_msg}{repair_suffix}"
                     # Check token headroom before retry so prompt + completion never exceeds effective context
                     from app.services.tokenizer_service import ModelTokenizerService
@@ -672,13 +696,26 @@ class AIS32BenchmarkService:
                         enable_thinking=False,
                         response_format=response_format,
                     )
+                att_p = int(raw_env.get("prompt_tokens") or 0)
+                att_c = int(raw_env.get("completion_tokens") or 0)
                 total_latency += float(raw_env.get("latency_ms") or 0.0)
-                total_p_tok += int(raw_env.get("prompt_tokens") or 0)
-                total_c_tok += int(raw_env.get("completion_tokens") or 0)
+                total_p_tok += att_p
+                total_c_tok += att_c
+                if raw_env.get("vllm_response_id"):
+                    attempt_audit["inference_request_ids"].append(str(raw_env.get("vllm_response_id")))
                 if raw_env.get("reasoning_tokens") is not None:
                     attempt_audit["reasoning_tokens"] = raw_env.get("reasoning_tokens")
                 attempt_audit["has_think_tags"] = bool(attempt_audit["has_think_tags"] or raw_env.get("has_think_tags"))
                 if not raw_env.get("ok"):
+                    attempt_audit["attempt_usage"].append({
+                        "attempt": attempt,
+                        "ok": False,
+                        "prompt_tokens": att_p,
+                        "completion_tokens": att_c,
+                        "total_tokens": att_p + att_c,
+                        "finish_reason": raw_env.get("error_type") or "PROVIDER_FAILURE",
+                        "inference_request_id": raw_env.get("vllm_response_id"),
+                    })
                     if attempt == 1:
                         attempt_audit["first_attempt_valid"] = False
                         attempt_audit["first_attempt_finish_reason"] = raw_env.get("error_type") or "PROVIDER_FAILURE"
@@ -690,16 +727,61 @@ class AIS32BenchmarkService:
                     mode=mode_u,
                 )
                 is_trunc_now = bool(struct_chk.get("truncated_output") or str(raw_env.get("finish_reason") or "").lower() == "length")
+                attempt_audit["attempt_usage"].append({
+                    "attempt": attempt,
+                    "ok": True,
+                    "prompt_tokens": att_p,
+                    "completion_tokens": att_c,
+                    "total_tokens": att_p + att_c,
+                    "reserved_completion_tokens": attempt_max_tok,
+                    "finish_reason": raw_env.get("finish_reason"),
+                    "schema_valid": bool(struct_chk.get("schema_valid")),
+                    "truncated": is_trunc_now,
+                    "inference_request_id": raw_env.get("vllm_response_id"),
+                })
                 if attempt == 1:
                     attempt_audit["first_attempt_valid"] = bool(struct_chk.get("schema_valid"))
                     attempt_audit["first_attempt_truncated"] = is_trunc_now
                     attempt_audit["first_attempt_finish_reason"] = raw_env.get("finish_reason")
-                    attempt_audit["first_attempt_completion_tokens"] = int(raw_env.get("completion_tokens") or 0)
-                    attempt_audit["first_attempt_prompt_tokens"] = int(raw_env.get("prompt_tokens") or 0)
+                    attempt_audit["first_attempt_completion_tokens"] = att_c
+                    attempt_audit["first_attempt_prompt_tokens"] = att_p
                 attempt_audit["final_attempt_valid"] = bool(struct_chk.get("schema_valid"))
                 attempt_audit["final_attempt_truncated"] = is_trunc_now
                 attempt_audit["final_finish_reason"] = raw_env.get("finish_reason")
-                if struct_chk["schema_valid"] or not allow_repair_retry:
+
+                if struct_chk["schema_valid"]:
+                    parsed_now = struct_chk.get("parsed") or {}
+                    grounding = ModelClaimExtractor.extract_and_ground_claims(
+                        incident_id=it.fortisiem_incident_id,
+                        raw_verdict_output=parsed_now,
+                        normalization_result=composed["norm_result"],
+                        candidate_grounding=use_val_c1,
+                        deterministic_facts=det_facts_c1,
+                        resolve_canonical_fields=use_c3,
+                    )
+                    if (
+                        use_c3
+                        and attempt == 1
+                        and allow_repair_retry
+                        and grounding.unsupported_claims > 0
+                        and str(struct_chk.get("norm_verdict") or "") in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+                    ):
+                        fmt_issues = [
+                            d for d in (grounding.unsupported_claim_details or [])
+                            if d.get("grounding_status") in ("EVIDENCE_VALUE_MISMATCH", "EVIDENCE_REFERENCE_NOT_FOUND", "FIELD_MAPPING_CONFLICT")
+                        ]
+                        if fmt_issues:
+                            evidence_repair_diag = "; ".join(
+                                f"{d.get('field')}={d.get('asserted_value')!r}: {d.get('reason')}"
+                                for d in fmt_issues[:2]
+                            )[:260]
+                            attempt_audit["evidence_repair_triggered"] = True
+                            attempt_audit["first_attempt_raw_response"] = str(raw_env.get("raw_response_text") or "")
+                            attempt_audit["first_attempt_parsed_output"] = parsed_now
+                            attempt_audit["first_attempt_grounding_issues"] = fmt_issues
+                            continue
+                    break
+                if not allow_repair_retry:
                     break
 
             if not raw_env.get("ok"):
@@ -753,23 +835,15 @@ class AIS32BenchmarkService:
                 normalization_result=composed["norm_result"],
                 allow_simulation=True,
             )
-            use_val_c1 = (
-                bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
-                or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
-            )
-            intel_pkg_for_facts = composed.get("intelligence_package")
-            det_facts_c1 = (
-                list(intel_pkg_for_facts.verified_technical_facts)
-                if intel_pkg_for_facts is not None
-                else None
-            )
-            grounding = ModelClaimExtractor.extract_and_ground_claims(
-                incident_id=it.fortisiem_incident_id,
-                raw_verdict_output=parsed_obj,
-                normalization_result=composed["norm_result"],
-                candidate_grounding=use_val_c1,
-                deterministic_facts=det_facts_c1,
-            )
+            if grounding is None:
+                grounding = ModelClaimExtractor.extract_and_ground_claims(
+                    incident_id=it.fortisiem_incident_id,
+                    raw_verdict_output=parsed_obj,
+                    normalization_result=composed["norm_result"],
+                    candidate_grounding=use_val_c1,
+                    deterministic_facts=det_facts_c1,
+                    resolve_canonical_fields=use_c3,
+                )
             val_res = ModularVerdictValidator.validate(
                 incident_id=it.fortisiem_incident_id,
                 proposed_verdict=raw_verdict,
@@ -784,6 +858,7 @@ class AIS32BenchmarkService:
                 structured_check=struct_chk,
                 allow_provisional_contracts=True,
                 candidate_profile=candidate_profile,
+                deterministic_facts=det_facts_c1,
             )
             trust_res = VerdictTrustworthinessEngine.evaluate_verdict_trust(
                 incident_payload=composed["budgeted_payload"],
@@ -886,6 +961,10 @@ class AIS32BenchmarkService:
                 )
 
             executed_now += 1
+            att_usages = attempt_audit.get("attempt_usage") or []
+            max_req_p_tok = max((int(a.get("prompt_tokens") or 0) for a in att_usages), default=total_p_tok)
+            max_req_c_tok = max((int(a.get("completion_tokens") or 0) for a in att_usages), default=total_c_tok)
+            max_req_total_tok = max((int(a.get("total_tokens") or 0) for a in att_usages), default=(total_p_tok + total_c_tok))
             rec = IntelligenceExecutionRecord(
                 run_id=run_id,
                 run_key=actual_run_key,
@@ -925,6 +1004,23 @@ class AIS32BenchmarkService:
                 token_audit_json={
                     **(composed.get("wire_token_audit") or {}),
                     "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                    "provider_prompt_tokens_attempt1": attempt_audit.get("first_attempt_prompt_tokens"),
+                    "provider_completion_tokens_attempt1": attempt_audit.get("first_attempt_completion_tokens"),
+                    "provider_prompt_tokens_final": int(raw_env.get("prompt_tokens") or 0),
+                    "provider_completion_tokens_final": int(raw_env.get("completion_tokens") or 0),
+                    "max_single_request_prompt_tokens": max_req_p_tok,
+                    "max_single_request_completion_tokens": max_req_c_tok,
+                    "max_single_request_total_tokens": max_req_total_tok,
+                    "cumulative_prompt_tokens": total_p_tok,
+                    "cumulative_completion_tokens": total_c_tok,
+                    "model_context_limit": eff_max_context,
+                    "truncation_status": {
+                        "first_attempt_truncated": bool(attempt_audit.get("first_attempt_truncated")),
+                        "final_attempt_truncated": bool(attempt_audit.get("final_attempt_truncated")),
+                        "final_finish_reason": raw_env.get("finish_reason"),
+                    },
+                    "inference_request_ids": attempt_audit.get("inference_request_ids") or [],
+                    "attempt_usage": att_usages,
                 },
                 evidence_audit_json=composed["evidence_audit"],
                 org_context_json=org_ctx,
@@ -1215,6 +1311,16 @@ class AIS32BenchmarkService:
         retries = sum(int(r.get("retry_count") or 0) for r in completed)
         total_in_tokens = sum(int(r.get("prompt_tokens") or 0) for r in completed)
         total_out_tokens = sum(int(r.get("completion_tokens") or 0) for r in completed)
+        single_req_prompt_vals = [
+            int(
+                (r.get("token_audit") or {}).get("max_single_request_prompt_tokens")
+                or (r.get("attempt_audit") or {}).get("first_attempt_prompt_tokens")
+                or r.get("prompt_tokens")
+                or 0
+            )
+            for r in completed
+        ]
+        max_single_req_prompt = max(single_req_prompt_vals) if single_req_prompt_vals else 0
 
         undefined_metrics: List[str] = []
         if tp + fp == 0:
@@ -1343,6 +1449,7 @@ class AIS32BenchmarkService:
             "retry_rate_pct": _pct(retries, len(completed)),
             "total_prompt_tokens": total_in_tokens,
             "total_completion_tokens": total_out_tokens,
+            "max_single_request_prompt_tokens": max_single_req_prompt,
             "avg_input_tokens": round(total_in_tokens / len(completed), 1) if completed else None,
             "avg_output_tokens": round(total_out_tokens / len(completed), 1) if completed else None,
             "undefined_metrics": undefined_metrics,
@@ -1364,6 +1471,23 @@ class AIS32BenchmarkService:
         rows = (await db.execute(stmt)).scalars().all()
         if not rows:
             raise ValueError(f"No AIS 3.2 execution records found for run_key='{run_key}'.")
+
+        # Canonical deduplication: keep 1 canonical record per (mode, fortisiem_incident_id)
+        # preferring COMPLETED over failed/overflow attempts, then latest created_at.
+        canonical_by_key: Dict[Tuple[str, str], IntelligenceExecutionRecord] = {}
+        for r in rows:
+            k = (str(r.mode or ""), str(r.fortisiem_incident_id or ""))
+            prev = canonical_by_key.get(k)
+            if prev is None:
+                canonical_by_key[k] = r
+            else:
+                r_comp = str(r.execution_status or "").upper() == "COMPLETED"
+                p_comp = str(prev.execution_status or "").upper() == "COMPLETED"
+                if (r_comp and not p_comp) or (
+                    r_comp == p_comp and (r.created_at or datetime.min) >= (prev.created_at or datetime.min)
+                ):
+                    canonical_by_key[k] = r
+        rows = list(canonical_by_key.values())
 
         cohort_key = rows[0].cohort_key
         cohort = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))).scalar_one()

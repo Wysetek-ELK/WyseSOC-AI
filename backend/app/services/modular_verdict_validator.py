@@ -198,15 +198,17 @@ class ModularVerdictValidator:
         structured_check: Optional[Dict[str, Any]] = None,
         allow_provisional_contracts: bool = True,
         candidate_profile: Optional[str] = None,
+        deterministic_facts: Optional[List[Any]] = None,
     ) -> VerdictValidationResult:
         """
         Executes modular validation across all checks and returns rich VerdictValidationResult.
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
+        use_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
-        use_sem_c1 = use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
-        use_val_c1 = use_c2 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        use_sem_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
+        use_val_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
         sem_mapping = VerdictSemanticsEngine.get_mapping_rule(
             dynamic_contract.rule_archetype,
             rule_id=dynamic_contract.fortisiem_rule_id,
@@ -395,6 +397,42 @@ class ModularVerdictValidator:
                 failure_classification = "CONTRADICTION"
                 action_directive = reasoning_res.analyst_action_directive
 
+        # 5b. AIS41-C3 Deterministic Fact & Mandatory Rule Condition Contradiction Check
+        facts_map: Dict[str, Any] = {}
+        for f_obj in (deterministic_facts or []):
+            fid_k = getattr(f_obj, "fact_id", None) if not isinstance(f_obj, dict) else f_obj.get("fact_id")
+            fval_v = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
+            if fid_k:
+                facts_map[str(fid_k).upper()] = fval_v
+
+        if use_c3 and final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+            reason_l_c3 = model_reason.lower()
+            bs_val = facts_map.get("FACT-DIST-BYTES-SENT")
+            br_val = facts_map.get("FACT-DIST-BYTES-RECV")
+            fw_val = facts_map.get("FACT-DIST-FW-ACTIONS")
+            scope_val = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
+            c3_contra: Optional[str] = None
+            if any(p in reason_l_c3 for p in ("zero bytes exchanged", "no bytes sent or received", "0 bytes sent and 0 bytes received", "no data was sent or received")):
+                if (isinstance(bs_val, (int, float)) and bs_val > 0) or (isinstance(br_val, (int, float)) and br_val > 0):
+                    c3_contra = f"Model claimed zero bytes exchanged, contradicting deterministic facts (sent={bs_val}, received={br_val})."
+            if not c3_contra and any(p in reason_l_c3 for p in ("all events were denied", "all traffic was denied", "100% denied", "all events resulted in a deny")):
+                if isinstance(fw_val, dict) and fw_val:
+                    fw_keys_l = {str(k).lower() for k in fw_val.keys()}
+                    if fw_keys_l & {"accept", "allow", "permit"} and not (fw_keys_l & {"deny", "denied", "block", "blocked", "drop"}):
+                        c3_contra = f"Model claimed traffic was denied, contradicting firewall_action_distribution={fw_val}."
+            if not c3_contra and any(p in reason_l_c3 for p in ("internal-to-internal", "strictly internal", "only internal destinations")):
+                if isinstance(scope_val, dict) and any("EXTERNAL" in str(k).upper() for k in scope_val.keys()):
+                    c3_contra = f"Model claimed strictly internal traffic, contradicting traffic_scope_distribution={scope_val}."
+            if c3_contra:
+                contradictions.append(c3_contra)
+                reason_codes.append("REASONING_CONTRADICTION")
+                final_verdict = "REQUIRES_ATTENTION"
+                validation_status = "REASONING_CONTRADICTION"
+                failed_check = "FACT_CONDITION_CONTRADICTION"
+                failure_severity = "HIGH"
+                failure_classification = "CONTRADICTION"
+                action_directive = c3_contra
+
         # 6. Verdict Semantics Consistency Check
         sem_eval = VerdictSemanticsEngine.evaluate_semantics(
             archetype=canon_arch,
@@ -460,6 +498,100 @@ class ModularVerdictValidator:
                 failure_severity = "HIGH"
                 failure_classification = "CONTRADICTION"
                 action_directive = "TRUE_POSITIVE conflicts with verified organizational authorization context."
+            elif use_c3 and canon_arch == "CONFIGURATION_MONITORING":
+                # Absence of an ITSM change ticket in empty org context alone cannot substantiate TP
+                au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                ac_raw = str(mo.get("activity_characterization") or "UNKNOWN").upper().strip()
+                has_affirmative_tampering = any(
+                    term in model_reason.lower()
+                    for term in (
+                        "disabled security", "disabled antivirus", "disabled logging", "rogue admin",
+                        "backdoor", "unauthorized external", "malicious", "explicitly unauthorized",
+                    )
+                )
+                if au_raw != "VERIFIED_UNAUTHORIZED" and ac_raw != "MALICIOUS" and not has_affirmative_tampering:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                    failed_check = "CHANGE_AUTHORIZATION_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Configuration change occurred without verified ITSM/change context; absence of a change ticket "
+                        "alone does not establish unauthorized or malicious intent."
+                    )
+            elif use_c3 and canon_arch == "DATA_TRANSFER":
+                au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                has_ti_claim = any(
+                    any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                    for c in grounded_claims
+                )
+                if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                    failed_check = "DATA_TRANSFER_AUTHORIZATION_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Outbound transfer volume alone without threat intelligence or verified unauthorized status "
+                        "cannot substantiate TRUE_POSITIVE; requires analyst authorization verification."
+                    )
+            elif use_c3 and canon_arch == "NETWORK_RECONNAISSANCE":
+                au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                has_ti_claim = any(
+                    any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                    for c in grounded_claims
+                )
+                ports_fact = facts_map.get("FACT-DIST-DEST-PORTS")
+                fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
+                br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
+                only_web_dns_ports = (
+                    isinstance(ports_fact, dict)
+                    and bool(ports_fact)
+                    and all(str(p).strip() in ("80", "443", "53") for p in ports_fact.keys())
+                )
+                no_fw_deny = (
+                    isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and not any(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout", "server-rst") for k in fw_fact.keys())
+                )
+                if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim and only_web_dns_ports and no_fw_deny and (isinstance(br_fact, (int, float)) and br_fact > 0):
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
+                    failed_check = "SCAN_INDICATOR_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Permitted bidirectional web/DNS traffic (ports 80/443/53) without denied probing, "
+                        "threat intelligence, or verified unauthorized scanner status cannot substantiate TRUE_POSITIVE."
+                    )
+            elif use_c3 and canon_arch == "FIREWALL_SECURITY":
+                scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
+                bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
+                br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
+                fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
+                strictly_int_zero_deny = (
+                    isinstance(scope_fact, dict)
+                    and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
+                    and (bs_fact is None or bs_fact == 0)
+                    and (br_fact is None or br_fact == 0)
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
+                )
+                if strictly_int_zero_deny:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "REJECTED"
+                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
+                    failed_check = "FIREWALL_TP_EXPOSURE_CHECK"
+                    failure_severity = "HIGH"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = (
+                        "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                        "cannot substantiate TRUE_POSITIVE."
+                    )
 
         elif final_verdict == "FALSE_POSITIVE":
             reason_l = model_reason.lower()
@@ -550,6 +682,9 @@ class ModularVerdictValidator:
                         for p in (
                             "internal ip so it is benign",
                             "rfc1918 so it is benign",
+                            "private to private so it is benign",
+                            "private-to-private so it is benign",
+                            "internal traffic is automatically benign",
                             "blocked so it is a false positive",
                             "denied so it is not malicious",
                             "no endpoint execution",
@@ -565,43 +700,108 @@ class ModularVerdictValidator:
                         failure_classification = "CONTRADICTION"
                         action_directive = "Rejected FALSE_POSITIVE based on prohibited assumption (internal IP / blocked action / absent endpoint logs)."
                     else:
-                        # Allow FP if grounded claims show specific benign web/policy/telemetry justification
-                        # (e.g. benign web category/CDN, zero bytes, authorized service domain, or proven event-type mismatch)
-                        has_specific_benign_evidence = any(
-                            str(c.field or "").lower() in (
-                                "webcategory", "http.url", "network.destination_domain",
-                                "network.bytes_out", "network.bytes_in", "bytes_received",
-                                "bytes_received_total", "network.bytes_in_total",
-                                "security.message", "network.source_ip", "network.destination_ip",
-                                "website_category_distribution", "destination_ip_distribution",
-                                "destination_port_distribution", "traffic_scope_distribution",
-                                "destination_country_distribution", "firewall_action_distribution",
-                                "service_distribution", "network.service",
-                            )
-                            for c in grounded_claims
-                        )
-                        if use_sem_c1 and not has_specific_benign_evidence:
-                            has_event_mismatch_proof = any(
-                                str(c.field or "").lower() in ("security.event_type", "security.alert_title", "user.name", "network.source_country")
-                                for c in grounded_claims
-                            ) and any(
-                                kw in reason_l
-                                for kw in (
-                                    "misfire", "mismatch", "not a logon", "not a user logon",
-                                    "wrong event", "not a failure", "tunnel down", "tunnel teardown",
-                                    "tunnel status", "does not apply to tunnel",
+                        if use_c3:
+                            has_specific_benign_evidence = False
+                            # Strict C3 non-auth FP validation: never accept normalized field names or internal scope alone.
+                            if canon_arch == "WEB_FILTER_POLICY":
+                                has_web_cat = any(
+                                    str(c.field or "").lower() in ("webcategory", "website_category_distribution", "network.destination_domain", "destination_hostname_distribution")
+                                    for c in grounded_claims
                                 )
-                            )
-                            if has_event_mismatch_proof:
-                                has_specific_benign_evidence = True
-                        if use_c2 and canon_arch == "FIREWALL_SECURITY" and not has_specific_benign_evidence:
-                            # Accept internal RFC1918-to-RFC1918 / zero-data-exchanged firewall denies if non-blanket claims ground destination/action/bytes
-                            has_fw_non_attack = any(
-                                str(c.field or "").lower() in ("firewall_action_distribution", "destination_ip_distribution", "bytes_received_total", "bytes_sent_total", "network.bytes_in", "network.bytes_out")
+                                has_zero_recv = any(
+                                    str(c.field or "").lower() in ("network.bytes_in", "bytes_received", "bytes_received_total", "network.bytes_in_total")
+                                    and str(c.asserted_value).strip() in ("0", "0 bytes", "0b")
+                                    for c in grounded_claims
+                                ) or (isinstance(facts_map.get("FACT-DIST-BYTES-RECV"), (int, float)) and facts_map["FACT-DIST-BYTES-RECV"] == 0)
+                                has_specific_benign_evidence = bool(has_web_cat and has_zero_recv)
+                            elif canon_arch == "AUTHENTICATION_SECURITY":
+                                has_specific_benign_evidence = any(
+                                    str(c.field or "").lower() in ("security.event_type", "security.alert_title", "user.name", "network.source_country")
+                                    for c in grounded_claims
+                                ) and any(
+                                    kw in reason_l
+                                    for kw in (
+                                        "misfire", "mismatch", "not a logon", "not a user logon",
+                                        "wrong event", "not a failure", "tunnel down", "tunnel teardown",
+                                        "tunnel status", "does not apply to tunnel",
+                                    )
+                                )
+                            elif canon_arch == "FIREWALL_SECURITY":
+                                # Require BOTH strict internal-only scope (no external traffic) AND denied/zero-data-exchange
+                                scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
+                                fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
+                                bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
+                                br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
+                                has_internal_claim = any(
+                                    str(c.field or "").lower() in ("traffic_scope_distribution", "network.traffic_scope")
+                                    and "internal_to_internal" in str(c.asserted_value or "").lower()
+                                    and "external" not in str(c.asserted_value or "").lower()
+                                    for c in grounded_claims
+                                )
+                                scope_is_strictly_internal = (
+                                    isinstance(scope_fact, dict)
+                                    and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
+                                )
+                                has_zero_bytes_claim = any(
+                                    str(c.field or "").lower() in ("bytes_sent_total", "bytes_received_total", "network.bytes_in", "network.bytes_out")
+                                    and str(c.asserted_value or "").strip().lower() in ("0", "0 bytes", "0b")
+                                    for c in grounded_claims
+                                )
+                                bytes_are_zero = (
+                                    (bs_fact is None or bs_fact == 0)
+                                    and (br_fact is None or br_fact == 0)
+                                    and (bs_fact == 0 or br_fact == 0)
+                                )
+                                fw_is_denied = (
+                                    isinstance(fw_fact, dict)
+                                    and bool(fw_fact)
+                                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "close", "timeout") for k in fw_fact.keys())
+                                ) or any(
+                                    str(c.field or "").lower() in ("security.action", "firewall_action_distribution")
+                                    and any(dk in str(c.asserted_value or "").lower() for dk in ("deny", "block", "drop", "close", "timeout"))
+                                    and not any(ak in str(c.asserted_value or "").lower() for ak in ("accept", "allow", "permit"))
+                                    for c in grounded_claims
+                                )
+                                if has_internal_claim and (scope_fact is None or scope_is_strictly_internal) and has_zero_bytes_claim and bytes_are_zero and fw_is_denied:
+                                    has_specific_benign_evidence = True
+                        else:
+                            # Allow FP if grounded claims show specific benign web/policy/telemetry justification
+                            # (e.g. benign web category/CDN, zero bytes, authorized service domain, or proven event-type mismatch)
+                            has_specific_benign_evidence = any(
+                                str(c.field or "").lower() in (
+                                    "webcategory", "http.url", "network.destination_domain",
+                                    "network.bytes_out", "network.bytes_in", "bytes_received",
+                                    "bytes_received_total", "network.bytes_in_total",
+                                    "security.message", "network.source_ip", "network.destination_ip",
+                                    "website_category_distribution", "destination_ip_distribution",
+                                    "destination_port_distribution", "traffic_scope_distribution",
+                                    "destination_country_distribution", "firewall_action_distribution",
+                                    "service_distribution", "network.service",
+                                )
                                 for c in grounded_claims
                             )
-                            if has_fw_non_attack:
-                                has_specific_benign_evidence = True
+                            if use_sem_c1 and not has_specific_benign_evidence:
+                                has_event_mismatch_proof = any(
+                                    str(c.field or "").lower() in ("security.event_type", "security.alert_title", "user.name", "network.source_country")
+                                    for c in grounded_claims
+                                ) and any(
+                                    kw in reason_l
+                                    for kw in (
+                                        "misfire", "mismatch", "not a logon", "not a user logon",
+                                        "wrong event", "not a failure", "tunnel down", "tunnel teardown",
+                                        "tunnel status", "does not apply to tunnel",
+                                    )
+                                )
+                                if has_event_mismatch_proof:
+                                    has_specific_benign_evidence = True
+                            if use_c2 and canon_arch == "FIREWALL_SECURITY" and not has_specific_benign_evidence:
+                                # Accept internal RFC1918-to-RFC1918 / zero-data-exchanged firewall denies if non-blanket claims ground destination/action/bytes
+                                has_fw_non_attack = any(
+                                    str(c.field or "").lower() in ("firewall_action_distribution", "destination_ip_distribution", "bytes_received_total", "bytes_sent_total", "network.bytes_in", "network.bytes_out")
+                                    for c in grounded_claims
+                                )
+                                if has_fw_non_attack:
+                                    has_specific_benign_evidence = True
                         if not has_specific_benign_evidence:
                             final_verdict = "REQUIRES_ATTENTION"
                             validation_status = "INSUFFICIENT_EVIDENCE"
