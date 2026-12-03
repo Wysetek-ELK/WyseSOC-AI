@@ -1,0 +1,240 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 2",
+  "candidate_profile": "AIS41-C2-CANDIDATE",
+  "baseline_commit": "b26f15b36d32cf7b4440f376152f80ad13bf2828",
+  "cycle1_runtime_commit": "e8f52d34b9627868df9f9492c93487f7d84431d8",
+  "cycle1_deliverables_commit": "48fc7f3ca7f2b4e0336574cc6877c912f89be458",
+  "cycle2_commits": [
+    "afdabf76a6a5b7273f7a6be61bf9cffc79b71006",
+    "4bca44bb7256a99e98a1f28d67c6de170fb071a4",
+    "0e662fd33087888b69836a89950f24efc7d59ff3",
+    "1e02578bfe885ea032c09815c67369e5e1ac8f35"
+  ],
+  "cycle2_live_runtime_commit": "1e02578bfe885ea032c09815c67369e5e1ac8f35",
+  "production_policy_activated": false,
+  "isolation_invariant": "Baseline behavior (candidate_profile=None) and Cycle 1 (AIS41-C1-*) preserved untouched; AIS41-C2-* profiles are opt-in development benchmark profiles.",
+  "files_modified": [
+    "backend/app/services/evidence_normalization_service.py",
+    "backend/app/services/deterministic_evidence_engine.py",
+    "backend/app/services/organizational_context_service.py",
+    "backend/app/services/model_claim_extractor.py",
+    "backend/app/services/verdict_semantics_engine.py",
+    "backend/app/services/modular_verdict_validator.py",
+    "backend/app/services/universal_prompt_engine.py",
+    "backend/app/services/ais32_benchmark_service.py",
+    "backend/app/services/ground_truth_certification_service.py",
+    "backend/app/schemas/ground_truth.py",
+    "backend/app/api/ais32_intelligence.py",
+    "backend/app/api/ground_truth.py",
+    "backend/app/api/rules.py"
+  ],
+  "tests_added": [
+    "backend/tests/test_ais_4_1_cycle2_candidate.py"
+  ],
+  "unit_regression_verification": {
+    "command": "pytest backend/tests/test_ais_4_1_cycle2_candidate.py backend/tests/test_ais_4_1_cycle1_candidate.py backend/tests/test_ais_3_2_universal_intelligence.py backend/tests/test_ais_3_2a_hybrid_governance.py backend/tests/test_ais_3_2b_validation.py backend/tests/test_ais_3_4_fasttrack.py backend/tests/test_ais_3_6_readiness.py -q",
+    "result": "56 passed in 47.62s"
+  },
+  "targeted_gpu_experiments_summary": {
+    "total_targeted_requests": 25,
+    "max_budget": 30,
+    "phase_g_groups": {
+      "EXP1_VALIDATOR": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C2-CANDIDATE",
+        "run_key": "AIS41-C2-EXP1V-20261202T135013Z",
+        "incidents": [
+          {
+            "fid": "5530",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7361
+          },
+          {
+            "fid": "13445",
+            "gt": "FALSE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7152
+          },
+          {
+            "fid": "22284",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6958
+          },
+          {
+            "fid": "6562",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7369
+          }
+        ]
+      },
+      "EXP2_OPSEM": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C2-CANDIDATE",
+        "run_key": "AIS41-C2-EXP2O-20261202T135013Z",
+        "incidents": [
+          {
+            "fid": "6901",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 4994
+          },
+          {
+            "fid": "4317",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 5460
+          },
+          {
+            "fid": "21614",
+            "gt": "FALSE_POSITIVE",
+            "raw": "FALSE_POSITIVE",
+            "validated": "FALSE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7105
+          }
+        ]
+      },
+      "EXP3_TP": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C2-CANDIDATE",
+        "run_key": "AIS41-C2-EXP3T-20261202T135013Z",
+        "incidents": [
+          {
+            "fid": "5594",
+            "gt": "TRUE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6951
+          },
+          {
+            "fid": "11990",
+            "gt": "TRUE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6977
+          },
+          {
+            "fid": "18988",
+            "gt": "TRUE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7264
+          }
+        ]
+      },
+      "EXP4_5_CAND": {
+        "mode": "MODE_B",
+        "profile": "AIS41-C2-CANDIDATE",
+        "run_key": "AIS41-C2-EXP45-20261202T135013Z",
+        "incidents": [
+          {
+            "fid": "155",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7349
+          },
+          {
+            "fid": "12440",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 0.5,
+            "prompt_tokens": 7009
+          },
+          {
+            "fid": "8562",
+            "gt": "FALSE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7343
+          },
+          {
+            "fid": "12942",
+            "gt": "FALSE_POSITIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7393
+          },
+          {
+            "fid": "109",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7085
+          },
+          {
+            "fid": "8531",
+            "gt": "FALSE_POSITIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 6982
+          },
+          {
+            "fid": "10548",
+            "gt": "INCONCLUSIVE",
+            "raw": "TRUE_POSITIVE",
+            "validated": "TRUE_POSITIVE",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7190
+          },
+          {
+            "fid": "12058",
+            "gt": "INCONCLUSIVE",
+            "raw": "REQUIRES_ATTENTION",
+            "validated": "REQUIRES_ATTENTION",
+            "status": "VALIDATED",
+            "grounding_ratio": 1.0,
+            "prompt_tokens": 7182
+          }
+        ]
+      }
+    },
+    "spotcheck_after_refinement": {
+      "run_key_spot2": "AIS41-C2-SPOT2-20261202T150513Z (5 incidents: 13445 FP, 12440 FP, 8562 REQUIRES_ATTENTION, 12942 REQUIRES_ATTENTION, 10548 REQUIRES_ATTENTION \u2014 0 errors)",
+      "run_key_18988_overflow_check": "18988 COMPLETED gr=1.0 ptok=6595 (0 overflow)"
+    }
+  },
+  "cycle0_integrity_verified": true,
+  "cycle1_integrity_verified": true
+}

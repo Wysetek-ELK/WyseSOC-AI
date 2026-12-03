@@ -1,0 +1,348 @@
+{
+  "phase": "AIS 4.1 \u2014 Cycle 2",
+  "cohort_key": "AIS_4_1_DEV20",
+  "generated_at_utc": "2026-12-03T03:23:58.034996+00:00",
+  "api_source": "GET /api/ais32/cohorts/AIS_4_1_DEV20/context-dependency-gaps",
+  "fabrication_policy": "ZERO_FABRICATION_ENFORCED",
+  "fortisiem_supervisor_available": false,
+  "dependencies": {
+    "required_count": 20,
+    "resolved_count": 0,
+    "unresolved_count": 20,
+    "resolved": [],
+    "missing": [
+      {
+        "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+        "incident_ids": [
+          "109",
+          "12058"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+        "incident_ids": [
+          "12331",
+          "12942",
+          "155",
+          "18092",
+          "4317",
+          "8562"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+        "incident_ids": [
+          "155",
+          "18092"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "13445",
+          "18092",
+          "8531"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+        "incident_ids": [
+          "12331",
+          "12942",
+          "155",
+          "18092",
+          "4317",
+          "8562"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+        "incident_ids": [
+          "18092"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "12942",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+        "incident_ids": [
+          "11990"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "incident_ids": [
+          "13445",
+          "155",
+          "18092",
+          "18988"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "12942",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+        "incident_ids": [
+          "109"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+        "incident_ids": [
+          "109"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+        "incident_ids": [
+          "8531"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12942",
+          "13445",
+          "155",
+          "18092",
+          "18988",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+        "incident_ids": [
+          "5594"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+        "incident_ids": [
+          "155"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "UNRESOLVED",
+        "members_count": 0,
+        "organization_scope": "GLOBAL"
+      }
+    ]
+  },
+  "organizational_context": {
+    "total_records_in_db": 0,
+    "approved_verified_records": 0,
+    "recommended_categories": [
+      {
+        "context_type": "INTERNAL_IP_RANGE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "NETWORK_ZONE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "AUTHORIZED_SCANNER",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "ASSET_INVENTORY",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "APPROVED_CONFIG_CHANGE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "MAINTENANCE_WINDOW",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      }
+    ]
+  },
+  "offline_import_capability_implemented": {
+    "endpoint": "POST /api/rules/dependencies/import-batch",
+    "supported_formats": [
+      "JSON",
+      "CSV",
+      "XML (defusedxml, DOCTYPE/ENTITY rejected)"
+    ],
+    "provenance_validation": "OfflineDependencyValidator(strict_provenance=True)"
+  }
+}
