@@ -1,0 +1,16 @@
+﻿ M backend/app/services/system_monitor_service.py
+ M backend/tests/test_vim_monitoring.py
+ M deployment/monitoring/server1/prometheus.service
+ M deployment/monitoring/server1/rollback_server1_monitoring.sh
+ M deployment/monitoring/server1/setup_server1_monitoring.sh
+ M deployment/monitoring/server1/verify_server1_monitoring.sh
+ M deployment/monitoring/server2/nginx-vllm-metrics-mtls.conf
+ M deployment/monitoring/server2/rollback_server2_monitoring.sh
+ M deployment/monitoring/server2/setup_server2_monitoring.sh
+ M deployment/monitoring/server2/verdictum-gpu-collector.service
+ M deployment/monitoring/server2/verify_server2_monitoring.sh
+ M deployment/monitoring/tls/generate_monitoring_certs.sh
+ M frontend/src/components/system/ServerInfrastructureMonitor.tsx
+ M frontend/src/lib/api.ts
+ M frontend/tests/vim-monitoring-ui.test.mjs
+?? docs/VIM_1_0a/

@@ -7,7 +7,7 @@ ConditionFileIsExecutable=/usr/bin/nvidia-smi
 Type=oneshot
 User=prometheus
 Group=prometheus
-SupplementaryGroups=video render
+# Existing video/render SupplementaryGroups are configured dynamically via drop-in by setup_server2_monitoring.sh
 ExecStart=/usr/bin/python3 /opt/verdictum-monitoring/verdictum_gpu_collector.py --once --textfile-dir /var/lib/prometheus/node-exporter --timeout 3.0
 TimeoutStartSec=10
 

@@ -608,15 +608,26 @@ export function ServerInfrastructureMonitor({ compact = false }: ServerInfrastru
             <h2 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-2">
               Dual-Server Infrastructure &amp; Telemetry Monitor
               <span
+                title={liveData?.system_health_reason || undefined}
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 text-[9px] font-semibold ${
                   liveData?.system_health === "OPTIMAL"
                     ? "bg-emerald-950/60 border-emerald-800/80 text-emerald-300"
+                    : liveData?.system_health === "PARTIAL"
+                    ? "bg-indigo-950/60 border-indigo-700/80 text-indigo-300"
+                    : liveData?.system_health === "OFFLINE"
+                    ? "bg-rose-950/60 border-rose-800/80 text-rose-300"
                     : "bg-amber-950/60 border-amber-800/80 text-amber-300"
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    liveData?.system_health === "OPTIMAL" ? "bg-emerald-400" : "bg-amber-400"
+                    liveData?.system_health === "OPTIMAL"
+                      ? "bg-emerald-400"
+                      : liveData?.system_health === "PARTIAL"
+                      ? "bg-indigo-400"
+                      : liveData?.system_health === "OFFLINE"
+                      ? "bg-rose-400"
+                      : "bg-amber-400"
                   }`}
                 ></span>
                 {liveData?.system_health || "PROBING"}

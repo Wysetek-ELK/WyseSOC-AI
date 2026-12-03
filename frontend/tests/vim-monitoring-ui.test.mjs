@@ -54,3 +54,17 @@ test("VIM 1.0 UI: exposes 1H/6H/24H/7D filters, metric selector, coverage range,
   assert.match(pageSrc, /isAdmin && <ServerInfrastructureMonitor/);
   assert.match(infSrc, /AdminRouteGuard/);
 });
+
+test("VIM 1.0a UI: distinguishes OPTIMAL, PARTIAL, DEGRADED, and OFFLINE infrastructure states", () => {
+  const monitorSrc = fs.readFileSync(
+    path.resolve("src/components/system/ServerInfrastructureMonitor.tsx"),
+    "utf-8"
+  );
+  const apiSrc = fs.readFileSync(path.resolve("src/lib/api.ts"), "utf-8");
+
+  for (const state of ["OPTIMAL", "PARTIAL", "DEGRADED", "OFFLINE"]) {
+    assert.ok(monitorSrc.includes(`"${state}"`), `Missing status badge handling for ${state}`);
+    assert.ok(apiSrc.includes(`"${state}"`), `Missing API union type for ${state}`);
+  }
+  assert.match(monitorSrc, /system_health_reason/);
+});

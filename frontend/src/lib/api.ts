@@ -4057,8 +4057,10 @@ export interface ServersLiveResponse {
   timestamp: string;
   server_1: ServerMetricItem;
   server_2: ServerMetricItem;
-  system_health: "OPTIMAL" | "ATTENTION_REQUIRED" | string;
+  system_health: "OPTIMAL" | "PARTIAL" | "DEGRADED" | "OFFLINE" | string;
+  system_health_reason?: string;
   prometheus_configured?: boolean;
+  prometheus_reachable?: boolean;
 }
 
 export interface ServerHistoryDataPoint {

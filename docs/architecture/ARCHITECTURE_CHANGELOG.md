@@ -1,5 +1,13 @@
 # Verdictum AI — Architecture Changelog
 
+## VIM 1.0a Hardening, Infrastructure Status Semantics & Authorization Reconciliation (2026-12-03)
+
+- **Architectural Topology Status:** `NO CORE TOPOLOGY OR INTELLIGENCE ARCHITECTURE CHANGE — VERIFIED` (Preserves VIM 1.0 dual-server topology, AIS 4.1 Cycle 3 intelligence/benchmark behavior, and `vllm-server.service` untouched).
+- **Hardening & Observability Updates:**
+  - `deployment/monitoring/` (`generate_monitoring_certs.sh`, `setup_server1_monitoring.sh`, `verify_server1_monitoring.sh`, `rollback_server1_monitoring.sh`, `prometheus.service`, `setup_server2_monitoring.sh`, `verify_server2_monitoring.sh`, `rollback_server2_monitoring.sh`, `nginx-vllm-metrics-mtls.conf`, `verdictum-gpu-collector.service`): Enforced fail-closed PKI preflight before service mutation, removed plain-HTTP fallbacks and Server 2 client-key expectations, preserved existing Node Exporter flags/Nginx sites, added SHA-256 transaction-manifested rollback, dynamic `video`/`render` group detection, and disabled `--web.enable-lifecycle` in Prometheus.
+  - `backend/app/services/system_monitor_service.py`, `frontend/src/lib/api.ts`, `frontend/src/components/system/ServerInfrastructureMonitor.tsx`: Added `compute_overall_infrastructure_status()` distinguishing `OPTIMAL`, `PARTIAL`, `DEGRADED`, and `OFFLINE` plus `prometheus_reachable` diagnostic state.
+- **Verification & Open OS Deployment:** `35/35` monitoring/PKI/status tests, `27/27` Server 1 gate tests, `8/8` UI tests, `0` ESLint errors on `ServerInfrastructureMonitor.tsx`, `21/21` Next.js build routes, and `validate_architecture_docs.py` pass; OS-level Server 1 & Server 2 monitoring activation awaits authorized host execution.
+
 ## AIS 4.1 Cycle 3: Validator Precision Correction, TP Intelligence, Token Accounting & 3-Run Repeatability (2026-12-03)
 
 - **Architectural Topology Status:** `NO CORE TOPOLOGY, DATABASE SCHEMA, OR SERVER 2 CHANGE — VERIFIED` (Changes strictly isolated behind opt-in candidate profile `AIS41-C3-CANDIDATE` across prompt, claim extraction, modular validation, token audit, and Studio UI panels; production baseline policy unchanged; Server 2 `Qwen/Qwen3-14B-AWQ` untouched).

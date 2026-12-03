@@ -120,6 +120,78 @@ def make_normalized_metric(
     }
 
 
+def compute_overall_infrastructure_status(
+    s1: Dict[str, Any],
+    s2: Dict[str, Any],
+    *,
+    prom_configured: bool,
+) -> Tuple[str, str]:
+    """
+    Aggregate overall dual-server infrastructure status separating service health,
+    telemetry freshness, and legitimate resource utilization.
+
+    Returns (status, reason) where status is one of:
+    - OFFLINE: verified service or host unavailability
+    - DEGRADED: required service health problem or collector error
+    - PARTIAL: operational services healthy, but >=1 required telemetry source unavailable/stale
+    - OPTIMAL: all required services healthy AND all required telemetry sources fresh/live
+    """
+    s1_det = s1.get("details") or {}
+    s2_det = s2.get("details") or {}
+    app_health = s1_det.get("application_health") or {}
+    db_info = app_health.get("database") or {}
+    cache_info = app_health.get("cache") or {}
+
+    offline_reasons: List[str] = []
+    if s1.get("status") == "OFFLINE":
+        offline_reasons.append("Server 1 offline")
+    if s2.get("status") == "OFFLINE":
+        offline_reasons.append("Server 2 inference endpoint offline")
+    if db_info.get("connected") is False:
+        offline_reasons.append("Database disconnected")
+    if offline_reasons:
+        return "OFFLINE", "; ".join(offline_reasons)
+
+    degraded_reasons: List[str] = []
+    if s1.get("status") == "DEGRADED":
+        degraded_reasons.append("Server 1 degraded")
+    if s2.get("status") == "DEGRADED":
+        degraded_reasons.append("Server 2 inference degraded")
+    if db_info.get("status") == "unhealthy":
+        degraded_reasons.append("Database unhealthy")
+    if cache_info.get("status") == "unreachable":
+        degraded_reasons.append("Redis cache unreachable")
+    if s2_det.get("gpu_freshness_status") == "ERROR":
+        degraded_reasons.append("Server 2 GPU collector error")
+    if degraded_reasons:
+        return "DEGRADED", "; ".join(degraded_reasons)
+
+    partial_reasons: List[str] = []
+    if not prom_configured:
+        partial_reasons.append("Prometheus not configured")
+    else:
+        if s1_det.get("prometheus_error") or s1_det.get("telemetry_source") != "prometheus_node_exporter":
+            partial_reasons.append("Server 1 Prometheus Node Exporter unavailable")
+        elif s1_det.get("freshness_status") != "LIVE":
+            partial_reasons.append(f"Server 1 host telemetry {s1_det.get('freshness_status', 'UNAVAILABLE')}")
+
+        if s2_det.get("prometheus_host_error") or not s2_det.get("host_telemetry_available"):
+            partial_reasons.append("Server 2 host telemetry unavailable")
+        elif s2_det.get("host_freshness_status") != "LIVE":
+            partial_reasons.append(f"Server 2 host telemetry {s2_det.get('host_freshness_status', 'UNAVAILABLE')}")
+
+        if s2_det.get("prometheus_gpu_error") or not s2_det.get("gpu_telemetry_verified"):
+            partial_reasons.append(f"Server 2 GPU telemetry {s2_det.get('gpu_freshness_status', 'UNAVAILABLE')}")
+
+    if not s2_det.get("metrics_available"):
+        partial_reasons.append("vLLM /metrics unavailable")
+
+    if partial_reasons:
+        return "PARTIAL", "; ".join(partial_reasons)
+
+    return "OPTIMAL", "All required services healthy and dual-server telemetry live"
+
+
 class InferenceHealthMonitor:
     """
     Inference Health Monitor (formerly SystemMonitorService).
@@ -1253,14 +1325,25 @@ class InferenceHealthMonitor:
             if self.db is not None and not prom.is_configured:
                 await self._maybe_record_snapshot([s1, s2])
 
+            system_health, system_health_reason = compute_overall_infrastructure_status(
+                s1,
+                s2,
+                prom_configured=prom.is_configured,
+            )
+            prom_reachable = bool(
+                prom.is_configured
+                and not (s1.get("details") or {}).get("prometheus_error")
+                and (s1.get("details") or {}).get("telemetry_source") == "prometheus_node_exporter"
+            )
+
             return {
                 "timestamp": _iso_utc(),
                 "server_1": s1,
                 "server_2": s2,
-                "system_health": "OPTIMAL"
-                if (s1["status"] == "ONLINE" and s2["status"] == "ONLINE")
-                else "ATTENTION_REQUIRED",
+                "system_health": system_health,
+                "system_health_reason": system_health_reason,
                 "prometheus_configured": prom.is_configured,
+                "prometheus_reachable": prom_reachable,
             }
 
         return await self._coalesced(cache_key, ttl, _load)

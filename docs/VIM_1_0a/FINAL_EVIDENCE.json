@@ -1,0 +1,32 @@
+{
+  "phase": "VIM_1_0a",
+  "outcome": "VIM_1_0a_BLOCKED",
+  "branch": "feat/vim-1.0-infrastructure-monitoring",
+  "base_commit_sha": "b1f33dd",
+  "generated_at": "2026-12-03T15:18:00+05:30",
+  "live_baseline": {
+    "server1_url": "http://172.26.41.240",
+    "health_status": "healthy",
+    "model_name": "Qwen/Qwen3-14B-AWQ",
+    "active_concurrent_slots": 4,
+    "max_concurrent_slots": 4,
+    "metrics_endpoint_status": "200 OK (text/plain; version=0.0.4)"
+  },
+  "automated_tests": {
+    "backend_monitoring_gpu_pki_status": "35 passed in 51.87s",
+    "backend_deployment_gate": "27 passed in 26.68s",
+    "frontend_ui_tests": "8 passed in 163.77ms",
+    "frontend_eslint_modified": "0 errors, 0 warnings (ServerInfrastructureMonitor.tsx)",
+    "frontend_next_build": "21/21 routes compiled",
+    "architecture_docs_validator": "PASS (sha256=c4cfa7b9f5fc33ee...)"
+  },
+  "gate_summary": {
+    "pass": 14,
+    "fail": 0,
+    "blocked": 12
+  },
+  "remaining_blockers": [
+    "Server 2 (verdictum-cortex-01 / verdict-llm, 13.204.214.64) is not registered in protected .upla/config.json, has no SSH credentials on this workstation, and UPLA PreToolUse blocks direct SSH/SCP.",
+    "Administrator execution of PKI generation, secure transfer, setup_server2_monitoring.sh, AWS SG port 9101 rule (45.64.199.13/32), setup_server1_monitoring.sh, PROMETHEUS_BASE_URL activation (after active 4/4 AIS inference completes), and verification scripts is required to unblock the remaining 12 gates."
+  ]
+}

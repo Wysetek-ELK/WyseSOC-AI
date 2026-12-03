@@ -1,0 +1,29 @@
+﻿# HELP ai_verdict_incidents_total Total security incidents evaluated by Verdictum AI engine
+# TYPE ai_verdict_incidents_total counter
+ai_verdict_incidents_total{verdict="true_positive"} 134
+ai_verdict_incidents_total{verdict="false_positive"} 73
+ai_verdict_incidents_total{verdict="requires_attention"} 10745
+
+# HELP ai_verdict_db_latency_seconds Database health check probe query latency in seconds
+# TYPE ai_verdict_db_latency_seconds gauge
+ai_verdict_db_latency_seconds 0.0033
+
+# HELP ai_verdict_queue_depth Pending triage tasks in live_triage queue
+# TYPE ai_verdict_queue_depth gauge
+ai_verdict_queue_depth 0
+
+# HELP ai_verdict_circuit_breaker_trips_total Total times GPU Verdictum Cortex circuit breaker tripped OPEN
+# TYPE ai_verdict_circuit_breaker_trips_total counter
+ai_verdict_circuit_breaker_trips_total 0
+
+# HELP ai_verdict_active_inference_requests Currently executing GPU inference requests
+# TYPE ai_verdict_active_inference_requests gauge
+ai_verdict_active_inference_requests 1
+
+# HELP ai_verdict_system_cpu_percent Host CPU utilization percent
+# TYPE ai_verdict_system_cpu_percent gauge
+ai_verdict_system_cpu_percent 16.5
+
+# HELP ai_verdict_system_memory_percent Host memory utilization percent
+# TYPE ai_verdict_system_memory_percent gauge
+ai_verdict_system_memory_percent 79.0

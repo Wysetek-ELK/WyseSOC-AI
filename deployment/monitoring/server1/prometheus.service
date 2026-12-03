@@ -7,14 +7,15 @@ After=network-online.target
 Type=simple
 User=prometheus
 Group=prometheus
+Environment=PROM_RETENTION_SIZE=10GB
+EnvironmentFile=-/etc/prometheus/prometheus.env
 ExecStart=/usr/local/bin/prometheus \
   --config.file=/etc/prometheus/prometheus.yml \
   --storage.tsdb.path=/var/lib/prometheus/data \
   --storage.tsdb.retention.time=30d \
-  --storage.tsdb.retention.size=10GB \
+  --storage.tsdb.retention.size=${PROM_RETENTION_SIZE} \
   --web.listen-address=127.0.0.1:9090 \
-  --query.max-concurrency=10 \
-  --web.enable-lifecycle
+  --query.max-concurrency=10
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=5s

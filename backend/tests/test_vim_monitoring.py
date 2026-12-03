@@ -12,7 +12,11 @@ from app.services.prometheus_client import (
     compute_bounded_step,
     validate_prometheus_url,
 )
-from app.services.system_monitor_service import SystemMonitorService, assess_freshness
+from app.services.system_monitor_service import (
+    SystemMonitorService,
+    assess_freshness,
+    compute_overall_infrastructure_status,
+)
 
 
 def test_ssrf_allowlist_validation():
@@ -282,3 +286,206 @@ async def test_coalescing_concurrent_requests_and_api_rbac_validation(
     results = await asyncio.gather(*[svc.get_live_metrics() for _ in range(8)])
     assert len(results) == 8
     assert models_route.call_count == 1
+
+
+def test_overall_infrastructure_status_aggregation_semantics():
+    healthy_app = {"database": {"status": "healthy", "connected": True}, "cache": {"status": "healthy"}}
+    base_s1_live = {
+        "status": "ONLINE",
+        "details": {
+            "telemetry_source": "prometheus_node_exporter",
+            "freshness_status": "LIVE",
+            "application_health": healthy_app,
+        },
+    }
+    base_s2_live = {
+        "status": "ONLINE",
+        "gpu_percent": 98.5,
+        "gpu_memory_percent": 92.0,
+        "details": {
+            "host_telemetry_available": True,
+            "host_freshness_status": "LIVE",
+            "gpu_freshness_status": "LIVE",
+            "gpu_telemetry_verified": True,
+            "metrics_available": True,
+        },
+    }
+
+    # 1. OPTIMAL even under legitimate high GPU load & high vLLM VRAM allocation
+    status, _ = compute_overall_infrastructure_status(base_s1_live, base_s2_live, prom_configured=True)
+    assert status == "OPTIMAL"
+
+    # 2. PARTIAL when Prometheus is unconfigured or Server 2 GPU telemetry is unavailable/stale
+    status_no_prom, reason_no_prom = compute_overall_infrastructure_status(
+        base_s1_live, base_s2_live, prom_configured=False
+    )
+    assert status_no_prom == "PARTIAL"
+    assert "Prometheus" in reason_no_prom
+
+    s2_stale = {
+        **base_s2_live,
+        "details": {**base_s2_live["details"], "gpu_freshness_status": "STALE", "gpu_telemetry_verified": False},
+    }
+    status_stale, _ = compute_overall_infrastructure_status(base_s1_live, s2_stale, prom_configured=True)
+    assert status_stale == "PARTIAL"
+
+    # 3. DEGRADED on collector ERROR or unhealthy Redis/DB
+    s2_err = {
+        **base_s2_live,
+        "details": {**base_s2_live["details"], "gpu_freshness_status": "ERROR", "gpu_telemetry_verified": False},
+    }
+    status_deg, _ = compute_overall_infrastructure_status(base_s1_live, s2_err, prom_configured=True)
+    assert status_deg == "DEGRADED"
+
+    s1_bad_cache = {
+        "status": "ONLINE",
+        "details": {
+            **base_s1_live["details"],
+            "application_health": {"database": {"status": "healthy", "connected": True}, "cache": {"status": "unreachable"}},
+        },
+    }
+    assert compute_overall_infrastructure_status(s1_bad_cache, base_s2_live, prom_configured=True)[0] == "DEGRADED"
+
+    # 4. OFFLINE when Server 2 or DB is offline/disconnected
+    assert compute_overall_infrastructure_status(base_s1_live, {**base_s2_live, "status": "OFFLINE"}, prom_configured=True)[0] == "OFFLINE"
+    s1_db_down = {
+        "status": "ONLINE",
+        "details": {
+            **base_s1_live["details"],
+            "application_health": {"database": {"status": "unhealthy", "connected": False}, "cache": {"status": "healthy"}},
+        },
+    }
+    assert compute_overall_infrastructure_status(s1_db_down, base_s2_live, prom_configured=True)[0] == "OFFLINE"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_live_metrics_reports_partial_and_unreachable_prometheus_honestly(monkeypatch):
+    SystemMonitorService.clear_caches()
+    await PrometheusClient.close_shared_client()
+
+    monkeypatch.setattr(settings, "PROMETHEUS_BASE_URL", "http://127.0.0.1:9090")
+    monkeypatch.setattr(settings, "PROMETHEUS_ALLOWED_HOSTS", "127.0.0.1,localhost")
+    monkeypatch.setattr(settings, "LOCAL_LLM_BASE_URL", "http://198.51.100.10:8000/v1")
+    monkeypatch.setattr(settings, "LOCAL_LLM_PROVENANCE", "LIVE_PROVIDER")
+    monkeypatch.setattr(settings, "TEST_ENVIRONMENT_ID", "")
+
+    respx.get("http://198.51.100.10:8000/v1/models").respond(
+        200, json={"object": "list", "data": [{"id": "Qwen/Qwen3-14B-AWQ"}]}
+    )
+    respx.get("http://198.51.100.10:8000/metrics").respond(
+        200, text="vllm:kv_cache_usage_perc 0.25\nvllm:num_requests_running 0\n"
+    )
+    respx.get("http://127.0.0.1:9090/api/v1/query").respond(503)
+
+    svc = SystemMonitorService(db=None)
+    live = await svc.get_live_metrics(bypass_cache=True)
+    assert live["prometheus_configured"] is True
+    assert live["prometheus_reachable"] is False
+    assert live["system_health"] == "PARTIAL"
+
+
+def test_monitoring_scripts_hardening_and_pki_lifecycle(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    mon_root = repo_root / "deployment" / "monitoring"
+
+    # 1. Verify hardened script invariants (B1-B9 + Phase G)
+    s2_setup = (mon_root / "server2" / "setup_server2_monitoring.sh").read_text(encoding="utf-8")
+    assert "preflight_server2_pki" in s2_setup
+    assert "skipping Node Exporter mTLS" not in s2_setup
+    assert "rm -f /etc/nginx/sites-enabled/default" not in s2_setup
+    assert "manifest.env" in s2_setup
+
+    s2_verify = (mon_root / "server2" / "verify_server2_monitoring.sh").read_text(encoding="utf-8")
+    assert "prometheus-client.key" in s2_verify  # Explicitly asserts forbidden presence on Server 2
+    assert "http://127.0.0.1:9100/metrics" in s2_verify
+    assert "Failed" not in s2_verify or "disclosed metrics over plain HTTP" in s2_verify
+
+    s1_setup = (mon_root / "server1" / "setup_server1_monitoring.sh").read_text(encoding="utf-8")
+    assert "preflight_server1_pki" in s1_setup
+    assert "reconcile_ne_args" in s1_setup
+    assert "sha256sum -c" in s1_setup
+
+    s1_verify = (mon_root / "server1" / "verify_server1_monitoring.sh").read_text(encoding="utf-8")
+    assert "targets?state=active" in s1_verify
+    assert "|| true" not in s1_verify
+
+    prom_svc = (mon_root / "server1" / "prometheus.service").read_text(encoding="utf-8")
+    assert "--web.enable-lifecycle" not in prom_svc
+
+    rb1 = (mon_root / "server1" / "rollback_server1_monitoring.sh").read_text(encoding="utf-8")
+    rb2 = (mon_root / "server2" / "rollback_server2_monitoring.sh").read_text(encoding="utf-8")
+    assert "verify_bak_sha" in rb1 and "verify_bak_sha" in rb2
+    assert "vllm-server.service" in rb2
+
+    # 2. Bash syntax check + real OpenSSL PKI generation/verification/rotation/tampering test
+    bash_exe = shutil.which("bash")
+    if not bash_exe and os.name == "nt":
+        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
+        if git_bash.exists():
+            bash_exe = str(git_bash)
+    if not bash_exe:
+        pytest.skip("bash not available for shell script verification")
+
+    for sh in mon_root.rglob("*.sh"):
+        res = subprocess.run([bash_exe, "-n", str(sh)], capture_output=True, text=True)
+        assert res.returncode == 0, f"bash -n failed for {sh}: {res.stderr}"
+
+    openssl_chk = subprocess.run([bash_exe, "-c", "command -v openssl"], capture_output=True, text=True)
+    if openssl_chk.returncode != 0:
+        pytest.skip("openssl not available inside bash")
+
+    cert_script = (mon_root / "tls" / "generate_monitoring_certs.sh").as_posix()
+    pki_out = tmp_path / "pki"
+    ca_dir = tmp_path / "ca"
+    env = {**os.environ, "MSYS_NO_PATHCONV": "1", "MSYS2_ARG_CONV_EXCL": "*"}
+
+    # Generate initial PKI
+    r1 = subprocess.run(
+        [bash_exe, cert_script, "--out-dir", "pki", "--ca-dir", "ca"],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+    assert r1.returncode == 0, r1.stderr + r1.stdout
+    assert (ca_dir / "ca.key").exists()
+    assert not (pki_out / "ca.key").exists()
+    assert (pki_out / "server2.crt").exists()
+    assert (pki_out / "prometheus-client.crt").exists()
+
+    ca_before = (pki_out / "ca.crt").read_bytes()
+    s2_before = (pki_out / "server2.crt").read_bytes()
+
+    # Idempotent ensure preserves existing CA & certs
+    r2 = subprocess.run(
+        [bash_exe, cert_script, "--out-dir", "pki", "--ca-dir", "ca"],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+    assert r2.returncode == 0, r2.stderr + r2.stdout
+    assert (pki_out / "ca.crt").read_bytes() == ca_before
+    assert (pki_out / "server2.crt").read_bytes() == s2_before
+
+    # Leaf rotation preserves CA and rotates leaf cert
+    r3 = subprocess.run(
+        [bash_exe, cert_script, "--rotate-leaves", "--out-dir", "pki", "--ca-dir", "ca"],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+    assert r3.returncode == 0, r3.stderr + r3.stdout
+    assert (pki_out / "ca.crt").read_bytes() == ca_before
+    assert (pki_out / "server2.crt").read_bytes() != s2_before
+
+    # Tampered/mismatched key must FAIL securely (never silently overwrite CA)
+    (pki_out / "server2.key").write_text("CORRUPT-KEY", encoding="utf-8")
+    r4 = subprocess.run(
+        [bash_exe, cert_script, "--verify-only", "--out-dir", "pki", "--ca-dir", "ca"],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+    assert r4.returncode != 0
+    r5 = subprocess.run(
+        [bash_exe, cert_script, "--out-dir", "pki", "--ca-dir", "ca"],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+    assert r5.returncode != 0
