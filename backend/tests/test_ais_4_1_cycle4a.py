@@ -147,6 +147,13 @@ async def test_fortisiem_cmdb_does_not_fabricate_app_accelops_and_flags_non_auth
         assert "Group@PH_SYS_APP_ACCELOPS" in out["unresolved"]
         assert all(r["authoritative_group_membership"] is False for r in out["resolved"])
 
+        from sqlalchemy import select
+        fw_row = (
+            await db.execute(select(RuleDependency).where(RuleDependency.dependency_identifier == "Group@PH_SYS_DEVICE_FIREWALL"))
+        ).scalar_one()
+        assert len(fw_row.approval_state) <= 32
+        assert fw_row.approval_state == "PENDING_REVIEW"
+
         audit = await FortiSIEMService.verify_cohort_dependency_authenticity(db, "AIS_4_1_DEV20")
         assert audit["authoritative_group_count"] == 0
         assert audit["cmdb_inferred_count"] == 1

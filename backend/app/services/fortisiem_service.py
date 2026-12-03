@@ -3421,7 +3421,7 @@ class FortiSIEMService:
                     "version_or_snapshot": now.strftime("siem-%Y%m%dT%H%M%SZ"),
                     "source_revision": src_rev,
                     "extracted_at": now,
-                    "approval_state": "PENDING_AUTHORITATIVE_VERIFICATION" if is_cmdb_inferred else "APPROVED",
+                    "approval_state": "PENDING_REVIEW" if is_cmdb_inferred else "APPROVED",
                 },
                 allow_synthetic=False,
                 strict_provenance=True,
@@ -3445,7 +3445,7 @@ class FortiSIEMService:
                         self.db.add(target_row)
                     target_row.members_json = val["canonical_members"]
                     target_row.membership_available = True
-                    target_row.approval_state = "PENDING_AUTHORITATIVE_VERIFICATION" if is_cmdb_inferred else "APPROVED"
+                    target_row.approval_state = "PENDING_REVIEW" if is_cmdb_inferred else "APPROVED"
                     target_row.resolution_status = "RESOLVED"
                     target_row.scope_resolution_policy = val["scope_resolution_policy"]
                     target_row.validation_status = val["validation_status"]
@@ -3475,7 +3475,22 @@ class FortiSIEMService:
                     "error": str(db_exc)[:240],
                 })
 
-        if resolved_out:
+        # Clean up any legacy Cycle 4 CMDB-aliased Group@PH_SYS_APP_ACCELOPS row if not authoritatively exported
+        for d in dep_rows:
+            if (
+                d.dependency_identifier == "Group@PH_SYS_APP_ACCELOPS"
+                and str(d.source or "") == "FORTISIEM_SUPERVISOR_REST"
+                and str(d.source_revision or "") == "live-rest"
+                and ("Group@PH_SYS_APP_ACCELOPS", normalize_tenant_scope(d.organization_scope)) not in discovered_by_scope
+            ):
+                d.members_json = None
+                d.membership_available = False
+                d.resolution_status = "UNRESOLVED"
+                d.approval_state = "PENDING"
+                d.updated_at = now
+                self.db.add(d)
+
+        if resolved_out or any(d.dependency_identifier == "Group@PH_SYS_APP_ACCELOPS" and d.resolution_status == "UNRESOLVED" for d in dep_rows):
             try:
                 await self.db.commit()
             except Exception as commit_exc:
@@ -3561,7 +3576,10 @@ class FortiSIEMService:
                 rec["incidents"].append(str(it.fortisiem_incident_id))
                 rec["customers"].add(cust)
                 if rep_dev:
-                    rec["reporting_devices"].add(rep_dev)
+                    for part in re.split(r"[,;\s]+", rep_dev):
+                        clean_part = re.sub(r"^HOST-", "", part.strip(), flags=re.IGNORECASE)
+                        if clean_part:
+                            rec["reporting_devices"].add(clean_part)
 
         verifications: List[Dict[str, Any]] = []
         for ident, info in sorted(required_map.items()):

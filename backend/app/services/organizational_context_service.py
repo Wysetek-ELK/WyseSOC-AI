@@ -634,39 +634,48 @@ class OrganizationalContextService:
             if not inc:
                 continue
 
-            rep_ip = str(inc.reporting_device or "").strip()
-            if rep_ip:
-                ak = (cust, rep_ip)
-                rec_a = assets_by_key.setdefault(
-                    ak,
-                    {"customer": cust, "ip": rep_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
-                )
-                rec_a["incidents"].add(fid)
-                rec_a["sources"].add("VERIFIED_INCIDENT_TELEMETRY")
+            rep_ip_raw = str(inc.reporting_device or "").strip()
+            for rep_tok in re.split(r"[,;\s]+", rep_ip_raw):
+                rep_ip = re.sub(r"^HOST-", "", rep_tok.strip(), flags=re.IGNORECASE)
+                if rep_ip:
+                    ak = (cust, rep_ip)
+                    rec_a = assets_by_key.setdefault(
+                        ak,
+                        {"customer": cust, "ip": rep_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                    )
+                    rec_a["incidents"].add(fid)
+                    rec_a["sources"].add("VERIFIED_INCIDENT_TELEMETRY")
 
             for ev in (inc.events or []):
                 attrs = ev.attributes if isinstance(ev.attributes, dict) else {}
-                devname = str(attrs.get("devname") or attrs.get("incidentRptDevName") or "").strip()
-                devid = str(attrs.get("devid") or "").strip()
-                rept_ip = str(attrs.get("reptDevIpAddr") or rep_ip or "").strip()
-                if rept_ip:
-                    ak = (cust, rept_ip)
-                    rec_a = assets_by_key.setdefault(
-                        ak,
-                        {"customer": cust, "ip": rept_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
-                    )
-                    if devname:
-                        rec_a["devnames"].add(devname)
-                    if devid:
-                        rec_a["devids"].add(devid)
-                    rec_a["incidents"].add(fid)
-                    rec_a["sources"].add("VERIFIED_EVENT_ATTRIBUTES")
+                raw_txt = str(getattr(ev, "raw_log", "") or "")
+                def _raw_kv(key: str) -> str:
+                    m = re.search(rf'\b{key}=(?:"([^"]+)"|([^\s"]+))', raw_txt, re.IGNORECASE)
+                    return str(m.group(1) or m.group(2) or "").strip() if m else ""
 
-                src_ip = str(attrs.get("srcIpAddr") or attrs.get("srcip") or inc.source_ip or "").strip()
-                dst_ip = str(attrs.get("destIpAddr") or attrs.get("dstip") or "").strip()
-                src_role = str(attrs.get("srcintfrole") or "").lower().strip()
-                dst_role = str(attrs.get("dstintfrole") or "").lower().strip()
-                dst_port = str(attrs.get("destIpPort") or attrs.get("dstport") or "").strip()
+                devname = str(attrs.get("devname") or attrs.get("incidentRptDevName") or _raw_kv("devname") or "").strip()
+                devid = str(attrs.get("devid") or _raw_kv("devid") or "").strip()
+                rept_ip_raw = str(attrs.get("reptDevIpAddr") or rep_ip_raw or "").strip()
+                for rep_tok in re.split(r"[,;\s]+", rept_ip_raw):
+                    rept_ip = re.sub(r"^HOST-", "", rep_tok.strip(), flags=re.IGNORECASE)
+                    if rept_ip:
+                        ak = (cust, rept_ip)
+                        rec_a = assets_by_key.setdefault(
+                            ak,
+                            {"customer": cust, "ip": rept_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                        )
+                        if devname:
+                            rec_a["devnames"].add(devname)
+                        if devid:
+                            rec_a["devids"].add(devid)
+                        rec_a["incidents"].add(fid)
+                        rec_a["sources"].add("VERIFIED_EVENT_ATTRIBUTES")
+
+                src_ip = str(attrs.get("srcIpAddr") or attrs.get("srcip") or _raw_kv("srcip") or inc.source_ip or "").strip()
+                dst_ip = str(attrs.get("destIpAddr") or attrs.get("dstip") or _raw_kv("dstip") or "").strip()
+                src_role = str(attrs.get("srcintfrole") or _raw_kv("srcintfrole") or "").lower().strip()
+                dst_role = str(attrs.get("dstintfrole") or _raw_kv("dstintfrole") or "").lower().strip()
+                dst_port = str(attrs.get("destIpPort") or attrs.get("dstport") or _raw_kv("dstport") or "").strip()
 
                 if src_role == "lan" and src_ip and _is_rfc1918(src_ip):
                     cidr = str(ipaddress.ip_network(f"{src_ip}/24", strict=False))
