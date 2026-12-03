@@ -1099,8 +1099,11 @@ class GroundTruthCertificationService:
                 "post_certification_comparison_unlocked": True,
             }
 
-        # Revision audit history
-        rev_ids = [r.id for r in inc_revs]
+        # Revision audit history (strict blind isolation: never leak sibling reviewer verdicts before GT-3 completion)
+        visible_revs_for_history = (
+            inc_revs if (is_cert_done or (is_conflict and is_admin)) else ([my_rev] if my_rev else [])
+        )
+        rev_ids = [r.id for r in visible_revs_for_history]
         revisions: List[Dict[str, Any]] = []
         if rev_ids:
             revs_hist = (
@@ -2354,11 +2357,13 @@ class GroundTruthCertificationService:
         *,
         incident_ids: Optional[List[str]] = None,
         current_user: Any = None,
+        seal_prior_human_labels: bool = True,
     ) -> Dict[str, Any]:
         """
         Generates a strict blind-review reconciliation package (NO LLM verdicts or scores exposed)
         highlighting discrepancies between verdict, analyst notes, evidence-sufficiency metadata,
-        and unresolved rule/organizational dependencies.
+        and unresolved rule/organizational dependencies. When `seal_prior_human_labels=True`,
+        prior uncertified human labels are also sealed in the response to protect independent GT-3 review.
         """
         cohort = await cls._get_cohort_or_404(db, cohort_key)
         items = (
@@ -2393,6 +2398,8 @@ class GroundTruthCertificationService:
                     discrepancies.append("NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION")
             rule_cond = rule_def.get("condition_summary") if isinstance(rule_def, dict) else getattr(rule_def, "condition_summary", None)
             rule_desc = rule_def.get("description") if isinstance(rule_def, dict) else getattr(rule_def, "description", None)
+            is_cert_done_it = str(it.certification_status or "") in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")
+            expose_rev = my_rev.model_dump(mode="json") if (my_rev and (not seal_prior_human_labels or is_cert_done_it)) else None
             packages.append({
                 "fortisiem_incident_id": it.fortisiem_incident_id,
                 "customer": it.customer,
@@ -2421,7 +2428,8 @@ class GroundTruthCertificationService:
                 ],
                 "blind_review_enforced": True,
                 "ai_verdict_hidden": True,
-                "current_review": my_rev.model_dump(mode="json") if my_rev else None,
+                "prior_human_labels_sealed": bool(seal_prior_human_labels and not is_cert_done_it),
+                "current_review": expose_rev,
                 "locked_reviewers_count": detail.locked_reviewers_count,
                 "certification_status": it.certification_status,
                 "discrepancies": discrepancies,
@@ -2432,6 +2440,7 @@ class GroundTruthCertificationService:
         return {
             "cohort_key": cohort.cohort_key,
             "blind_review_enforced": True,
+            "prior_human_labels_sealed": bool(seal_prior_human_labels),
             "excluded_from_learning": True,
             "total_items": len(packages),
             "discrepancy_count": sum(1 for p in packages if p["discrepancies"]),

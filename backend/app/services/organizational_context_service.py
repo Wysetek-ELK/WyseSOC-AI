@@ -201,6 +201,7 @@ class OrganizationalContextService:
         metadata_json: Optional[Dict[str, Any]] = None,
         created_by: str = "admin",
         auto_approve: bool = False,
+        verification_status: Optional[str] = None,
     ) -> OrganizationalContextRecord:
         ctype = str(context_type or "").upper().strip()
         if ctype not in ALL_SUPPORTED_CONTEXT_TYPES:
@@ -232,6 +233,11 @@ class OrganizationalContextService:
             )
 
         now = utc_now()
+        eff_ver_status = (
+            "VERIFIED"
+            if auto_approve
+            else (str(verification_status or "VERIFIED").upper().strip() or "VERIFIED")
+        )
         rec = OrganizationalContextRecord(
             customer=cust,
             context_type=ctype,
@@ -240,7 +246,7 @@ class OrganizationalContextService:
             dedup_hash=dhash,
             description=str(description or "").strip(),
             source_system=str(source_system or "MANUAL_ADMIN").strip(),
-            verification_status="VERIFIED",
+            verification_status=eff_ver_status,
             approval_status="APPROVED" if auto_approve else "PENDING",
             approved_by=created_by if auto_approve else None,
             approved_at=now if auto_approve else None,
@@ -555,5 +561,306 @@ class OrganizationalContextService:
             "skipped_duplicates": skipped,
             "error_count": len(errors),
             "created_ids": created_ids,
+            "errors": errors,
+        }
+
+    @classmethod
+    async def discover_proposed_context_for_cohort(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = "AIS_4_1_DEV20",
+        cmdb_devices: Optional[List[Dict[str, Any]]] = None,
+        domain_records: Optional[List[Dict[str, Any]]] = None,
+        created_by: str = "system_discovery",
+        persist: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Automatically discovers candidate organizational context from verified existing
+        incident telemetry and FortiSIEM CMDB sources for a cohort's tenants (`Demo-SOC`, `GDC_NOC`).
+
+        Security & Epistemic Invariants:
+        - Proposals are created strictly as `approval_status="PENDING"`, `verification_status="PROPOSED"`.
+        - Discovered assets/subnets are NEVER auto-approved or treated as authorized.
+        - Authorizations (DNS servers, scanners, external destinations, change tickets, policy exceptions)
+          cannot be inferred from logs/CMDB alone and are surfaced as manual input requirements.
+        """
+        from sqlalchemy.orm import selectinload
+        from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+        from app.models.incident import Incident
+
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if not cohort:
+            raise ValueError(f"Cohort '{cohort_key}' not found.")
+
+        items = (
+            await db.execute(
+                select(BenchmarkCohortItem)
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                .options(selectinload(BenchmarkCohortItem.incident).selectinload(Incident.events))
+            )
+        ).scalars().all()
+
+        def _is_rfc1918(ip_str: str) -> bool:
+            try:
+                ip_obj = ipaddress.ip_address(ip_str.strip())
+                return ip_obj.version == 4 and ip_obj.is_private and not ip_obj.is_loopback and not ip_obj.is_link_local
+            except ValueError:
+                return False
+
+        # Aggregate verified observed inventory & LAN subnets per customer
+        assets_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        lan_nets_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        manual_candidates: Dict[str, Dict[str, Any]] = {
+            "AUTHORIZED_DNS_SERVER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "AUTHORIZED_SCANNER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "APPROVED_EXTERNAL_DESTINATION": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "AUTHORIZED_DATA_TRANSFER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "APPROVED_CONFIG_CHANGE": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "MAINTENANCE_WINDOW": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "CUSTOMER_EXCEPTION": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+            "SECURITY_POLICY": {"customers": set(), "incidents": set(), "observed_candidates": set()},
+        }
+
+        cohort_customers: set = set()
+        for it in items:
+            cust = str(it.customer or "DEFAULT").strip() or "DEFAULT"
+            cohort_customers.add(cust)
+            fid = str(it.fortisiem_incident_id)
+            rule_u = str(it.rule_id or "").upper()
+            inc = it.incident
+            if not inc:
+                continue
+
+            rep_ip = str(inc.reporting_device or "").strip()
+            if rep_ip:
+                ak = (cust, rep_ip)
+                rec_a = assets_by_key.setdefault(
+                    ak,
+                    {"customer": cust, "ip": rep_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                )
+                rec_a["incidents"].add(fid)
+                rec_a["sources"].add("VERIFIED_INCIDENT_TELEMETRY")
+
+            for ev in (inc.events or []):
+                attrs = ev.attributes if isinstance(ev.attributes, dict) else {}
+                devname = str(attrs.get("devname") or attrs.get("incidentRptDevName") or "").strip()
+                devid = str(attrs.get("devid") or "").strip()
+                rept_ip = str(attrs.get("reptDevIpAddr") or rep_ip or "").strip()
+                if rept_ip:
+                    ak = (cust, rept_ip)
+                    rec_a = assets_by_key.setdefault(
+                        ak,
+                        {"customer": cust, "ip": rept_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                    )
+                    if devname:
+                        rec_a["devnames"].add(devname)
+                    if devid:
+                        rec_a["devids"].add(devid)
+                    rec_a["incidents"].add(fid)
+                    rec_a["sources"].add("VERIFIED_EVENT_ATTRIBUTES")
+
+                src_ip = str(attrs.get("srcIpAddr") or attrs.get("srcip") or inc.source_ip or "").strip()
+                dst_ip = str(attrs.get("destIpAddr") or attrs.get("dstip") or "").strip()
+                src_role = str(attrs.get("srcintfrole") or "").lower().strip()
+                dst_role = str(attrs.get("dstintfrole") or "").lower().strip()
+                dst_port = str(attrs.get("destIpPort") or attrs.get("dstport") or "").strip()
+
+                if src_role == "lan" and src_ip and _is_rfc1918(src_ip):
+                    cidr = str(ipaddress.ip_network(f"{src_ip}/24", strict=False))
+                    nk = (cust, cidr)
+                    nrec = lan_nets_by_key.setdefault(
+                        nk,
+                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "incidents": set(), "sources": set()},
+                    )
+                    nrec["sample_ips"].add(src_ip)
+                    nrec["incidents"].add(fid)
+                    nrec["sources"].add("FIREWALL_LAN_INTERFACE_TELEMETRY")
+                if dst_role == "lan" and dst_ip and _is_rfc1918(dst_ip):
+                    cidr = str(ipaddress.ip_network(f"{dst_ip}/24", strict=False))
+                    nk = (cust, cidr)
+                    nrec = lan_nets_by_key.setdefault(
+                        nk,
+                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "incidents": set(), "sources": set()},
+                    )
+                    nrec["sample_ips"].add(dst_ip)
+                    nrec["incidents"].add(fid)
+                    nrec["sources"].add("FIREWALL_LAN_INTERFACE_TELEMETRY")
+
+                # Collect observed candidates for manual authorization questions (never auto-approved)
+                if "DNS" in rule_u or dst_port == "53":
+                    manual_candidates["AUTHORIZED_DNS_SERVER"]["customers"].add(cust)
+                    manual_candidates["AUTHORIZED_DNS_SERVER"]["incidents"].add(fid)
+                    if src_ip:
+                        manual_candidates["AUTHORIZED_DNS_SERVER"]["observed_candidates"].add(src_ip)
+                if "SCAN" in rule_u:
+                    manual_candidates["AUTHORIZED_SCANNER"]["customers"].add(cust)
+                    manual_candidates["AUTHORIZED_SCANNER"]["incidents"].add(fid)
+                    if src_ip:
+                        manual_candidates["AUTHORIZED_SCANNER"]["observed_candidates"].add(src_ip)
+                if "OUTBOUND_XFER" in rule_u or "LARGE_OUTBOUND" in rule_u:
+                    manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["customers"].add(cust)
+                    manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["incidents"].add(fid)
+                    manual_candidates["AUTHORIZED_DATA_TRANSFER"]["customers"].add(cust)
+                    manual_candidates["AUTHORIZED_DATA_TRANSFER"]["incidents"].add(fid)
+                    if dst_ip:
+                        manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["observed_candidates"].add(dst_ip)
+                        manual_candidates["AUTHORIZED_DATA_TRANSFER"]["observed_candidates"].add(dst_ip)
+                if "CONFIG_CHANGE" in rule_u:
+                    manual_candidates["APPROVED_CONFIG_CHANGE"]["customers"].add(cust)
+                    manual_candidates["APPROVED_CONFIG_CHANGE"]["incidents"].add(fid)
+                    manual_candidates["MAINTENANCE_WINDOW"]["customers"].add(cust)
+                    manual_candidates["MAINTENANCE_WINDOW"]["incidents"].add(fid)
+                    usr = str(attrs.get("user") or "").strip()
+                    if usr:
+                        manual_candidates["APPROVED_CONFIG_CHANGE"]["observed_candidates"].add(usr)
+                if "VPN" in rule_u:
+                    manual_candidates["MAINTENANCE_WINDOW"]["customers"].add(cust)
+                    manual_candidates["MAINTENANCE_WINDOW"]["incidents"].add(fid)
+                    manual_candidates["CUSTOMER_EXCEPTION"]["customers"].add(cust)
+                    manual_candidates["CUSTOMER_EXCEPTION"]["incidents"].add(fid)
+                if "DENY" in rule_u:
+                    manual_candidates["SECURITY_POLICY"]["customers"].add(cust)
+                    manual_candidates["SECURITY_POLICY"]["incidents"].add(fid)
+
+        # Incorporate FortiSIEM CMDB devices & Domain includeRanges (if provided)
+        for dev in (cmdb_devices or []):
+            ip = str(dev.get("ip") or "").strip()
+            org = str(dev.get("organization") or "").strip()
+            if not ip:
+                continue
+            target_custs = [org] if (org and org in cohort_customers) else (sorted(cohort_customers) if org in ("", "GLOBAL", "DEFAULT") else [])
+            for cust in target_custs:
+                ak = (cust, ip)
+                rec_a = assets_by_key.setdefault(
+                    ak,
+                    {"customer": cust, "ip": ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                )
+                if dev.get("name"):
+                    rec_a["devnames"].add(str(dev["name"]))
+                rec_a["sources"].add("FORTISIEM_CMDB_DEVICE_INVENTORY")
+
+        for dom in (domain_records or []):
+            dname = str(dom.get("name") or "").strip()
+            inc_r = str(dom.get("include_range") or "").strip()
+            if dname in cohort_customers and inc_r:
+                for token in re.split(r"[,;\s]+", inc_r):
+                    tok = token.strip()
+                    if tok:
+                        nk = (dname, tok)
+                        nrec = lan_nets_by_key.setdefault(
+                            nk,
+                            {"customer": dname, "cidr": tok, "sample_ips": set(), "incidents": set(), "sources": set()},
+                        )
+                        nrec["sources"].add("FORTISIEM_DOMAIN_INCLUDE_RANGE")
+
+        proposals: List[Dict[str, Any]] = []
+        for (cust, ip), a in sorted(assets_by_key.items()):
+            dnames = sorted(a["devnames"])
+            dname_lbl = ", ".join(dnames) if dnames else f"Reporting Device {ip}"
+            proposals.append({
+                "customer": cust,
+                "context_type": "ASSET_INVENTORY",
+                "context_value": f"{dname_lbl} ({ip})",
+                "match_pattern": ip,
+                "description": (
+                    f"Proposed observed device/firewall inventory ({dname_lbl}) from verified telemetry/CMDB "
+                    f"for incidents {sorted(a['incidents']) or ['CMDB']}. Requires human verification; does not authorize traffic."
+                ),
+                "source_system": "+".join(sorted(a["sources"])),
+                "verification_status": "PROPOSED",
+                "approval_status": "PENDING",
+                "metadata_json": {
+                    "auto_discovered": True,
+                    "requires_human_verification": True,
+                    "grants_authorization": False,
+                    "provenance_sources": sorted(a["sources"]),
+                    "observed_incident_ids": sorted(a["incidents"]),
+                    "device_names": dnames,
+                    "device_ids": sorted(a["devids"]),
+                },
+            })
+
+        for (cust, cidr), n in sorted(lan_nets_by_key.items()):
+            proposals.append({
+                "customer": cust,
+                "context_type": "INTERNAL_IP_RANGE",
+                "context_value": f"Observed LAN Subnet {cidr}",
+                "match_pattern": cidr,
+                "description": (
+                    f"Proposed RFC1918 LAN subnet {cidr} observed on srcintfrole/dstintfrole=lan "
+                    f"(sample hosts: {', '.join(sorted(n['sample_ips'])[:5]) or 'N/A'}; incidents: {', '.join(sorted(n['incidents']))}). "
+                    f"Requires human verification of actual subnet mask; does not authorize activity."
+                ),
+                "source_system": "+".join(sorted(n["sources"])),
+                "verification_status": "PROPOSED",
+                "approval_status": "PENDING",
+                "metadata_json": {
+                    "auto_discovered": True,
+                    "requires_human_verification": True,
+                    "grants_authorization": False,
+                    "provenance_sources": sorted(n["sources"]),
+                    "observed_incident_ids": sorted(n["incidents"]),
+                    "sample_lan_ips": sorted(n["sample_ips"]),
+                },
+            })
+
+        created_records: List[Dict[str, Any]] = []
+        skipped_duplicates = 0
+        errors: List[str] = []
+        if persist:
+            for prop in proposals:
+                try:
+                    rec = await cls.create_context_record(
+                        db,
+                        customer=prop["customer"],
+                        context_type=prop["context_type"],
+                        context_value=prop["context_value"],
+                        match_pattern=prop["match_pattern"],
+                        description=prop["description"],
+                        source_system=prop["source_system"],
+                        metadata_json=prop["metadata_json"],
+                        created_by=created_by,
+                        auto_approve=False,
+                        verification_status="PROPOSED",
+                    )
+                    created_records.append({
+                        "id": rec.id,
+                        "customer": rec.customer,
+                        "context_type": rec.context_type,
+                        "context_value": rec.context_value,
+                        "match_pattern": rec.match_pattern,
+                        "verification_status": rec.verification_status,
+                        "approval_status": rec.approval_status,
+                        "source_system": rec.source_system,
+                    })
+                except ValueError as ve:
+                    if "Duplicate" in str(ve):
+                        skipped_duplicates += 1
+                    else:
+                        errors.append(str(ve))
+
+        missing_manual = []
+        for ctype, info in manual_candidates.items():
+            if info["incidents"]:
+                missing_manual.append({
+                    "context_type": ctype,
+                    "customers": sorted(info["customers"]),
+                    "needed_for_incidents": sorted(info["incidents"]),
+                    "observed_candidates_requiring_human_confirmation": sorted(info["observed_candidates"])[:15],
+                    "auto_discovery_possible": False,
+                })
+
+        return {
+            "cohort_key": cohort_key,
+            "customers": sorted(cohort_customers),
+            "proposed_count": len(proposals),
+            "persisted_new_count": len(created_records),
+            "skipped_duplicates": skipped_duplicates,
+            "proposals": proposals,
+            "created_records": created_records,
+            "missing_manual_context_required": missing_manual,
             "errors": errors,
         }

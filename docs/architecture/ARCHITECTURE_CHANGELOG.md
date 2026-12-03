@@ -1,5 +1,14 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.1 Cycle 4a: Authoritative Dependency Verification, Org Context Proposals, Blind GT-3 Sealing & Sequential GPU Control (2026-12-03)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Incremental hardening of existing FortiSIEM connector, Organizational Context, Ground Truth Certification, and AIS 3.2 Benchmark Runner; production policy and Server 2 `Qwen/Qwen3-14B-AWQ` untouched).
+- **Affected Components:**
+  - `fortisiem_service.py` & `ais32_intelligence.py`: Removed CMDB-to-`Group@PH_SYS_APP_ACCELOPS` heuristic aliasing, added single-`Accept` read-only FortiSIEM REST probes, tenant-scoped CMDB deduplication, and `verify_cohort_dependency_authenticity()` distinguishing `CMDB_DEVICE_INVENTORY_INFERRED` vs `AUTHORITATIVE_GROUP_EXPORT`.
+  - `organizational_context_service.py`, `ais32_intelligence.py`, `lib/api.ts`, `Ais32IntelligencePanel.tsx`: Added `discover_proposed_context_for_cohort()` (`POST /api/ais32/org-context/discover`) creating strictly `PENDING`/`PROPOSED` inventory & RFC1918 LAN proposals with provenance for human GUI review, plus `Reject` action and source/verification visibility.
+  - `ground_truth_certification_service.py`, `ground_truth.py`, `GroundTruthCertificationPanel.tsx`: Fixed blind-review sibling `BenchmarkReviewRevision` isolation in `get_incident_detail()`, added `seal_prior_human_labels` sealing in `get_reconciliation_package()`, and surfaced resolved alongside unresolved dependencies in the blind drawer.
+  - `ais32_benchmark_service.py`, `ais27_benchmark_runner.py`, `ais32_intelligence.py`, `Ais32IntelligencePanel.tsx`: Added process+Redis sequential GPU execution lock (`acquire_sequential_gpu_slot`, `_get_vllm_dispatch_lock`), split `httpx.Timeout`, transient retry & full `FAILED`-row token/attempt reconciliation, `N/A` selective accuracy display when `conclusive_decisions == 0`, and `gt_override_map` support for separate original vs reconciled GT evaluation.
+
 ## AIS 4.1 Cycle 4: FortiSIEM Dependency Acquisition, Organizational Context, Blind GT-3 Reconciliation & Metric Integrity (2026-12-03)
 
 - **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Additive reuse of existing FortiSIEM connector, FSI XML import, AIS 3.2 Organizational Context, Ground Truth Certification, and Studio UI; `AIS41-C4-CANDIDATE` strictly opt-in; production policy and Server 2 `Qwen/Qwen3-14B-AWQ` untouched).

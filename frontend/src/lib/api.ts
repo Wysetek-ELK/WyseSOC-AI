@@ -5026,6 +5026,7 @@ export interface Ais32OrgContextItem {
   valid_from?: string | null;
   valid_until?: string | null;
   record_version: number;
+  metadata_json?: Record<string, any>;
 }
 
 export const ais32Api = {
@@ -5110,6 +5111,14 @@ export const ais32Api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async discoverOrgContextProposals(cohortKey = "AIS_4_1_DEV20"): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(
+      `${API_BASE}/ais32/org-context/discover?cohort_key=${encodeURIComponent(cohortKey)}&include_fortisiem_cmdb=true&persist=true`,
+      { method: "POST" }
+    );
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },

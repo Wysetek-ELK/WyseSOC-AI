@@ -13,11 +13,14 @@ Key Invariants:
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hashlib
 import json
 import math
 import statistics
 import uuid
+import weakref
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
@@ -112,6 +115,67 @@ def _normalize_gt_label(raw_val: Optional[str]) -> str:
 
 class AIS32BenchmarkService:
     """Authoritative AIS 3.2 cohort isolation, paired Mode A/B execution, and empirical evaluator."""
+
+    _RUN_LOCKS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+    _ACTIVE_GPU_BENCHMARK_RUNS: int = 0
+    _MAX_CONCURRENT_GPU_BENCHMARK_RUNS: int = 0
+    _REDIS_GPU_LOCK_KEY = "ais32:gpu_benchmark:active_lock"
+
+    @classmethod
+    def _get_run_lock(cls) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        lock = cls._RUN_LOCKS.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            cls._RUN_LOCKS[loop] = lock
+        return lock
+
+    @classmethod
+    @contextlib.asynccontextmanager
+    async def acquire_sequential_gpu_slot(
+        cls,
+        *,
+        run_key: str,
+        mode: str,
+        use_redis_lock: bool = True,
+        max_wait_seconds: float = 3600.0,
+    ):
+        """
+        Application-level sequential GPU execution guard preventing overlapping benchmark runs
+        across both asyncio tasks in the same worker and separate worker processes via Redis.
+        """
+        async with cls._get_run_lock():
+            redis_client = None
+            lock_token = f"{run_key}:{mode}:{uuid.uuid4().hex}"
+            if use_redis_lock:
+                try:
+                    import redis  # type: ignore
+                    redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=1.0)
+                    deadline = asyncio.get_running_loop().time() + max_wait_seconds
+                    while not redis_client.set(cls._REDIS_GPU_LOCK_KEY, lock_token, nx=True, ex=600):
+                        if asyncio.get_running_loop().time() >= deadline:
+                            raise RuntimeError(
+                                f"Sequential GPU benchmark lock timeout waiting for active run to finish ({cls._REDIS_GPU_LOCK_KEY})."
+                            )
+                        await asyncio.sleep(1.5)
+                except RuntimeError:
+                    raise
+                except Exception:
+                    redis_client = None
+
+            cls._ACTIVE_GPU_BENCHMARK_RUNS += 1
+            if cls._ACTIVE_GPU_BENCHMARK_RUNS > cls._MAX_CONCURRENT_GPU_BENCHMARK_RUNS:
+                cls._MAX_CONCURRENT_GPU_BENCHMARK_RUNS = cls._ACTIVE_GPU_BENCHMARK_RUNS
+            try:
+                yield
+            finally:
+                cls._ACTIVE_GPU_BENCHMARK_RUNS = max(0, cls._ACTIVE_GPU_BENCHMARK_RUNS - 1)
+                if redis_client is not None:
+                    try:
+                        if redis_client.get(cls._REDIS_GPU_LOCK_KEY) == lock_token:
+                            redis_client.delete(cls._REDIS_GPU_LOCK_KEY)
+                    except Exception:
+                        pass
 
     @classmethod
     async def verify_protected_cohorts_intact(cls, db: AsyncSession) -> Dict[str, Any]:
@@ -439,6 +503,52 @@ class AIS32BenchmarkService:
                         + "; ".join(provisional_blockers)
                     )
 
+        actual_run_key = run_key or f"AIS32-{mode_u}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
+        async with cls.acquire_sequential_gpu_slot(
+            run_key=actual_run_key,
+            mode=mode_u,
+            use_redis_lock=(transport_override is None),
+        ):
+            return await cls._execute_mode_run_locked(
+                db=db,
+                cohort=cohort,
+                cohort_key=cohort_key,
+                mode_u=mode_u,
+                actual_run_key=actual_run_key,
+                model_name=model_name,
+                eff_max_context=eff_max_context,
+                eff_max_completion=eff_max_completion,
+                eff_target_input=eff_target_input,
+                target_fids=target_fids,
+                max_incidents=max_incidents,
+                timeout_seconds=timeout_seconds,
+                transport_override=transport_override,
+                allow_repair_retry=allow_repair_retry,
+                response_format=response_format,
+                candidate_profile=candidate_profile,
+            )
+
+    @classmethod
+    async def _execute_mode_run_locked(
+        cls,
+        *,
+        db: AsyncSession,
+        cohort: BenchmarkCohort,
+        cohort_key: str,
+        mode_u: str,
+        actual_run_key: str,
+        model_name: str,
+        eff_max_context: int,
+        eff_max_completion: int,
+        eff_target_input: int,
+        target_fids: Optional[List[str]],
+        max_incidents: Optional[int],
+        timeout_seconds: float,
+        transport_override: Optional[Callable[..., Any]],
+        allow_repair_retry: bool,
+        response_format: Optional[Dict[str, Any]],
+        candidate_profile: Optional[str],
+    ) -> Dict[str, Any]:
         # Preflight Server 2 check when live
         if transport_override is None:
             rt = await AIS27BenchmarkRunner.verify_gpu_runtime()
@@ -463,7 +573,6 @@ class AIS32BenchmarkService:
         if max_incidents and max_incidents > 0:
             items = items[:max_incidents]
 
-        actual_run_key = run_key or f"AIS32-{mode_u}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
         existing_rows = (
             await db.execute(
                 select(IntelligenceExecutionRecord).where(
@@ -596,7 +705,7 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith("AIS41-C4-")))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-"))))
             use_val_c1 = (
                 use_c3
                 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
@@ -707,18 +816,35 @@ class AIS32BenchmarkService:
                     attempt_audit["reasoning_tokens"] = raw_env.get("reasoning_tokens")
                 attempt_audit["has_think_tags"] = bool(attempt_audit["has_think_tags"] or raw_env.get("has_think_tags"))
                 if not raw_env.get("ok"):
+                    err_type = str(raw_env.get("error_type") or "PROVIDER_FAILURE")
+                    http_st = raw_env.get("http_status")
                     attempt_audit["attempt_usage"].append({
                         "attempt": attempt,
                         "ok": False,
                         "prompt_tokens": att_p,
                         "completion_tokens": att_c,
                         "total_tokens": att_p + att_c,
-                        "finish_reason": raw_env.get("error_type") or "PROVIDER_FAILURE",
+                        "finish_reason": err_type,
+                        "http_status": http_st,
+                        "latency_ms": raw_env.get("latency_ms"),
+                        "error_message": str(raw_env.get("error_message") or "")[:240],
                         "inference_request_id": raw_env.get("vllm_response_id"),
                     })
                     if attempt == 1:
                         attempt_audit["first_attempt_valid"] = False
-                        attempt_audit["first_attempt_finish_reason"] = raw_env.get("error_type") or "PROVIDER_FAILURE"
+                        attempt_audit["first_attempt_finish_reason"] = err_type
+                        attempt_audit["first_attempt_prompt_tokens"] = att_p
+                        attempt_audit["first_attempt_completion_tokens"] = att_c
+                    attempt_audit["final_attempt_valid"] = False
+                    attempt_audit["final_finish_reason"] = err_type
+                    is_transient_err = (
+                        err_type in ("ReadTimeout", "ConnectTimeout", "PoolTimeout", "RemoteProtocolError", "TimeoutException")
+                        or http_st in (429, 502, 503, 504)
+                    )
+                    if attempt == 1 and allow_repair_retry and is_transient_err:
+                        if transport_override is None:
+                            await asyncio.sleep(2.0)
+                        continue
                     break
                 struct_chk = UniversalPromptEngine.validate_structured_output(
                     raw_response_text=str(raw_env.get("raw_response_text") or ""),
@@ -785,6 +911,10 @@ class AIS32BenchmarkService:
                     break
 
             if not raw_env.get("ok"):
+                att_usages = attempt_audit.get("attempt_usage") or []
+                max_req_p_tok = max((int(a.get("prompt_tokens") or 0) for a in att_usages), default=total_p_tok)
+                max_req_c_tok = max((int(a.get("completion_tokens") or 0) for a in att_usages), default=total_c_tok)
+                max_req_total_tok = max((int(a.get("total_tokens") or 0) for a in att_usages), default=(total_p_tok + total_c_tok))
                 rec = IntelligenceExecutionRecord(
                     run_id=run_id,
                     run_key=actual_run_key,
@@ -804,18 +934,38 @@ class AIS32BenchmarkService:
                     attempts=attempts,
                     retry_count=retry_count,
                     latency_ms=total_latency,
+                    prompt_tokens=total_p_tok,
+                    completion_tokens=total_c_tok,
+                    finish_reason=raw_env.get("error_type") or "PROVIDER_FAILURE",
                     validator_status="PROVIDER_FAILURE",
                     validator_module="InferenceTransport",
                     token_audit_json={
-                    **(composed.get("wire_token_audit") or {}),
-                    "canonical_request_sha256": composed.get("canonical_request_sha256"),
-                },
+                        **(composed.get("wire_token_audit") or {}),
+                        "canonical_request_sha256": composed.get("canonical_request_sha256"),
+                        "provider_prompt_tokens_attempt1": attempt_audit.get("first_attempt_prompt_tokens"),
+                        "provider_completion_tokens_attempt1": attempt_audit.get("first_attempt_completion_tokens"),
+                        "provider_prompt_tokens_final": int(raw_env.get("prompt_tokens") or 0),
+                        "provider_completion_tokens_final": int(raw_env.get("completion_tokens") or 0),
+                        "max_single_request_prompt_tokens": max_req_p_tok,
+                        "max_single_request_completion_tokens": max_req_c_tok,
+                        "max_single_request_total_tokens": max_req_total_tok,
+                        "cumulative_prompt_tokens": total_p_tok,
+                        "cumulative_completion_tokens": total_c_tok,
+                        "model_context_limit": eff_max_context,
+                        "inference_request_ids": attempt_audit.get("inference_request_ids") or [],
+                        "attempt_usage": att_usages,
+                    },
                     evidence_audit_json=composed["evidence_audit"],
                     org_context_json=org_ctx,
                     validator_detail_json={
                         "upstream_failure": True,
                         "budget_rejection": False,
+                        "error_type": raw_env.get("error_type"),
+                        "http_status": raw_env.get("http_status"),
                         "error": raw_env.get("error_message"),
+                        "attempt_audit": attempt_audit,
+                        "candidate_profile": candidate_profile,
+                        "prompt_version": composed.get("prompt_version"),
                         "governance_eligible": False,
                         "governance_action": "NOT_APPLICABLE_UPSTREAM_FAILURE",
                         "publication_status": "NOT_ISSUED",
@@ -1070,6 +1220,8 @@ class AIS32BenchmarkService:
             "failed_count": failed_cnt,
             "total_target_items": total_targets,
             "remaining_count": remaining_cnt,
+            "sequential_gpu_lock_enforced": True,
+            "concurrent_benchmark_executions": max(0, cls._MAX_CONCURRENT_GPU_BENCHMARK_RUNS - 1),
             "token_budget": {
                 "max_context_tokens": eff_max_context,
                 "max_completion_tokens": eff_max_completion,
@@ -1308,16 +1460,19 @@ class AIS32BenchmarkService:
         sorted_lat = sorted(latencies)
         p95 = round(sorted_lat[min(len(sorted_lat) - 1, int(0.95 * len(sorted_lat)))], 2) if sorted_lat else None
         grounding_vals = [float(r.get("grounding_ratio") or 0.0) for r in completed]
-        retries = sum(int(r.get("retry_count") or 0) for r in completed)
-        total_gpu_requests = sum(max(1, int(r.get("attempts") or 1)) for r in completed) + sum(
+        retries = sum(int(r.get("retry_count") or 0) for r in rows)
+        failed_gpu_requests = sum(
             max(0, int(r.get("attempts") or 0))
             for r in rows
-            if str(r.get("execution_status") or "").upper() == "FAILED"
+            if str(r.get("execution_status") or "").upper() not in ("COMPLETED", "CONTEXT_OVERFLOW")
         )
-        total_in_tokens = sum(int(r.get("prompt_tokens") or 0) for r in completed)
-        total_out_tokens = sum(int(r.get("completion_tokens") or 0) for r in completed)
+        total_gpu_requests = sum(max(1, int(r.get("attempts") or 1)) for r in completed) + failed_gpu_requests
+        total_in_tokens = sum(int(r.get("prompt_tokens") or 0) for r in rows)
+        total_out_tokens = sum(int(r.get("completion_tokens") or 0) for r in rows)
         single_req_prompt_vals = []
-        for r in completed:
+        for r in rows:
+            if str(r.get("execution_status") or "").upper() == "CONTEXT_OVERFLOW":
+                continue
             att_usage = (r.get("attempt_audit") or {}).get("attempt_usage") or []
             att_max = max((int(a.get("prompt_tokens") or 0) for a in att_usage if isinstance(a, dict)), default=0)
             single_req_prompt_vals.append(
@@ -1422,7 +1577,7 @@ class AIS32BenchmarkService:
                 "valid_binary_coverage": f"{valid_raw_definitive_verdicts}/{total}",
                 "full_cohort_decision_coverage": f"{definitive_all}/{total}",
                 "binary_label_decision_coverage": f"{conclusive}/{bin_gt_n}",
-                "selective_binary_accuracy": f"{correct_bin}/{conclusive}" if conclusive > 0 else "0/0 (UNDEFINED)",
+                "selective_binary_accuracy": f"{correct_bin}/{conclusive}" if conclusive > 0 else "N/A",
                 "full_cohort_correct_binary_yield": f"{correct_bin}/{total}",
                 "binary_label_correct_decision_yield": f"{correct_bin}/{bin_gt_n}",
                 "tp_recall_all_tps": f"{tp}/{all_gt_tp}",
@@ -1432,6 +1587,7 @@ class AIS32BenchmarkService:
             },
             "decision_coverage_pct": _pct(conclusive, bin_gt_n),
             "selective_accuracy_pct": _pct(correct_bin, conclusive),
+            "selective_accuracy_display": f"{_pct(correct_bin, conclusive)}%" if conclusive > 0 else "N/A",
             "overall_binary_accuracy_pct": _pct(correct_bin, bin_gt_n),
             "correct_verdict_yield_pct": _pct(correct_bin, bin_gt_n),
             "full_cohort_overall_accuracy_pct": _pct(three_class_agree, bin_gt_n + inc_gt_n),
@@ -1465,9 +1621,11 @@ class AIS32BenchmarkService:
             "mean_latency_ms": round(statistics.mean(latencies), 2) if latencies else None,
             "median_latency_ms": round(statistics.median(latencies), 2) if latencies else None,
             "p95_latency_ms": p95,
-            "retry_rate_pct": _pct(retries, len(completed)),
+            "retry_rate_pct": _pct(retries, total_gpu_requests if total_gpu_requests > 0 else len(completed)),
             "total_gpu_requests": total_gpu_requests,
+            "failed_gpu_requests": failed_gpu_requests,
             "total_retries": retries,
+            "concurrent_benchmark_executions": max(0, cls._MAX_CONCURRENT_GPU_BENCHMARK_RUNS - 1),
             "total_prompt_tokens": total_in_tokens,
             "total_completion_tokens": total_out_tokens,
             "cumulative_tokens": total_in_tokens + total_out_tokens,
@@ -1486,6 +1644,8 @@ class AIS32BenchmarkService:
         run_key: str,
         mode: Optional[str] = None,
         include_model_reasoning: bool = False,
+        gt_override_map: Optional[Dict[str, str]] = None,
+        gt_label_source: str = "CURRENT_COHORT_GT",
     ) -> Dict[str, Any]:
         """Evaluates an AIS 3.2 execution run against real cohort labels with baseline comparisons."""
         stmt = select(IntelligenceExecutionRecord).where(IntelligenceExecutionRecord.run_key == run_key)
@@ -1545,6 +1705,12 @@ class AIS32BenchmarkService:
         gt_detail_by_fid: Dict[str, Dict[str, Any]] = {}
         is_dev_cohort = str(cohort_key or "").startswith("AIS_3_2_DEV") or str(cohort_key or "") == AIS_3_2_DEVELOPMENT_COHORT_ID
         for it in c_items:
+            if gt_override_map and it.fortisiem_incident_id in gt_override_map:
+                ov_lbl = _normalize_gt_label(gt_override_map[it.fortisiem_incident_id])
+                gt_by_fid[it.fortisiem_incident_id] = ov_lbl
+                gt_tier_by_fid[it.fortisiem_incident_id] = gt_label_source
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": ov_lbl, "is_ml_generated": False, "source": gt_label_source}
+                continue
             cert_st = str(it.certification_status or "").upper().strip()
             if it.certified_verdict and cert_st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
                 gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.certified_verdict)
@@ -1655,6 +1821,7 @@ class AIS32BenchmarkService:
             "run_key": run_key,
             "cohort_key": cohort_key,
             "mode": rows[0].mode,
+            "gt_label_source": gt_label_source,
             "gt_provenance_breakdown": dict(Counter(j["gt_provenance_tier"] for j in joined)),
             "raw_llm_metrics": raw_m,
             "validated_app_metrics": val_m,

@@ -78,6 +78,7 @@ export function Ais32IntelligencePanel({
   const [newPattern, setNewPattern] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [savingOrg, setSavingOrg] = useState(false);
+  const [discoveringOrg, setDiscoveringOrg] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -199,6 +200,20 @@ export function Ais32IntelligencePanel({
     }
   };
 
+  const handleDiscoverOrgProposals = async () => {
+    setDiscoveringOrg(true);
+    setErrorMsg(null);
+    try {
+      await ais32Api.discoverOrgContextProposals("AIS_4_1_DEV20");
+      const oRes = await ais32Api.listOrgContext();
+      setOrgItems(oRes.items || []);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Auto-discovery of proposed context failed");
+    } finally {
+      setDiscoveringOrg(false);
+    }
+  };
+
   const handleThresholdDecision = async (decision: "APPROVE" | "REVOKE") => {
     try {
       await ais32Api.decideAcceptanceThresholds({
@@ -211,8 +226,15 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const formatMetricPct = (val: unknown) =>
-    val === null || val === undefined ? "N/A — insufficient certified ground truth" : `${val}%`;
+  const formatMetricPct = (val: unknown, metricsObj?: Record<string, any>) => {
+    if (val === null || val === undefined) {
+      if (metricsObj && Number(metricsObj.binary_gt_incidents || 0) > 0 && Number(metricsObj.conclusive_decisions || 0) === 0) {
+        return "N/A";
+      }
+      return "N/A — insufficient certified ground truth";
+    }
+    return `${val}%`;
+  };
 
   const handleEvaluateRunKey = async () => {
     if (!runKeyInput.trim()) return;
@@ -367,7 +389,7 @@ export function Ais32IntelligencePanel({
                 <span className="text-[10px] text-slate-400 block">3-Way Selective Acc</span>
                 <strong className="font-mono text-xs text-emerald-300 block">
                   {overview?.latest_three_way_summary
-                    ? `A:${formatMetricPct(overview.latest_three_way_summary.mode_a_standalone?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct)} (${overview.latest_three_way_summary.mode_a_standalone?.denominator_labels?.selective_binary_accuracy ?? "N/A"}) C:${formatMetricPct(overview.latest_three_way_summary.mode_c_governed_hybrid?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct)} (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.selective_binary_accuracy ?? "N/A"})`
+                    ? `A:${formatMetricPct(overview.latest_three_way_summary.mode_a_standalone?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_a_standalone?.conclusive_accuracy_pct, overview.latest_three_way_summary.mode_a_standalone)} (${overview.latest_three_way_summary.mode_a_standalone?.denominator_labels?.selective_binary_accuracy ?? "N/A"}) C:${formatMetricPct(overview.latest_three_way_summary.mode_c_governed_hybrid?.selective_binary_accuracy_pct ?? overview.latest_three_way_summary.mode_c_governed_hybrid?.conclusive_accuracy_pct, overview.latest_three_way_summary.mode_c_governed_hybrid)} (${overview.latest_three_way_summary.mode_c_governed_hybrid?.denominator_labels?.selective_binary_accuracy ?? "N/A"})`
                     : "Not measured"}
                 </strong>
                 <span className="text-[10px] text-slate-500 block">
@@ -684,10 +706,10 @@ export function Ais32IntelligencePanel({
                       </div>
                       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300 pt-1 border-t border-slate-800/70">
                         <div>Sample N: <span className="text-white">{displayMetrics?.human_certified_sample_count ?? displayMetrics?.total_eligible_incidents ?? "N/A"}</span></div>
-                        <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : "N/A — insufficient certified ground truth"}</span></div>
+                        <div>Selective Acc: <span className="text-emerald-300">{displayMetrics?.selective_binary_accuracy_pct != null ? `${displayMetrics.selective_binary_accuracy_pct}%` : (Number(displayMetrics?.binary_gt_incidents || 0) > 0 && Number(displayMetrics?.conclusive_decisions || 0) === 0 ? "N/A (0 binary verdicts)" : "N/A — insufficient certified ground truth")}</span></div>
                         <div>Overall Binary (Yield): <span className="text-cyan-300">{displayMetrics?.binary_label_correct_decision_yield_pct != null ? `${displayMetrics.binary_label_correct_decision_yield_pct}% (${displayMetrics?.denominator_labels?.binary_label_correct_decision_yield ?? "N/A"})` : "N/A"}</span></div>
                         <div>3-Class Overall Acc: <span className="text-cyan-300">{displayMetrics?.three_class_agreement_pct != null ? `${displayMetrics.three_class_agreement_pct}%` : "N/A"}</span></div>
-                        <div>TP Prec / Rec / F1: <span className="text-emerald-300">{displayMetrics?.tp_precision_pct ?? "N/A"}% / {displayMetrics?.tp_recall_all_tps_pct ?? "N/A"}% / {displayMetrics?.tp_f1_pct ?? "N/A"}%</span></div>
+                        <div>TP Prec / Rec / F1: <span className="text-emerald-300">{displayMetrics?.tp_precision_pct != null ? `${displayMetrics.tp_precision_pct}%` : "N/A"} / {displayMetrics?.tp_recall_all_tps_pct != null ? `${displayMetrics.tp_recall_all_tps_pct}%` : "N/A"} / {displayMetrics?.tp_f1_pct != null ? `${displayMetrics.tp_f1_pct}%` : "N/A"}</span></div>
                         <div>Decision Cov: <span className="text-cyan-300">{displayMetrics?.decision_coverage_pct ?? "N/A"}% ({displayMetrics?.denominator_labels?.binary_label_decision_coverage ?? "N/A"})</span></div>
                         <div>Valid Struct: <span className="text-cyan-300">{displayMetrics?.valid_structured_outputs ?? 0}/{displayMetrics?.successful_inference_requests ?? 0} (1st:{displayMetrics?.first_attempt_valid_outputs ?? 0}, Trunc:{displayMetrics?.final_truncations ?? 0})</span></div>
                         <div>Analyst Review: <span className="text-amber-300">{displayMetrics?.analyst_review_rate_pct ?? "N/A"}% (Model:{displayMetrics?.model_abstention_count ?? 0}, Gov:{displayMetrics?.governance_abstention_count ?? 0})</span></div>
@@ -908,9 +930,22 @@ export function Ais32IntelligencePanel({
                   Only Administrator-approved, non-expired records enter prompts. Internal IP != authorized; absent context = UNKNOWN.
                 </p>
               </div>
-              <button type="button" onClick={() => setOrgModalOpen(false)} className="text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {isAdmin && !isViewer && (
+                  <button
+                    type="button"
+                    disabled={discoveringOrg}
+                    onClick={handleDiscoverOrgProposals}
+                    className="px-2.5 py-1 rounded bg-cyan-800 hover:bg-cyan-700 disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${discoveringOrg ? "animate-spin" : ""}`} />
+                    {discoveringOrg ? "Discovering..." : "Discover Proposed Context"}
+                  </button>
+                )}
+                <button type="button" onClick={() => setOrgModalOpen(false)} className="text-slate-400 hover:text-white">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {!isViewer && (
@@ -981,23 +1016,40 @@ export function Ais32IntelligencePanel({
                         <td className="p-2">
                           <span className="font-semibold">{item.context_value}</span>
                           <span className="block font-mono text-[10px] text-slate-500">{item.match_pattern}</span>
+                          <span className="block text-[10px] text-slate-400">
+                            Source: <code className="text-slate-300">{item.source_system}</code> • Verif: <code className="text-slate-300">{item.verification_status}</code>
+                          </span>
+                          {item.description && (
+                            <span className="block text-[10px] text-slate-500 mt-0.5">{item.description}</span>
+                          )}
                         </td>
                         <td className="p-2 font-mono">
                           <span className={`px-1.5 py-0.5 rounded text-[10px] ${
-                            item.approval_status === "APPROVED" ? "bg-emerald-950 text-emerald-300" : "bg-amber-950 text-amber-300"
+                            item.approval_status === "APPROVED" ? "bg-emerald-950 text-emerald-300" : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
                           }`}>
                             {item.approval_status}
                           </span>
                         </td>
                         <td className="p-2 flex items-center gap-1.5">
                           {isAdmin && item.approval_status !== "APPROVED" && (
-                            <button
-                              type="button"
-                              onClick={() => handleDecideOrg(item.id, "APPROVE")}
-                              className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px]"
-                            >
-                              Approve
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDecideOrg(item.id, "APPROVE")}
+                                className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px]"
+                              >
+                                Approve
+                              </button>
+                              {item.approval_status === "PENDING" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDecideOrg(item.id, "REJECT")}
+                                  className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                            </>
                           )}
                           {isAdmin && item.approval_status === "APPROVED" && (
                             <button

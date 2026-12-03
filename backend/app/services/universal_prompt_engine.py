@@ -485,7 +485,7 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_c4 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4-"))
+        is_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-")))
         is_c3 = is_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         use_prompt_c4 = is_c4

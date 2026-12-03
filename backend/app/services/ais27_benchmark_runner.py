@@ -20,9 +20,11 @@ Invariants enforced:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import time
+import weakref
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -465,6 +467,19 @@ class AIS27BenchmarkRunner:
             "parsed_json": parsed,
         }
 
+    _VLLM_DISPATCH_LOCKS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+    _ACTIVE_DISPATCH_COUNT: int = 0
+    _MAX_OBSERVED_CONCURRENT_DISPATCHES: int = 0
+
+    @classmethod
+    def _get_vllm_dispatch_lock(cls) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        lock = cls._VLLM_DISPATCH_LOCKS.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            cls._VLLM_DISPATCH_LOCKS[loop] = lock
+        return lock
+
     @classmethod
     async def _dispatch_vllm(
         cls,
@@ -498,16 +513,24 @@ class AIS27BenchmarkRunner:
         http_body_str = json.dumps(payload, separators=(",", ":"))
         req_ts = utc_now().isoformat()
         t0 = time.perf_counter()
+        req_timeout = httpx.Timeout(connect=15.0, read=float(timeout_seconds), write=30.0, pool=15.0)
         try:
-            async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                res = await client.post(
-                    f"{base_url}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    content=http_body_str.encode("utf-8"),
-                )
+            async with cls._get_vllm_dispatch_lock():
+                cls._ACTIVE_DISPATCH_COUNT += 1
+                if cls._ACTIVE_DISPATCH_COUNT > cls._MAX_OBSERVED_CONCURRENT_DISPATCHES:
+                    cls._MAX_OBSERVED_CONCURRENT_DISPATCHES = cls._ACTIVE_DISPATCH_COUNT
+                try:
+                    async with httpx.AsyncClient(timeout=req_timeout) as client:
+                        res = await client.post(
+                            f"{base_url}/chat/completions",
+                            headers={
+                                "Authorization": f"Bearer {api_key}",
+                                "Content-Type": "application/json",
+                            },
+                            content=http_body_str.encode("utf-8"),
+                        )
+                finally:
+                    cls._ACTIVE_DISPATCH_COUNT = max(0, cls._ACTIVE_DISPATCH_COUNT - 1)
             resp_ts = utc_now().isoformat()
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             if res.status_code != 200:

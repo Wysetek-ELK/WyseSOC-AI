@@ -147,6 +147,7 @@ async def attach_ground_truth_evidence(
 async def get_ground_truth_reconciliation_package(
     cohort_key: str,
     incident_ids: Optional[str] = Query(None, description="Comma-separated FortiSIEM incident IDs"),
+    seal_prior_human_labels: bool = Query(True, description="Seal prior uncertified human labels during independent blind GT-3 reconciliation"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst),
 ):
@@ -157,7 +158,11 @@ async def get_ground_truth_reconciliation_package(
     try:
         fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
         return await GroundTruthCertificationService.get_reconciliation_package(
-            db, cohort_key, incident_ids=fids, current_user=current_user
+            db,
+            cohort_key,
+            incident_ids=fids,
+            current_user=current_user,
+            seal_prior_human_labels=seal_prior_human_labels,
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))

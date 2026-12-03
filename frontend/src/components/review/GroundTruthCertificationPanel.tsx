@@ -984,6 +984,20 @@ export function GroundTruthCertificationPanel() {
                           </span>
                         </div>
                       </div>
+                      {Array.isArray(detail.incident_overview?.resolved_dependencies) && detail.incident_overview.resolved_dependencies.length > 0 && (
+                        <div className="p-2 rounded bg-slate-950 border border-emerald-900/50">
+                          <span className="text-emerald-300 block text-[10px] mb-1">
+                            Resolved FortiSIEM Dependencies ({detail.incident_overview.resolved_dependencies.length})
+                          </span>
+                          <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+                            {detail.incident_overview.resolved_dependencies.map((dep: string) => (
+                              <span key={dep} className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/60 text-emerald-200">
+                                {dep}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {Array.isArray(detail.incident_overview?.unresolved_dependencies) && detail.incident_overview.unresolved_dependencies.length > 0 && (
                         <div className="p-2 rounded bg-slate-950 border border-amber-900/50">
                           <span className="text-amber-300 block text-[10px] mb-1">

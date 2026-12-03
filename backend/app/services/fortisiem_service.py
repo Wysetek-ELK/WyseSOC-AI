@@ -3158,20 +3158,32 @@ class FortiSIEMService:
             verify=bool(settings.FORTISIEM_VERIFY_SSL),
             timeout=req_timeout,
         ) as client:
-            # 1. Organizations / Domains + IP ranges (/phoenix/rest/config/Domain)
-            for domain_ep in ("/phoenix/rest/config/Domain", "/phoenix/rest/config/domain"):
+            # 1. Organizations / Domains + IP ranges (/phoenix/rest/config/Domain, /phoenix/rest/organization/all)
+            domain_candidates = (
+                ("/phoenix/rest/config/Domain", {"Accept": "application/xml"}),
+                ("/phoenix/rest/config/Domain", {"Accept": "application/json"}),
+                ("/phoenix/rest/config/domain", {"Accept": "application/xml"}),
+                ("/phoenix/rest/organization/all", {"Accept": "application/xml"}),
+                ("/phoenix/rest/organization/all", {"Accept": "application/json"}),
+            )
+            for domain_ep, hdrs in domain_candidates:
                 try:
-                    res = await client.get(f"{base_url}{domain_ep}", auth=auth, headers={"Accept": "application/xml, application/json"})
-                    probe_results.append({"endpoint": domain_ep, "status_code": res.status_code, "bytes": len(res.content or b"")})
+                    res = await client.get(f"{base_url}{domain_ep}", auth=auth, headers=hdrs)
+                    probe_results.append({
+                        "endpoint": domain_ep,
+                        "accept": hdrs.get("Accept"),
+                        "status_code": res.status_code,
+                        "bytes": len(res.content or b""),
+                    })
                     if res.status_code == 200 and res.text.strip():
                         txt = res.text.strip()
                         if txt.startswith("<"):
                             root = _parse_xml(txt)
-                            for dom in root.findall(".//domain") + root.findall(".//Domain"):
+                            for dom in root.findall(".//domain") + root.findall(".//Domain") + root.findall(".//organization"):
                                 d_name = str(dom.findtext("name") or dom.attrib.get("name") or "").strip()
                                 inc_r = str(dom.findtext("includeRange") or "").strip()
                                 exc_r = str(dom.findtext("excludeRange") or "").strip()
-                                cust_id = str(dom.findtext("domainId") or dom.attrib.get("id") or "").strip()
+                                cust_id = str(dom.findtext("domainId") or dom.findtext("id") or dom.attrib.get("id") or "").strip()
                                 domain_records.append({
                                     "name": d_name,
                                     "domain_id": cust_id,
@@ -3182,24 +3194,32 @@ class FortiSIEMService:
                                     members = [x.strip() for x in re.split(r"[,;\s]+", inc_r) if x.strip()]
                                     if members:
                                         scope = normalize_tenant_scope("GLOBAL" if d_name.lower() in ("super", "global", "default") else d_name)
-                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = members
+                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = (
+                                            members,
+                                            "FORTISIEM_DOMAIN_CONFIG_API",
+                                            "domain-includeRange",
+                                        )
                         else:
                             payload = res.json()
-                            dom_list = payload if isinstance(payload, list) else (payload.get("data") or payload.get("domains") or [])
+                            dom_list = payload if isinstance(payload, list) else (payload.get("data") or payload.get("domains") or payload.get("organizations") or [])
                             for dom in dom_list:
                                 if not isinstance(dom, dict):
                                     continue
                                 d_name = str(dom.get("name") or dom.get("custName") or "").strip()
                                 inc_r = str(dom.get("includeRange") or "").strip()
-                                domain_records.append({"name": d_name, "domain_id": dom.get("domainId"), "include_range": inc_r})
+                                domain_records.append({"name": d_name, "domain_id": dom.get("domainId") or dom.get("id"), "include_range": inc_r})
                                 if d_name and inc_r:
                                     members = [x.strip() for x in re.split(r"[,;\s]+", inc_r) if x.strip()]
                                     if members:
                                         scope = normalize_tenant_scope("GLOBAL" if d_name.lower() in ("super", "global", "default") else d_name)
-                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = members
+                                        discovered_by_scope[("Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET", scope)] = (
+                                            members,
+                                            "FORTISIEM_DOMAIN_CONFIG_API",
+                                            "domain-includeRange",
+                                        )
                         break
                 except Exception as exc:
-                    probe_results.append({"endpoint": domain_ep, "status_code": None, "error": str(exc)[:160]})
+                    probe_results.append({"endpoint": domain_ep, "accept": hdrs.get("Accept"), "status_code": None, "error": str(exc)[:160]})
 
             # 2. CMDB Device Inventory (/phoenix/rest/cmdbDeviceInfo/devices)
             inferred_customers = list(customers or [])
@@ -3214,6 +3234,8 @@ class FortiSIEMService:
                 norm_cust = normalize_tenant_scope(cust)
                 if norm_cust != "GLOBAL":
                     dev_queries.append(("/phoenix/rest/cmdbDeviceInfo/devices", {"organization": norm_cust}))
+            seen_cmdb_keys: set = set()
+            global_untagged_keys: set = set()
             for dev_ep, dev_params in dev_queries:
                 try:
                     res = await client.get(
@@ -3241,9 +3263,15 @@ class FortiSIEMService:
                                     else str(dev.findtext("type") or "").strip()
                                 )
                                 name = str(dev.findtext("name") or "").strip()
-                                raw_org = str(dev.findtext("organization") or (dev_params or {}).get("organization") or "GLOBAL").strip()
+                                explicit_org = str(dev.findtext("organization") or "").strip()
+                                if not explicit_org and dev_params and (ip, name) in global_untagged_keys:
+                                    continue
+                                raw_org = explicit_org or (dev_params or {}).get("organization") or "GLOBAL"
                                 org = normalize_tenant_scope(raw_org)
-                                if ip:
+                                if not explicit_org and not dev_params and ip:
+                                    global_untagged_keys.add((ip, name))
+                                if ip and (ip, org, name) not in seen_cmdb_keys:
+                                    seen_cmdb_keys.add((ip, org, name))
                                     cmdb_devices.append({"ip": ip, "name": name, "device_type": dtype, "organization": org})
                         else:
                             payload = res.json()
@@ -3255,40 +3283,97 @@ class FortiSIEMService:
                                 dt_raw = dev.get("deviceType") or dev.get("type") or ""
                                 dtype = str(dt_raw.get("model") if isinstance(dt_raw, dict) else dt_raw).strip()
                                 name = str(dev.get("name") or "").strip()
-                                raw_org = str(dev.get("organization") or (dev_params or {}).get("organization") or "GLOBAL").strip()
+                                explicit_org = str(dev.get("organization") or "").strip()
+                                if not explicit_org and dev_params and (ip, name) in global_untagged_keys:
+                                    continue
+                                raw_org = explicit_org or (dev_params or {}).get("organization") or "GLOBAL"
                                 org = normalize_tenant_scope(raw_org)
-                                if ip:
+                                if not explicit_org and not dev_params and ip:
+                                    global_untagged_keys.add((ip, name))
+                                if ip and (ip, org, name) not in seen_cmdb_keys:
+                                    seen_cmdb_keys.add((ip, org, name))
                                     cmdb_devices.append({"ip": ip, "name": name, "device_type": dtype, "organization": org})
                 except Exception as exc:
                     probe_results.append({"endpoint": dev_ep, "params": dev_params, "status_code": None, "error": str(exc)[:160]})
 
             if cmdb_devices:
-                fw_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("fortigate", "firewall", "asa", "paloalto", "checkpoint", "fortinet"))})
-                rs_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("router", "switch", "cisco ios", "juniper"))})
-                fsm_ips = sorted({d["ip"] for d in cmdb_devices if any(k in d["device_type"].lower() for k in ("fortisiem", "accelops", "supervisor", "collector", "worker"))})
-                if fw_ips:
-                    discovered_by_scope[("Group@PH_SYS_DEVICE_FIREWALL", "GLOBAL")] = fw_ips
-                if rs_ips:
-                    discovered_by_scope[("Group@PH_SYS_DEVICE_ROUTER_SWITCH", "GLOBAL")] = rs_ips
-                if fsm_ips:
-                    discovered_by_scope[("Group@PH_SYS_DEVICE_FSM", "GLOBAL")] = fsm_ips
-                    discovered_by_scope[("Group@PH_SYS_APP_ACCELOPS", "GLOBAL")] = fsm_ips
+                # Group CMDB-derived IPs by organization scope; never fabricate Group@PH_SYS_APP_ACCELOPS from FSM nodes.
+                by_org_fw: Dict[str, set] = {}
+                by_org_rs: Dict[str, set] = {}
+                by_org_fsm: Dict[str, set] = {}
+                for d in cmdb_devices:
+                    org_s = normalize_tenant_scope(d.get("organization") or "GLOBAL")
+                    dt_l = str(d.get("device_type") or "").lower()
+                    ip = str(d.get("ip") or "").strip()
+                    if not ip:
+                        continue
+                    if any(k in dt_l for k in ("fortigate", "firewall", "asa", "paloalto", "checkpoint", "fortinet")):
+                        by_org_fw.setdefault(org_s, set()).add(ip)
+                    if any(k in dt_l for k in ("router", "switch", "cisco ios", "juniper")):
+                        by_org_rs.setdefault(org_s, set()).add(ip)
+                    if any(k in dt_l for k in ("fortisiem", "accelops", "supervisor", "collector", "worker")):
+                        by_org_fsm.setdefault(org_s, set()).add(ip)
+                for org_s, ips in by_org_fw.items():
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_FIREWALL", org_s)] = (
+                        sorted(ips),
+                        "FORTISIEM_CMDB_DEVICE_INVENTORY",
+                        "cmdb-deviceType-inferred",
+                    )
+                for org_s, ips in by_org_rs.items():
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_ROUTER_SWITCH", org_s)] = (
+                        sorted(ips),
+                        "FORTISIEM_CMDB_DEVICE_INVENTORY",
+                        "cmdb-deviceType-inferred",
+                    )
+                for org_s, ips in by_org_fsm.items():
+                    discovered_by_scope[("Group@PH_SYS_DEVICE_FSM", org_s)] = (
+                        sorted(ips),
+                        "FORTISIEM_CMDB_DEVICE_INVENTORY",
+                        "cmdb-deviceType-inferred",
+                    )
 
-            # 3. Watchlists / Named Resource Lists / Event Types
-            for wl_ep in (
-                "/phoenix/rest/watchlist/all",
-                "/phoenix/rest/h5/lists",
-                "/phoenix/rest/pub/namedValue",
-                "/phoenix/rest/config/eventType",
-                "/phoenix/rest/pub/group",
+            # 3. Watchlists / Named Resource Lists / Event Types / Rules (read-only authorized probes)
+            for wl_ep, accept_hdr in (
+                ("/phoenix/rest/watchlist/all", "application/xml"),
+                ("/phoenix/rest/h5/lists", "application/json"),
+                ("/phoenix/rest/pub/namedValue", "application/xml"),
+                ("/phoenix/rest/namedValue/all", "application/xml"),
+                ("/phoenix/rest/config/eventType", "application/xml"),
+                ("/phoenix/rest/pub/eventType", "application/xml"),
+                ("/phoenix/rest/resource/eventType", "application/xml"),
+                ("/phoenix/rest/pub/group", "application/xml"),
+                ("/phoenix/rest/group/all", "application/xml"),
+                ("/phoenix/rest/pub/rule", "application/xml"),
+                ("/phoenix/rest/config/rule", "application/xml"),
             ):
                 try:
-                    res = await client.get(f"{base_url}{wl_ep}", auth=auth, headers={"Accept": "application/json, application/xml"})
-                    probe_results.append({"endpoint": wl_ep, "status_code": res.status_code, "bytes": len(res.content or b"")})
+                    res = await client.get(f"{base_url}{wl_ep}", auth=auth, headers={"Accept": accept_hdr})
+                    probe_results.append({
+                        "endpoint": wl_ep,
+                        "accept": accept_hdr,
+                        "status_code": res.status_code,
+                        "bytes": len(res.content or b""),
+                    })
                     if res.status_code == 200 and res.text.strip():
-                        watchlists_found.append({"endpoint": wl_ep, "preview": res.text[:300]})
+                        txt = res.text.strip()
+                        parsed_wl_names: List[str] = []
+                        if txt.startswith("<"):
+                            try:
+                                wroot = _parse_xml(txt)
+                                for wnode in wroot.findall(".//watchlist") + wroot.findall(".//Watchlist") + wroot.findall(".//group") + wroot.findall(".//Group") + wroot.findall(".//namedValue"):
+                                    wname = str(wnode.attrib.get("name") or wnode.findtext("name") or wnode.findtext("displayName") or "").strip()
+                                    if wname:
+                                        parsed_wl_names.append(wname)
+                            except Exception:
+                                pass
+                        watchlists_found.append({
+                            "endpoint": wl_ep,
+                            "bytes": len(res.content or b""),
+                            "parsed_names": parsed_wl_names[:30],
+                            "preview": txt[:300],
+                        })
                 except Exception as exc:
-                    probe_results.append({"endpoint": wl_ep, "status_code": None, "error": str(exc)[:160]})
+                    probe_results.append({"endpoint": wl_ep, "accept": accept_hdr, "status_code": None, "error": str(exc)[:160]})
 
         # Persist ONLY genuinely retrieved & OfflineDependencyValidator-verified memberships
         dep_rows = (await self.db.execute(select(RuleDependency))).scalars().all()
@@ -3308,7 +3393,8 @@ class FortiSIEMService:
         persistence_errors: List[Dict[str, Any]] = []
 
         target_set = {x if x.startswith("Group@") else f"Group@{x}" for x in (dependency_identifiers or [])}
-        for (ident, raw_scope), raw_members in discovered_by_scope.items():
+        for (ident, raw_scope), disc_tuple in discovered_by_scope.items():
+            raw_members, src_tag, src_rev = disc_tuple
             if target_set and ident not in target_set:
                 continue
             scope = normalize_tenant_scope(raw_scope)
@@ -3320,6 +3406,7 @@ class FortiSIEMService:
             dtype = existing_dep.dependency_type if existing_dep else (
                 "DEVICE_GROUP" if "DEVICE_" in ident else ("EVENT_GROUP" if "EVENT_" in ident else "REFERENCE_LIST")
             )
+            is_cmdb_inferred = src_tag == "FORTISIEM_CMDB_DEVICE_INVENTORY"
             val = OfflineDependencyValidator.validate_payload(
                 {
                     "dependency_identifier": ident,
@@ -3329,12 +3416,12 @@ class FortiSIEMService:
                     "organization_scope": scope,
                     "scope_resolution_policy": "TENANT_OVERRIDE" if scope != "GLOBAL" else "GLOBAL_FALLBACK",
                     "provenance": "FORTISIEM_LIVE_API",
-                    "source": "FORTISIEM_SUPERVISOR_REST",
+                    "source": src_tag,
                     "members": raw_members,
                     "version_or_snapshot": now.strftime("siem-%Y%m%dT%H%M%SZ"),
-                    "source_revision": "live-rest",
+                    "source_revision": src_rev,
                     "extracted_at": now,
-                    "approval_state": "APPROVED",
+                    "approval_state": "PENDING_AUTHORITATIVE_VERIFICATION" if is_cmdb_inferred else "APPROVED",
                 },
                 allow_synthetic=False,
                 strict_provenance=True,
@@ -3358,14 +3445,14 @@ class FortiSIEMService:
                         self.db.add(target_row)
                     target_row.members_json = val["canonical_members"]
                     target_row.membership_available = True
-                    target_row.approval_state = "APPROVED"
+                    target_row.approval_state = "PENDING_AUTHORITATIVE_VERIFICATION" if is_cmdb_inferred else "APPROVED"
                     target_row.resolution_status = "RESOLVED"
                     target_row.scope_resolution_policy = val["scope_resolution_policy"]
                     target_row.validation_status = val["validation_status"]
                     target_row.membership_checksum = val["membership_checksum"]
                     target_row.provenance = "FORTISIEM_LIVE_API"
-                    target_row.source = "FORTISIEM_SUPERVISOR_REST"
-                    target_row.source_revision = "live-rest"
+                    target_row.source = src_tag
+                    target_row.source_revision = src_rev
                     target_row.version_or_snapshot = now.strftime("siem-%Y%m%dT%H%M%SZ")
                     target_row.extracted_at = now
                     target_row.last_verified_at = now
@@ -3377,6 +3464,9 @@ class FortiSIEMService:
                     "organization_scope": scope,
                     "members_count": len(val["canonical_members"]),
                     "membership_checksum": val["membership_checksum"],
+                    "source": src_tag,
+                    "source_revision": src_rev,
+                    "authoritative_group_membership": not is_cmdb_inferred,
                 })
             except Exception as db_exc:
                 persistence_errors.append({
@@ -3401,6 +3491,7 @@ class FortiSIEMService:
             "domains_discovered": len(domain_records),
             "domain_records": domain_records,
             "cmdb_devices_discovered": len(cmdb_devices),
+            "cmdb_devices": cmdb_devices,
             "watchlists_discovered": len(watchlists_found),
             "watchlists_found": watchlists_found,
             "endpoint_probes": probe_results,
@@ -3411,4 +3502,131 @@ class FortiSIEMService:
             "unresolved_count": len(unresolved_idents),
             "unresolved": unresolved_idents,
             "manual_export_requirements": self._build_manual_dependency_export_guide(unresolved_idents),
+        }
+
+    @classmethod
+    async def verify_cohort_dependency_authenticity(
+        cls,
+        db: AsyncSession,
+        cohort_key: str,
+    ) -> Dict[str, Any]:
+        """
+        Audits authenticity, completeness, and tenant scope for all dependencies required
+        by `cohort_key`, explicitly distinguishing CMDB-derived heuristics from authoritative
+        FortiSIEM Group@ exports.
+        """
+        from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+        from app.models.rule_versioning import RuleDependency
+        from app.services.dependency_resolution_service import normalize_tenant_scope
+        from app.services.deterministic_rule_engine import extract_rule_dependencies
+
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if not cohort:
+            raise ValueError(f"Cohort '{cohort_key}' not found.")
+
+        items = (
+            await db.execute(
+                select(BenchmarkCohortItem)
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                .options(selectinload(BenchmarkCohortItem.incident))
+            )
+        ).scalars().all()
+        rule_ids = {str(it.rule_id) for it in items if it.rule_id}
+        rules = (await db.execute(select(Rule).where(Rule.event_type.in_(rule_ids) | Rule.rule_id.in_(rule_ids)))).scalars().all()
+        rule_by_key: Dict[str, Rule] = {}
+        for r in rules:
+            if r.event_type:
+                rule_by_key[r.event_type] = r
+            if r.rule_id:
+                rule_by_key[r.rule_id] = r
+
+        dep_rows = (await db.execute(select(RuleDependency))).scalars().all()
+        rows_by_ident: Dict[str, List[RuleDependency]] = {}
+        for d in dep_rows:
+            ident = d.dependency_identifier if d.dependency_identifier.startswith("Group@") else f"Group@{d.dependency_identifier}"
+            rows_by_ident.setdefault(ident, []).append(d)
+
+        required_map: Dict[str, Dict[str, Any]] = {}
+        for it in items:
+            r = rule_by_key.get(str(it.rule_id))
+            txt = f"{getattr(r, 'pattern_logic', '') or ''}\n{getattr(r, 'raw_rule_text', '') or ''}" if r else ""
+            rep_dev = str(getattr(it.incident, "reporting_device", "") or "").strip() if it.incident else ""
+            cust = str(it.customer or "DEFAULT")
+            for ref in extract_rule_dependencies(txt):
+                ident_k = ref["identifier"] if isinstance(ref, dict) else str(ref)
+                ident_k = ident_k if ident_k.startswith("Group@") else f"Group@{ident_k}"
+                rec = required_map.setdefault(ident_k, {"incidents": [], "customers": set(), "reporting_devices": set()})
+                rec["incidents"].append(str(it.fortisiem_incident_id))
+                rec["customers"].add(cust)
+                if rep_dev:
+                    rec["reporting_devices"].add(rep_dev)
+
+        verifications: List[Dict[str, Any]] = []
+        for ident, info in sorted(required_map.items()):
+            matching_rows = rows_by_ident.get(ident, [])
+            resolved_rows = [d for d in matching_rows if d.resolution_status == "RESOLVED" and d.membership_available]
+            scopes = sorted({normalize_tenant_scope(d.organization_scope) for d in resolved_rows})
+            all_members: List[str] = []
+            for d in resolved_rows:
+                if isinstance(d.members_json, list):
+                    all_members.extend(str(x) for x in d.members_json)
+            all_members_set = set(all_members)
+
+            origins: List[str] = []
+            authoritative = False
+            for d in resolved_rows:
+                src_u = str(d.source or "").upper()
+                rev_u = str(d.source_revision or "").upper()
+                prov_u = str(d.provenance or "").upper()
+                if (
+                    "CMDB" in src_u
+                    or "CMDB" in rev_u
+                    or (src_u == "FORTISIEM_SUPERVISOR_REST" and rev_u == "LIVE-REST")
+                ):
+                    origins.append("CMDB_DEVICE_INVENTORY_INFERRED")
+                elif "XML" in prov_u or "CSV" in prov_u or "EXPORT" in prov_u or "BATCH_IMPORT" in src_u or "DOMAIN" in src_u:
+                    origins.append("AUTHORITATIVE_GROUP_EXPORT")
+                    authoritative = True
+                else:
+                    origins.append(prov_u or "UNKNOWN")
+
+            missing_rep_devs: List[str] = []
+            if "DEVICE_FIREWALL" in ident or "DEVICE_" in ident:
+                missing_rep_devs = sorted(d for d in info["reporting_devices"] if d not in all_members_set)
+
+            if not resolved_rows:
+                comp_status = "UNRESOLVED"
+            elif not authoritative:
+                comp_status = "CMDB_HEURISTIC_NOT_AUTHORITATIVE_GROUP"
+            elif missing_rep_devs:
+                comp_status = "INCOMPLETE_MISSING_COHORT_DEVICES"
+            else:
+                comp_status = "AUTHORITATIVE_COMPLETE"
+
+            verifications.append({
+                "dependency_identifier": ident,
+                "incident_ids": sorted(set(info["incidents"])),
+                "cohort_customers": sorted(info["customers"]),
+                "resolved": bool(resolved_rows),
+                "authoritative_group_membership": authoritative,
+                "membership_origins": sorted(set(origins)),
+                "tenant_scopes_present": scopes,
+                "tenant_coverage_gap": [c for c in sorted(info["customers"]) if c not in scopes and "GLOBAL" not in scopes],
+                "members_count": len(all_members_set),
+                "members_sample": sorted(all_members_set)[:10],
+                "cohort_reporting_devices_observed": sorted(info["reporting_devices"]),
+                "missing_cohort_reporting_devices": missing_rep_devs,
+                "completeness_status": comp_status,
+            })
+
+        return {
+            "cohort_key": cohort_key,
+            "total_required": len(verifications),
+            "resolved_any_origin_count": sum(1 for v in verifications if v["resolved"]),
+            "authoritative_group_count": sum(1 for v in verifications if v["authoritative_group_membership"]),
+            "cmdb_inferred_count": sum(1 for v in verifications if v["resolved"] and not v["authoritative_group_membership"]),
+            "unresolved_count": sum(1 for v in verifications if not v["resolved"]),
+            "verifications": verifications,
         }

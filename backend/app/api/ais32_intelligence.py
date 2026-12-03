@@ -436,10 +436,50 @@ async def list_org_context(
                 "valid_from": r.valid_from.isoformat() if r.valid_from else None,
                 "valid_until": r.valid_until.isoformat() if r.valid_until else None,
                 "record_version": r.record_version,
+                "metadata_json": r.metadata_json or {},
             }
             for r in rows
         ],
     }
+
+
+@router.post("/org-context/discover")
+async def discover_org_context_proposals(
+    cohort_key: str = Query("AIS_4_1_DEV20"),
+    include_fortisiem_cmdb: bool = Query(True),
+    persist: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """
+    Administrator-only: discovers candidate organizational context records from verified
+    DB incident inventory and live FortiSIEM CMDB/Domain metadata, creating strictly
+    PENDING / PROPOSED records for human verification and approval in the GUI.
+    """
+    from app.services.fortisiem_service import FortiSIEMService
+
+    cmdb_devices: List[Dict[str, Any]] = []
+    domain_records: List[Dict[str, Any]] = []
+    if include_fortisiem_cmdb:
+        try:
+            fsi_res = await FortiSIEMService(db).acquire_dependencies_from_siem(
+                customers=["Demo-SOC", "GDC_NOC"],
+            )
+            cmdb_devices = list(fsi_res.get("cmdb_devices") or [])
+            domain_records = list(fsi_res.get("domain_records") or [])
+        except Exception:
+            pass
+    try:
+        return await OrganizationalContextService.discover_proposed_context_for_cohort(
+            db,
+            cohort_key=cohort_key,
+            cmdb_devices=cmdb_devices,
+            domain_records=domain_records,
+            created_by=current_user.username,
+            persist=persist,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
 
 
 @router.post("/org-context", status_code=status.HTTP_201_CREATED)
@@ -590,7 +630,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
@@ -610,12 +650,16 @@ async def execute_ais32_run(
                 "run_key": eff_run_key,
                 "cohort_key": cohort_key,
                 "mode": mode_u,
-                "status": "RUNNING",
+                "status": existing.get("queue_status", "RUNNING"),
             }
+
+        other_active = any(not m["task"].done() for k, m in _ACTIVE_RUN_TASKS.items() if k != task_key)
 
         async def _bg_worker() -> None:
             try:
+                _ACTIVE_RUN_TASKS[task_key]["queue_status"] = "WAITING_FOR_GPU_LOCK" if other_active else "RUNNING"
                 async with AsyncSessionLocal() as bg_db:
+                    _ACTIVE_RUN_TASKS[task_key]["queue_status"] = "RUNNING"
                     await AIS32BenchmarkService.execute_mode_run(
                         bg_db,
                         cohort_key=cohort_key,
@@ -627,8 +671,10 @@ async def execute_ais32_run(
                         allow_provisional_gt2=allow_provisional_gt2,
                         candidate_profile=candidate_profile,
                     )
+                _ACTIVE_RUN_TASKS[task_key]["queue_status"] = "COMPLETED"
             except Exception as bg_exc:
                 _ACTIVE_RUN_TASKS[task_key]["error"] = str(bg_exc)
+                _ACTIVE_RUN_TASKS[task_key]["queue_status"] = "FAILED"
 
         task = asyncio.create_task(_bg_worker())
         _ACTIVE_RUN_TASKS[task_key] = {
@@ -637,15 +683,18 @@ async def execute_ais32_run(
             "mode": mode_u,
             "cohort_key": cohort_key,
             "started_at": utc_now().isoformat(),
+            "queue_status": "QUEUED_SEQUENTIAL" if other_active else "RUNNING",
             "error": None,
         }
         return {
             "started": True,
             "background": True,
+            "queued_sequentially": other_active,
+            "sequential_gpu_lock_enforced": True,
             "run_key": eff_run_key,
             "cohort_key": cohort_key,
             "mode": mode_u,
-            "status": "RUNNING",
+            "status": "QUEUED_SEQUENTIAL" if other_active else "RUNNING",
         }
     try:
         return await AIS32BenchmarkService.execute_mode_run(
@@ -838,6 +887,7 @@ async def get_cohort_context_and_dependency_gaps(
     org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
     customers = sorted({str(it.customer or "DEFAULT") for it in items})
     supervisor_status = await FortiSIEMService.check_supervisor_connectivity(timeout=4.0)
+    dep_authenticity = await FortiSIEMService.verify_cohort_dependency_authenticity(db, cohort.cohort_key)
     manual_export_requirements = FortiSIEMService._build_manual_dependency_export_guide(
         [m["dependency_identifier"] for m in missing_list]
     )
@@ -856,10 +906,12 @@ async def get_cohort_context_and_dependency_gaps(
             "unresolved_count": len(missing_list),
             "resolved": resolved_list,
             "missing": missing_list,
+            "authenticity_audit": dep_authenticity,
             "manual_export_requirements": manual_export_requirements,
         },
         "organizational_context": {
             "total_records_in_db": len(org_rows),
+            "pending_proposed_records": sum(1 for o in org_rows if o.approval_status == "PENDING"),
             "approved_verified_records": sum(
                 1 for o in org_rows if o.approval_status == "APPROVED" and o.verification_status == "VERIFIED"
             ),
