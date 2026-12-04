@@ -485,7 +485,7 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-")))
+        is_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         is_c3 = is_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         use_prompt_c4 = is_c4
@@ -538,6 +538,9 @@ class UniversalPromptEngine:
             )
             payload_dict["deterministic_event_summary"] = dist_summary_c1
 
+        resolved_dep_line: Optional[str] = None
+        dep_pred_summary_line: Optional[str] = None
+        dep_line: Optional[str] = None
         mode_u = str(mode or "MODE_B").upper().strip()
         if mode_u in ("A", "MODE_A", "NEUTRAL"):
             sys_prompt = EmpiricalBenchmarkHarness.NEUTRAL_SOC_BASELINE_V2 + _MODE_A_SCHEMA_SUFFIX_CANONICAL
@@ -706,13 +709,32 @@ class UniversalPromptEngine:
             eff_arch_label = semantic_mapping.archetype if use_sem_c1 else contract.rule_archetype
             any_neutral_prompt = use_prompt_c1 or use_prompt_c2 or use_prompt_c3
             dep_pred_evals = (corr_exec.deterministic_summary or {}).get("dependency_predicate_evaluations") or []
+            def _fmt_dep_pred(dp: Dict[str, Any]) -> str:
+                per_dep = dp.get("per_dependency") or []
+                if len(per_dep) > 1:
+                    inner = " | ".join(
+                        f"{pd.get('dependency_identifier')}(type={pd.get('selected_membership_type')}, n={pd.get('resolved_member_count')}"
+                        + (f", app_pkgs={pd.get('app_package_count')}" if pd.get("app_package_count") is not None else "")
+                        + f", status={pd.get('verification_status')})"
+                        for pd in per_dep
+                    )
+                    return (
+                        f"({inner})[{dp.get('attribute')} {dp.get('operator')}]={dp.get('aggregate_status')}"
+                        f"(union_type={dp.get('selected_membership_type')}, union_n={dp.get('combined_union_member_count', dp.get('resolved_member_count'))}, status={dp.get('verification_status')})"
+                    )
+                pkg_note = (
+                    f", app_pkgs={per_dep[0].get('app_package_count')}"
+                    if per_dep and per_dep[0].get("app_package_count") is not None
+                    else ""
+                )
+                return (
+                    f"{dp.get('dependency_identifier')}[{dp.get('attribute')} {dp.get('operator')}]={dp.get('aggregate_status')}"
+                    f"(type={dp.get('selected_membership_type')}, n={dp.get('resolved_member_count')}{pkg_note}, status={dp.get('verification_status')})"
+                )
+
             dep_pred_summary_line = (
                 f"- Dependency Predicate Evaluations (bounded summary): "
-                + "; ".join(
-                    f"{dp.get('dependency_identifier')}[{dp.get('attribute')} {dp.get('operator')}]={dp.get('aggregate_status')}"
-                    f"(type={dp.get('selected_membership_type')}, n={dp.get('resolved_member_count')}, status={dp.get('verification_status')})"
-                    for dp in dep_pred_evals[:8]
-                )
+                + "; ".join(_fmt_dep_pred(dp) for dp in dep_pred_evals[:8])
                 if dep_pred_evals
                 else None
             )
@@ -831,6 +853,13 @@ class UniversalPromptEngine:
         orig_canon_ev_tokens = ModelTokenizerService.count_json_tokens(orig_records, model_name_cfg)
         orig_rule_intel_tokens = ModelTokenizerService.count_json_tokens(user_rule_spec, model_name_cfg)
         orig_org_ctx_tokens = ModelTokenizerService.count_json_tokens(org_context or {}, model_name_cfg)
+        dep_intel_text = "\n".join(
+            s for s in (resolved_dep_line if mode_u not in ("A", "MODE_A", "NEUTRAL") else None,
+                        dep_pred_summary_line if mode_u not in ("A", "MODE_A", "NEUTRAL") else None,
+                        dep_line if mode_u not in ("A", "MODE_A", "NEUTRAL") else None)
+            if s
+        )
+        dep_intel_tokens = ModelTokenizerService.count_tokens(dep_intel_text, model_name=model_name_cfg) if dep_intel_text else 0
         sys_prompt_tokens = ModelTokenizerService.count_tokens(sys_prompt, model_name=model_name_cfg)
 
         def _select_mandatory_first(recs: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
@@ -1294,6 +1323,9 @@ class UniversalPromptEngine:
             },
             model_name=model_name_cfg,
         )
+        actual_wire_tok = int(wire_token_audit.get("token_count") or 0)
+        chat_tpl_overhead = max(0, actual_wire_tok - (int(sys_prompt_tokens) + int(user_prompt_tokens)))
+        rem_ctx_cap = max(0, int(max_context_tokens) - actual_wire_tok - int(max_completion_tokens))
         wire_token_audit["original_evidence_tokens"] = orig_canon_ev_tokens
         wire_token_audit["pre_compaction_prompt_estimate"] = pre_compaction_prompt_estimate
         wire_token_audit["final_serialized_bytes"] = len((sys_prompt + user_content).encode("utf-8"))
@@ -1303,12 +1335,17 @@ class UniversalPromptEngine:
             "canonical_evidence_tokens": orig_canon_ev_tokens,
             "pre_compaction_prompt_estimate": pre_compaction_prompt_estimate,
             "rule_intelligence_tokens": orig_rule_intel_tokens,
+            "dependency_intelligence_tokens": dep_intel_tokens,
             "organizational_context_tokens": orig_org_ctx_tokens,
             "system_prompt_tokens": sys_prompt_tokens,
             "user_prompt_tokens": user_prompt_tokens,
+            "chat_template_overhead": chat_tpl_overhead,
             "serialized_provider_request_tokens": provider_req_tokens,
-            "actual_wire_tokens": wire_token_audit.get("token_count", 0),
+            "actual_wire_tokens": actual_wire_tok,
             "reserved_completion_budget": int(max_completion_tokens),
+            "configured_context_limit": int(max_context_tokens),
+            "remaining_context_capacity": rem_ctx_cap,
+            "tokenize_method": wire_token_audit.get("method"),
         }
 
         distinct_pairs_retained = len({

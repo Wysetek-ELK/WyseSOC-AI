@@ -205,7 +205,7 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-")))
+        use_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         use_sem_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")

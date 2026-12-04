@@ -120,6 +120,27 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "eventseverity": "severity",
     "phEventCategory": "phEventCategory",
     "pheventcategory": "phEventCategory",
+    "ipproto": "ip_protocol",
+    "ip protocol": "ip_protocol",
+    "ip_protocol": "ip_protocol",
+    "reptmodel": "reporting_model",
+    "reporting model": "reporting_model",
+    "reporting_model": "reporting_model",
+    "osobjname": "object_name",
+    "object name": "object_name",
+    "object_name": "object_name",
+    "cfgobj": "object_name",
+    "configvalue": "config_value",
+    "config value": "config_value",
+    "config_value": "config_value",
+    "cfgattr": "config_value",
+    "objectpath": "object_path",
+    "object path": "object_path",
+    "object_path": "object_path",
+    "cfgpath": "object_path",
+    "reptdevname": "reporting_device",
+    "reporting device": "reporting_device",
+    "reporting_device": "reporting_device",
 }
 
 
@@ -1074,9 +1095,44 @@ class RuleExpressionParser:
         }
 
 
+_IP_PROTO_NAME_TO_NUM: Dict[str, str] = {
+    "icmp": "1",
+    "tcp": "6",
+    "udp": "17",
+    "gre": "47",
+    "esp": "50",
+    "ah": "51",
+    "ipv6-icmp": "58",
+    "icmpv6": "58",
+}
+
+
+def _normalize_ip_protocol_value(raw_val: Any) -> Optional[str]:
+    if raw_val is None:
+        return None
+    s = str(raw_val).strip()
+    if not s:
+        return None
+    m = re.match(r"^(\d+)\b", s)
+    if m:
+        return m.group(1)
+    mapped = _IP_PROTO_NAME_TO_NUM.get(s.lower())
+    return mapped if mapped is not None else s
+
+
 def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
     """Resolves a canonical rule attribute against NormalizedEventEvidence or aliased raw_attributes."""
     canon_target = canonicalize_rule_attribute(attr)
+    if canon_target == "ip_protocol":
+        for k, v in event.raw_attributes.items():
+            ck = canonicalize_rule_attribute(k)
+            if k == attr or ck in ("ip_protocol", "protocol"):
+                norm = _normalize_ip_protocol_value(v)
+                if norm is not None:
+                    return norm
+        if getattr(event, "protocol", None) is not None:
+            return _normalize_ip_protocol_value(event.protocol)
+        return None
     if hasattr(event, canon_target):
         return getattr(event, canon_target, None)
     if hasattr(event, attr):
@@ -1508,8 +1564,65 @@ def _summarize_dependency_predicates(
                         obs_seen.add(sv)
                         obs_samples.append(sv[:120])
 
-        dep_ident = pnode.dependency_ref or (pnode.values[0] if pnode.values else "")
+        dep_idents: List[str] = []
+        seen_gid: Set[str] = set()
+        for raw_v in pnode.values:
+            gm = _GROUP_REF_RE.search(str(raw_v or ""))
+            if gm and gm.group(0) not in seen_gid:
+                seen_gid.add(gm.group(0))
+                dep_idents.append(gm.group(0))
+        if not dep_idents:
+            fallback_id = pnode.dependency_ref or (pnode.values[0] if pnode.values else "")
+            if fallback_id:
+                dep_idents = [fallback_id]
+        dep_ident = dep_idents[0] if dep_idents else ""
         d_meta = meta_map.get(dep_ident) or {}
+
+        per_dependency: List[Dict[str, Any]] = []
+        for gid in dep_idents:
+            g_meta = meta_map.get(gid) or {}
+            ind_exp, ind_sel_type = _select_typed_dependency_members(
+                [gid],
+                pnode.attribute or "",
+                resolved_dependencies,
+                resolved_dependency_metadata,
+                expansion_cache=expansion_cache,
+            )
+            ind_status = g_meta.get("verification_status") or (
+                "VERIFIED_EMPTY" if (not ind_exp.has_unknown and len(ind_exp.members) == 0)
+                else ("VERIFIED_COMPLETE" if not ind_exp.has_unknown else "UNRESOLVED")
+            )
+            ind_entry: Dict[str, Any] = {
+                "dependency_identifier": gid,
+                "selected_membership_type": ind_sel_type,
+                "resolved_member_count": len(ind_exp.members),
+                "verification_status": ind_status,
+            }
+            if isinstance(g_meta.get("app_packages"), list):
+                ind_entry["app_package_count"] = len(g_meta["app_packages"])
+            if "host_ips" in g_meta and isinstance(g_meta.get("host_ips"), list):
+                ind_entry["host_ip_count"] = len(g_meta["host_ips"])
+            per_dependency.append(ind_entry)
+
+        if len(per_dependency) > 1:
+            combined_status = (
+                "UNRESOLVED"
+                if any(pd["verification_status"] == "UNRESOLVED" for pd in per_dependency)
+                else ("VERIFIED_EMPTY" if (not exp.has_unknown and len(exp.members) == 0) else "VERIFIED_COMPLETE")
+            )
+        else:
+            combined_status = (
+                per_dependency[0]["verification_status"]
+                if per_dependency
+                else (
+                    d_meta.get("verification_status")
+                    or (
+                        "VERIFIED_EMPTY" if (not exp.has_unknown and len(exp.members) == 0)
+                        else ("VERIFIED_COMPLETE" if not exp.has_unknown else "UNRESOLVED")
+                    )
+                )
+            )
+
         if unk_cnt > 0 and sat_cnt == 0:
             agg = ThreeValuedStatus.UNKNOWN.value
         elif sat_cnt > 0 and not_sat_cnt == 0 and unk_cnt == 0:
@@ -1523,14 +1636,15 @@ def _summarize_dependency_predicates(
 
         summaries.append({
             "dependency_identifier": dep_ident,
+            "dependency_identifiers": dep_idents,
+            "is_multi_group_predicate": len(dep_idents) > 1,
+            "per_dependency": per_dependency,
+            "combined_union_member_count": len(exp.members),
             "attribute": pnode.attribute,
             "operator": pnode.operator,
             "selected_membership_type": sel_type,
             "resolved_member_count": len(exp.members),
-            "verification_status": d_meta.get("verification_status") or (
-                "VERIFIED_EMPTY" if (not exp.has_unknown and len(exp.members) == 0)
-                else ("VERIFIED_COMPLETE" if not exp.has_unknown else "UNRESOLVED")
-            ),
+            "verification_status": combined_status,
             "observed_values_sample": obs_samples,
             "satisfied_events": sat_cnt,
             "not_satisfied_events": not_sat_cnt,

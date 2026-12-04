@@ -444,3 +444,25 @@ async def sync_fortisiem_dependencies(
         dependency_identifiers=dependency_identifiers,
         customers=customers,
     )
+
+
+@router.post("/incident/{incident_id}/acquire-complete-events", response_model=Dict[str, Any])
+async def acquire_complete_incident_events(
+    incident_id: str,
+    max_events: int = Query(2000, ge=100, le=5000),
+    include_events: bool = Query(False, description="Include retrieved raw event objects in response"),
+    allow_event_query_fallback: bool = Query(True, description="Try bounded eventQuery if triggeringEvents is still below incident count"),
+    current_user: User = Depends(require_role(["Administrator", "SOC Analyst"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Read-only paginated acquisition of complete triggering events from FortiSIEM without
+    mutating frozen incident_events rows in Verdictum AI PostgreSQL.
+    """
+    service = FortiSIEMService(db)
+    return await service.acquire_complete_incident_events_snapshot(
+        incident_id,
+        max_events=max_events,
+        include_events=include_events,
+        allow_event_query_fallback=allow_event_query_fallback,
+    )

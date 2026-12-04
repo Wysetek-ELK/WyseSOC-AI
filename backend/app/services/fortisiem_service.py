@@ -1252,6 +1252,140 @@ class FortiSIEMService:
             logger.warning(f"FortiSIEM query/events fetch failed for queryId={query_id}: {exc}")
         return []
 
+    async def _fetch_paginated_triggering_events(
+        self,
+        client: httpx.AsyncClient,
+        base_url: str,
+        incident_id: str,
+        auth: Optional[Tuple[str, str]],
+        *,
+        cust_id: str = "",
+        page_size: int = 200,
+        max_events: int = 2000,
+        timeout: float = 20.0,
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """
+        Bounded paginated retrieval of triggeringEvents with deduplication and repeated-page loop detection.
+        """
+        import hashlib as _hashlib
+
+        def _event_identity(ev: Dict[str, Any]) -> str:
+            eid = ev.get("eventId") or ev.get("id") or ev.get("event_id")
+            if eid:
+                return f"id:{eid}"
+            return "sha:" + _hashlib.sha256(
+                json.dumps(ev, sort_keys=True, default=str).encode("utf-8")
+            ).hexdigest()
+
+        base_endpoints: List[Tuple[str, Dict[str, Any], bool]] = [
+            (f"{base_url}/phoenix/rest/pub/incident/triggeringEvents", {"incidentId": incident_id}, True),
+        ]
+        if cust_id:
+            base_endpoints.append(
+                (f"{base_url}/phoenix/rest/pub/incident/triggeringEvents", {"incidentId": incident_id, "custId": cust_id}, True)
+            )
+        base_endpoints.extend([
+            (f"{base_url}/phoenix/rest/incident/triggeringEvents", {"incidentIds": incident_id}, False),
+            (f"{base_url}/phoenix/rest/incident/triggeringEvents", {"incidentId": incident_id}, False),
+        ])
+
+        eff_page = max(50, min(int(page_size), 500))
+        eff_max = max(100, min(int(max_events), 5000))
+        best_events: List[Dict[str, Any]] = []
+        best_meta: Dict[str, Any] = {
+            "endpoint_used": None,
+            "pages_fetched": 0,
+            "retrieved_raw_count": 0,
+            "unique_event_count": 0,
+            "duplicate_dropped_count": 0,
+            "source_reported_total": None,
+            "truncated_at_max": False,
+        }
+
+        for url, base_params, supports_paging in base_endpoints:
+            collected: List[Dict[str, Any]] = []
+            seen_ids: Set[str] = set()
+            pages = 0
+            raw_total = 0
+            dup_dropped = 0
+            reported_total: Optional[int] = None
+            start = 0
+
+            while len(collected) < eff_max and pages < 30:
+                params = dict(base_params)
+                if supports_paging:
+                    params["start"] = start
+                    params["size"] = min(eff_page, eff_max - len(collected))
+                try:
+                    res = await client.get(
+                        url,
+                        params=params,
+                        auth=auth,
+                        headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
+                        timeout=timeout,
+                    )
+                except Exception as exc:
+                    logger.warning(f"Paginated triggeringEvents probe failed for {incident_id} on {url}: {exc}")
+                    break
+
+                if res.status_code != 200:
+                    break
+
+                pages += 1
+                try:
+                    payload_json = res.json()
+                    if isinstance(payload_json, dict):
+                        for k in ("total", "totalCount", "count"):
+                            if payload_json.get(k) is not None:
+                                try:
+                                    reported_total = int(payload_json[k])
+                                    break
+                                except Exception:
+                                    pass
+                except Exception:
+                    pass
+
+                page_events = self._parse_events_response(res)
+                if not page_events:
+                    break
+
+                raw_total += len(page_events)
+                new_in_page = 0
+                for ev in page_events:
+                    if not isinstance(ev, dict):
+                        continue
+                    key = _event_identity(ev)
+                    if key in seen_ids:
+                        dup_dropped += 1
+                        continue
+                    seen_ids.add(key)
+                    collected.append(ev)
+                    new_in_page += 1
+
+                if not supports_paging or new_in_page == 0:
+                    break
+                if reported_total is not None and len(collected) >= reported_total:
+                    break
+                if len(page_events) < int(params.get("size") or eff_page):
+                    break
+                start += len(page_events)
+
+            if len(collected) > len(best_events):
+                best_events = collected
+                best_meta = {
+                    "endpoint_used": url,
+                    "pages_fetched": pages,
+                    "retrieved_raw_count": raw_total,
+                    "unique_event_count": len(collected),
+                    "duplicate_dropped_count": dup_dropped,
+                    "source_reported_total": reported_total,
+                    "truncated_at_max": len(collected) >= eff_max,
+                }
+            if best_events and (reported_total is None or len(best_events) >= reported_total):
+                break
+
+        return best_events, best_meta
+
     async def _enrich_triggering_events(
         self,
         client: httpx.AsyncClient,
@@ -3533,7 +3667,12 @@ class FortiSIEMService:
         from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
         from app.models.rule_versioning import RuleDependency
         from app.services.dependency_resolution_service import normalize_tenant_scope
-        from app.services.deterministic_rule_engine import extract_rule_dependencies
+        from app.services.deterministic_rule_engine import (
+            RuleExpressionParser,
+            _collect_dependency_predicate_nodes,
+            canonicalize_rule_attribute,
+            extract_rule_dependencies,
+        )
 
         cohort = (
             await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
@@ -3569,12 +3708,64 @@ class FortiSIEMService:
             txt = f"{getattr(r, 'pattern_logic', '') or ''}\n{getattr(r, 'raw_rule_text', '') or ''}" if r else ""
             rep_dev = str(getattr(it.incident, "reporting_device", "") or "").strip() if it.incident else ""
             cust = str(it.customer or "DEFAULT")
+            pred_usage_by_ident: Dict[str, List[Dict[str, str]]] = {}
+            if txt.strip():
+                try:
+                    ast = RuleExpressionParser.parse(rule_id=str(it.rule_id or ""), rule_text=txt)
+                    dep_nodes = _collect_dependency_predicate_nodes(ast.if_root)
+                    for pnode in dep_nodes:
+                        attr_canon = canonicalize_rule_attribute(pnode.attribute or "")
+                        op_u = str(pnode.operator or "").upper()
+                        gids: List[str] = []
+                        for pv in pnode.values:
+                            gm = re.search(r"Group@[A-Za-z0-9_.\-]+", str(pv or ""))
+                            if gm:
+                                gids.append(gm.group(0))
+                        if not gids and pnode.dependency_ref:
+                            gids = [pnode.dependency_ref]
+                        for gid in gids:
+                            pred_usage_by_ident.setdefault(gid, []).append({
+                                "incident_id": str(it.fortisiem_incident_id),
+                                "attribute": str(pnode.attribute or ""),
+                                "canonical_attribute": attr_canon,
+                                "operator": op_u,
+                            })
+                    if not dep_nodes:
+                        # Fallback for rules with unsupported statistical/join operators where ast.if_root is empty
+                        for pm in re.finditer(
+                            r"([A-Za-z][A-Za-z0-9_.]+)\s+(NOT\s+IN|IN|!=|==|=)\s*\(([^)]*Group@[^)]*)\)",
+                            txt,
+                            re.IGNORECASE,
+                        ):
+                            raw_attr, raw_op, rhs_body = pm.group(1).strip(), pm.group(2).strip(), pm.group(3)
+                            op_norm = (
+                                "NOT_IN" if re.match(r"NOT\s+IN", raw_op, re.I)
+                                else ("IN" if raw_op.upper() == "IN" else ("NOT_EQUALS" if raw_op == "!=" else "EQUALS"))
+                            )
+                            attr_canon = canonicalize_rule_attribute(raw_attr)
+                            for gm in re.finditer(r"Group@[A-Za-z0-9_.\-]+", rhs_body):
+                                pred_usage_by_ident.setdefault(gm.group(0), []).append({
+                                    "incident_id": str(it.fortisiem_incident_id),
+                                    "attribute": raw_attr,
+                                    "canonical_attribute": attr_canon,
+                                    "operator": op_norm,
+                                })
+                except Exception:
+                    pass
             for ref in extract_rule_dependencies(txt):
                 ident_k = ref["identifier"] if isinstance(ref, dict) else str(ref)
                 ident_k = ident_k if ident_k.startswith("Group@") else f"Group@{ident_k}"
-                rec = required_map.setdefault(ident_k, {"incidents": [], "customers": set(), "reporting_devices": set()})
+                rec = required_map.setdefault(ident_k, {
+                    "incidents": [],
+                    "customers": set(),
+                    "reporting_devices": set(),
+                    "predicate_usages": [],
+                })
                 rec["incidents"].append(str(it.fortisiem_incident_id))
                 rec["customers"].add(cust)
+                for u_entry in pred_usage_by_ident.get(ident_k, []):
+                    if u_entry not in rec["predicate_usages"]:
+                        rec["predicate_usages"].append(u_entry)
                 if rep_dev:
                     for part in re.split(r"[,;\s]+", rep_dev):
                         clean_part = re.sub(r"^HOST-", "", part.strip(), flags=re.IGNORECASE)
@@ -3633,8 +3824,23 @@ class FortiSIEMService:
                 and app_pkg_count == 0
                 and ("VERIFIED_EMPTY" in ver_statuses)
             )
+            usages = list(info.get("predicate_usages") or [])
+            positive_reporting_inclusion = any(
+                u.get("operator") in ("IN", "EQUALS")
+                and u.get("canonical_attribute") in ("reporting_device", "reporting_ip", "host_ip")
+                for u in usages
+            )
+            exclusion_only = bool(usages) and all(
+                u.get("operator") in ("NOT_IN", "NOT_EQUALS")
+                for u in usages
+            )
             missing_rep_devs: List[str] = []
-            if ("DEVICE_FIREWALL" in ident or "DEVICE_" in ident) and not is_verified_empty:
+            if (
+                ("DEVICE_FIREWALL" in ident or "DEVICE_" in ident)
+                and not is_verified_empty
+                and not exclusion_only
+                and (positive_reporting_inclusion or not usages)
+            ):
                 missing_rep_devs = sorted(d for d in info["reporting_devices"] if d not in all_members_set)
 
             if not resolved_rows:
@@ -3660,6 +3866,8 @@ class FortiSIEMService:
                 "members_count": len(all_members_set),
                 "members_sample": sorted(all_members_set)[:10],
                 "cohort_reporting_devices_observed": sorted(info["reporting_devices"]),
+                "predicate_usages": usages,
+                "positive_reporting_device_match_required": positive_reporting_inclusion,
                 "missing_cohort_reporting_devices": missing_rep_devs,
                 "completeness_status": comp_status,
             })
@@ -3673,3 +3881,162 @@ class FortiSIEMService:
             "unresolved_count": sum(1 for v in verifications if not v["resolved"]),
             "verifications": verifications,
         }
+
+    async def acquire_complete_incident_events_snapshot(
+        self,
+        incident_id: str,
+        *,
+        max_events: int = 2000,
+        include_events: bool = False,
+        allow_event_query_fallback: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Read-only paginated event acquisition from FortiSIEM for an incident.
+        NEVER mutates frozen Incident or IncidentEvent DB records.
+        """
+        import hashlib as _hashlib
+
+        self.sync_runtime_settings()
+        clean_id = str(incident_id).strip()
+        inc = (
+            await self.db.execute(
+                select(Incident)
+                .where(Incident.incident_id == clean_id)
+                .options(selectinload(Incident.events))
+            )
+        ).scalar_one_or_none()
+        if not inc:
+            raise HTTPException(status_code=404, detail=f"Incident '{clean_id}' not found.")
+
+        frozen_db_count = len(inc.events or [])
+        if not (settings.FORTISIEM_HOST and settings.FORTISIEM_HOST.strip()):
+            return {
+                "incident_id": clean_id,
+                "frozen_db_event_count": frozen_db_count,
+                "frozen_db_mutated": False,
+                "siem_reachable": False,
+                "completeness_status": "SIEM_UNCONFIGURED",
+                "error": "FORTISIEM_HOST is not configured.",
+            }
+
+        base_url = settings.FORTISIEM_HOST.strip().rstrip("/")
+        auth = (
+            (settings.FORTISIEM_USERNAME, settings.FORTISIEM_PASSWORD)
+            if (settings.FORTISIEM_USERNAME and settings.FORTISIEM_PASSWORD)
+            else None
+        )
+
+        source_count: Optional[int] = None
+        cust_id = ""
+        detail_meta: Dict[str, Any] = {}
+        try:
+            async with httpx.AsyncClient(
+                verify=settings.FORTISIEM_VERIFY_SSL,
+                timeout=max(20.0, float(settings.FORTISIEM_TIMEOUT or 20.0)),
+            ) as client:
+                # 1. Inspect authoritative incident detail count/window (read-only)
+                try:
+                    post_res = await client.post(
+                        f"{base_url}/phoenix/rest/pub/incident",
+                        json={
+                            "filters": {"incidentId": [int(clean_id) if clean_id.isdigit() else clean_id]},
+                            "start": 0,
+                            "size": 10,
+                        },
+                        auth=auth,
+                        headers={"Content-Type": "application/json", "Accept": "application/json"},
+                    )
+                    if post_res.status_code == 200:
+                        extracted = self._extract_incident_from_pub_response(post_res.json(), clean_id)
+                        if isinstance(extracted, dict):
+                            detail_meta = extracted
+                            if extracted.get("count") is not None:
+                                source_count = int(extracted["count"])
+                            cust_id = str(extracted.get("custId") or "").strip()
+                except Exception:
+                    pass
+
+                # 2. Paginated triggeringEvents retrieval
+                trig_events, pag_meta = await self._fetch_paginated_triggering_events(
+                    client,
+                    base_url,
+                    clean_id,
+                    auth,
+                    cust_id=cust_id,
+                    page_size=200,
+                    max_events=max_events,
+                )
+
+                acq_events = list(trig_events)
+                acq_method = "PAGINATED_TRIGGERING_EVENTS"
+
+                # 3. Optional bounded eventQuery fallback if triggeringEvents still truncated below source count
+                event_query_count = 0
+                if (
+                    allow_event_query_fallback
+                    and source_count is not None
+                    and len(acq_events) < source_count
+                ):
+                    win_payload = dict(detail_meta) if detail_meta else {
+                        "incidentId": clean_id,
+                        "incidentFirstSeen": inc.incident_first_seen,
+                        "incidentLastSeen": inc.incident_last_seen,
+                        "incidentSrc": inc.source_ip,
+                        "incidentTarget": inc.destination_ip,
+                        "eventType": inc.event_type,
+                    }
+                    q_events = await self._query_events_by_incident_window(
+                        client=client,
+                        base_url=base_url,
+                        auth=auth,
+                        incident_data=win_payload,
+                        limit=min(max_events, max(source_count, 500)),
+                        timeout=30.0,
+                    )
+                    event_query_count = len(q_events or [])
+                    if event_query_count > len(acq_events):
+                        acq_events = q_events
+                        acq_method = "BOUNDED_EVENT_QUERY_WINDOW_FALLBACK"
+
+                serialized = json.dumps(acq_events, sort_keys=True, default=str)
+                snapshot_sha256 = _hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+                unique_cnt = len(acq_events)
+                if unique_cnt == 0:
+                    comp_status = "EMPTY_UPSTREAM"
+                elif source_count is not None and unique_cnt >= source_count:
+                    comp_status = "COMPLETE"
+                elif source_count is not None and unique_cnt < source_count:
+                    comp_status = f"PARTIAL_{unique_cnt}_OF_{source_count}"
+                else:
+                    comp_status = "RETRIEVED_UNKNOWN_TOTAL"
+
+                result: Dict[str, Any] = {
+                    "incident_id": clean_id,
+                    "frozen_db_event_count": frozen_db_count,
+                    "frozen_db_mutated": False,
+                    "siem_reachable": True,
+                    "acquisition_method": acq_method,
+                    "source_reported_count": source_count,
+                    "retrieved_event_count": unique_cnt,
+                    "event_query_fallback_count": event_query_count,
+                    "completeness_ratio": (
+                        round(unique_cnt / source_count, 4) if source_count and source_count > 0 else None
+                    ),
+                    "completeness_status": comp_status,
+                    "pagination_meta": pag_meta,
+                    "snapshot_sha256": snapshot_sha256,
+                }
+                if include_events:
+                    result["events"] = acq_events
+                return result
+        except HTTPException:
+            raise
+        except Exception as exc:
+            return {
+                "incident_id": clean_id,
+                "frozen_db_event_count": frozen_db_count,
+                "frozen_db_mutated": False,
+                "siem_reachable": False,
+                "completeness_status": "ACQUISITION_ERROR",
+                "error": str(exc)[:300],
+            }
