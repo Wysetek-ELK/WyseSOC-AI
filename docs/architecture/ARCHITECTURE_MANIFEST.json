@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "VIM 1.0 — Dual-Server Infrastructure Monitoring, Native NVIDIA GPU Collector, Prometheus & Secure mTLS Transport",
+  "architecture_revision": "FSD 1.1 — Authoritative FortiSIEM Dependency Integration, Compatibility Remediation & Deterministic Validation",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md",
@@ -9,13 +9,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "c4cfa7b9f5fc33eeef90dba3ad7bf84092262e2e17044ced3c89c26d082254d9",
+  "document_sha256": "9d34fd5f52933d00cd48f0c4f40418ea8d59f5b6f6fdb5154a786fe5b1fff9e8",
   "source_git_branch": "feat/vim-1.0-infrastructure-monitoring",
-  "source_git_base_commit": "b33bc88482cdbf99a24f58cdf7dc2777508ca6e7",
-  "last_verified_timestamp": "2026-12-03T09:51:00+05:30",
+  "source_git_base_commit": "dc3d42033d2c1805305eac39e941ac4f9859610d",
+  "last_verified_timestamp": "2026-12-04T20:44:00+05:30",
   "kanban_document_id": "doc-9",
   "kanban_card_id": "VAI-5",
   "implementation_task_id": "VAI-5,VAI-46,VAI-47,VAI-48,VAI-49",
-  "implementation_phase": "VIM_1_0_INFRASTRUCTURE_MONITORING",
+  "implementation_phase": "FSD_1_1_DEPENDENCY_INTEGRATION",
   "permanent_standard_location": "AGENTS.md"
 }

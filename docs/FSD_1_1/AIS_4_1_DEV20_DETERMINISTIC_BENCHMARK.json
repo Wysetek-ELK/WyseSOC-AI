@@ -1,0 +1,1377 @@
+{
+  "phase": "FSD 1.1",
+  "generated_at_utc": "2026-12-04T15:14:59.091183+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "llm_executions_run": 0,
+  "evaluator_version": "3.6.1",
+  "uat_dependency_gaps_before": {
+    "required_count": 20,
+    "resolved_count": 2,
+    "unresolved_count": 18
+  },
+  "uat_dependency_gaps_after": {
+    "required_count": 20,
+    "resolved_count": 20,
+    "unresolved_count": 0
+  },
+  "summary_comparison": {
+    "total_incidents": 20,
+    "before_deterministic_status_counts": {
+      "UNRESOLVED_DEPENDENCY": 15,
+      "RULE_SATISFIED": 1,
+      "UNSUPPORTED_RULE": 4
+    },
+    "after_deterministic_status_counts": {
+      "INSUFFICIENT_EVIDENCE": 6,
+      "RULE_SATISFIED": 10,
+      "UNSUPPORTED_RULE": 4
+    },
+    "before_total_unresolved_dep_refs": 70,
+    "after_total_unresolved_dep_refs": 0,
+    "min_composed_prompt_tokens": 4897,
+    "max_composed_prompt_tokens": 7066,
+    "configured_context_limit_tokens": 8192,
+    "prompt_overflow_count": 0
+  },
+  "incidents": [
+    {
+      "fortisiem_incident_id": "155",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+      "raw_events_count": 72,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_APP_DNS_SERVER",
+          "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+          "Group@PH_SYS_APP_ACCELOPS",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_SYS_EVENT_DenyNetTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+            "attribute": "destination_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 0,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "199.7.91.13",
+              "205.251.199.25",
+              "205.251.195.16",
+              "205.251.192.121",
+              "192.12.94.30"
+            ],
+            "satisfied_events": 72,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+            "attribute": "destination_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 1445,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "199.7.91.13",
+              "205.251.199.25",
+              "205.251.195.16",
+              "205.251.192.121",
+              "192.12.94.30"
+            ],
+            "satisfied_events": 72,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 4,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.27.29.100"
+            ],
+            "satisfied_events": 72,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.27.29.100"
+            ],
+            "satisfied_events": 72,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 654,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward"
+            ],
+            "satisfied_events": 72,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6961,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_BOGON_TRAFFIC",
+      "raw_events_count": 1,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_NETWORK_BOGON_NET",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.27.50"
+            ],
+            "satisfied_events": 1,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+            "attribute": "destination_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 6,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "192.0.2.50"
+            ],
+            "satisfied_events": 1,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+            "attribute": "reporting_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 2,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.31.254"
+            ],
+            "satisfied_events": 1,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-timeout"
+            ],
+            "satisfied_events": 1,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6234,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_NO_LOGS_VIA_AO",
+      "raw_events_count": 1,
+      "before": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 4897,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "raw_events_count": 1,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_APP_ACCELOPS"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+            "attribute": "host_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 4,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.26.51"
+            ],
+            "satisfied_events": 1,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 5277,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_ANOMALY_DNS_DEST",
+      "raw_events_count": 34,
+      "before": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic"
+        ],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [],
+        "unsupported_operators": [
+          "STATISTICAL_BASELINE_FUNCTION"
+        ]
+      },
+      "prompt_wire_tokens": 6890,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "raw_events_count": 2,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_NETWORK_GUEST",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.41.163"
+            ],
+            "satisfied_events": 2,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 0,
+            "verification_status": "VERIFIED_EMPTY",
+            "observed_values_sample": [
+              "172.26.41.163"
+            ],
+            "satisfied_events": 2,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "destination_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "103.20.234.95"
+            ],
+            "satisfied_events": 2,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-client-rst"
+            ],
+            "satisfied_events": 2,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6994,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "109",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "raw_events_count": 4,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_VPNLogonSuccess",
+          "Group@PH_SYS_EVENT_VPNLogoff",
+          "Group@PH_COUNTRY_GROUP_MYHOME"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 114,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-ipsec-tunnel-down",
+              "FortiGate-ipsec-tunnel-up"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+            "attribute": "source_country",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 0,
+            "verification_status": "VERIFIED_EMPTY",
+            "observed_values_sample": [
+              "India"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6727,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "raw_events_count": 25,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_SYS_APP_ACCELOPS",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-timeout"
+            ],
+            "satisfied_events": 25,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 4,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.27.29.50"
+            ],
+            "satisfied_events": 25,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.27.29.50"
+            ],
+            "satisfied_events": 25,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6732,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "13445",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "raw_events_count": 100,
+      "before": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_DenyNetTraffic",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+        ],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [],
+        "unsupported_operators": [
+          "STATISTICAL_BASELINE_FUNCTION"
+        ]
+      },
+      "prompt_wire_tokens": 6743,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_FGT_Config_Change",
+      "raw_events_count": 4,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_ConfigChange"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 20359,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-event-config-objattr"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6006,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "raw_events_count": 100,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_DenyNetTraffic",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "NOT_SATISFIED",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 393,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-denied",
+              "FortiGate-traffic-end-forward-denied"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "77.239.124.252",
+              "45.198.224.220",
+              "64.225.69.97",
+              "164.92.219.81",
+              "93.123.109.214"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6917,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "raw_events_count": 100,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_SYS_APP_ACCELOPS",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "NOT_SATISFIED",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-allowed",
+              "FortiGate-traffic-end-forward-client-rst",
+              "FortiGate-traffic-end-forward-close",
+              "FortiGate-traffic-end-forward-server-rst",
+              "FortiGate-traffic-end-forward-timeout"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 4,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.25.27.98"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.25.27.98"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6821,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "raw_events_count": 8,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "Group@PH_SYS_EVENT_PermitWebTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 234,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 8,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 124,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 0,
+            "not_satisfied_events": 8,
+            "unknown_events": 0,
+            "aggregate_status": "NOT_SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 7019,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "raw_events_count": 32,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "Group@PH_SYS_EVENT_PermitWebTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 234,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 32,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 124,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 0,
+            "not_satisfied_events": 32,
+            "unknown_events": 0,
+            "aggregate_status": "NOT_SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6811,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "raw_events_count": 8,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "Group@PH_SYS_EVENT_PermitWebTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 234,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 8,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 124,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-web-ftgd-cat-blk"
+            ],
+            "satisfied_events": 0,
+            "not_satisfied_events": 8,
+            "unknown_events": 0,
+            "aggregate_status": "NOT_SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 7043,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "raw_events_count": 100,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_SYS_APP_ACCELOPS",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "INSUFFICIENT_EVIDENCE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "NOT_SATISFIED",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 245,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-client-rst",
+              "FortiGate-traffic-end-forward-close",
+              "FortiGate-traffic-end-forward-server-rst",
+              "FortiGate-traffic-end-forward-timeout",
+              "FortiGate-traffic-forward"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 12,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-client-rst",
+              "FortiGate-traffic-end-forward-close",
+              "FortiGate-traffic-end-forward-server-rst",
+              "FortiGate-traffic-end-forward-timeout",
+              "FortiGate-traffic-forward"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+            "attribute": "source_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "host_ips",
+            "resolved_member_count": 4,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.25.25.14"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.25.25.14"
+            ],
+            "satisfied_events": 100,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 7003,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+      "raw_events_count": 100,
+      "before": {
+        "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_APP_DNS_SERVER",
+          "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+          "Group@PH_SYS_APP_ACCELOPS",
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_SYS_EVENT_DenyNetTraffic"
+        ],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_PARTIALLY_SUPPORTED",
+        "unresolved_dependencies": [],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [],
+        "unsupported_operators": [
+          "CROSS_SUBPATTERN_JOIN"
+        ]
+      },
+      "prompt_wire_tokens": 6968,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "raw_events_count": 4,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.25.27.99"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "destination_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.40.20.250"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+            "attribute": "reporting_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 1,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "45.64.199.219"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-forward"
+            ],
+            "satisfied_events": 4,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 7066,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "customer": "Demo-SOC",
+      "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "raw_events_count": 18,
+      "before": {
+        "classification": "DEPENDENCY_REQUIRED",
+        "unresolved_dependencies": [
+          "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "Group@PH_SYS_EVENT_NetflowTraffic",
+          "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "Group@PH_COUNTRY_GROUP_MYHOME"
+        ],
+        "deterministic_status": "UNRESOLVED_DEPENDENCY",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_AND_EXECUTABLE",
+        "unresolved_dependencies": [],
+        "deterministic_status": "RULE_SATISFIED",
+        "confirmed_filter": "SATISFIED",
+        "supplied_repro": "SATISFIED",
+        "orig_trigger_validity": "SATISFIED",
+        "dependency_predicate_evaluations": [
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "source_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.27.50"
+            ],
+            "satisfied_events": 18,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+            "attribute": "destination_ip",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 10,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "13.107.139.11"
+            ],
+            "satisfied_events": 18,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+            "attribute": "reporting_ip",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 2,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "172.26.31.254"
+            ],
+            "satisfied_events": 18,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+            "attribute": "normalized_event_type",
+            "operator": "IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 261,
+            "verification_status": "VERIFIED_COMPLETE",
+            "observed_values_sample": [
+              "FortiGate-traffic-end-forward-close",
+              "FortiGate-traffic-end-forward-server-rst",
+              "FortiGate-traffic-forward"
+            ],
+            "satisfied_events": 18,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          },
+          {
+            "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+            "attribute": "destination_country",
+            "operator": "NOT_IN",
+            "selected_membership_type": "members",
+            "resolved_member_count": 0,
+            "verification_status": "VERIFIED_EMPTY",
+            "observed_values_sample": [
+              "United States"
+            ],
+            "satisfied_events": 18,
+            "not_satisfied_events": 0,
+            "unknown_events": 0,
+            "aggregate_status": "SATISFIED"
+          }
+        ],
+        "unsupported_operators": []
+      },
+      "prompt_wire_tokens": 6671,
+      "within_8192_budget": true,
+      "overflow_error": null
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "customer": "GDC_NOC",
+      "event_type": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "raw_events_count": 20,
+      "before": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN"
+      },
+      "after": {
+        "classification": "COMPLETE_UNSUPPORTED",
+        "unresolved_dependencies": [],
+        "deterministic_status": "UNSUPPORTED_RULE",
+        "confirmed_filter": "UNKNOWN",
+        "supplied_repro": "UNKNOWN",
+        "orig_trigger_validity": "UNKNOWN",
+        "dependency_predicate_evaluations": [],
+        "unsupported_operators": [
+          "STATISTICAL_BASELINE_FUNCTION"
+        ]
+      },
+      "prompt_wire_tokens": 5869,
+      "within_8192_budget": true,
+      "overflow_error": null
+    }
+  ]
+}

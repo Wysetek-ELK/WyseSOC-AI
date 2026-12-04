@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 4.0a — Production Security Closeout, Full Regression Reconciliation, Disaster Recovery Validation, Documentation Consolidation & Final UI/UX Acceptance
+- **Revision:** FSD 1.1 — Authoritative FortiSIEM Dependency Integration, Compatibility Remediation & Deterministic Validation
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 4.0 deployed at `c53e266` on `verdictum-core-01` at Alembic `024_ais40_perf_and_aaa_indexes`; AIS 4.0a security, regression, DR restore drill, `/docs` consolidation & browser E2E closeout verified locally; Server 2 `Qwen/Qwen3-14B-AWQ` `ONLINE` & untouched; External FortiSIEM Supervisor dependency extraction `BLOCKED_EXTERNAL_ACCESS` [`0/8` retrieved]; Protected Pilot `NO-GO`)
+- **Status:** Maintained (FSD 1.1 deployed at `dc3d420` on `verdictum-core-01` at Alembic `024_ais40_perf_and_aaa_indexes`; all `20/20` `AIS_4_1_DEV20` FortiSIEM dependencies authoritatively resolved & verified live on Server 1 UAT [`0` unresolved, `0` CMDB-inferred]; `26/26` FSD 1.1 & regression pytest tests pass; Server 2 `Qwen/Qwen3-14B-AWQ` `OFFLINE` & untouched)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-12-01T22:05:00+05:30
+- **Last Verified:** 2026-12-04T20:42:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -20,7 +20,7 @@
 Verdictum AI is an evidence-grounded, independently governed Security Operations Center (SOC) alert triage and detection-engineering platform designed for FortiSIEM incident workflows. Its primary architectural goal is separating deterministic evidence measurement, three-valued SIEM correlation execution, local LLM security reasoning, and independent application-level verdict publication governance so that no model hallucination, stale cache, or missing telemetry can silently issue an unsafe True Positive (TP) or False Positive (FP) verdict.
 
 The platform operates across a two-server native Linux topology:
-1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (60 SQLAlchemy models at Alembic head `024_ais40_perf_and_aaa_indexes`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines (`EVALUATOR_VERSION=3.6.0`), `DependencyResolutionService`, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine` (`GOVERNANCE_POLICY_VERSION=3.5.0`).
+1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (60 SQLAlchemy models at Alembic head `024_ais40_perf_and_aaa_indexes`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines (`EVALUATOR_VERSION=3.6.1`, `MAX_EXPANDED_GROUP_MEMBERS=100000`), `DependencyResolutionService`, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, and `VerdictGovernanceEngine` (`GOVERNANCE_POLICY_VERSION=3.5.0`).
 2. **Verdictum Cortex (`verdictum-cortex-01`, `13.204.214.64:8000/v1`)**: Hosts the local `Qwen/Qwen3-14B-AWQ` model served via an OpenAI-compatible vLLM endpoint with an effective `max_model_len=8192`, firewalled strictly to accept ingress from Server 1.
 
 ---

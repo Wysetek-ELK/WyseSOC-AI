@@ -1,0 +1,69 @@
+{
+  "phase": "FSD 1.1",
+  "generated_at_utc": "2026-12-04T15:14:59.091183+00:00",
+  "dependencies": {
+    "Group@PH_SYS_APP_ACCELOPS": {
+      "group_type": "APPLICATION_GROUP",
+      "verification_status": "VERIFIED_COMPLETE",
+      "package_count": 17,
+      "app_packages": [
+        "FortiSIEM Monitor Service",
+        "FortiSIEM Event Parsing Service",
+        "FortiSIEM Query Master Service",
+        "FortiSIEM Query Worker Service",
+        "FortiSIEM Rule Master Service",
+        "FortiSIEM Rule Worker Service",
+        "FortiSIEM Report Master Service",
+        "FortiSIEM Report Worker Service",
+        "FortiSIEM Identity Master Service",
+        "FortiSIEM Identity Worker Service",
+        "FortiSIEM Discover Module",
+        "FortiSIEM Data Management Service",
+        "FortiSIEM Agent Manager Service",
+        "FortiSIEM Event packager Service",
+        "FortiSIEM Checkpoint Firewall Service",
+        "FortiSIEM Event Forwarder Service",
+        "FortiSIEM Perf Monitor Service"
+      ],
+      "discovered_app_instances_in_group_item": 45,
+      "host_ips_by_scope": {
+        "Demo-SOC": [
+          "172.26.26.50"
+        ],
+        "GDC_NOC": [
+          "172.26.41.41"
+        ],
+        "Super": [
+          "172.26.26.31",
+          "172.26.26.41",
+          "172.26.26.42"
+        ]
+      },
+      "unique_host_ips": [
+        "172.26.26.31",
+        "172.26.26.41",
+        "172.26.26.42",
+        "172.26.26.50",
+        "172.26.41.41"
+      ],
+      "rule_attribute_projection": {
+        "ip_attributes": "Selects tenant+shared host_ips projection (Demo-SOC -> 4 IPs incl. 172.26.26.50; GDC_NOC -> 4 IPs incl. 172.26.41.41)",
+        "application_attributes": "Selects 17 authoritative FortiSIEM application package names (appName/appPackage/service)"
+      }
+    },
+    "Group@PH_SYS_APP_DNS_SERVER": {
+      "group_type": "APPLICATION_GROUP",
+      "verification_status": "VERIFIED_COMPLETE",
+      "package_count": 4,
+      "app_packages": [
+        "Microsoft DNS",
+        "Bind DNS",
+        "DNS Forwarder",
+        "InfoBlox NiOS"
+      ],
+      "discovered_app_instances": 0,
+      "unique_host_ips": [],
+      "empty_host_ip_handling": "0 discovered host IPs does NOT mark Group@PH_SYS_APP_DNS_SERVER as VERIFIED_EMPTY; package intelligence remains VERIFIED_COMPLETE while host_ips projection deterministically evaluates IP IN/NOT IN against []."
+    }
+  }
+}

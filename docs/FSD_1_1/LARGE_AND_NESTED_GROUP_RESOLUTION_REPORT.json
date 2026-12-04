@@ -1,0 +1,28 @@
+{
+  "phase": "FSD 1.1",
+  "generated_at_utc": "2026-12-04T15:14:59.091183+00:00",
+  "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+  "previous_limit": 10000,
+  "updated_bounded_limit": 100000,
+  "max_expansion_depth": 10,
+  "reconciliation_18_vs_19_descendants": {
+    "status": "RECONCILED",
+    "prose_reported_count": 18,
+    "structured_evidence_count": 19,
+    "depth_1_direct_children": 9,
+    "depth_2_grandchildren": 10,
+    "root_plus_descendants_total_nodes": 20,
+    "explanation": "FSD 1.0 narrative prose wrote '18 child groups' due to a manual counting typo, whereas FSD 1.0 structured evidence (target_groups_tree.csv, DEPENDENCY_VERIFICATION_MATRIX.json, EVENT_GROUP_MEMBERSHIPS.json) records 19 descendant groups (9 depth-1 + 10 depth-2), all included in effective_event_types."
+  },
+  "authoritative_counts": {
+    "direct_members": 18988,
+    "nested_only_additional_members": 1371,
+    "total_unique_effective_members": 20359,
+    "data_definition_csv_delta": 0
+  },
+  "real_data_edge_cases_discovered_and_fixed": [
+    "FortiSIEM eventType identifiers containing single spaces (e.g. 'Cisco-CSA-Agent UI control') previously failed INVALID_EVENT_TYPE_IDENTIFIER.",
+    "FortiSIEM eventType identifiers containing '-Or-', '-and-', or lowercase ' and ' previously false-triggered case-insensitive _UNSUPPORTED_GROUP_EXPR_RE."
+  ],
+  "prompt_protection_verified": "Incident 11990 (PH_RULE_FGT_Config_Change) using Group@PH_SYS_EVENT_ConfigChange compiled in 6,006 tokens (within 8,192 budget) with compact dependency_predicate_evaluations summary and zero raw member-list injection."
+}

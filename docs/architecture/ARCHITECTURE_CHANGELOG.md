@@ -1,5 +1,14 @@
 # Verdictum AI — Architecture Changelog
 
+## FSD 1.1: Authoritative FortiSIEM Dependency Integration, Compatibility Remediation & Deterministic Validation (2026-12-04)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Incremental compatibility & precision hardening of existing `OfflineDependencyValidator`, `dependency_resolution_service.py`, `deterministic_rule_engine.py`, `rules.py`, `fortisiem_service.py`, `intelligence_package_builder.py`, `universal_prompt_engine.py`, and `ais32_intelligence.py`; zero duplicate services or DB schema changes; Server 2 `Qwen/Qwen3-14B-AWQ` untouched with `0` LLM runs).
+- **Affected Components (`56dce50f` + `dc3d4203` deployed to Server 1 via UPLA `upla-20261204-150204-7d3898`):**
+  - `dependency_resolution_service.py`, `rules.py`, `datetime_utils.py`: Added `VERIFIED_EMPTY` provenance-verified empty group support, `COUNTRY_GROUP` type, distinct `app_packages` / `app_instances` / `host_ips` typed storage in `metadata_json`, `Super != GLOBAL` enforcement, fail-closed ambiguous tenant rejection, `to_naive_utc()` PostgreSQL datetime normalization, atomic batch rollback (`atomic: bool = True`), idempotent upserts, and snapshot history rollback (`POST /api/rules/dependencies/{dep_id}/rollback`).
+  - `deterministic_rule_engine.py` (`EVALUATOR_VERSION = "3.6.1"`), `intelligence_package_builder.py`, `evidence_intelligence_service.py`, `verdict_pipeline.py`, `universal_prompt_engine.py`: Raised bounded group expansion cap `10_000 -> 100_000` (unblocking 20,359-member `Group@PH_SYS_EVENT_ConfigChange`), added per-call expansion + `frozenset` membership caches, fixed literal hyphenated/spaced `eventType` regex false-positives, added attribute-aware typed `APPLICATION_GROUP` projection (`app_packages` vs `host_ips`), and added compact `dependency_predicate_evaluations` prompt summaries keeping all 20 `AIS_4_1_DEV20` prompts `<= 7,066` tokens.
+  - `ais32_intelligence.py`, `fortisiem_service.py`: Fixed multi-tenant aggregation in `/context-dependency-gaps` and recognized `FORTISIEM_SUPERVISOR_READONLY_PGSQL` + `AUTHORITATIVE_VERIFIED_EMPTY` in `verify_cohort_dependency_authenticity()`.
+- **Verification:** `26/26` FSD 1.1 + AIS 3.6a + AIS 4.1 Cycle 4a + FSI 1.0 pytest tests passed; live Server 1 UAT imported `25/25` FSD 1.0 scoped records (`unchanged_count=25` idempotent), purged stale CMDB `GLOBAL` firewall rows, reparsed `3,859` rules (`3,407` `EXECUTABLE`), and verified `20/20` `AIS_4_1_DEV20` required dependencies resolved (`0` unresolved, `0` CMDB-inferred, `10/20` reaching `RULE_SATISFIED`).
+
 ## AIS 4.1 Cycle 4a: Authoritative Dependency Verification, Org Context Proposals, Blind GT-3 Sealing & Sequential GPU Control (2026-12-03)
 
 - **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Incremental hardening of existing FortiSIEM connector, Organizational Context, Ground Truth Certification, and AIS 3.2 Benchmark Runner; production policy and Server 2 `Qwen/Qwen3-14B-AWQ` untouched).
