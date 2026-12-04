@@ -135,6 +135,7 @@ class IntelligencePackageBuilder:
                 rule_provenance["dependency_tenant_scope"] = dep_res.tenant_scope
                 rule_provenance["dependency_snapshot_digest"] = dep_res.snapshot_digest
                 rule_provenance["dependency_provenance"] = dep_res.provenance_by_id
+                rule_provenance["dependency_metadata"] = dep_res.metadata_by_id
                 if dep_res.unresolved_conflicts:
                     rule_provenance["dependency_conflicts"] = dep_res.unresolved_conflicts
         except Exception:
@@ -161,6 +162,7 @@ class IntelligencePackageBuilder:
         external_input_conflicts: Optional[List[str]] = None,
         detection_objective_context: Optional[Dict[str, Any]] = None,
         resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
         historical_version_status: Optional[str] = None,
         rule_provenance: Optional[Dict[str, Any]] = None,
         include_multi_event_summary: bool = False,
@@ -209,6 +211,11 @@ class IntelligencePackageBuilder:
             dynamic_contract.rule_definition_hash if dynamic_contract is not None else canonical_sha256(rule_text or rule_id)
         )
 
+        eff_dep_meta = (
+            resolved_dependency_metadata
+            if resolved_dependency_metadata is not None
+            else ((rule_provenance or {}).get("dependency_metadata") if isinstance(rule_provenance, dict) else None)
+        )
         if has_executable_logic:
             corr_exec = DeterministicRuleEngine.execute_rule(
                 rule_id=rule_id,
@@ -220,6 +227,7 @@ class IntelligencePackageBuilder:
                 rule_definition_hash=r_hash,
                 math_summary=math_summary,
                 resolved_dependencies=resolved_dependencies,
+                resolved_dependency_metadata=eff_dep_meta,
                 historical_version_status=historical_version_status,
             )
         else:

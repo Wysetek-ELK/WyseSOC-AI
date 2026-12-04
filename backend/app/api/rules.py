@@ -118,6 +118,13 @@ class DependencyResolveRequest(BaseModel):
     membership_checksum: Optional[str] = Field(None)
     approval_state: str = Field("APPROVED")
     stage_only: bool = Field(False)
+    verification_status: Optional[str] = Field(None)
+    app_packages: Optional[List[Any]] = Field(None)
+    app_instances: Optional[List[Any]] = Field(None)
+    host_ips: Optional[List[str]] = Field(None)
+    nested_children: Optional[List[Any]] = Field(None)
+    source_org_id: Optional[int] = Field(None)
+    source_org_name: Optional[str] = Field(None)
 
 
 class OfflineDependencyValidateRequest(BaseModel):
@@ -139,6 +146,11 @@ class OfflineDependencyValidateRequest(BaseModel):
     membership_checksum: Optional[str] = Field(None)
     approval_state: str = Field("PENDING")
     resolution_status: Optional[str] = Field(None)
+    verification_status: Optional[str] = Field(None)
+    app_packages: Optional[List[Any]] = Field(None)
+    app_instances: Optional[List[Any]] = Field(None)
+    host_ips: Optional[List[str]] = Field(None)
+    nested_children: Optional[List[Any]] = Field(None)
     target_attributes: Optional[List[str]] = Field(None)
     strict_provenance: bool = Field(False)
     known_groups: Optional[Dict[str, Optional[List[str]]]] = Field(None)
@@ -759,6 +771,21 @@ async def list_rule_dependencies(
                 "approval_state": getattr(d, "approval_state", "PENDING"),
                 "membership_checksum": getattr(d, "membership_checksum", None),
                 "resolution_status": d.resolution_status,
+                "verification_status": (
+                    (getattr(d, "metadata_json", None) or {}).get("verification_status")
+                    if isinstance(getattr(d, "metadata_json", None), dict)
+                    else None
+                ),
+                "app_packages_count": (
+                    len((getattr(d, "metadata_json", None) or {}).get("app_packages") or [])
+                    if isinstance(getattr(d, "metadata_json", None), dict)
+                    else 0
+                ),
+                "host_ips_count": (
+                    len((getattr(d, "metadata_json", None) or {}).get("host_ips") or [])
+                    if isinstance(getattr(d, "metadata_json", None), dict)
+                    else 0
+                ),
                 "referencing_rule_count": d.referencing_rule_count,
                 "referencing_event_types": d.referencing_event_types_json,
             }
@@ -792,6 +819,97 @@ async def validate_rule_dependency_offline(
         "persisted": False,
         "resolution_status": "UNRESOLVED",
     }
+
+
+def _apply_validated_dependency_update(
+    dep: RuleDependency,
+    val_res: Dict[str, Any],
+    item_meta: Dict[str, Any],
+    now: datetime,
+    *,
+    source: Optional[str] = None,
+) -> bool:
+    """Applies validated dependency memberships & typed metadata idempotently, recording rollback snapshot history."""
+    clean_members = list(val_res["canonical_members"])
+    new_checksum = str(val_res["membership_checksum"])
+    new_ver_status = str(val_res.get("verification_status") or "VERIFIED_COMPLETE")
+    new_pkgs = list(val_res.get("app_packages") or [])
+    new_host_ips = list(val_res.get("host_ips") or [])
+
+    existing_meta = dict(getattr(dep, "metadata_json", None) or {})
+    old_pkgs = list(existing_meta.get("app_packages") or [])
+    old_ver_status = str(existing_meta.get("verification_status") or "")
+    unchanged = (
+        dep.resolution_status == "RESOLVED"
+        and bool(dep.membership_available)
+        and dep.membership_checksum == new_checksum
+        and old_ver_status == new_ver_status
+        and old_pkgs == new_pkgs
+        and list(dep.members_json or []) == clean_members
+        and dep.scope_resolution_policy == val_res["scope_resolution_policy"]
+    )
+    if unchanged:
+        dep.last_verified_at = now
+        return False
+
+    history: List[Dict[str, Any]] = list(existing_meta.get("snapshot_history") or [])
+    if dep.resolution_status == "RESOLVED" and dep.members_json is not None:
+        history.append({
+            "snapshot_version": dep.version_or_snapshot or "previous",
+            "source_revision": dep.source_revision,
+            "provenance": dep.provenance,
+            "scope_resolution_policy": dep.scope_resolution_policy,
+            "membership_checksum": dep.membership_checksum,
+            "verification_status": old_ver_status or "UNVERIFIED",
+            "members_json": list(dep.members_json or []),
+            "app_packages": old_pkgs,
+            "host_ips": list(existing_meta.get("host_ips") or []),
+            "saved_at": now.isoformat(),
+        })
+        history = history[-10:]
+
+    dep.dependency_type = item_meta.get("dependency_type") or dep.dependency_type
+    dep.group_type = item_meta.get("group_type") or getattr(dep, "group_type", None) or dep.dependency_type
+    dep.scope_resolution_policy = val_res["scope_resolution_policy"]
+    if item_meta.get("membership_expression") is not None:
+        dep.membership_expression = item_meta.get("membership_expression")
+    dep.source_revision = item_meta.get("source_revision") or dep.source_revision
+    dep.effective_from = item_meta.get("effective_from")
+    dep.effective_until = item_meta.get("effective_until")
+    if item_meta.get("extracted_at") is not None:
+        dep.extracted_at = item_meta.get("extracted_at")
+    if source:
+        dep.source = source
+    dep.validation_status = val_res["validation_status"]
+    dep.membership_checksum = new_checksum
+    dep.version_or_snapshot = item_meta.get("version_or_snapshot") or now.strftime("snap-%Y%m%dT%H%M%SZ")
+    dep.provenance = str(item_meta.get("provenance") or dep.provenance or "ADMIN_VERIFIED_EXPORT")
+    dep.members_json = clean_members
+    dep.membership_available = True
+    dep.approval_state = "APPROVED"
+    dep.resolution_status = "RESOLVED"
+    dep.last_verified_at = now
+    dep.updated_at = now
+
+    new_meta = {
+        **existing_meta,
+        "verification_status": new_ver_status,
+        "app_packages": new_pkgs,
+        "app_package_records": list(val_res.get("app_package_records") or []),
+        "app_instances": list(val_res.get("app_instances") or []),
+        "host_ips": new_host_ips,
+        "nested_group_refs": list(val_res.get("nested_group_refs") or []),
+        "warnings": list(val_res.get("warnings") or []),
+        "snapshot_history": history,
+    }
+    if item_meta.get("nested_children") is not None:
+        new_meta["nested_children"] = list(item_meta.get("nested_children") or [])
+    if item_meta.get("source_org_id") is not None:
+        new_meta["source_org_id"] = item_meta.get("source_org_id")
+    if item_meta.get("source_org_name") is not None:
+        new_meta["source_org_name"] = item_meta.get("source_org_name")
+    dep.metadata_json = new_meta
+    return True
 
 
 @router.post("/dependencies/{dep_id}/resolve")
@@ -860,6 +978,11 @@ async def resolve_rule_dependency(
             "membership_expression": req.membership_expression,
             "membership_checksum": req.membership_checksum,
             "approval_state": "PENDING" if req.stage_only else approval_u,
+            "verification_status": req.verification_status,
+            "app_packages": req.app_packages,
+            "app_instances": req.app_instances,
+            "host_ips": req.host_ips,
+            "nested_children": req.nested_children,
         },
         known_groups=existing_tenant_res.resolved_map if existing_tenant_res.resolved_map else None,
         authorized_scopes=_allowed_org_scopes(current_user),
@@ -874,20 +997,19 @@ async def resolve_rule_dependency(
 
     clean_members = val_res["canonical_members"]
     now = utc_now()
-    dep.scope_resolution_policy = val_res["scope_resolution_policy"]
-    dep.group_type = req.group_type or getattr(dep, "group_type", None) or dep.dependency_type
-    dep.membership_expression = req.membership_expression
-    dep.source_revision = req.source_revision
-    dep.effective_from = req.effective_from
-    dep.effective_until = req.effective_until
-    dep.extracted_at = req.extracted_at
-    dep.validation_status = val_res["validation_status"]
-    dep.membership_checksum = val_res["membership_checksum"]
-    dep.version_or_snapshot = req.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
-    dep.provenance = req.provenance
-    dep.updated_at = now
-
     if req.stage_only:
+        dep.scope_resolution_policy = val_res["scope_resolution_policy"]
+        dep.group_type = req.group_type or getattr(dep, "group_type", None) or dep.dependency_type
+        dep.membership_expression = req.membership_expression
+        dep.source_revision = req.source_revision
+        dep.effective_from = req.effective_from
+        dep.effective_until = req.effective_until
+        dep.extracted_at = req.extracted_at
+        dep.validation_status = val_res["validation_status"]
+        dep.membership_checksum = val_res["membership_checksum"]
+        dep.version_or_snapshot = req.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
+        dep.provenance = req.provenance
+        dep.updated_at = now
         dep.approval_state = "PENDING"
         dep.membership_available = False
         dep.resolution_status = "UNRESOLVED"
@@ -895,6 +1017,7 @@ async def resolve_rule_dependency(
             **(getattr(dep, "metadata_json", None) or {}),
             "staged_members_count": len(clean_members),
             "staged_checksum": val_res["membership_checksum"],
+            "staged_verification_status": val_res.get("verification_status"),
             "warnings": val_res["warnings"],
         }
         await db.commit()
@@ -907,16 +1030,31 @@ async def resolve_rule_dependency(
             "validation_status": dep.validation_status,
             "approval_state": dep.approval_state,
             "resolution_status": dep.resolution_status,
+            "verification_status": val_res.get("verification_status"),
             "membership_checksum": dep.membership_checksum,
             "members_count": len(clean_members),
             "rules_updated": 0,
         }
 
-    dep.members_json = clean_members
-    dep.membership_available = True
-    dep.approval_state = "APPROVED"
-    dep.resolution_status = "RESOLVED"
-    dep.last_verified_at = now
+    _apply_validated_dependency_update(
+        dep,
+        val_res,
+        {
+            "dependency_type": req.dependency_type,
+            "group_type": req.group_type,
+            "membership_expression": req.membership_expression,
+            "source_revision": req.source_revision,
+            "effective_from": req.effective_from,
+            "effective_until": req.effective_until,
+            "extracted_at": req.extracted_at,
+            "version_or_snapshot": req.version_or_snapshot,
+            "provenance": req.provenance,
+            "nested_children": req.nested_children,
+            "source_org_id": req.source_org_id,
+            "source_org_name": req.source_org_name,
+        },
+        now,
+    )
     await db.flush()
 
     updated_rules = 0
@@ -989,6 +1127,7 @@ class DependencyBatchItem(BaseModel):
     members: List[str] = Field(default_factory=list)
     dependency_type: Optional[str] = None
     group_type: Optional[str] = None
+    siem_instance_id: str = "default"
     organization_scope: str = "GLOBAL"
     scope_resolution_policy: str = "GLOBAL_FALLBACK"
     provenance: str = "ADMIN_VERIFIED_EXPORT"
@@ -997,14 +1136,114 @@ class DependencyBatchItem(BaseModel):
     extracted_at: Optional[datetime] = None
     effective_from: Optional[datetime] = None
     effective_until: Optional[datetime] = None
+    membership_expression: Optional[str] = None
+    membership_checksum: Optional[str] = None
+    approval_state: str = "APPROVED"
+    verification_status: Optional[str] = None
+    app_packages: Optional[List[Any]] = None
+    app_instances: Optional[List[Any]] = None
+    host_ips: Optional[List[str]] = None
+    nested_children: Optional[List[Any]] = None
+    source_org_id: Optional[int] = None
+    source_org_name: Optional[str] = None
 
 
 class DependencyBatchImportRequest(BaseModel):
     items: List[DependencyBatchItem] = Field(default_factory=list)
+    verdictum_import_items: Optional[List[DependencyBatchItem]] = None
     csv_text: Optional[str] = Field(None, max_length=500000, description="Columns: dependency_identifier,organization_scope,members_pipe_or_semicolon,provenance")
     xml_text: Optional[str] = Field(None, max_length=500000, description="FortiSIEM exported Group XML (<Group name=...><Member>...</Member></Group>)")
     organization_scope: str = "GLOBAL"
     provenance: str = "FORTISIEM_AUTHORIZED_EXPORT"
+    atomic: bool = Field(True, description="Roll back entire batch if any dependency validation fails.")
+    create_if_missing: bool = Field(True, description="Idempotently create missing RuleDependency rows during authoritative import.")
+
+
+class DependencyRollbackRequest(BaseModel):
+    target_version: Optional[str] = Field(None, description="Optional previous snapshot_version to restore; defaults to latest snapshot.")
+
+
+@router.post("/dependencies/{dep_id}/rollback")
+async def rollback_rule_dependency(
+    dep_id: str,
+    request: Request,
+    req: Optional[DependencyRollbackRequest] = None,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: rolls back a RuleDependency to its prior verified snapshot."""
+    dep = (await db.execute(select(RuleDependency).where(RuleDependency.id == dep_id))).scalar_one_or_none()
+    if not dep:
+        matches = (
+            await db.execute(
+                select(RuleDependency)
+                .where(RuleDependency.dependency_identifier == dep_id)
+                .order_by(RuleDependency.organization_scope.asc())
+            )
+        ).scalars().all()
+        if len(matches) > 1:
+            raise HTTPException(status_code=400, detail="Multiple tenant-scoped dependency records match; supply exact UUID.")
+        dep = matches[0] if matches else None
+    if not dep:
+        raise HTTPException(status_code=404, detail="Dependency record not found.")
+    _enforce_org_scope_access(current_user, dep.organization_scope)
+
+    meta = dict(getattr(dep, "metadata_json", None) or {})
+    history = list(meta.get("snapshot_history") or [])
+    if not history:
+        raise HTTPException(status_code=400, detail="No rollback snapshot history available for this dependency.")
+
+    target_ver = req.target_version if req else None
+    snap_idx = len(history) - 1
+    if target_ver:
+        found = [i for i, h in enumerate(history) if h.get("snapshot_version") == target_ver]
+        if not found:
+            raise HTTPException(status_code=404, detail=f"Snapshot version '{target_ver}' not found in rollback history.")
+        snap_idx = found[-1]
+
+    snap = history[snap_idx]
+    now = utc_now()
+    dep.members_json = list(snap.get("members_json") or [])
+    dep.version_or_snapshot = snap.get("snapshot_version")
+    dep.source_revision = snap.get("source_revision")
+    dep.provenance = snap.get("provenance") or dep.provenance
+    dep.scope_resolution_policy = snap.get("scope_resolution_policy") or dep.scope_resolution_policy
+    dep.membership_checksum = snap.get("membership_checksum")
+    dep.membership_available = True
+    dep.resolution_status = "RESOLVED"
+    dep.updated_at = now
+    meta["verification_status"] = snap.get("verification_status") or "VERIFIED_COMPLETE"
+    meta["app_packages"] = list(snap.get("app_packages") or [])
+    meta["host_ips"] = list(snap.get("host_ips") or [])
+    meta["snapshot_history"] = history[:snap_idx]
+    dep.metadata_json = meta
+
+    await db.commit()
+    await AuditService(db).log(
+        action="RULE_DEPENDENCY_ROLLED_BACK",
+        user_id=current_user.id,
+        username=current_user.username,
+        entity_type="RULE_DEPENDENCY",
+        entity_id=dep.id,
+        details={
+            "dependency_identifier": dep.dependency_identifier,
+            "organization_scope": dep.organization_scope,
+            "restored_version": dep.version_or_snapshot,
+            "restored_members_count": len(dep.members_json or []),
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    CacheService.invalidate_rule_intelligence_caches()
+    return {
+        "success": True,
+        "dependency_id": dep.id,
+        "dependency_identifier": dep.dependency_identifier,
+        "organization_scope": dep.organization_scope,
+        "restored_version": dep.version_or_snapshot,
+        "verification_status": meta["verification_status"],
+        "members_count": len(dep.members_json or []),
+        "membership_checksum": dep.membership_checksum,
+    }
 
 
 @router.post("/dependencies/import-batch")
@@ -1016,7 +1255,7 @@ async def import_rule_dependencies_batch(
 ):
     """
     Administrator-only: batch-imports verified FortiSIEM Group@/reference-list memberships from JSON, CSV,
-    or safe defusedxml XML exports through OfflineDependencyValidator with tenant isolation and zero fabrication.
+    or safe defusedxml XML exports through OfflineDependencyValidator with tenant isolation, atomic rollback, and zero fabrication.
     """
     import csv
     import io
@@ -1027,6 +1266,8 @@ async def import_rule_dependencies_batch(
     )
 
     batch_items: List[DependencyBatchItem] = list(req.items)
+    if not batch_items and req.verdictum_import_items:
+        batch_items.extend(req.verdictum_import_items)
 
     if req.csv_text and req.csv_text.strip():
         reader = csv.DictReader(io.StringIO(req.csv_text.strip()))
@@ -1107,36 +1348,40 @@ async def import_rule_dependencies_batch(
     errors: List[Dict[str, Any]] = []
     allowed_scopes = _allowed_org_scopes(current_user)
     now = utc_now()
+    unchanged_count = 0
 
     for item in batch_items:
-        _enforce_org_scope_access(current_user, item.organization_scope)
+        eff_scope = (item.organization_scope or "GLOBAL").strip() or "GLOBAL"
+        eff_siem = (item.siem_instance_id or "default").strip() or "default"
+        _enforce_org_scope_access(current_user, eff_scope)
         clean_id = item.dependency_identifier.strip()
+        alt_id = clean_id[6:] if clean_id.startswith("Group@") else f"Group@{clean_id}"
         dep = (
             await db.execute(
                 select(RuleDependency).where(
                     RuleDependency.dependency_identifier == clean_id,
-                    RuleDependency.organization_scope == item.organization_scope.strip(),
+                    RuleDependency.organization_scope == eff_scope,
+                    RuleDependency.siem_instance_id == eff_siem,
                 )
             )
         ).scalars().first()
         if not dep:
-            # Also match without 'Group@' prefix if DB row stored normalized suffix
-            alt_id = clean_id[6:] if clean_id.startswith("Group@") else f"Group@{clean_id}"
             dep = (
                 await db.execute(
                     select(RuleDependency).where(
                         RuleDependency.dependency_identifier == alt_id,
-                        RuleDependency.organization_scope == item.organization_scope.strip(),
+                        RuleDependency.organization_scope == eff_scope,
+                        RuleDependency.siem_instance_id == eff_siem,
                     )
                 )
             ).scalars().first()
-        if not dep and item.organization_scope.strip() != "GLOBAL":
-            # Clone metadata from GLOBAL dependency placeholder when registering tenant-scoped override
+        if not dep and eff_scope != "GLOBAL":
             global_dep = (
                 await db.execute(
                     select(RuleDependency).where(
-                        RuleDependency.dependency_identifier.in_([clean_id, clean_id[6:] if clean_id.startswith("Group@") else f"Group@{clean_id}"]),
+                        RuleDependency.dependency_identifier.in_([clean_id, alt_id]),
                         RuleDependency.organization_scope == "GLOBAL",
+                        RuleDependency.siem_instance_id == eff_siem,
                     )
                 )
             ).scalars().first()
@@ -1144,27 +1389,45 @@ async def import_rule_dependencies_batch(
                 dep = RuleDependency(
                     dependency_identifier=global_dep.dependency_identifier,
                     dependency_type=item.dependency_type or global_dep.dependency_type,
-                    siem_instance_id=global_dep.siem_instance_id,
-                    organization_scope=item.organization_scope.strip(),
+                    group_type=item.group_type or getattr(global_dep, "group_type", None) or item.dependency_type or global_dep.dependency_type,
+                    siem_instance_id=eff_siem,
+                    organization_scope=eff_scope,
                     referencing_rule_count=global_dep.referencing_rule_count,
                     referencing_event_types_json=list(global_dep.referencing_event_types_json or []),
                 )
                 db.add(dep)
                 await db.flush()
+        if not dep and req.create_if_missing:
+            inferred_type = item.dependency_type or (
+                "EVENT_GROUP" if "PH_SYS_EVENT_" in clean_id
+                else ("DEVICE_GROUP" if "PH_SYS_DEVICE_" in clean_id else "REFERENCE_LIST")
+            )
+            dep = RuleDependency(
+                dependency_identifier=clean_id if clean_id.startswith("Group@") else f"Group@{clean_id}",
+                dependency_type=inferred_type,
+                group_type=item.group_type or inferred_type,
+                siem_instance_id=eff_siem,
+                organization_scope=eff_scope,
+                source="FORTISIEM_BATCH_IMPORT",
+                referencing_rule_count=0,
+                referencing_event_types_json=[],
+            )
+            db.add(dep)
+            await db.flush()
         if not dep:
-            errors.append({"dependency_identifier": clean_id, "error": "Matching RuleDependency record not found in DB."})
+            errors.append({"dependency_identifier": clean_id, "organization_scope": eff_scope, "error": "Matching RuleDependency record not found in DB."})
             continue
 
         existing_tenant_res = await load_tenant_dependency_resolution(
-            db, siem_instance_id=dep.siem_instance_id, tenant_scope=dep.organization_scope
+            db, siem_instance_id=eff_siem, tenant_scope=eff_scope
         )
         val_res = OfflineDependencyValidator.validate_payload(
             {
                 "dependency_identifier": dep.dependency_identifier,
                 "dependency_type": item.dependency_type or dep.dependency_type,
                 "group_type": item.group_type or getattr(dep, "group_type", None) or dep.dependency_type,
-                "siem_instance_id": dep.siem_instance_id,
-                "organization_scope": dep.organization_scope,
+                "siem_instance_id": eff_siem,
+                "organization_scope": eff_scope,
                 "scope_resolution_policy": item.scope_resolution_policy,
                 "provenance": item.provenance,
                 "source": "FORTISIEM_BATCH_IMPORT",
@@ -1174,7 +1437,14 @@ async def import_rule_dependencies_batch(
                 "extracted_at": item.extracted_at or now,
                 "effective_from": item.effective_from,
                 "effective_until": item.effective_until,
-                "approval_state": "APPROVED",
+                "membership_expression": item.membership_expression,
+                "membership_checksum": item.membership_checksum,
+                "approval_state": item.approval_state,
+                "verification_status": item.verification_status,
+                "app_packages": item.app_packages,
+                "app_instances": item.app_instances,
+                "host_ips": item.host_ips,
+                "nested_children": item.nested_children,
             },
             known_groups=existing_tenant_res.resolved_map or None,
             authorized_scopes=allowed_scopes,
@@ -1182,29 +1452,63 @@ async def import_rule_dependencies_batch(
             strict_provenance=True,
         )
         if not val_res["valid"]:
-            errors.append({"dependency_identifier": dep.dependency_identifier, "error": "; ".join(val_res["errors"])})
+            errors.append({"dependency_identifier": dep.dependency_identifier, "organization_scope": eff_scope, "error": "; ".join(val_res["errors"])})
             continue
 
-        dep.members_json = val_res["canonical_members"]
-        dep.membership_available = True
-        dep.approval_state = "APPROVED"
-        dep.resolution_status = "RESOLVED"
-        dep.scope_resolution_policy = val_res["scope_resolution_policy"]
-        dep.validation_status = val_res["validation_status"]
-        dep.membership_checksum = val_res["membership_checksum"]
-        dep.provenance = item.provenance
-        dep.version_or_snapshot = item.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
-        dep.effective_from = item.effective_from
-        dep.effective_until = item.effective_until
-        dep.last_verified_at = now
-        dep.updated_at = now
+        changed = _apply_validated_dependency_update(
+            dep,
+            val_res,
+            {
+                "dependency_type": item.dependency_type,
+                "group_type": item.group_type,
+                "membership_expression": item.membership_expression,
+                "source_revision": item.source_revision or item.version_or_snapshot or "manual-export",
+                "effective_from": item.effective_from,
+                "effective_until": item.effective_until,
+                "extracted_at": item.extracted_at or now,
+                "version_or_snapshot": item.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ"),
+                "provenance": item.provenance,
+                "nested_children": item.nested_children,
+                "source_org_id": item.source_org_id,
+                "source_org_name": item.source_org_name,
+            },
+            now,
+            source="FORTISIEM_BATCH_IMPORT",
+        )
+        await db.flush()
+        if not changed:
+            unchanged_count += 1
         resolved_items.append({
             "dependency_id": dep.id,
             "dependency_identifier": dep.dependency_identifier,
             "organization_scope": dep.organization_scope,
-            "members_count": len(dep.members_json),
+            "verification_status": val_res.get("verification_status"),
+            "members_count": len(dep.members_json or []),
+            "app_packages_count": len(val_res.get("app_packages") or []),
             "membership_checksum": dep.membership_checksum,
+            "unchanged": not changed,
         })
+
+    if req.atomic and errors:
+        await db.rollback()
+        await AuditService(db).log(
+            action="RULE_DEPENDENCY_BATCH_IMPORT_ROLLED_BACK",
+            user_id=current_user.id,
+            username=current_user.username,
+            entity_type="RULE_DEPENDENCY",
+            entity_id="batch",
+            details={"rolled_back": True, "error_count": len(errors), "errors": errors[:10]},
+            ip_address=request.client.host if request.client else None,
+        )
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Atomic dependency batch import rolled back due to validation errors.",
+                "rolled_back": True,
+                "error_count": len(errors),
+                "errors": errors,
+            },
+        )
 
     await db.commit()
     await AuditService(db).log(
@@ -1213,13 +1517,19 @@ async def import_rule_dependencies_batch(
         username=current_user.username,
         entity_type="RULE_DEPENDENCY",
         entity_id="batch",
-        details={"resolved_count": len(resolved_items), "error_count": len(errors)},
+        details={
+            "resolved_count": len(resolved_items),
+            "unchanged_count": unchanged_count,
+            "error_count": len(errors),
+        },
         ip_address=request.client.host if request.client else None,
     )
     CacheService.invalidate_rule_intelligence_caches()
     return {
         "resolved_count": len(resolved_items),
+        "unchanged_count": unchanged_count,
         "error_count": len(errors),
+        "rolled_back": False,
         "resolved": resolved_items,
         "errors": errors,
     }

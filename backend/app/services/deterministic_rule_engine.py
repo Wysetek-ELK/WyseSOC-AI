@@ -17,7 +17,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple, Union
 
 from app.schemas.intelligence_package import (
     CorrelationExecutionResult,
@@ -31,9 +31,9 @@ from app.schemas.intelligence_package import (
     canonical_sha256,
 )
 
-EVALUATOR_VERSION = "3.6.0"
+EVALUATOR_VERSION = "3.6.1"
 MAX_GROUP_EXPANSION_DEPTH = 10
-MAX_EXPANDED_GROUP_MEMBERS = 10_000
+MAX_EXPANDED_GROUP_MEMBERS = 100_000
 
 # Explicit raw -> normalized compatibility hints (used ONLY for raw_compatibility_evaluations,
 # NEVER to promote an unverified raw event type to confirmed_normalized_event_filter!)
@@ -84,10 +84,22 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "source port": "source_port",
     "source_port": "source_port",
     "srcport": "source_port",
+    "srcipport": "source_port",
     "destination port": "destination_port",
     "destination_port": "destination_port",
     "destport": "destination_port",
     "dstport": "destination_port",
+    "destipport": "destination_port",
+    "reptdevipaddr": "reporting_ip",
+    "reporting ip": "reporting_ip",
+    "reporting_ip": "reporting_ip",
+    "hostipaddr": "host_ip",
+    "host_ip": "host_ip",
+    "appname": "app_name",
+    "applicationname": "app_name",
+    "app_name": "app_name",
+    "apppackage": "app_package",
+    "app_package": "app_package",
     "protocol": "protocol",
     "proto": "protocol",
     "action": "firewall_action",
@@ -114,14 +126,20 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
 _GROUP_REF_RE = re.compile(r"Group@[A-Za-z0-9_.\-]+")
 _CMDB_ATTR_REF_RE = re.compile(r"DeviceToCMDBAttr\s*\(\s*[^,)]+\s*,\s*([A-Za-z0-9_.\-]+)\s*\)")
 _UNSUPPORTED_GROUP_EXPR_RE = re.compile(
-    r"(?:^\s*(?:NOT|EXCLUDE)\b|^\s*!|\b(?:AND|OR)\b|\s-\s|\bSTAT_|\bLookupTableHas\b)",
-    re.IGNORECASE,
+    r"(?:"
+    r"^\s*(?:(?i:NOT|EXCLUDE))\s+"
+    r"|^\s*!"
+    r"|(?:^|\s)(?:AND|OR)(?=\s|$)"
+    r"|\s+-\s+"
+    r"|(?i:\bSTAT_|\bLookupTableHas\b)"
+    r")"
 )
 
 _IP_CANONICAL_ATTRS = frozenset({
     "source_ip",
     "destination_ip",
     "reporting_ip",
+    "host_ip",
     "srcipaddr",
     "destipaddr",
     "reptdevipaddr",
@@ -1058,12 +1076,17 @@ class RuleExpressionParser:
 
 def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
     """Resolves a canonical rule attribute against NormalizedEventEvidence or aliased raw_attributes."""
+    canon_target = canonicalize_rule_attribute(attr)
+    if hasattr(event, canon_target):
+        return getattr(event, canon_target, None)
     if hasattr(event, attr):
         return getattr(event, attr, None)
     if attr in event.raw_attributes:
         return event.raw_attributes.get(attr)
+    if canon_target in event.raw_attributes:
+        return event.raw_attributes.get(canon_target)
     for k, v in event.raw_attributes.items():
-        if canonicalize_rule_attribute(k) == attr:
+        if k == attr or canonicalize_rule_attribute(k) == canon_target:
             return v
     return None
 
@@ -1107,21 +1130,82 @@ def _eval_ip_membership_3vl(
     return three_val_not(in_status) if negate else in_status
 
 
+def _select_typed_dependency_members(
+    items: List[str],
+    attr: str,
+    resolved_dependencies: Optional[Dict[str, Optional[List[str]]]],
+    resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
+    expansion_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]]] = None,
+) -> Tuple[GroupExpansionResult, str]:
+    """Selects membership projection by correlation rule attribute and expands boundedly with optional per-call cache."""
+    norm_attr = canonicalize_rule_attribute(attr).lower()
+    want_ip = is_ip_attribute(norm_attr)
+    want_app_pkg = norm_attr in ("app_name", "app_package", "service", "application", "processname")
+    mode = "host_ips" if want_ip else ("app_packages" if want_app_pkg else "default")
+
+    cache_key = (mode, tuple(str(i) for i in items))
+    if expansion_cache is not None and cache_key in expansion_cache:
+        return expansion_cache[cache_key]
+
+    meta_map = resolved_dependency_metadata or {}
+    effective_map: Optional[Dict[str, Optional[List[str]]]] = resolved_dependencies
+    selected_type = "members"
+
+    if meta_map and resolved_dependencies is not None:
+        patched: Optional[Dict[str, Optional[List[str]]]] = None
+        for raw_v in items:
+            m = _GROUP_REF_RE.search(str(raw_v or ""))
+            if not m:
+                continue
+            gid = m.group(0)
+            dep_meta = meta_map.get(gid) or {}
+            gtype = str(dep_meta.get("group_type") or dep_meta.get("dependency_type") or "").upper()
+            if gtype == "APPLICATION_GROUP" or "APP_" in gid.upper():
+                if want_ip and "host_ips" in dep_meta:
+                    if patched is None:
+                        patched = dict(resolved_dependencies)
+                    patched[gid] = list(dep_meta.get("host_ips") or [])
+                    selected_type = "host_ips"
+                elif not want_ip and dep_meta.get("app_packages"):
+                    if patched is None:
+                        patched = dict(resolved_dependencies)
+                    patched[gid] = list(dep_meta.get("app_packages") or [])
+                    selected_type = "app_packages"
+        if patched is not None:
+            effective_map = patched
+
+    exp = expand_group_dependencies(items, effective_map)
+    res = (exp, selected_type)
+    if expansion_cache is not None:
+        expansion_cache[cache_key] = res
+    return res
+
+
 def _eval_predicate_3vl(
     node: BoolNode,
     event: NormalizedEventEvidence,
     *,
     raw_compatibility_mode: bool = False,
     resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+    resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
+    expansion_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]]] = None,
+    exp_set_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], FrozenSet[str]]] = None,
 ) -> ThreeValuedStatus:
     attr = node.attribute or ""
     op = node.operator or ""
     expected_vals = list(node.values)
     has_unknown_dep = False
+    exp_mode = "literal"
 
     # External Group@ dependency: NEVER treat literal Group@PH_SYS_* name as a matchable string!
     if node.dependency_ref or any(_GROUP_REF_RE.search(v) for v in expected_vals):
-        expansion = expand_group_dependencies(expected_vals, resolved_dependencies)
+        expansion, exp_mode = _select_typed_dependency_members(
+            expected_vals,
+            attr,
+            resolved_dependencies,
+            resolved_dependency_metadata,
+            expansion_cache=expansion_cache,
+        )
         expected_vals = expansion.members
         has_unknown_dep = expansion.has_unknown
 
@@ -1168,7 +1252,14 @@ def _eval_predicate_3vl(
 
     obs_str = str(val).strip()
     obs_l = obs_str.lower()
-    exp_l = [e.strip().lower() for e in expected_vals]
+
+    set_key = (exp_mode, tuple(node.values))
+    if exp_set_cache is not None and set_key in exp_set_cache:
+        exp_set = exp_set_cache[set_key]
+    else:
+        exp_set = frozenset(e.strip().lower() for e in expected_vals)
+        if exp_set_cache is not None:
+            exp_set_cache[set_key] = exp_set
 
     if op in ("IN", "NOT_IN"):
         if is_ip_attribute(attr):
@@ -1178,7 +1269,7 @@ def _eval_predicate_3vl(
                 has_unknown_item=has_unknown_dep,
                 negate=(op == "NOT_IN"),
             )
-        matched = obs_l in exp_l
+        matched = obs_l in exp_set
         if matched:
             in_status = ThreeValuedStatus.SATISFIED
         elif has_unknown_dep:
@@ -1188,7 +1279,11 @@ def _eval_predicate_3vl(
         return three_val_not(in_status) if op == "NOT_IN" else in_status
 
     if op in ("EQUALS", "NOT_EQUALS"):
-        if has_unknown_dep or not exp_l:
+        if has_unknown_dep:
+            return ThreeValuedStatus.UNKNOWN
+        if not expected_vals:
+            if node.dependency_ref:
+                return ThreeValuedStatus.NOT_SATISFIED if op == "EQUALS" else ThreeValuedStatus.SATISFIED
             return ThreeValuedStatus.UNKNOWN
         if is_ip_attribute(attr):
             try:
@@ -1198,19 +1293,19 @@ def _eval_predicate_3vl(
                 return ThreeValuedStatus.SATISFIED if (eq if op == "EQUALS" else not eq) else ThreeValuedStatus.NOT_SATISFIED
             except ValueError:
                 return ThreeValuedStatus.UNKNOWN
-        eq = obs_l == exp_l[0]
+        eq = obs_l == expected_vals[0].strip().lower()
         return ThreeValuedStatus.SATISFIED if (eq if op == "EQUALS" else not eq) else ThreeValuedStatus.NOT_SATISFIED
 
     if op == "CONTAINS":
-        if not exp_l:
+        if not expected_vals:
             return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.NOT_SATISFIED
-        if any(e in obs_l for e in exp_l):
+        if any(e in obs_l for e in exp_set):
             return ThreeValuedStatus.SATISFIED
         return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.NOT_SATISFIED
     if op == "NOT_CONTAINS":
-        if not exp_l:
+        if not expected_vals:
             return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.SATISFIED
-        if any(e in obs_l for e in exp_l):
+        if any(e in obs_l for e in exp_set):
             return ThreeValuedStatus.NOT_SATISFIED
         return ThreeValuedStatus.UNKNOWN if has_unknown_dep else ThreeValuedStatus.SATISFIED
     if op == "REGEXP":
@@ -1282,6 +1377,9 @@ def eval_ast_3vl(
     *,
     raw_compatibility_mode: bool = False,
     resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+    resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
+    expansion_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]]] = None,
+    exp_set_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], FrozenSet[str]]] = None,
 ) -> ThreeValuedStatus:
     if node.op == "PREDICATE":
         return _eval_predicate_3vl(
@@ -1289,6 +1387,9 @@ def eval_ast_3vl(
             event,
             raw_compatibility_mode=raw_compatibility_mode,
             resolved_dependencies=resolved_dependencies,
+            resolved_dependency_metadata=resolved_dependency_metadata,
+            expansion_cache=expansion_cache,
+            exp_set_cache=exp_set_cache,
         )
     if node.op == "NOT":
         return three_val_not(
@@ -1297,6 +1398,9 @@ def eval_ast_3vl(
                 event,
                 raw_compatibility_mode=raw_compatibility_mode,
                 resolved_dependencies=resolved_dependencies,
+                resolved_dependency_metadata=resolved_dependency_metadata,
+                expansion_cache=expansion_cache,
+                exp_set_cache=exp_set_cache,
             )
         )
     if node.op == "AND":
@@ -1309,6 +1413,9 @@ def eval_ast_3vl(
                     event,
                     raw_compatibility_mode=raw_compatibility_mode,
                     resolved_dependencies=resolved_dependencies,
+                    resolved_dependency_metadata=resolved_dependency_metadata,
+                    expansion_cache=expansion_cache,
+                    exp_set_cache=exp_set_cache,
                 ),
             )
         return acc
@@ -1322,10 +1429,115 @@ def eval_ast_3vl(
                     event,
                     raw_compatibility_mode=raw_compatibility_mode,
                     resolved_dependencies=resolved_dependencies,
+                    resolved_dependency_metadata=resolved_dependency_metadata,
+                    expansion_cache=expansion_cache,
+                    exp_set_cache=exp_set_cache,
                 ),
             )
         return acc
     return ThreeValuedStatus.UNKNOWN
+
+
+def _collect_dependency_predicate_nodes(node: Optional[BoolNode]) -> List[BoolNode]:
+    if node is None:
+        return []
+    if node.op == "PREDICATE":
+        if node.dependency_ref or any(_GROUP_REF_RE.search(str(v or "")) for v in node.values):
+            return [node]
+        return []
+    out: List[BoolNode] = []
+    for ch in node.children:
+        out.extend(_collect_dependency_predicate_nodes(ch))
+    return out
+
+
+def _summarize_dependency_predicates(
+    if_root: Optional[BoolNode],
+    events: List[NormalizedEventEvidence],
+    *,
+    resolved_dependencies: Optional[Dict[str, List[str]]],
+    resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]],
+    expansion_cache: Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]],
+    exp_set_cache: Dict[Tuple[str, Tuple[str, ...]], FrozenSet[str]],
+) -> List[Dict[str, Any]]:
+    """Produces compact incident-level dependency predicate summaries without dumping large member lists."""
+    dep_nodes = _collect_dependency_predicate_nodes(if_root)
+    if not dep_nodes:
+        return []
+    summaries: List[Dict[str, Any]] = []
+    seen_pred: Set[Tuple[Optional[str], Optional[str], Optional[str], Tuple[str, ...]]] = set()
+    meta_map = resolved_dependency_metadata or {}
+    for pnode in dep_nodes:
+        pk = (pnode.dependency_ref, pnode.attribute, pnode.operator, tuple(str(v) for v in pnode.values))
+        if pk in seen_pred:
+            continue
+        seen_pred.add(pk)
+        exp, sel_type = _select_typed_dependency_members(
+            list(pnode.values),
+            pnode.attribute or "",
+            resolved_dependencies,
+            resolved_dependency_metadata,
+            expansion_cache=expansion_cache,
+        )
+        sat_cnt = 0
+        not_sat_cnt = 0
+        unk_cnt = 0
+        obs_samples: List[str] = []
+        obs_seen: Set[str] = set()
+        for ev in events:
+            st = _eval_predicate_3vl(
+                pnode,
+                ev,
+                raw_compatibility_mode=False,
+                resolved_dependencies=resolved_dependencies,
+                resolved_dependency_metadata=resolved_dependency_metadata,
+                expansion_cache=expansion_cache,
+                exp_set_cache=exp_set_cache,
+            )
+            if st == ThreeValuedStatus.SATISFIED:
+                sat_cnt += 1
+            elif st == ThreeValuedStatus.NOT_SATISFIED:
+                not_sat_cnt += 1
+            else:
+                unk_cnt += 1
+            if len(obs_samples) < 5:
+                v = _resolve_event_attr(ev, pnode.attribute or "")
+                if v is not None:
+                    sv = str(v).strip()
+                    if sv and sv not in obs_seen:
+                        obs_seen.add(sv)
+                        obs_samples.append(sv[:120])
+
+        dep_ident = pnode.dependency_ref or (pnode.values[0] if pnode.values else "")
+        d_meta = meta_map.get(dep_ident) or {}
+        if unk_cnt > 0 and sat_cnt == 0:
+            agg = ThreeValuedStatus.UNKNOWN.value
+        elif sat_cnt > 0 and not_sat_cnt == 0 and unk_cnt == 0:
+            agg = ThreeValuedStatus.SATISFIED.value
+        elif not_sat_cnt > 0 and sat_cnt == 0 and unk_cnt == 0:
+            agg = ThreeValuedStatus.NOT_SATISFIED.value
+        elif sat_cnt > 0:
+            agg = "PARTIALLY_SATISFIED"
+        else:
+            agg = ThreeValuedStatus.UNKNOWN.value
+
+        summaries.append({
+            "dependency_identifier": dep_ident,
+            "attribute": pnode.attribute,
+            "operator": pnode.operator,
+            "selected_membership_type": sel_type,
+            "resolved_member_count": len(exp.members),
+            "verification_status": d_meta.get("verification_status") or (
+                "VERIFIED_EMPTY" if (not exp.has_unknown and len(exp.members) == 0)
+                else ("VERIFIED_COMPLETE" if not exp.has_unknown else "UNRESOLVED")
+            ),
+            "observed_values_sample": obs_samples,
+            "satisfied_events": sat_cnt,
+            "not_satisfied_events": not_sat_cnt,
+            "unknown_events": unk_cnt,
+            "aggregate_status": agg,
+        })
+    return summaries
 
 
 def _compare_numeric_agg(val: float, op: str, threshold: float) -> ThreeValuedStatus:
@@ -1364,6 +1576,7 @@ class DeterministicRuleEngine:
         rule_definition_hash: Optional[str] = None,
         math_summary: Optional[Dict[str, Any]] = None,
         resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
         historical_version_status: Optional[str] = None,
     ) -> CorrelationExecutionResult:
         ast = RuleExpressionParser.parse(
@@ -1429,6 +1642,8 @@ class DeterministicRuleEngine:
             )
 
         # 1. Event-level predicate evaluation (strict normalized + raw compatibility)
+        expansion_cache: Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]] = {}
+        exp_set_cache: Dict[Tuple[str, Tuple[str, ...]], FrozenSet[str]] = {}
         branch_labels = [f"branch_{chr(97 + idx)}" for idx in range(len(ast.branches))]
         branch_statuses: Dict[str, List[ThreeValuedStatus]] = {lbl: [] for lbl in branch_labels}
         raw_branch_statuses: Dict[str, List[ThreeValuedStatus]] = {lbl: [] for lbl in branch_labels}
@@ -1440,19 +1655,51 @@ class DeterministicRuleEngine:
         for ev in events:
             for lbl, bnode in zip(branch_labels, ast.branches):
                 branch_statuses[lbl].append(
-                    eval_ast_3vl(bnode, ev, raw_compatibility_mode=False, resolved_dependencies=resolved_dependencies)
+                    eval_ast_3vl(
+                        bnode,
+                        ev,
+                        raw_compatibility_mode=False,
+                        resolved_dependencies=resolved_dependencies,
+                        resolved_dependency_metadata=resolved_dependency_metadata,
+                        expansion_cache=expansion_cache,
+                        exp_set_cache=exp_set_cache,
+                    )
                 )
                 raw_branch_statuses[lbl].append(
-                    eval_ast_3vl(bnode, ev, raw_compatibility_mode=True, resolved_dependencies=resolved_dependencies)
+                    eval_ast_3vl(
+                        bnode,
+                        ev,
+                        raw_compatibility_mode=True,
+                        resolved_dependencies=resolved_dependencies,
+                        resolved_dependency_metadata=resolved_dependency_metadata,
+                        expansion_cache=expansion_cache,
+                        exp_set_cache=exp_set_cache,
+                    )
                 )
 
             strict_res = (
-                eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=False, resolved_dependencies=resolved_dependencies)
+                eval_ast_3vl(
+                    ast.if_root,
+                    ev,
+                    raw_compatibility_mode=False,
+                    resolved_dependencies=resolved_dependencies,
+                    resolved_dependency_metadata=resolved_dependency_metadata,
+                    expansion_cache=expansion_cache,
+                    exp_set_cache=exp_set_cache,
+                )
                 if ast.if_root
                 else ThreeValuedStatus.SATISFIED
             )
             raw_res = (
-                eval_ast_3vl(ast.if_root, ev, raw_compatibility_mode=True, resolved_dependencies=resolved_dependencies)
+                eval_ast_3vl(
+                    ast.if_root,
+                    ev,
+                    raw_compatibility_mode=True,
+                    resolved_dependencies=resolved_dependencies,
+                    resolved_dependency_metadata=resolved_dependency_metadata,
+                    expansion_cache=expansion_cache,
+                    exp_set_cache=exp_set_cache,
+                )
                 if ast.if_root
                 else ThreeValuedStatus.SATISFIED
             )
@@ -1463,6 +1710,15 @@ class DeterministicRuleEngine:
                 potentially_qualifying.append(ev)
             elif strict_res == ThreeValuedStatus.UNKNOWN and raw_res != ThreeValuedStatus.NOT_SATISFIED:
                 potentially_qualifying.append(ev)
+
+        dep_pred_evals = _summarize_dependency_predicates(
+            ast.if_root,
+            events,
+            resolved_dependencies=resolved_dependencies,
+            resolved_dependency_metadata=resolved_dependency_metadata,
+            expansion_cache=expansion_cache,
+            exp_set_cache=exp_set_cache,
+        )
 
         def _agg_branch_status(vals: List[ThreeValuedStatus]) -> ThreeValuedStatus:
             if not vals:
@@ -1738,6 +1994,7 @@ class DeterministicRuleEngine:
             "supplied_event_rule_reproduction": supplied_repro.value,
             "original_population_completeness": population_completeness.status.value,
             "original_fortisiem_trigger_validity": orig_validity.value,
+            **({"dependency_predicate_evaluations": dep_pred_evals} if dep_pred_evals else {}),
         }
 
         if historical_version_status == "HISTORICAL_RULE_VERSION_UNVERIFIED" and orig_validity != ThreeValuedStatus.SATISFIED:

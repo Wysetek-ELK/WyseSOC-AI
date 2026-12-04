@@ -800,7 +800,8 @@ async def run_shared_verdict_pipeline(
                 rule_definition_hash=r_hash_key,
                 dynamic_contract=dynamic_contract,
                 organizational_context=org_context,
-                resolved_dependencies=fsi_resolved_deps or None,
+                resolved_dependencies=fsi_resolved_deps if fsi_resolved_deps is not None else None,
+                resolved_dependency_metadata=fsi_rule_provenance.get("dependency_metadata") if isinstance(fsi_rule_provenance, dict) else None,
                 historical_version_status=fsi_hist_ver_status,
                 rule_provenance=fsi_rule_provenance or None,
             )

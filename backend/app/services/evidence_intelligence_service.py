@@ -198,10 +198,23 @@ class RuleDefinitionBuilder:
         cls,
         clauses: List[Dict[str, Any]],
         telemetry_map: Dict[str, List[Any]],
+        *,
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
         """Evaluates extracted FortiSIEM predicates deterministically without guessing."""
+        from app.services.deterministic_rule_engine import (
+            _GROUP_REF_RE,
+            _select_typed_dependency_members,
+            ThreeValuedStatus,
+            _eval_ip_membership_3vl,
+            is_ip_attribute,
+            canonicalize_rule_attribute,
+        )
+
         evaluations: List[Dict[str, Any]] = []
         norm_lookup = {k.lower().replace(" ", "").replace("_", "").replace(".", ""): (k, vals) for k, vals in telemetry_map.items()}
+        expansion_cache: Dict[Any, Any] = {}
 
         alias_map = {
             "eventtype": ["event_type", "security.event_type", "eventType"],
@@ -244,28 +257,62 @@ class RuleDefinitionBuilder:
                 })
                 continue
 
-            exp_tokens = [
-                t.strip().strip("\"'").lower()
+            raw_tokens = [
+                t.strip().strip("\"'")
                 for t in re.split(r"[,|]", expected.strip("()[]"))
                 if t.strip()
             ]
+            has_group_ref = any(_GROUP_REF_RE.search(t) for t in raw_tokens)
+            has_unknown_dep = False
+            exp_raw: List[str] = raw_tokens
+            if has_group_ref:
+                exp_res, _ = _select_typed_dependency_members(
+                    raw_tokens,
+                    attr,
+                    resolved_dependencies,
+                    resolved_dependency_metadata,
+                    expansion_cache=expansion_cache,
+                )
+                exp_raw = exp_res.members
+                has_unknown_dep = exp_res.has_unknown
+
+            exp_tokens_set = {t.strip().lower() for t in exp_raw if t.strip()}
             obs_lower = [str(v).strip().lower() for v in observed_vals]
 
             status = "NOT_EVALUABLE"
-            if op in ("IN", "="):
-                if any(o == e or e in o for o in obs_lower for e in exp_tokens):
+            if has_group_ref and has_unknown_dep and not exp_raw:
+                status = "UNKNOWN"
+            elif has_group_ref and is_ip_attribute(canonicalize_rule_attribute(attr)):
+                if op in ("IN", "NOT IN"):
+                    neg = (op == "NOT IN")
+                    res_3vl = [
+                        _eval_ip_membership_3vl(str(v).strip(), exp_raw, has_unknown_item=has_unknown_dep, negate=neg)
+                        for v in observed_vals
+                    ]
+                    if any(r == ThreeValuedStatus.SATISFIED for r in res_3vl):
+                        status = "MATCHED"
+                    elif all(r == ThreeValuedStatus.NOT_SATISFIED for r in res_3vl):
+                        status = "NOT_MATCHED"
+                    else:
+                        status = "UNKNOWN"
+            elif op in ("IN", "="):
+                if any(o in exp_tokens_set for o in obs_lower):
                     status = "MATCHED"
-                elif exp_tokens:
+                elif has_unknown_dep:
+                    status = "UNKNOWN"
+                else:
                     status = "NOT_MATCHED"
             elif op in ("NOT IN", "!="):
-                if any(o == e for o in obs_lower for e in exp_tokens):
+                if any(o in exp_tokens_set for o in obs_lower):
                     status = "NOT_MATCHED"
-                elif exp_tokens:
+                elif has_unknown_dep:
+                    status = "UNKNOWN"
+                else:
                     status = "MATCHED"
             elif op == "CONTAINS":
-                if any(e in o for o in obs_lower for e in exp_tokens):
+                if any(e in o for o in obs_lower for e in exp_tokens_set):
                     status = "MATCHED"
-                elif exp_tokens:
+                elif exp_tokens_set:
                     status = "NOT_MATCHED"
             elif op in ("REGEXP", "MATCHES"):
                 try:
@@ -290,6 +337,9 @@ class RuleDefinitionBuilder:
         rule_obj: Any,
         canonical_records: Optional[List[Any]] = None,
         incident_payload: Optional[Dict[str, Any]] = None,
+        *,
+        resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Builds a complete rule specification for equal parity across benchmark & live modes."""
         pattern_logic = str(getattr(rule_obj, "pattern_logic", "") or "").strip() if rule_obj else ""
@@ -300,7 +350,12 @@ class RuleDefinitionBuilder:
 
         parsed = cls.parse_rule_predicates(pattern_logic, raw_rule_text)
         t_map = _collect_telemetry_map(incident_payload or {}, canonical_records)
-        predicate_evals = cls.evaluate_predicates(parsed["clauses"], t_map)
+        predicate_evals = cls.evaluate_predicates(
+            parsed["clauses"],
+            t_map,
+            resolved_dependencies=resolved_dependencies,
+            resolved_dependency_metadata=resolved_dependency_metadata,
+        )
 
         return {
             "id": str(getattr(rule_obj, "id", "") or "UNKNOWN"),

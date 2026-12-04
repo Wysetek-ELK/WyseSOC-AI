@@ -3587,9 +3587,17 @@ class FortiSIEMService:
             resolved_rows = [d for d in matching_rows if d.resolution_status == "RESOLVED" and d.membership_available]
             scopes = sorted({normalize_tenant_scope(d.organization_scope) for d in resolved_rows})
             all_members: List[str] = []
+            app_pkg_count = 0
+            ver_statuses: List[str] = []
             for d in resolved_rows:
                 if isinstance(d.members_json, list):
                     all_members.extend(str(x) for x in d.members_json)
+                d_meta = getattr(d, "metadata_json", None) or {}
+                if isinstance(d_meta, dict):
+                    if d_meta.get("verification_status"):
+                        ver_statuses.append(str(d_meta["verification_status"]).upper())
+                    if isinstance(d_meta.get("app_packages"), list):
+                        app_pkg_count = max(app_pkg_count, len(d_meta["app_packages"]))
             all_members_set = set(all_members)
 
             origins: List[str] = []
@@ -3604,20 +3612,37 @@ class FortiSIEMService:
                     or (src_u == "FORTISIEM_SUPERVISOR_REST" and rev_u == "LIVE-REST")
                 ):
                     origins.append("CMDB_DEVICE_INVENTORY_INFERRED")
-                elif "XML" in prov_u or "CSV" in prov_u or "EXPORT" in prov_u or "BATCH_IMPORT" in src_u or "DOMAIN" in src_u:
+                elif (
+                    "PGSQL" in prov_u
+                    or "FORTISIEM_SUPERVISOR" in prov_u
+                    or "XML" in prov_u
+                    or "CSV" in prov_u
+                    or "EXPORT" in prov_u
+                    or "BATCH_IMPORT" in src_u
+                    or "DOMAIN" in src_u
+                    or "ADMIN_VERIFIED" in prov_u
+                ):
                     origins.append("AUTHORITATIVE_GROUP_EXPORT")
                     authoritative = True
                 else:
                     origins.append(prov_u or "UNKNOWN")
 
+            is_verified_empty = (
+                bool(resolved_rows)
+                and len(all_members_set) == 0
+                and app_pkg_count == 0
+                and ("VERIFIED_EMPTY" in ver_statuses)
+            )
             missing_rep_devs: List[str] = []
-            if "DEVICE_FIREWALL" in ident or "DEVICE_" in ident:
+            if ("DEVICE_FIREWALL" in ident or "DEVICE_" in ident) and not is_verified_empty:
                 missing_rep_devs = sorted(d for d in info["reporting_devices"] if d not in all_members_set)
 
             if not resolved_rows:
                 comp_status = "UNRESOLVED"
             elif not authoritative:
                 comp_status = "CMDB_HEURISTIC_NOT_AUTHORITATIVE_GROUP"
+            elif is_verified_empty:
+                comp_status = "AUTHORITATIVE_VERIFIED_EMPTY"
             elif missing_rep_devs:
                 comp_status = "INCOMPLETE_MISSING_COHORT_DEVICES"
             else:

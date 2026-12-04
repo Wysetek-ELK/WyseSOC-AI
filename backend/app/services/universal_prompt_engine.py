@@ -601,7 +601,8 @@ class UniversalPromptEngine:
                     rule_definition_hash=contract.rule_definition_hash,
                     dynamic_contract=contract,
                     organizational_context=org_context,
-                    resolved_dependencies=resolved_dependencies or None,
+                    resolved_dependencies=resolved_dependencies if resolved_dependencies is not None else None,
+                    resolved_dependency_metadata=(rule_provenance or {}).get("dependency_metadata") if isinstance(rule_provenance, dict) else None,
                     historical_version_status=historical_version_status,
                     rule_provenance=(
                         rule_provenance
@@ -704,6 +705,17 @@ class UniversalPromptEngine:
             )
             eff_arch_label = semantic_mapping.archetype if use_sem_c1 else contract.rule_archetype
             any_neutral_prompt = use_prompt_c1 or use_prompt_c2 or use_prompt_c3
+            dep_pred_evals = (corr_exec.deterministic_summary or {}).get("dependency_predicate_evaluations") or []
+            dep_pred_summary_line = (
+                f"- Dependency Predicate Evaluations (bounded summary): "
+                + "; ".join(
+                    f"{dp.get('dependency_identifier')}[{dp.get('attribute')} {dp.get('operator')}]={dp.get('aggregate_status')}"
+                    f"(type={dp.get('selected_membership_type')}, n={dp.get('resolved_member_count')}, status={dp.get('verification_status')})"
+                    for dp in dep_pred_evals[:8]
+                )
+                if dep_pred_evals
+                else None
+            )
             resolved_dep_line = (
                 f"- Resolved Rule Dependencies: {', '.join(f'{k}({len(v)} members)' for k, v in sorted((resolved_dependencies or {}).items())[:8])}"
                 if (use_prompt_c4 and resolved_dependencies)
@@ -739,6 +751,7 @@ class UniversalPromptEngine:
                 f"- Population Completeness: {pop_label}",
                 f"- Qualifying Count Bounds: observed_distinct={corr_exec.qualifying_bounds.observed_distinct_source_count}, max_possible={corr_exec.qualifying_bounds.maximum_possible_qualifying_sources}, required={corr_exec.qualifying_bounds.required_threshold}",
                 *([resolved_dep_line] if resolved_dep_line else []),
+                *([dep_pred_summary_line] if dep_pred_summary_line else []),
                 *([dep_line] if dep_line else []),
                 "",
                 "## SECTION 5: VERIFIED ORGANIZATIONAL CONTEXT",

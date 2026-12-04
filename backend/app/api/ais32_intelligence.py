@@ -857,7 +857,9 @@ async def get_cohort_context_and_dependency_gaps(
             rule_by_key[r.rule_id] = r
 
     dep_rows = (await db.execute(select(RuleDependency))).scalars().all()
-    dep_by_ident = {d.dependency_identifier: d for d in dep_rows}
+    deps_by_ident: Dict[str, List[RuleDependency]] = {}
+    for d in dep_rows:
+        deps_by_ident.setdefault(d.dependency_identifier, []).append(d)
 
     required_deps: Dict[str, List[str]] = {}
     for it in items:
@@ -870,16 +872,51 @@ async def get_cohort_context_and_dependency_gaps(
     resolved_list: List[Dict[str, Any]] = []
     missing_list: List[Dict[str, Any]] = []
     for ident, fids in sorted(required_deps.items()):
-        d = dep_by_ident.get(ident) or dep_by_ident.get(ident[6:] if ident.startswith("Group@") else f"Group@{ident}")
+        alt_ident = ident[6:] if ident.startswith("Group@") else f"Group@{ident}"
+        matched_rows = deps_by_ident.get(ident) or deps_by_ident.get(alt_ident) or []
+        resolved_rows = [
+            row for row in matched_rows
+            if row.resolution_status == "RESOLVED" and row.membership_available
+        ]
+        primary_row = (resolved_rows[0] if resolved_rows else (matched_rows[0] if matched_rows else None))
+        unique_members = sorted({
+            str(m)
+            for row in resolved_rows
+            if isinstance(row.members_json, list)
+            for m in row.members_json
+        })
+        app_pkgs = sorted({
+            str(p)
+            for row in resolved_rows
+            if isinstance(getattr(row, "metadata_json", None), dict)
+            for p in (row.metadata_json.get("app_packages") or [])
+        })
+        ver_status = (
+            next(
+                (
+                    str(row.metadata_json.get("verification_status"))
+                    for row in resolved_rows
+                    if isinstance(getattr(row, "metadata_json", None), dict) and row.metadata_json.get("verification_status")
+                ),
+                None,
+            )
+            or ("VERIFIED_COMPLETE" if (unique_members or app_pkgs) else None)
+        )
+        scopes = sorted({str(row.organization_scope or "GLOBAL") for row in resolved_rows}) if resolved_rows else [
+            primary_row.organization_scope if primary_row else "GLOBAL"
+        ]
         entry = {
             "dependency_identifier": ident,
             "incident_ids": sorted(set(fids)),
-            "dependency_type": d.dependency_type if d else "UNKNOWN",
-            "resolution_status": d.resolution_status if d else "UNREGISTERED",
-            "members_count": len(d.members_json or []) if d and isinstance(d.members_json, list) else 0,
-            "organization_scope": d.organization_scope if d else "GLOBAL",
+            "dependency_type": primary_row.dependency_type if primary_row else "UNKNOWN",
+            "resolution_status": "RESOLVED" if resolved_rows else (primary_row.resolution_status if primary_row else "UNREGISTERED"),
+            "verification_status": ver_status,
+            "members_count": len(unique_members),
+            "app_packages_count": len(app_pkgs),
+            "organization_scope": scopes[0] if len(scopes) == 1 else ", ".join(scopes),
+            "organization_scopes": scopes,
         }
-        if d and d.resolution_status == "RESOLVED" and d.membership_available:
+        if resolved_rows:
             resolved_list.append(entry)
         else:
             missing_list.append(entry)
