@@ -133,6 +133,8 @@ class IndependentClaimVerifier:
             def _is_valid_ev_ref(eid: str) -> bool:
                 if not valid_ev_ids or eid in valid_ev_ids:
                     return True
+                if eid in valid_fact_ids or eid in valid_fact_types:
+                    return True
                 if inc_id and eid.startswith(f"EV-{inc_id}-"):
                     rest = eid[len(f"EV-{inc_id}-"):]
                     ev_part = rest.split("-", 1)[0]

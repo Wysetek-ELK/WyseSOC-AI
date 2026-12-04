@@ -399,6 +399,10 @@ class ModelClaimExtractor:
             {"event_severity", "telemetry_event_severity", "security_severity"},
             {"bytes_sent_total", "network_bytes_out_total", "network_bytes_out"},
             {"bytes_received_total", "network_bytes_in_total", "network_bytes_in"},
+            {"destination_country", "destination_country_distribution", "network_destination_country", "network_destination_country_distribution"},
+            {"source_country", "source_country_distribution", "network_source_country", "network_source_country_distribution"},
+            {"destination_ip", "destination_ip_distribution", "network_destination_ip", "network_destination_ip_distribution"},
+            {"destination_port", "destination_port_distribution", "network_destination_port", "network_destination_port_distribution"},
         )
         return any(nr in g and nc in g for g in alias_groups)
 
@@ -751,6 +755,8 @@ class ModelClaimExtractor:
                     if cnt_opt is not None and str(fmap_lower[k_n]) != str(int(cnt_opt)):
                         return False
                 return True
+            if a_str.lower() in fmap_lower and (len(fmap_lower) == 1 or "country" in str(claim_field or "").lower()):
+                return True
         return False
 
     @classmethod
@@ -932,7 +938,13 @@ class ModelClaimExtractor:
                         "bytes_received_total": ("FACT-DIST-BYTES-RECV",),
                         "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
                     }
-                    cand_fids = dist_field_map.get(cls._norm_field_key(claim.field)) or dist_field_map.get(str(claim.field or "").lower())
+                    norm_cf = cls._norm_field_key(claim.field)
+                    stripped_cf = re.sub(r"^(?:network|security|telemetry|endpoint|scan)_", "", norm_cf)
+                    cand_fids = (
+                        dist_field_map.get(norm_cf)
+                        or dist_field_map.get(stripped_cf)
+                        or dist_field_map.get(str(claim.field or "").lower())
+                    )
                     if cand_fids:
                         matched_fact_id = None
                         matched_fact_val = None

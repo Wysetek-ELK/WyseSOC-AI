@@ -404,3 +404,89 @@ async def test_verify_cohort_dependency_authenticity_fsm_not_in_clean():
     assert v["completeness_status"] == "AUTHORITATIVE_COMPLETE"
     assert v["missing_cohort_reporting_devices"] == []
     assert v["positive_reporting_device_match_required"] is False
+
+
+def test_stage_d_claim_grounding_and_governance_fact_dist_refs():
+    """
+    Verifies Stage D fixes:
+    1. ModelClaimExtractor resolves network.destination_ip_distribution cited with bare EV-{inc_id}-...
+       via stripped-prefix FACT-DIST fallback, and matches single-country string against FACT-DIST-DEST-COUNTRIES.
+    2. IndependentClaimVerifier accepts FACT-DIST-* IDs inside claim evidence_ids.
+    """
+    from app.schemas.canonical_evidence import EvidenceNormalizationResult
+    from app.schemas.intelligence_package import VerifiedTechnicalFact
+    from app.services.model_claim_extractor import ModelClaimExtractor, ModelSupportingClaim
+    from app.services.verdict_governance_engine import IndependentClaimVerifier
+
+    norm = EvidenceNormalizationResult(
+        incident_id="155",
+        total_evidence_count=0,
+        available_evidence_count=0,
+        records=[],
+    )
+    facts = [
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-IP-TOP",
+            fact_type="destination_ip_distribution",
+            fact_value={"205.251.199.25": 7, "199.7.91.13": 4},
+            unit="events",
+            derivation_method="DETERMINISTIC_AGGREGATE",
+            computation_operation="value_counts",
+            evidence_references=["EV-155-1"],
+        ),
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-COUNTRIES",
+            fact_type="destination_country_distribution",
+            fact_value={"United States": 18},
+            unit="events",
+            derivation_method="DETERMINISTIC_AGGREGATE",
+            computation_operation="value_counts",
+            evidence_references=["EV-155-1"],
+        ),
+    ]
+    res = ModelClaimExtractor.ground_claims(
+        "155",
+        [
+            ModelSupportingClaim(
+                claim_type="TELEMETRY_OBSERVATION",
+                field="network.destination_ip_distribution",
+                asserted_value="205.251.199.25:7, 199.7.91.13:4",
+                claim_text="DNS queries sent to 205.251.199.25 and 199.7.91.13",
+                evidence_ids=["EV-155-3211488746793885528"],
+            ),
+            ModelSupportingClaim(
+                claim_type="TELEMETRY_OBSERVATION",
+                field="network.destination_country",
+                asserted_value="United States",
+                claim_text="Destination country is United States.",
+                evidence_ids=["FACT-DIST-DEST-COUNTRIES"],
+            ),
+        ],
+        norm,
+        candidate_grounding=True,
+        deterministic_facts=facts,
+        resolve_canonical_fields=True,
+    )
+    assert res.grounded_claims == 2
+    assert res.unsupported_claims == 0
+
+    pkg = MagicMock()
+    pkg.incident_reference = {"incident_id": "155"}
+    pkg.normalized_evidence = []
+    pkg.verified_technical_facts = facts
+    pkg.verified_security_intelligence = {}
+    gov_chk = IndependentClaimVerifier.verify(
+        package=pkg,
+        llm_response={
+            "supporting_claims": [
+                {
+                    "claim_type": "TELEMETRY_OBSERVATION",
+                    "field": "network.destination_country",
+                    "asserted_value": "United States",
+                    "evidence_ids": ["FACT-DIST-DEST-COUNTRIES"],
+                }
+            ]
+        },
+        valid_canonical_evidence_ids={"EV-155-ONLY"},
+    )
+    assert not gov_chk["unsupported_claims"]
