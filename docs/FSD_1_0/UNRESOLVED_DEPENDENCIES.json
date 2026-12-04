@@ -1,0 +1,26 @@
+{
+  "phase": "FSD 1.0",
+  "generated_at_utc": "2026-12-04T13:33:23.032606+00:00",
+  "unresolved_count": 0,
+  "unresolved_dependencies": [],
+  "verified_empty_dependencies": [
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "dependency_type": "DEVICE_GROUP",
+      "status": "VERIFIED_EMPTY",
+      "note": "Confirmed 0 members in ph_group_item and 0 router/switch devices in CMDB."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "dependency_type": "REFERENCE_LIST",
+      "status": "VERIFIED_EMPTY",
+      "note": "Exact 100% match with NetworkDefn.csv."
+    },
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "dependency_type": "REFERENCE_LIST",
+      "status": "VERIFIED_EMPTY",
+      "note": "Confirmed genuinely unpopulated (0 countries configured) on this FortiSIEM Supervisor."
+    }
+  ]
+}

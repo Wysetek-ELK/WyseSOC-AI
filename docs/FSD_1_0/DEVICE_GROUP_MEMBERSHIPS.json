@@ -1,0 +1,275 @@
+{
+  "phase": "FSD 1.0",
+  "metadata": {
+    "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+    "supervisor_host": "172.26.26.31",
+    "supervisor_hostname": "onpremsupervisor.local",
+    "fortisiem_version": "FortiSIEM-7.6.1.0753-7.x86_64",
+    "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+    "secondary_crosscheck": "METHOD_C_OPT_PHOENIX_DATA_DEFINITION_CSV",
+    "ph_group_version": "1025",
+    "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00"
+  },
+  "count": 3,
+  "device_groups": {
+    "Group@PH_SYS_DEVICE_FIREWALL": {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "natural_id": "PH_SYS_DEVICE_FIREWALL",
+      "group_id": 500266,
+      "display_name": "Firewall",
+      "dependency_type": "DEVICE_GROUP",
+      "organization_scope": "GLOBAL",
+      "tenant_scopes_with_members": {
+        "Demo-SOC": [
+          "172.26.31.254",
+          "172.27.31.254"
+        ],
+        "GDC_NOC": [
+          "45.64.199.219"
+        ]
+      },
+      "inclusion_semantics": "INCLUSIVE_UNION_OF_DIRECT_AND_NESTED_CHILD_DEVICE_GROUPS",
+      "nested_child_groups": [],
+      "direct_member_count": 3,
+      "total_member_count": 3,
+      "members": [
+        {
+          "device_id": 1083804,
+          "device_name": "HOST-172.26.31.254",
+          "natural_id": "HOST%2d172.26.31.254",
+          "access_ip": "172.26.31.254",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiOS",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Demo-SOC",
+          "source_group_id": 500266,
+          "source_group_natural_id": "PH_SYS_DEVICE_FIREWALL",
+          "depth": 0
+        },
+        {
+          "device_id": 1083805,
+          "device_name": "HOST-172.27.31.254",
+          "natural_id": "HOST%2d172.27.31.254",
+          "access_ip": "172.27.31.254",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiOS",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Demo-SOC",
+          "source_group_id": 500266,
+          "source_group_natural_id": "PH_SYS_DEVICE_FIREWALL",
+          "depth": 0
+        },
+        {
+          "device_id": 1327652,
+          "device_name": "HOST-45.64.199.219",
+          "natural_id": "HOST%2d45.64.199.219",
+          "access_ip": "45.64.199.219",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiOS",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "GDC_NOC",
+          "source_group_id": 500266,
+          "source_group_natural_id": "PH_SYS_DEVICE_FIREWALL",
+          "depth": 0
+        }
+      ],
+      "nested_group_memberships": {},
+      "effective_device_ips": [
+        "172.26.31.254",
+        "172.27.31.254",
+        "45.64.199.219"
+      ],
+      "verification_status": "VERIFIED_COMPLETE",
+      "empty_group_note": null,
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "source_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY"
+    },
+    "Group@PH_SYS_DEVICE_FSM": {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "natural_id": "PH_SYS_DEVICE_FSM",
+      "group_id": 500253,
+      "display_name": "FortiSIEM",
+      "dependency_type": "DEVICE_GROUP",
+      "organization_scope": "GLOBAL",
+      "tenant_scopes_with_members": {
+        "Demo-SOC": [
+          "172.26.26.50"
+        ],
+        "GDC_NOC": [
+          "172.26.41.41"
+        ],
+        "Super": [
+          "172.26.26.31",
+          "172.26.26.41",
+          "172.26.26.42"
+        ]
+      },
+      "inclusion_semantics": "INCLUSIVE_UNION_OF_DIRECT_AND_NESTED_CHILD_DEVICE_GROUPS",
+      "nested_child_groups": [
+        "Group@PH_SYS_DEVICE_FSM_SUPER",
+        "Group@PH_SYS_DEVICE_FSM_WORKER",
+        "Group@PH_SYS_DEVICE_FSM_COLLECTOR",
+        "Group@PH_SYS_DEVICE_FSM_MGR",
+        "Group@PH_SYS_DEVICE_FSM_DBSERVER"
+      ],
+      "direct_member_count": 0,
+      "total_member_count": 5,
+      "members": [
+        {
+          "device_id": 21657,
+          "device_name": "onprem_supervisor.local",
+          "natural_id": "onprem_supervisor.local",
+          "access_ip": "172.26.26.31",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiSIEM",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Super",
+          "source_group_id": 500278,
+          "source_group_natural_id": "PH_SYS_DEVICE_FSM_SUPER",
+          "depth": 1
+        },
+        {
+          "device_id": 1083801,
+          "device_name": "onpremworker1.local",
+          "natural_id": "onpremworker1.local",
+          "access_ip": "172.26.26.41",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiSIEM",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Super",
+          "source_group_id": 500279,
+          "source_group_natural_id": "PH_SYS_DEVICE_FSM_WORKER",
+          "depth": 1
+        },
+        {
+          "device_id": 1083802,
+          "device_name": "onpremworker2.local",
+          "natural_id": "onpremworker2.local",
+          "access_ip": "172.26.26.42",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiSIEM",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Super",
+          "source_group_id": 500279,
+          "source_group_natural_id": "PH_SYS_DEVICE_FSM_WORKER",
+          "depth": 1
+        },
+        {
+          "device_id": 1083803,
+          "device_name": "OnpremDemoCollector",
+          "natural_id": "OnpremDemoCollector",
+          "access_ip": "172.26.26.50",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiSIEM",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "Demo-SOC",
+          "source_group_id": 500280,
+          "source_group_natural_id": "PH_SYS_DEVICE_FSM_COLLECTOR",
+          "depth": 1
+        },
+        {
+          "device_id": 1327651,
+          "device_name": "GDC-NOC_Collector",
+          "natural_id": "GDC%2dNOC_Collector",
+          "access_ip": "172.26.41.41",
+          "device_vendor": "Fortinet",
+          "device_model": "FortiSIEM",
+          "approved": true,
+          "unmanaged": false,
+          "organization_scope": "GDC_NOC",
+          "source_group_id": 500280,
+          "source_group_natural_id": "PH_SYS_DEVICE_FSM_COLLECTOR",
+          "depth": 1
+        }
+      ],
+      "nested_group_memberships": {
+        "Group@PH_SYS_DEVICE_FSM_SUPER": {
+          "group_id": 500278,
+          "parent_group_id": 500253,
+          "depth": 1,
+          "display_name": "FortiSIEM Super",
+          "member_count": 1,
+          "effective_ips": [
+            "172.26.26.31"
+          ]
+        },
+        "Group@PH_SYS_DEVICE_FSM_WORKER": {
+          "group_id": 500279,
+          "parent_group_id": 500253,
+          "depth": 1,
+          "display_name": "FortiSIEM Worker",
+          "member_count": 2,
+          "effective_ips": [
+            "172.26.26.41",
+            "172.26.26.42"
+          ]
+        },
+        "Group@PH_SYS_DEVICE_FSM_COLLECTOR": {
+          "group_id": 500280,
+          "parent_group_id": 500253,
+          "depth": 1,
+          "display_name": "FortiSIEM Collector",
+          "member_count": 2,
+          "effective_ips": [
+            "172.26.26.50",
+            "172.26.41.41"
+          ]
+        },
+        "Group@PH_SYS_DEVICE_FSM_MGR": {
+          "group_id": 500281,
+          "parent_group_id": 500253,
+          "depth": 1,
+          "display_name": "FortiSIEM Manager",
+          "member_count": 0,
+          "effective_ips": []
+        },
+        "Group@PH_SYS_DEVICE_FSM_DBSERVER": {
+          "group_id": 500282,
+          "parent_group_id": 500253,
+          "depth": 1,
+          "display_name": "FortiSIEM DBServer",
+          "member_count": 0,
+          "effective_ips": []
+        }
+      },
+      "effective_device_ips": [
+        "172.26.26.31",
+        "172.26.26.41",
+        "172.26.26.42",
+        "172.26.26.50",
+        "172.26.41.41"
+      ],
+      "verification_status": "VERIFIED_COMPLETE",
+      "empty_group_note": null,
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "source_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY"
+    },
+    "Group@PH_SYS_DEVICE_ROUTER_SWITCH": {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "natural_id": "PH_SYS_DEVICE_ROUTER_SWITCH",
+      "group_id": 500267,
+      "display_name": "Router Switch",
+      "dependency_type": "DEVICE_GROUP",
+      "organization_scope": "GLOBAL",
+      "tenant_scopes_with_members": {},
+      "inclusion_semantics": "INCLUSIVE_UNION_OF_DIRECT_AND_NESTED_CHILD_DEVICE_GROUPS",
+      "nested_child_groups": [],
+      "direct_member_count": 0,
+      "total_member_count": 0,
+      "members": [],
+      "nested_group_memberships": {},
+      "effective_device_ips": [],
+      "verification_status": "VERIFIED_EMPTY",
+      "empty_group_note": "Authoritatively confirmed 0 members in ph_group_item and 0 router/switch devices in ph_device.",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "source_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY"
+    }
+  }
+}

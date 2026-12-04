@@ -1,0 +1,4061 @@
+{
+  "phase": "FSD 1.0",
+  "generated_at_utc": "2026-12-04T13:33:23.032606+00:00",
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "summary": {
+    "total_required_dependencies": 20,
+    "event_groups": 10,
+    "device_groups": 3,
+    "reference_lists": 7,
+    "xml_files_reconciled": 21
+  },
+  "dependencies": [
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "display_name": "PH_COUNTRY_GROUP_MYHOME",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Country Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destGeoCountry",
+        "srcGeoCountry"
+      ],
+      "referencing_rule_count": 5,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_O365_MailboxLoginOutsideCountry",
+          "display_name": "Office365: Mailbox Login from Outside My Country",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_VPN_FAILED_LOGON_OUTSIDE_COUNTRY",
+          "display_name": "Failed VPN Logon From Outside My Country",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "display_name": "Successful VPN Logon From Outside My Country",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "109",
+        "12058"
+      ],
+      "required_membership_information": "Country names and ISO codes (e.g., US, IN, etc.) used in srcGeoCountry/destGeoCountry checks",
+      "existing_acquisition_status": "VERIFIED_EMPTY",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+      "display_name": "PH_SYS_APP_ACCELOPS",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Application Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr",
+        "hostIpAddr",
+        "srcIpAddr"
+      ],
+      "referencing_rule_count": 19,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_ICMP",
+          "display_name": "ICMP Flood From Same Source",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_SNMP_POLL",
+          "display_name": "Excessive SNMP Port 161 Traffic from a Source to the same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_FAILED_LOGON_WEB",
+          "display_name": "Multiple Logon Failures: Web Server",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN",
+          "display_name": "Heavy Half Open TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy Half Open TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_PORT_SCAN",
+          "display_name": "Heavy Half Open TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_NO_LOGS_FROM_DEVICE",
+          "display_name": "No logs from a device",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "12331",
+        "12942",
+        "155",
+        "18092",
+        "4317",
+        "8562"
+      ],
+      "required_membership_information": "Application/FortiSIEM server IP addresses, CIDRs, ranges, or nested Group@ references used against srcIpAddr/destIpAddr/hostIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Reset from Cycle 4 CMDB-aliased state to UNRESOLVED.",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+      "display_name": "PH_SYS_APP_DNS_SERVER",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Application Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr",
+        "reptDevIpAddr",
+        "srcIpAddr"
+      ],
+      "referencing_rule_count": 5,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNCOMMON_DNS_QUERY",
+          "display_name": "Excessive Uncommon DNS Queries",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "155",
+        "18092"
+      ],
+      "required_membership_information": "Authorized DNS server IP addresses, CIDRs, ranges, or nested Group@ references used against srcIpAddr/destIpAddr/reptDevIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "display_name": "PH_SYS_DEVICE_FIREWALL",
+      "dependency_type": "DEVICE_GROUP",
+      "subtype": "Device Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "hostIpAddr",
+        "reptDevIpAddr"
+      ],
+      "referencing_rule_count": 27,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_INBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Inbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_INBOUND_PORT",
+          "display_name": "Sudden Increase in Firewall Permitted Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Permitted Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_DomainTraffic_Detected",
+          "display_name": "Outbreak: DARKSIDE Domain Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DIFF_STARTUP_RUNNING_CONFIG",
+          "display_name": "Difference between Running and Startup Config",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_EMERGING_THREAT_IP",
+          "display_name": "Permitted Traffic from Emerging Threat IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_OPEN_PROXY",
+          "display_name": "Inbound Traffic from Open Proxies",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_THREATSTREAM_MALWARE_IP",
+          "display_name": "Permitted Traffic from Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_TOR_NETWORK",
+          "display_name": "Inbound Traffic from Tor Network",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "display_name": "Large Outbound Transfer",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_SYSTEM_EXPLOIT_IPS_LIKELY",
+          "display_name": "System Exploit Detected by Network IPS: Likely Success",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_EMERGING_THREAT_IP",
+          "display_name": "Traffic to Emerging Threat IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_OPEN_PROXY",
+          "display_name": "Outbound Traffic to Open Proxies",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_THREATSTREAM_MALWARE_IP",
+          "display_name": "Traffic to Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_TOR_NETWORK",
+          "display_name": "Outbound Traffic to Tor Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_VIRUS_BY_FIREWALL_NON_REMEDY",
+          "display_name": "Malware found by firewall but not remediated",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_VIRUS_OUTBREAK",
+          "display_name": "Malware outbreak",
+          "source_xml": "Rule (4).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "10548",
+        "12058",
+        "13445",
+        "18092",
+        "8531"
+      ],
+      "required_membership_information": "Authoritative firewall device identifiers, names, IP addresses, or nested Group@ references used against reptDevIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Includes FortiSIEM nodes due to 'fortinet' substring match in CMDB deviceType alongside FortiOS firewalls (172.26.31.254, 172.27.31.254, 45.64.199.219); requires authoritative Group XML export.",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "display_name": "PH_SYS_DEVICE_FSM",
+      "dependency_type": "DEVICE_GROUP",
+      "subtype": "Device Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr",
+        "hostIpAddr",
+        "srcIpAddr"
+      ],
+      "referencing_rule_count": 19,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_ICMP",
+          "display_name": "ICMP Flood From Same Source",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_SNMP_POLL",
+          "display_name": "Excessive SNMP Port 161 Traffic from a Source to the same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_FAILED_LOGON_WEB",
+          "display_name": "Multiple Logon Failures: Web Server",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN",
+          "display_name": "Heavy Half Open TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy Half Open TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_PORT_SCAN",
+          "display_name": "Heavy Half Open TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_NO_LOGS_FROM_DEVICE",
+          "display_name": "No logs from a device",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "12331",
+        "12942",
+        "155",
+        "18092",
+        "4317",
+        "8562"
+      ],
+      "required_membership_information": "Authoritative FortiSIEM node device identifiers, names, IP addresses, or nested Group@ references used against srcIpAddr/destIpAddr/hostIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Derived from CMDB Fortinet FortiSIEM ANY entries across GLOBAL/Demo-SOC/GDC_NOC; requires authoritative Group XML export.",
+      "nested_dependency_relationships": [
+        "Group@PH_SYS_DEVICE_FSM_SUPER",
+        "Group@PH_SYS_DEVICE_FSM_WORKER",
+        "Group@PH_SYS_DEVICE_FSM_COLLECTOR",
+        "Group@PH_SYS_DEVICE_FSM_MGR",
+        "Group@PH_SYS_DEVICE_FSM_DBSERVER"
+      ]
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "display_name": "PH_SYS_DEVICE_ROUTER_SWITCH",
+      "dependency_type": "DEVICE_GROUP",
+      "subtype": "Device Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "hostIpAddr",
+        "reptDevIpAddr"
+      ],
+      "referencing_rule_count": 5,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_DIFF_STARTUP_RUNNING_CONFIG",
+          "display_name": "Difference between Running and Startup Config",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "18092"
+      ],
+      "required_membership_information": "Authoritative router/switch device identifiers, names, IP addresses, or nested Group@ references used against hostIpAddr",
+      "existing_acquisition_status": "VERIFIED_EMPTY",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "display_name": "PH_SYS_EVENT_BiNetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 113,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_DEST",
+          "display_name": "Sudden Increase In DNS Requests From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_TRAFFIC",
+          "display_name": "Sudden Change In DNS Data Transfer Pattern From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_INBOUND_PORT",
+          "display_name": "Sudden Increase in Firewall Permitted Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Permitted Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_INBOUND",
+          "display_name": "Inbound insecure protocol traffic detected",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "display_name": "Outbound insecure protocol traffic from non guest network detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_DomainTraffic_Detected",
+          "display_name": "Outbreak: DARKSIDE Domain Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedInbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Inbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedOutbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Outbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_ICMP",
+          "display_name": "ICMP Flood From Same Source",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_SNMP_POLL",
+          "display_name": "Excessive SNMP Port 161 Traffic from a Source to the same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_MAIL",
+          "display_name": "Excessive End User Mail To Unauthorized Mail Gateways",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_END_USER_MAIL",
+          "display_name": "Excessive End User Mail",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Permitted Traffic from Dragos Worldview Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_EMERGING_THREAT_IP",
+          "display_name": "Permitted Traffic from Emerging Threat IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_FORTIGUARD_MALWARE_IP",
+          "display_name": "Permitted Traffic from FortiGuard Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_OPEN_PROXY",
+          "display_name": "Inbound Traffic from Open Proxies",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_THREATSTREAM_MALWARE_IP",
+          "display_name": "Permitted Traffic from Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_TOR_NETWORK",
+          "display_name": "Inbound Traffic from Tor Network",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_INBOUND",
+          "display_name": "Outbreak: HAFNIUM Inbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_OUTBOUND",
+          "display_name": "Outbreak: HAFNIUM Outbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN",
+          "display_name": "Heavy Half Open TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy Half Open TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_PORT_SCAN",
+          "display_name": "Heavy Half Open TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HO_TCP_DDOS_ATTACK",
+          "display_name": "Half Open TCP DDOS Attack",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_REMOTE_DESKTOP",
+          "display_name": "Firewall: Remote Desktop traffic from Internet",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_VNC",
+          "display_name": "VNC traffic from Internet",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_INVALID_TCP_FLAG_HIGH",
+          "display_name": "Invalid TCP Flags: High Intensity",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_INVALID_TCP_FLAG_MEDIUM",
+          "display_name": "Invalid TCP Flags: Medium Intensity",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_INVALID_TCP_UDP_PORT",
+          "display_name": "Invalid TCP/UDP Port Traffic",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_ICMP_ECHO",
+          "display_name": "Unusually Large ICMP Echo Packets",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "display_name": "Large Outbound Transfer",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_Log4j_Exploit_DetectByRegex",
+          "display_name": "Log4J Exploit Request Detected By Regex",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_P2P_TRAFFIC_HIGH_BW",
+          "display_name": "P2P traffic consuming high network bandwidth",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUNBURST_NETWORK_TRAFFIC",
+          "display_name": "Outbreak: SUNBURST Outbound Network Traffic",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TCP_DDOS_ATTACK",
+          "display_name": "TCP DDOS Attack",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Traffic to Dragos Worldview Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_EMERGING_THREAT_IP",
+          "display_name": "Traffic to Emerging Threat IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_FORTIGUARD_MALWARE_IP",
+          "display_name": "Traffic to FortiGuard Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_OPEN_PROXY",
+          "display_name": "Outbound Traffic to Open Proxies",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_THREATSTREAM_MALWARE_IP",
+          "display_name": "Traffic to Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_TOR_NETWORK",
+          "display_name": "Outbound Traffic to Tor Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L35_TO_L3",
+          "display_name": "OT Permited Traffic not from Purdue Level 3.5 to Level 3",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L3_TO_L2",
+          "display_name": "OT Permited Traffic not from Purdue Level 3 to Level 2",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L4_TO_L35",
+          "display_name": "OT Permited Traffic not from Purdue Level 4 to Level 3.5",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L5_TO_L4",
+          "display_name": "OT Permited Traffic not from Purdue Level 5 to Level 4",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNUSUAL_ICMP",
+          "display_name": "Unusual ICMP Traffic",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Blocklist DE Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Outbound",
+          "display_name": "Traffic to Blocklist DE Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from C2 Tracker Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Outbound",
+          "display_name": "Traffic to C2 Tracker Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from CINS Score Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Outbound",
+          "display_name": "Traffic to CINS Score Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FireHol Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Outbound",
+          "display_name": "Traffic to FireHol Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiRecon Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiRecon Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiSOAR Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Outbound",
+          "display_name": "Traffic to GTI Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Outbound",
+          "display_name": "Traffic to GTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareURL_Outbound",
+          "display_name": "Traffic to GTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Greensnow Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Outbound",
+          "display_name": "Traffic to Greensnow Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from IPSum Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Outbound",
+          "display_name": "Traffic to IPSum Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from MISP Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Outbound",
+          "display_name": "Traffic to MISP Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Outbound",
+          "display_name": "Traffic to Mandiant Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Outbound",
+          "display_name": "Traffic to Mandiant Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from OpenCTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Outbound",
+          "display_name": "Traffic to OpenCTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Proofpoint Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Outbound",
+          "display_name": "Traffic to Proofpoint Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Snort Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Outbound",
+          "display_name": "Traffic to Snort Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from TweetFeed Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Outbound",
+          "display_name": "Traffic to TweetFeed Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "12942",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing bidirectional NetFlow traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+      "display_name": "PH_SYS_EVENT_ConfigChange",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 1,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_FGT_Config_Change",
+          "display_name": "FortiGate: Config Change Detected",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "11990"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing configuration change events",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": [
+        "Group@PH_SYS_EVENT_AuditPolicyChange",
+        "Group@PH_SYS_EVENT_SecurityDowngrade",
+        "Group@PH_SYS_EVENT_Office365_ConfigChange",
+        "Group@PH_SYS_EVENT_Office365_ConfigFailure",
+        "Group@PH_SYS_EVENT_AppRegistered",
+        "Group@PH_SYS_EVENT_AppUnregistered",
+        "Group@PH_SYS_EVENT_AppRegistrationUpdated",
+        "Group@PH_SYS_EVENT_DNSOperations",
+        "Group@PH_SYS_EVENT_DNSUpdate",
+        "Group@PH_SYS_EVENT_Office365_SiteChange",
+        "Group@PH_SYS_EVENT_Office365_SwayCreate",
+        "Group@PH_SYS_EVENT_Office365_SwayDelete",
+        "Group@PH_SYS_EVENT_Office365_SwayModify",
+        "Group@PH_SYS_EVENT_Exchange_MailboxCreate",
+        "Group@PH_SYS_EVENT_Exchange_MailboxDelete",
+        "Group@PH_SYS_EVENT_Exchange_MailboxModify",
+        "Group@PH_SYS_EVENT_Exchange_MailboxMove",
+        "Group@PH_SYS_EVENT_Exchange_MailboxSend",
+        "Group@PH_SYS_EVENT_Office365_AdminOperations"
+      ]
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+      "display_name": "PH_SYS_EVENT_DenyNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 55,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_INBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Inbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_DomainTraffic_Detected",
+          "display_name": "Outbreak: DARKSIDE Domain Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedInbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Inbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedOutbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Outbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_DEST",
+          "display_name": "Excessive Denied Connections To Same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_DNS_QUERY",
+          "display_name": "Excessive Denied DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "display_name": "Excessive Denied Connections From An External Country",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_MAIL",
+          "display_name": "Excessive End User Mail To Unauthorized Mail Gateways",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_PORT",
+          "display_name": "Excessive Denied Connections To A Port",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_SRC",
+          "display_name": "Excessive Denied Connections From Same Src",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_END_USER_MAIL",
+          "display_name": "Excessive End User Mail",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_INBOUND",
+          "display_name": "Outbreak: HAFNIUM Inbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_OUTBOUND",
+          "display_name": "Outbreak: HAFNIUM Outbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUNBURST_NETWORK_TRAFFIC",
+          "display_name": "Outbreak: SUNBURST Outbound Network Traffic",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Traffic to Dragos Worldview Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_EMERGING_THREAT_IP",
+          "display_name": "Traffic to Emerging Threat IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_FORTIGUARD_MALWARE_IP",
+          "display_name": "Traffic to FortiGuard Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_THREATSTREAM_MALWARE_IP",
+          "display_name": "Traffic to Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Outbound",
+          "display_name": "Traffic to Blocklist DE Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Outbound",
+          "display_name": "Traffic to C2 Tracker Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Outbound",
+          "display_name": "Traffic to CINS Score Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Outbound",
+          "display_name": "Traffic to FireHol Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiRecon Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Outbound",
+          "display_name": "Traffic to GTI Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Outbound",
+          "display_name": "Traffic to GTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareURL_Outbound",
+          "display_name": "Traffic to GTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Outbound",
+          "display_name": "Traffic to Greensnow Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Outbound",
+          "display_name": "Traffic to IPSum Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Outbound",
+          "display_name": "Traffic to MISP Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Outbound",
+          "display_name": "Traffic to Mandiant Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Outbound",
+          "display_name": "Traffic to Mandiant Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Outbound",
+          "display_name": "Traffic to OpenCTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Outbound",
+          "display_name": "Traffic to Proofpoint Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Outbound",
+          "display_name": "Traffic to Snort Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Outbound",
+          "display_name": "Traffic to TweetFeed Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "13445",
+        "155",
+        "18092",
+        "18988"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing denied network traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "display_name": "PH_SYS_EVENT_DenyWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 15,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Multiple Sources and Same Destination",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+          "display_name": "Website access policy violation: Same Source and Multiple Categories",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Same Source and Destination",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing denied web traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+      "display_name": "PH_SYS_EVENT_NetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 106,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_DEST",
+          "display_name": "Sudden Increase In DNS Requests From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_TRAFFIC",
+          "display_name": "Sudden Change In DNS Data Transfer Pattern From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_INBOUND_PORT",
+          "display_name": "Sudden Increase in Firewall Permitted Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Permitted Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_INBOUND",
+          "display_name": "Inbound insecure protocol traffic detected",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "display_name": "Outbound insecure protocol traffic from non guest network detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_DomainTraffic_Detected",
+          "display_name": "Outbreak: DARKSIDE Domain Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedInbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Inbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedOutbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Outbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_ICMP",
+          "display_name": "ICMP Flood From Same Source",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_SNMP_POLL",
+          "display_name": "Excessive SNMP Port 161 Traffic from a Source to the same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_MAIL",
+          "display_name": "Excessive End User Mail To Unauthorized Mail Gateways",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_END_USER_MAIL",
+          "display_name": "Excessive End User Mail",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Permitted Traffic from Dragos Worldview Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_EMERGING_THREAT_IP",
+          "display_name": "Permitted Traffic from Emerging Threat IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_FORTIGUARD_MALWARE_IP",
+          "display_name": "Permitted Traffic from FortiGuard Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_OPEN_PROXY",
+          "display_name": "Inbound Traffic from Open Proxies",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_THREATSTREAM_MALWARE_IP",
+          "display_name": "Permitted Traffic from Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_TOR_NETWORK",
+          "display_name": "Inbound Traffic from Tor Network",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_INBOUND",
+          "display_name": "Outbreak: HAFNIUM Inbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_OUTBOUND",
+          "display_name": "Outbreak: HAFNIUM Outbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_REMOTE_DESKTOP",
+          "display_name": "Firewall: Remote Desktop traffic from Internet",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_VNC",
+          "display_name": "VNC traffic from Internet",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_INVALID_TCP_UDP_PORT",
+          "display_name": "Invalid TCP/UDP Port Traffic",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_ICMP_ECHO",
+          "display_name": "Unusually Large ICMP Echo Packets",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "display_name": "Large Outbound Transfer",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_Log4j_Exploit_DetectByRegex",
+          "display_name": "Log4J Exploit Request Detected By Regex",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_P2P_TRAFFIC_HIGH_BW",
+          "display_name": "P2P traffic consuming high network bandwidth",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUNBURST_NETWORK_TRAFFIC",
+          "display_name": "Outbreak: SUNBURST Outbound Network Traffic",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TCP_DDOS_ATTACK",
+          "display_name": "TCP DDOS Attack",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Traffic to Dragos Worldview Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_EMERGING_THREAT_IP",
+          "display_name": "Traffic to Emerging Threat IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_FORTIGUARD_MALWARE_IP",
+          "display_name": "Traffic to FortiGuard Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_OPEN_PROXY",
+          "display_name": "Outbound Traffic to Open Proxies",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_THREATSTREAM_MALWARE_IP",
+          "display_name": "Traffic to Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_TOR_NETWORK",
+          "display_name": "Outbound Traffic to Tor Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L35_TO_L3",
+          "display_name": "OT Permited Traffic not from Purdue Level 3.5 to Level 3",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L3_TO_L2",
+          "display_name": "OT Permited Traffic not from Purdue Level 3 to Level 2",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L4_TO_L35",
+          "display_name": "OT Permited Traffic not from Purdue Level 4 to Level 3.5",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L5_TO_L4",
+          "display_name": "OT Permited Traffic not from Purdue Level 5 to Level 4",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNUSUAL_ICMP",
+          "display_name": "Unusual ICMP Traffic",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Blocklist DE Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Outbound",
+          "display_name": "Traffic to Blocklist DE Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from C2 Tracker Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Outbound",
+          "display_name": "Traffic to C2 Tracker Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from CINS Score Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Outbound",
+          "display_name": "Traffic to CINS Score Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FireHol Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Outbound",
+          "display_name": "Traffic to FireHol Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiRecon Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiRecon Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiSOAR Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Outbound",
+          "display_name": "Traffic to GTI Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Outbound",
+          "display_name": "Traffic to GTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareURL_Outbound",
+          "display_name": "Traffic to GTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Greensnow Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Outbound",
+          "display_name": "Traffic to Greensnow Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from IPSum Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Outbound",
+          "display_name": "Traffic to IPSum Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from MISP Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Outbound",
+          "display_name": "Traffic to MISP Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Outbound",
+          "display_name": "Traffic to Mandiant Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Outbound",
+          "display_name": "Traffic to Mandiant Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from OpenCTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Outbound",
+          "display_name": "Traffic to OpenCTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Proofpoint Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Outbound",
+          "display_name": "Traffic to Proofpoint Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Snort Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Outbound",
+          "display_name": "Traffic to Snort Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from TweetFeed Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Outbound",
+          "display_name": "Traffic to TweetFeed Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing NetFlow traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "display_name": "PH_SYS_EVENT_PermitNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 109,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_DEST",
+          "display_name": "Sudden Increase In DNS Requests From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_DNS_TRAFFIC",
+          "display_name": "Sudden Change In DNS Data Transfer Pattern From A Specific Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_EXCESS_ICMP",
+          "display_name": "Sudden Increase in ICMP Requests From A Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_FROM_SRC",
+          "display_name": "Sudden Increase In Permitted Traffic From Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_INBOUND_PORT",
+          "display_name": "Sudden Increase in Firewall Permitted Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Permitted Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_TO_DEST",
+          "display_name": "Sudden Increase In Permitted Traffic To Host",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_INBOUND",
+          "display_name": "Inbound insecure protocol traffic detected",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "display_name": "Outbound insecure protocol traffic from non guest network detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_DomainTraffic_Detected",
+          "display_name": "Outbreak: DARKSIDE Domain Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedInbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Inbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedOutbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Outbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_ICMP",
+          "display_name": "ICMP Flood From Same Source",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESSIVE_SNMP_POLL",
+          "display_name": "Excessive SNMP Port 161 Traffic from a Source to the same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_MAIL",
+          "display_name": "Excessive End User Mail To Unauthorized Mail Gateways",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_END_USER_MAIL",
+          "display_name": "Excessive End User Mail",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Permitted Traffic from Dragos Worldview Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_EMERGING_THREAT_IP",
+          "display_name": "Permitted Traffic from Emerging Threat IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_FORTIGUARD_MALWARE_IP",
+          "display_name": "Permitted Traffic from FortiGuard Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_OPEN_PROXY",
+          "display_name": "Inbound Traffic from Open Proxies",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_THREATSTREAM_MALWARE_IP",
+          "display_name": "Permitted Traffic from Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_TOR_NETWORK",
+          "display_name": "Inbound Traffic from Tor Network",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FortiManager_RCE_CVE_2024_47575_Network",
+          "display_name": "Outbreak: FortiManager Command Execution Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_INBOUND",
+          "display_name": "Outbreak: HAFNIUM Inbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_OUTBOUND",
+          "display_name": "Outbreak: HAFNIUM Outbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_ICMP_UNREACH_SAME_HOSTS",
+          "display_name": "Excessive ICMP Unreachables",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_REMOTE_DESKTOP",
+          "display_name": "Firewall: Remote Desktop traffic from Internet",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_VNC",
+          "display_name": "VNC traffic from Internet",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_INVALID_TCP_UDP_PORT",
+          "display_name": "Invalid TCP/UDP Port Traffic",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_ICMP_ECHO",
+          "display_name": "Unusually Large ICMP Echo Packets",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "display_name": "Large Outbound Transfer",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_Log4j_Exploit_DetectByRegex",
+          "display_name": "Log4J Exploit Request Detected By Regex",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_P2P_TRAFFIC_HIGH_BW",
+          "display_name": "P2P traffic consuming high network bandwidth",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_QUICKFOX_SUPPLYCHAIN_ATTK_Network",
+          "display_name": "Outbreak: QuickFox Supply Chain Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUNBURST_NETWORK_TRAFFIC",
+          "display_name": "Outbreak: SUNBURST Outbound Network Traffic",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TCP_DDOS_ATTACK",
+          "display_name": "TCP DDOS Attack",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_DRAGOS_WORLDVIEW_MALWARE_IP",
+          "display_name": "Traffic to Dragos Worldview Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_EMERGING_THREAT_IP",
+          "display_name": "Traffic to Emerging Threat IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_FORTIGUARD_MALWARE_IP",
+          "display_name": "Traffic to FortiGuard Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_OPEN_PROXY",
+          "display_name": "Outbound Traffic to Open Proxies",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_THREATSTREAM_MALWARE_IP",
+          "display_name": "Traffic to Anomali ThreatStream Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_TOR_NETWORK",
+          "display_name": "Outbound Traffic to Tor Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L35_TO_L3",
+          "display_name": "OT Permited Traffic not from Purdue Level 3.5 to Level 3",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L3_TO_L2",
+          "display_name": "OT Permited Traffic not from Purdue Level 3 to Level 2",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L4_TO_L35",
+          "display_name": "OT Permited Traffic not from Purdue Level 4 to Level 3.5",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TRAFFIC_NOT_L5_TO_L4",
+          "display_name": "OT Permited Traffic not from Purdue Level 5 to Level 4",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNUSUAL_ICMP",
+          "display_name": "Unusual ICMP Traffic",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Blocklist DE Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Blocklist_MalwareIP_Outbound",
+          "display_name": "Traffic to Blocklist DE Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from C2 Tracker Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_C2_Tracker_MalwareIP_Outbound",
+          "display_name": "Traffic to C2 Tracker Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from CINS Score Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_CINSScore_MalwareIP_Outbound",
+          "display_name": "Traffic to CINS Score Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FireHol Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FireHol_MalwareIP_Outbound",
+          "display_name": "Traffic to FireHol Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiRecon Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiRecon Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from FortiSOAR Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareIP_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareDomain_Outbound",
+          "display_name": "Traffic to GTI Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from GTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareIP_Outbound",
+          "display_name": "Traffic to GTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_GTI_MalwareURL_Outbound",
+          "display_name": "Traffic to GTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Greensnow Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Greensnow_MalwareIP_Outbound",
+          "display_name": "Traffic to Greensnow Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from IPSum Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_IPSum_MalwareIP_Outbound",
+          "display_name": "Traffic to IPSum Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from MISP Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareIP_Outbound",
+          "display_name": "Traffic to MISP Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareDomain_Outbound",
+          "display_name": "Traffic to Mandiant Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Mandiant Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareIP_Outbound",
+          "display_name": "Traffic to Mandiant Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from OpenCTI Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareIP_Outbound",
+          "display_name": "Traffic to OpenCTI Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Proofpoint Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Proofpoint_MalwareIP_Outbound",
+          "display_name": "Traffic to Proofpoint Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Snort Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Snort_MalwareIP_Outbound",
+          "display_name": "Traffic to Snort Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from TweetFeed Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Tweetfeed_MalwareIP_Outbound",
+          "display_name": "Traffic to TweetFeed Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12440",
+        "12942",
+        "155",
+        "18092",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing permitted network traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "display_name": "PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 25,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_EXECUTABLE_FILE_POST",
+          "display_name": "Executable file posting from external source",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FortiManager_RCE_CVE_2024_47575_Network",
+          "display_name": "Outbreak: FortiManager Command Execution Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Log4j_Exploit_DetectByRegex",
+          "display_name": "Log4J Exploit Request Detected By Regex",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_MALWARE_USER_AGENT",
+          "display_name": "Blocklist User Agent Match",
+          "source_xml": "Rule (1).xml"
+        },
+        {
+          "event_type": "PH_RULE_QUICKFOX_SUPPLYCHAIN_ATTK_Network",
+          "display_name": "Outbreak: QuickFox Supply Chain Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_FORTIGUARD_MALWARE_URL",
+          "display_name": "Web Traffic to FortiGuard Malicious URLs",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_FORTISANDBOX_MALWARE_URL",
+          "display_name": "Web Traffic to FortiSandbox Malicious URLs",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Multiple Sources and Same Destination",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+          "display_name": "Website access policy violation: Same Source and Multiple Categories",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Same Source and Destination",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_THREATSTREAM_MALWARE_URL",
+          "display_name": "Web Traffic to Anomali ThreatStream Malicious URLs",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware Domain List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareDomain_Outbound",
+          "display_name": "Traffic to Anyrun Malware Domain List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Inbound",
+          "display_name": "Permitted Traffic from Anyrun Malware IP List",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareIP_Outbound",
+          "display_name": "Traffic to Anyrun Malware IP List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Anyrun_MalwareURL_Outbound",
+          "display_name": "Traffic to Anyrun Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiRecon_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiRecon Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_FortiSOAR_MalwareURL_Outbound",
+          "display_name": "Traffic to FortiSOAR Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_MISP_MalwareURL_Outbound",
+          "display_name": "Traffic to MISP Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_Mandiant_MalwareURL_Outbound",
+          "display_name": "Traffic to Mandiant Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OPENCTI_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenCTI Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_OpenPhish_MalwareURL_Outbound",
+          "display_name": "Traffic to OpenPhish Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_ThreatFox_MalwareURL_Outbound",
+          "display_name": "Traffic to ThreatFox Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_TweetFeed_MalwareURL_Outbound",
+          "display_name": "Traffic to TweetFeed Malware URL List",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_Rule_URLHaus_MalwareURL_Outbound",
+          "display_name": "Traffic to URLHaus Malware URL List",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing permitted web traffic",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+      "display_name": "PH_SYS_EVENT_VPNLogoff",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 1,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "display_name": "Successful VPN Logon From Outside My Country",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "109"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing VPN logoff events",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "display_name": "PH_SYS_EVENT_VPNLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 5,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_BRUTEFORCE_APP_LOGON_SUCCESS",
+          "display_name": "Brute Force App Login Success",
+          "source_xml": "Rule (1).xml"
+        },
+        {
+          "event_type": "PH_RULE_CONCURRENT_VPN_AUTH_MULTI_COUNTRY",
+          "display_name": "Concurrent Successful VPN Authentications To Same Account From Different Countries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUSPICIOUS_FAILED_LOGON_NO_SUCCESS",
+          "display_name": "Suspicious Logon Failure without following successful login",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "display_name": "Successful VPN Logon From Outside My Country",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_VPN_UNCOMMON_LOGIN",
+          "display_name": "Uncommon VPN Login",
+          "source_xml": "Rule (8).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "109"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing successful VPN logon events",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "display_name": "PH_SYS_EVENT_WebsiteCategoryViolation",
+      "dependency_type": "EVENT_GROUP",
+      "subtype": "Event Group",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "eventType"
+      ],
+      "referencing_rule_count": 3,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Multiple Sources and Same Destination",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+          "display_name": "Website access policy violation: Same Source and Multiple Categories",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+          "display_name": "Website access policy violation: Same Source and Destination",
+          "source_xml": "Rule (8).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "22284",
+        "5530",
+        "6562"
+      ],
+      "required_membership_information": "Exact FortiSIEM eventType identifiers (and any nested Event Groups) representing website category violations",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+      "display_name": "PH_SYS_NETWORK_BOGON_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Network Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr"
+      ],
+      "referencing_rule_count": 1,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "8531"
+      ],
+      "required_membership_information": "Bogon IP addresses, CIDR ranges, or nested Group@ references used against destIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "display_name": "PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Network Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr",
+        "srcIpAddr"
+      ],
+      "referencing_rule_count": 192,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_3CX_Supply_Chain_Attack_Network",
+          "display_name": "Outbreak: 3CX Supply Chain Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ABBFlow_CVE_2022_0902_Vuln_Network",
+          "display_name": "Outbreak: ABB Flow Computer Path Traversal Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_INBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Inbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+          "display_name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_INBOUND_PORT",
+          "display_name": "Sudden Increase in Firewall Permitted Inbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_ANOMALY_TRAFFIC_PERMIT_OUTBOUND_PORT",
+          "display_name": "Sudden Increase In Firewall Permitted Outbound Traffic To A Specific TCP/UDP port",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_Adobe_ColdFusion_CVE_2023_26360_Network",
+          "display_name": "Outbreak: Adobe ColdFusion Deserialization of Untrusted Data Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Adobe_ColdFusion_CVE_2023_38203_Network",
+          "display_name": "Outbreak: Adobe ColdFusion Access Control Bypass Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Agent_Tesla_MalwareAttack_CVE_2018_0802_Network",
+          "display_name": "Outbreak: Agent Tesla Malware Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Akira_Ransomware_CVE_2023_20269_Network",
+          "display_name": "Outbreak: Akira Ransomware Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Androxgh0st_CVE_2021_41773_Network",
+          "display_name": "Outbreak: Androxgh0st Malware Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ApacheVulnCVE_2021_42013_Network",
+          "display_name": "Outbreak: Apache Path Traversal Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_ActiveMQ_Attack_CVE_2023_46604_Network",
+          "display_name": "Outbreak: Apache ActiveMQ Ransomware Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_Commons_Text_RCE_Network",
+          "display_name": "Outbreak: Apache Commons Text RCE Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_OFBiz_RCE_CVE_2024_38856_Network",
+          "display_name": "Outbreak: Apache OFBiz RCE Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_RocketMQ_RCE_CVE_2023_33246_Network",
+          "display_name": "Outbreak: Apache RocketMQ RCE Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_Struts_2_RCE_CVE_2024_53677_Network",
+          "display_name": "Outbreak: Apache Struts 2 RCE Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Apache_Tomcat_RCE_CVE_2025_24813_Network",
+          "display_name": "Outbreak: Apache Tomcat RCE Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Atlassian_Confluence_CVE_2022_26134_Vuln_Network",
+          "display_name": "Outbreak: Atlassian Confluence CVE-2022-26134 Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Atlassian_PreAuthArbFileRead_CVE_2021_26085_Net",
+          "display_name": "Outbreak: Atlassian Pre-Auth Arbitrary File Read Vuln detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_BOGON_TRAFFIC",
+          "display_name": "Traffic to bogon networks",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_BURNTCIGAR_MS_Driver_Malware_Net",
+          "display_name": "Outbreak: BURNTCIGAR MS Signed Driver Malware detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Black_Basta_Ransomware_CVE_2024_1709_Network",
+          "display_name": "Outbreak: Black Basta Ransomware Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CDATA_RCE_Attack_CVE_2022_4257_Network",
+          "display_name": "Outbreak: CDATA Web Management System RCE Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CISA_Alert_AA24_249A_Network",
+          "display_name": "Outbreak: CISA Alert AA24-249A Russian Cyber Espionage Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CISA_TOP_20_VULNS_FGT_Network",
+          "display_name": "Outbreak: FortiGate detected CISA Top 20 Vulnerability on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CISA_TOP_20_VULNS_FWB_Network",
+          "display_name": "Outbreak: FortiWeb detected CISA Top 20 Vulnerability on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_INBOUND",
+          "display_name": "Inbound insecure protocol traffic detected",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "display_name": "Outbound insecure protocol traffic from non guest network detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Cacti_CommandInjectVuln_2022_Network",
+          "display_name": "Outbreak: Cacti Server Command Injection Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CheckPoint_Info_CVE_2024_24919_Network",
+          "display_name": "Outbreak: Check Point Quantum Security Gateways Information Disclosure Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Cisco_ASA_FTD_FW_CVE_2025_20363_Network",
+          "display_name": "Outbreak: Cisco ASA and FTD Firewall RCE Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Cisco_IOS_XE_Web_UI_Vuln_CVE_2023_20273_Network",
+          "display_name": "Outbreak: Cisco IOS XE Web UI Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Citrix_Bleed2_CVE_2025_5777_Network",
+          "display_name": "Outbreak: Citrix Bleed 2 Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Citrix_Bleed_Attack_CVE_2023_4966_Network",
+          "display_name": "Outbreak: Citrix Bleed Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Citrix_NetScaler_MemOverread_CVE_2026_3055_Network",
+          "display_name": "Outbreak: Citrix NetScaler Memory Overread Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Communication_To_Uncommon_Destination_Ports",
+          "display_name": "Windows: Communication To Uncommon Destination Ports",
+          "source_xml": "Rule (9).xml"
+        },
+        {
+          "event_type": "PH_RULE_Commvault_CVE_2025_34028_Network",
+          "display_name": "Outbreak: Commvault Command Center Path Traversal Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ConnectWise_ScreenConnect_CVE_2024_1709_Network",
+          "display_name": "Outbreak: ConnectWise ScreenConnect Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ControlWP_Exploit_CVE2022_44877_Network",
+          "display_name": "Outbreak: Control Web Panel Login Exploit Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CosmicEnergy_Malware_Network",
+          "display_name": "Outbreak: CosmicEnergy Malware Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_CrushFTP_Auth_Bypass_CVE_2025_31161_Network",
+          "display_name": "Outbreak: CrushFTP Authentication Bypass Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_DARKSIDE_Traffic_DetectedOutbound",
+          "display_name": "Outbreak: DARKSIDE Ransomware Outbound Network Traffic Detected",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Dlink_MulDev_CVE_2024_3272_Network",
+          "display_name": "Outbreak: Dlink Multiple Devices Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_ESXIRansom_2023Feb_Network",
+          "display_name": "Outbreak: VMware ESXi Server Ransomware Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_DEST",
+          "display_name": "Excessive Denied Connections To Same Destination",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "display_name": "Excessive Denied Connections From An External Country",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_MAIL",
+          "display_name": "Excessive End User Mail To Unauthorized Mail Gateways",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_PORT",
+          "display_name": "Excessive Denied Connections To A Port",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DENY_SRC",
+          "display_name": "Excessive Denied Connections From Same Src",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_DNS_QUERY",
+          "display_name": "Excessive End User DNS Queries",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXCESS_END_USER_MAIL",
+          "display_name": "Excessive End User Mail",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_EXECUTABLE_FILE_POST",
+          "display_name": "Executable file posting from external source",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_Earth_Lamia_APT_Attack_CVE_2025_31324_Network",
+          "display_name": "Outbreak: Earth Lamia APT Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_External_Remote_RDP_Logon_from_Public_IP",
+          "display_name": "Windows: External Remote RDP Logon from Public IP",
+          "source_xml": "Rule (10).xml"
+        },
+        {
+          "event_type": "PH_RULE_External_Remote_SMB_Logon_from_Public_IP",
+          "display_name": "Windows: External Remote SMB Logon from Public IP",
+          "source_xml": "Rule (10).xml"
+        },
+        {
+          "event_type": "PH_RULE_FORTIDECEPTOR_IPS_ATTACK",
+          "display_name": "FortiDeceptor: IPS Attack to Decoy",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_FORTIOS_CVE_2022_42475",
+          "display_name": "Outbreak: FortiOS SSLVPN Heap Buffer Overflow attack - CVE-2022-42475 Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_OPEN_PROXY",
+          "display_name": "Inbound Traffic from Open Proxies",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FROM_TOR_NETWORK",
+          "display_name": "Inbound Traffic from Tor Network",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_FWB_VMware_SpringCloud_RCE_CVE_2022_22963",
+          "display_name": "Outbreak: FortiWeb detected VMware Spring Cloud Func RCE Vulnerability on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_FWB_ZerobotBotnetActivity",
+          "display_name": "Outbreak: FortiWeb detected Zerobot Botnet Activity on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Failed_Logon_From_Public_IP",
+          "display_name": "Windows: Failed Logon From Public IP",
+          "source_xml": "Rule (10).xml"
+        },
+        {
+          "event_type": "PH_RULE_FortiWeb_Permitted_Inbound_Attack",
+          "display_name": "FortiWeb: Permitted Inbound Attack Detected",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_FortraGoAnywhere_MFT_RCE_Network",
+          "display_name": "Outbreak: Fortra GoAnywhere MFT RCE Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_GLPI_Remote_Code_Execution_Network",
+          "display_name": "Outbreak: Teclib GLPI Remote Code Execution Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_GeoServer_RCE_CVE_2024_36401_Network",
+          "display_name": "Outbreak: GeoServer RCE Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_GitLab_Path_Traversal_CVE_2026_85706_Network",
+          "display_name": "Outbreak: GitLab Path Traversal Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_GoAnywhere_MFT_Attack_CVE_2025_10035_Network",
+          "display_name": "Outbreak: Fortra GoAnywhere MFT Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Google_Chromium_BufferOverflow_CVE_2023_4863_Network",
+          "display_name": "Outbreak: Google Chromium WebP Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HAFNIUM_NETWORK_TRAFFIC_OUTBOUND",
+          "display_name": "Outbreak: HAFNIUM Outbound Network Traffic",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN",
+          "display_name": "Heavy Half Open TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy Half Open TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_HO_TCP_PORT_SCAN",
+          "display_name": "Heavy Half Open TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_ICMP_PING_SWEEP",
+          "display_name": "Heavy ICMP Ping sweep",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "display_name": "Heavy TCP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy TCP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "display_name": "Heavy TCP Port Scan: Single Destination",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN",
+          "display_name": "Heavy UDP Host Scan",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_HOST_SCAN_FIXED_PORT",
+          "display_name": "Heavy UDP Host Scan On Fixed Port",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HEAVY_UDP_PORT_SCAN",
+          "display_name": "Heavy UDP Port Scan: Single Host",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HIGH_SEV_SEC_IPS_IN_DENY",
+          "display_name": "High Severity Inbound Denied Security Exploit",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HIGH_SEV_SEC_IPS_IN_PERMIT",
+          "display_name": "High Severity Inbound Permitted IPS Exploit",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+          "display_name": "High Severity Outbound Denied IPS Exploit",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_PERMIT",
+          "display_name": "High Severity Outbound Permitted IPS Exploit",
+          "source_xml": "Rule (3).xml"
+        },
+        {
+          "event_type": "PH_RULE_HTTP2_Bomb_DoS_CVE_2026_49975_Network",
+          "display_name": "Outbreak: HTTP2 Bomb Denial of Service Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HTTP2_Rapid_Reset_CVE_2023_44487_Network",
+          "display_name": "Outbreak: HTTP2 Rapid Reset Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HikvisionVuln_CVE2021_36260_Network",
+          "display_name": "Outbreak: Hikvision IP Camera Command Injection Vulnerability CVE-2021-36260 on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_HiveRansomwareNetwork",
+          "display_name": "Outbreak: Hive Ransomware Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_IBM_Aspera_Faspex_Code_Execution_Network",
+          "display_name": "Outbreak: IBM Aspera Faspex Code Execution Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_REMOTE_DESKTOP",
+          "display_name": "Firewall: Remote Desktop traffic from Internet",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_INBOUND_VNC",
+          "display_name": "VNC traffic from Internet",
+          "source_xml": "Rule (8).xml"
+        },
+        {
+          "event_type": "PH_RULE_INFO_LEAK_ATTACK",
+          "display_name": "Info Leak Exploits",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_IPS_HOST_DDOS",
+          "display_name": "Distributed DoS Attack detected by NIPS",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_IPS_HOST_DOS",
+          "display_name": "DoS Attack detected by NIPS",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_IPS_NETWORK_DOS",
+          "display_name": "DoS Attack on Network Devices by Network IPS",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_IPS_SQL_INJECTION",
+          "display_name": "Code Injection Attack detected by NIPS",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_Interlock_Ransomware_CVE_2026_20131_Network",
+          "display_name": "Outbreak: Interlock Ransomware Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_IranLinked_CyberAttacks_CVE_2026_1731_Network",
+          "display_name": "Outbreak: Iran linked Cyber Attacks Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_IvantiEPMM_AuthBypass_CVE_2023_35078_Network",
+          "display_name": "Outbreak: Ivanti Endpoint Manager Mobile Authentication Bypass Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Ivanti_AuthBypass_CVE_2024_21887_Network",
+          "display_name": "Outbreak: Ivanti Connect Secure and Policy Secure Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Ivanti_CSA_Zero_Day_Attack_CVE_2024_9379_Network",
+          "display_name": "Outbreak: Ivanti Cloud Services Appliance Zero-Day Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Ivanti_Sentry_CVE_2026_10520_Network",
+          "display_name": "Outbreak: Ivanti Sentry OS Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Jenkins_RCE_CVE_2024_23897_Network",
+          "display_name": "Outbreak: Jenkins RCE Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_JetBrains_TeamCity_CVE_2023_42793_Network",
+          "display_name": "Outbreak: JetBrains TeamCity Authentication Bypass Attack Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Joomla_Improper_Access_Check_Network",
+          "display_name": "Outbreak: Joomla CMS Improper Access Check Vulnerability Detected on Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Joomla_SP_RCE_CVE_2026_48908_Network",
+          "display_name": "Outbreak: Joomla SP Page Builder RCE Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Kemp_LoadMaster_OS_Cmd_Inj_CVE_2024_1212_Network",
+          "display_name": "Outbreak: Progress Kemp LoadMaster OS Command Injection Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_INBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Inbound Transfer From Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "display_name": "Large Outbound Transfer",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "display_name": "Large Outbound Transfer To Outside My Country",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_Langflow_Unauth_RCE_CVE_2025_3248_Network",
+          "display_name": "Outbreak: Langflow Unauth RCE Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Lazarus_RAT_Attack_CVE_2021_44228_Network",
+          "display_name": "Outbreak: Lazarus RAT Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Local_Network_Connection_Initiated_By_Script_Interpreter",
+          "display_name": "Windows: Local Network Connection Initiated By Script Interpreter",
+          "source_xml": "Rule (12).xml"
+        },
+        {
+          "event_type": "PH_RULE_Log4j_Exploit_DetectByFortinet_Network",
+          "display_name": "Log4J Exploit Request Detected on Network by Fortinet Products",
+          "source_xml": "Rule (4).xml"
+        },
+        {
+          "event_type": "PH_RULE_MSExchange_Autodiscover_RCE_Network",
+          "display_name": "Outbreak: Microsoft Exchange Autodiscover RCE ProxyNotShell Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_MSOffice_WindowsHTML_CVE_2023_36884_Network",
+          "display_name": "Outbreak: Microsoft Office and Windows HTML RCE Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_MSSQL_Server_Failed_Logon_From_External_Network",
+          "display_name": "Windows: MSSQL Server Failed Logon From External Network",
+          "source_xml": "Rule (12).xml"
+        },
+        {
+          "event_type": "PH_RULE_MS_SharePoint_ZeroDay_CVE_2025_49706_Network",
+          "display_name": "Outbreak: Microsoft SharePoint Zero-day Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Mallox_Ransomware_CVE_2024_21338_Network",
+          "display_name": "Outbreak: Mallox Ransomware Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Microsoft_DOTNET_CVE_2024_29059_Network",
+          "display_name": "Outbreak: Microsoft DOTNET Framework Information Disclosure Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Microsoft_Outlook_Elevation_of_Privilege_Network",
+          "display_name": "Outbreak: Microsoft Outlook Elevation of Privilege Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Microsoft_SharePoint_EoP_CVE_2023_29357_Network",
+          "display_name": "Outbreak: Microsoft SharePoint Server Elevation of Privilege Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Microsoft_Sync_Center_Suspicious_Network_Connections",
+          "display_name": "Windows: Microsoft Sync Center Suspicious Network Connections",
+          "source_xml": "Rule (12).xml"
+        },
+        {
+          "event_type": "PH_RULE_Mitel_MiCollab_Unauthorized_Access_CVE_2024_35286_Network",
+          "display_name": "Outbreak: Mitel MiCollab Unauthorized Access Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Multiple_Vendor_Camera_System_Attack_ArgusAxisJawsVacron_Network",
+          "display_name": "Outbreak: Multiple Vendor Camera System Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_NiceLinear_eMerge_CVE_2019_7256_Network",
+          "display_name": "Outbreak: Nice Linear eMerge Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_OpenSSL_CVE_2022_3602_Network",
+          "display_name": "Outbreak: X.509 Email Address Buffer Overflow in OpenSSL 3.0.0 to 3.0.6 detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_OracleEBS_RCE_CVE_2025_61882_Network",
+          "display_name": "Outbreak: Oracle E-Business Suite RCE Zero-day Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Oracle_WebLogic_Server_Vuln_CVE_2023_21839_Network",
+          "display_name": "Outbreak: Oracle WebLogic Server Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Orkes_Conductor_RCE_CVE_2026_58138_Network",
+          "display_name": "Outbreak: Orkes Conductor Evaluator Remote Code Execution Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Outbound_Network_Connection_Initiated_By_Cmstp_EXE",
+          "display_name": "Windows: Outbound Network Connection Initiated By Cmstp.EXE",
+          "source_xml": "Rule (13).xml"
+        },
+        {
+          "event_type": "PH_RULE_Outbound_Network_Connection_Initiated_By_Microsoft_Dialer",
+          "display_name": "Windows: Outbound Network Connection Initiated By Microsoft Dialer",
+          "source_xml": "Rule (13).xml"
+        },
+        {
+          "event_type": "PH_RULE_Outbound_Network_Connection_To_Public_IP_Via_Winlogon",
+          "display_name": "Windows: Outbound Network Connection To Public IP Via Winlogon",
+          "source_xml": "Rule (13).xml"
+        },
+        {
+          "event_type": "PH_RULE_PANOS_GP_AuthBypass_CVE_2026_0257_Network",
+          "display_name": "Outbreak: Palo Alto Networks PAN-OS GlobalProtect Auth Bypass Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PANOS_GlobalProtect_CVE_2024_3400_Network",
+          "display_name": "Outbreak: PAN OS GlobalProtect Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PAN_OS_Mgmt_Intf_Att_CVE_2024_0012_Network",
+          "display_name": "Outbreak: Palo Alto Networks Management Interface Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PHP_RCE_Attack_CVE_2024_4577_Network",
+          "display_name": "Outbreak: PHP CGI OS Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PTZOptics_Cameras_Attack_CVE_2024_8957_Network",
+          "display_name": "Outbreak: PTZOptics NDI and SDI Cameras Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_Palo_Alto_Expedition_Vul_CVE_2024_5910_Network",
+          "display_name": "Outbreak: Palo Alto Expedition Missing Authentication Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_PaperCut_CVE_2023_27350_Network",
+          "display_name": "Outbreak: PaperCut MF/NG Improper Access Control Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Prestige_Ransomware_Network",
+          "display_name": "Outbreak: Prestige Ransomware Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Progress_MOVEit_Transfer_SQL_Injection_CVE_2023_34362_Network",
+          "display_name": "Outbreak: Progress MOVEit Transfer SQL Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Progress_Telerik_UI_Attack_Network",
+          "display_name": "Outbreak: Progress Telerik UI Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_QUICKFOX_SUPPLYCHAIN_ATTK_Network",
+          "display_name": "Outbreak: QuickFox Supply Chain Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_React2Shell_RCE_CVE_2025_55182_Network",
+          "display_name": "Outbreak: React2Shell Remote Code Execution Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_RealtekSDK_CVE_2021_35394_Network",
+          "display_name": "Outbreak: Realtek SDK Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Redigo_Net",
+          "display_name": "Outbreak: Redigo Malware Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_RegAsm_EXE_Initiating_Network_Connection_To_Public_IP",
+          "display_name": "Windows: RegAsm.EXE Initiating Network Connection To Public IP",
+          "source_xml": "Rule (15).xml"
+        },
+        {
+          "event_type": "PH_RULE_RouterMalwareAttack_2023Feb_Network",
+          "display_name": "Outbreak: Router Malware Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Rundll32_Internet_Connection",
+          "display_name": "Windows: Rundll32 Internet Connection",
+          "source_xml": "Rule (16).xml"
+        },
+        {
+          "event_type": "PH_RULE_SCAN_APP_SYS",
+          "display_name": "Targeted System/Application Scan",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_SUNBURST_NETWORK_TRAFFIC",
+          "display_name": "Outbreak: SUNBURST Outbound Network Traffic",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SYSRVK_Botnet_Activity_Network",
+          "display_name": "Outbreak: Sysrv-K Botnet Activity Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SYSTEM_EXPLOIT_IPS_LIKELY",
+          "display_name": "System Exploit Detected by Network IPS: Likely Success",
+          "source_xml": "Rule (7).xml"
+        },
+        {
+          "event_type": "PH_RULE_Sandbreak_RCE_Vuln_Network",
+          "display_name": "Outbreak: Sandbreak vm2 sandbox module RCE Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Script_Initiated_Connection_to_Non_Local_Network",
+          "display_name": "Windows: Script Initiated Connection to Non-Local Network",
+          "source_xml": "Rule (16).xml"
+        },
+        {
+          "event_type": "PH_RULE_ServiceNow_RCE_CVE_2024_5217_Network",
+          "display_name": "Outbreak: ServiceNow Remote Code Execution Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_ShadowSilk_Data_Exfil_CVE_2024_27956_Network",
+          "display_name": "Outbreak: ShadowSilk Data Exfiltration Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SimpleHelp_Ransomware_Attack_CVE_2024_57727_Network",
+          "display_name": "Outbreak: SimpleHelp Support Software Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SmarterMail_RCE_CVE_2025_52691_Network",
+          "display_name": "Outbreak: SmarterTools SmarterMail RCE Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SolarView_Compact_Command_Inj_CVE_2022_40881_Network",
+          "display_name": "Outbreak: SolarView Compact Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_SonicWall_SMA_Attack_CVE_2024_38475_Network",
+          "display_name": "Outbreak: SonicWall Secure Mobile Access Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Sunhillo_SureLine_CVE_2021_36380_Network",
+          "display_name": "Outbreak: Sunhillo SureLine Command Injection Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Suspicious_Typical_Malware_Back_Connect_Ports",
+          "display_name": "Windows: Potentially Suspicious Malware Callback Communication",
+          "source_xml": "Rule (13).xml"
+        },
+        {
+          "event_type": "PH_RULE_TBK_DVR_Attack_CVE_2018_9995_Network",
+          "display_name": "Outbreak: TBK DVR Authentication Bypass Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TBK_DVRs_Botnet_Attack_CVE_2024_3721_Network",
+          "display_name": "Outbreak: TBK DVRs Botnet Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_OPEN_PROXY",
+          "display_name": "Outbound Traffic to Open Proxies",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TO_TOR_NETWORK",
+          "display_name": "Outbound Traffic to Tor Network",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_TP_Link_Archer_AX_21_CVE_2023_1389_Network",
+          "display_name": "Outbreak: TP-Link Archer AX-21 Command Injection Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_ThinkPHPRCE_CVE_2019_9082_Network",
+          "display_name": "Outbreak: ThinkPHP Remote Code Execution Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNC1549_Espionage_Attack_CVE_2021_26855_Network",
+          "display_name": "Outbreak: UNC1549 Critical Infrastructure Espionage Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Unsigned_or_Unencrypted_SMB_Connection_to_Share_Established",
+          "display_name": "Windows: Unsigned or Unencrypted SMB Connection to Share Established",
+          "source_xml": "Rule (19).xml"
+        },
+        {
+          "event_type": "PH_RULE_VMWareWorkspaceONE_CVE_2022_22954_Net",
+          "display_name": "Outbreak: VMWare Workspace ONE Vulnerability - CVE-2022-22954 on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_VMware_Aria_CVE_2023_20887_Network",
+          "display_name": "Outbreak: VMware Aria Operations for Networks Command Injection Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_VMware_SpringCloud_RCE_CVE_2022_22963_Net",
+          "display_name": "Outbreak: VMware Spring Cloud Func RCE Vulnerability on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Versa_Concerto_AutheBypass_CVE_2025_34026_Network",
+          "display_name": "Outbreak: Versa Concerto SD-WAN Authentication Bypass Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_WP2Shell_RCE_CVE_2026_63030_Network",
+          "display_name": "Outbreak: WP2Shell RCE Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_WPGatewayVulnCVE_2022_3180_Network",
+          "display_name": "Outbreak: Wordpress WPGateway Plugin Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_WooCommerce_Payments_CVE_2023_28121_Network",
+          "display_name": "Outbreak: WooCommerce Payments Improper Authentication Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_ZerobotBotnetActivity_Network",
+          "display_name": "Outbreak: Zerobot Botnet Activity Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_ZimbraMboxImportVuln_Network",
+          "display_name": "Outbreak: Zimbra Collaboration Mboximport Vulnerability on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Zimbra_Collab_CVE_2025_68645_Network",
+          "display_name": "Outbreak: Zimbra Collaboration Local File Inclusion Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Zimbra_RCE_CVE_2024_45519_Network",
+          "display_name": "Outbreak: Synacor Zimbra Collaboration Command Execution Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Zoho_ManageEngine_RCE_52571_Network",
+          "display_name": "Outbreak: Zoho ManageEngine RCE Vulnerability Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Zyxel_Multiple_Firewall_Vuln_CVE_2023_28771_Network",
+          "display_name": "Outbreak: Zyxel Multiple Firewall Vuln Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_RULE_Zyxel_Router_CVE_2017_18368_Network",
+          "display_name": "Outbreak: Zyxel Router Command Injection Attack Detected on Network",
+          "source_xml": "Rule (6).xml"
+        },
+        {
+          "event_type": "PH_Rule_WinTS_RDP_From_Internet",
+          "display_name": "Windows: Remote Desktop traffic from Internet",
+          "source_xml": "Rule (16).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "10548",
+        "12058",
+        "12331",
+        "12942",
+        "13445",
+        "155",
+        "18092",
+        "18988",
+        "5594",
+        "8531",
+        "8562"
+      ],
+      "required_membership_information": "Enterprise internal IP addresses, CIDR ranges, inclusive IP ranges, or nested Group@ references per tenant/GLOBAL scope",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "display_name": "PH_SYS_NETWORK_GUEST",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Network Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "srcIpAddr"
+      ],
+      "referencing_rule_count": 1,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "display_name": "Outbound insecure protocol traffic from non guest network detected",
+          "source_xml": "Rule (5).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "5594"
+      ],
+      "required_membership_information": "Guest network IP addresses, CIDR ranges, or nested Group@ references used against srcIpAddr",
+      "existing_acquisition_status": "VERIFIED_EMPTY",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+      "display_name": "PH_SYS_NETWORK_PUBLIC_DNS",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "Network Reference List",
+      "organization_scope_expected": "GLOBAL (verify tenant overrides for Demo-SOC, GDC_NOC)",
+      "target_attributes": [
+        "destIpAddr"
+      ],
+      "referencing_rule_count": 2,
+      "referencing_correlation_rules": [
+        {
+          "event_type": "PH_RULE_PUBLIC_DNS_USAGE",
+          "display_name": "Outbound Traffic to Unapproved Public DNS Servers",
+          "source_xml": "Rule (5).xml"
+        },
+        {
+          "event_type": "PH_RULE_UNAUTH_DNS_QUERY",
+          "display_name": "End User DNS Queries to Unauthorized DNS Servers",
+          "source_xml": "Rule (2).xml"
+        }
+      ],
+      "cohort_incident_ids": [
+        "155"
+      ],
+      "required_membership_information": "Public DNS IP addresses, CIDR ranges, or nested Group@ references used against destIpAddr",
+      "existing_acquisition_status": "VERIFIED_COMPLETE",
+      "existing_status_notes": "Authoritative FortiSIEM membership not yet acquired",
+      "nested_dependency_relationships": []
+    }
+  ],
+  "fortisiem_version": "FortiSIEM-7.6.1.0753-7.x86_64"
+}

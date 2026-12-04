@@ -1,0 +1,375 @@
+{
+  "phase": "FSD 1.0",
+  "metadata": {
+    "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+    "supervisor_host": "172.26.26.31",
+    "supervisor_hostname": "onpremsupervisor.local",
+    "fortisiem_version": "FortiSIEM-7.6.1.0753-7.x86_64",
+    "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+    "secondary_crosscheck": "METHOD_C_OPT_PHOENIX_DATA_DEFINITION_CSV",
+    "ph_group_version": "1025",
+    "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00"
+  },
+  "summary": {
+    "total_required": 20,
+    "verified_complete": 17,
+    "verified_empty": 3,
+    "verified_total": 20,
+    "partially_acquired": 0,
+    "access_blocked": 0,
+    "not_found": 0,
+    "unresolved": 0
+  },
+  "verification_matrix": [
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 12,
+      "exported_unique_member_count": 12,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 12,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 20359,
+      "exported_unique_member_count": 20359,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 19,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 20359,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 393,
+      "exported_unique_member_count": 393,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 393,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 203,
+      "exported_unique_member_count": 203,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 203,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 4,
+      "exported_unique_member_count": 4,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 4,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 245,
+      "exported_unique_member_count": 245,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 245,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 124,
+      "exported_unique_member_count": 124,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 124,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 41,
+      "exported_unique_member_count": 41,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 41,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 73,
+      "exported_unique_member_count": 73,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 73,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "dependency_type": "EVENT_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 64,
+      "exported_unique_member_count": 64,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/eventType/*.csv",
+      "secondary_crosscheck_count": 64,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact count match with static data-definition CSVs"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "dependency_type": "DEVICE_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 3,
+      "exported_unique_member_count": 3,
+      "effective_unique_ips_count": 3,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "Demo-SOC",
+        "GDC_NOC"
+      ],
+      "secondary_crosscheck_source": "/phoenix/rest/cmdbDeviceInfo/devices (Cycle 4a) & /opt/phoenix/data-definition/DeviceGroupDefn.csv",
+      "crosscheck_note": "Replaces Cycle 4a CMDB heuristic (8 devices with 5 false-positive FortiSIEM nodes) with exact 3 authoritative FortiOS firewall members."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "dependency_type": "DEVICE_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 5,
+      "exported_unique_member_count": 5,
+      "effective_unique_ips_count": 5,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 5,
+      "organization_scopes_present": [
+        "Demo-SOC",
+        "GDC_NOC",
+        "Super"
+      ],
+      "secondary_crosscheck_source": "/phoenix/rest/cmdbDeviceInfo/devices (Cycle 4a) & /opt/phoenix/data-definition/DeviceGroupDefn.csv",
+      "crosscheck_note": "Exact 5 FortiSIEM node members resolved across child groups PH_SYS_DEVICE_FSM_SUPER/WORKER/COLLECTOR; matches Cycle 4a CMDB FSM nodes 5/5."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "dependency_type": "DEVICE_GROUP",
+      "status": "VERIFIED_EMPTY",
+      "source_row_count": 0,
+      "exported_unique_member_count": 0,
+      "effective_unique_ips_count": 0,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/phoenix/rest/cmdbDeviceInfo/devices (Cycle 4a) & /opt/phoenix/data-definition/DeviceGroupDefn.csv",
+      "crosscheck_note": "Confirmed 0 members in ph_group_item and 0 router/switch devices in CMDB."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "NETWORK_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 6,
+      "exported_unique_member_count": 6,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/NetworkDefn.csv",
+      "secondary_crosscheck_count": 6,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact 100% match with NetworkDefn.csv."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "NETWORK_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 10,
+      "exported_unique_member_count": 10,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/NetworkDefn.csv",
+      "secondary_crosscheck_count": 10,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact 100% match with NetworkDefn.csv."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "NETWORK_GROUP",
+      "status": "VERIFIED_EMPTY",
+      "source_row_count": 0,
+      "exported_unique_member_count": 0,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/NetworkDefn.csv",
+      "secondary_crosscheck_count": 0,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact 100% match with NetworkDefn.csv."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "NETWORK_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 1445,
+      "exported_unique_member_count": 1445,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/NetworkDefn.csv",
+      "secondary_crosscheck_count": 1445,
+      "crosscheck_delta": 0,
+      "crosscheck_note": "Exact 100% match with NetworkDefn.csv."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "APPLICATION_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 62,
+      "exported_app_package_count": 17,
+      "exported_app_instance_count": 45,
+      "effective_unique_ips_count": 5,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "Demo-SOC",
+        "GDC_NOC",
+        "GLOBAL",
+        "Super"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/AppMapping.csv",
+      "secondary_crosscheck_pkg_count": 17,
+      "crosscheck_note": "App package count matches AppMapping.csv (17 == 17); live ph_app instances verified in phoenixdb."
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "APPLICATION_GROUP",
+      "status": "VERIFIED_COMPLETE",
+      "source_row_count": 4,
+      "exported_app_package_count": 4,
+      "exported_app_instance_count": 0,
+      "effective_unique_ips_count": 0,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/AppMapping.csv",
+      "secondary_crosscheck_pkg_count": 4,
+      "crosscheck_note": "App package count matches AppMapping.csv (4 == 4); live ph_app instances verified in phoenixdb."
+    },
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "dependency_type": "REFERENCE_LIST",
+      "subtype": "COUNTRY_GROUP",
+      "status": "VERIFIED_EMPTY",
+      "source_row_count": 0,
+      "exported_unique_member_count": 0,
+      "duplicate_entries_detected": 0,
+      "orphan_item_ids": 0,
+      "nested_child_groups_count": 0,
+      "organization_scopes_present": [
+        "GLOBAL"
+      ],
+      "secondary_crosscheck_source": "/opt/phoenix/data-definition/GeoCountryGroup.csv & ph_geo_myhome",
+      "crosscheck_note": "Confirmed genuinely unpopulated (0 countries configured) on this FortiSIEM Supervisor."
+    }
+  ]
+}

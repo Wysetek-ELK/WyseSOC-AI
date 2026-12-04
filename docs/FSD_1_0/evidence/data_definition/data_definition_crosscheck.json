@@ -1,0 +1,75 @@
+{
+  "event_group_csv_counts": {
+    "PH_SYS_EVENT_BiNetflowTraffic": 12,
+    "PH_SYS_EVENT_ConfigChange": 20359,
+    "PH_SYS_EVENT_DenyNetTraffic": 393,
+    "PH_SYS_EVENT_DenyWebTraffic": 203,
+    "PH_SYS_EVENT_NetflowTraffic": 4,
+    "PH_SYS_EVENT_PermitNetTraffic": 245,
+    "PH_SYS_EVENT_PermitWebTraffic": 124,
+    "PH_SYS_EVENT_VPNLogoff": 41,
+    "PH_SYS_EVENT_VPNLogonSuccess": 73,
+    "PH_SYS_EVENT_WebsiteCategoryViolation": 64
+  },
+  "event_group_descendants": {
+    "PH_SYS_EVENT_BiNetflowTraffic": [
+      "PH_SYS_EVENT_BiNetflowTraffic"
+    ],
+    "PH_SYS_EVENT_ConfigChange": [
+      "PH_SYS_EVENT_AppRegistered",
+      "PH_SYS_EVENT_AppRegistrationUpdated",
+      "PH_SYS_EVENT_AppUnregistered",
+      "PH_SYS_EVENT_AuditPolicyChange",
+      "PH_SYS_EVENT_ConfigChange",
+      "PH_SYS_EVENT_DNSOperations",
+      "PH_SYS_EVENT_DNSUpdate",
+      "PH_SYS_EVENT_Exchange_MailboxCreate",
+      "PH_SYS_EVENT_Exchange_MailboxDelete",
+      "PH_SYS_EVENT_Exchange_MailboxModify",
+      "PH_SYS_EVENT_Exchange_MailboxMove",
+      "PH_SYS_EVENT_Exchange_MailboxSend",
+      "PH_SYS_EVENT_Office365_AdminOperations",
+      "PH_SYS_EVENT_Office365_ConfigChange",
+      "PH_SYS_EVENT_Office365_ConfigFailure",
+      "PH_SYS_EVENT_Office365_SiteChange",
+      "PH_SYS_EVENT_Office365_SwayCreate",
+      "PH_SYS_EVENT_Office365_SwayDelete",
+      "PH_SYS_EVENT_Office365_SwayModify",
+      "PH_SYS_EVENT_SecurityDowngrade"
+    ],
+    "PH_SYS_EVENT_DenyNetTraffic": [
+      "PH_SYS_EVENT_DenyNetTraffic"
+    ],
+    "PH_SYS_EVENT_DenyWebTraffic": [
+      "PH_SYS_EVENT_DenyWebTraffic"
+    ],
+    "PH_SYS_EVENT_NetflowTraffic": [
+      "PH_SYS_EVENT_NetflowTraffic"
+    ],
+    "PH_SYS_EVENT_PermitNetTraffic": [
+      "PH_SYS_EVENT_PermitNetTraffic"
+    ],
+    "PH_SYS_EVENT_PermitWebTraffic": [
+      "PH_SYS_EVENT_PermitWebTraffic"
+    ],
+    "PH_SYS_EVENT_VPNLogoff": [
+      "PH_SYS_EVENT_VPNLogoff"
+    ],
+    "PH_SYS_EVENT_VPNLogonSuccess": [
+      "PH_SYS_EVENT_VPNLogonSuccess"
+    ],
+    "PH_SYS_EVENT_WebsiteCategoryViolation": [
+      "PH_SYS_EVENT_WebsiteCategoryViolation"
+    ]
+  },
+  "network_defn_csv_counts": {
+    "PH_SYS_NETWORK_BOGON_NET": 6,
+    "PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET": 10,
+    "PH_SYS_NETWORK_GUEST": 0,
+    "PH_SYS_NETWORK_PUBLIC_DNS": 1445
+  },
+  "app_mapping_csv_counts": {
+    "PH_SYS_APP_ACCELOPS": 17,
+    "PH_SYS_APP_DNS_SERVER": 4
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "phase": "FSD 1.0",
+  "metadata": {
+    "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+    "supervisor_host": "172.26.26.31",
+    "supervisor_hostname": "onpremsupervisor.local",
+    "fortisiem_version": "FortiSIEM-7.6.1.0753-7.x86_64",
+    "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+    "secondary_crosscheck": "METHOD_C_OPT_PHOENIX_DATA_DEFINITION_CSV",
+    "ph_group_version": "1025",
+    "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00"
+  },
+  "domains_discovered": [
+    {
+      "domain_id": "0",
+      "name": "system",
+      "company_name": "",
+      "disabled": "",
+      "include_range": "",
+      "exclude_range": ""
+    },
+    {
+      "domain_id": "1",
+      "name": "Super",
+      "company_name": "Super Customer",
+      "disabled": "",
+      "include_range": "",
+      "exclude_range": ""
+    },
+    {
+      "domain_id": "2",
+      "name": "service",
+      "company_name": "",
+      "disabled": "",
+      "include_range": "",
+      "exclude_range": ""
+    },
+    {
+      "domain_id": "2000",
+      "name": "Demo-SOC",
+      "company_name": "",
+      "disabled": "",
+      "include_range": "",
+      "exclude_range": ""
+    },
+    {
+      "domain_id": "2001",
+      "name": "GDC_NOC",
+      "company_name": "",
+      "disabled": "",
+      "include_range": "",
+      "exclude_range": ""
+    }
+  ],
+  "acquisition_methods_attempted": [
+    {
+      "method": "Method A \u2014 Native FortiSIEM API",
+      "status": "INSUFFICIENT_NO_LOCAL_CREDENTIALS_AND_CERT_UNTRUSTED",
+      "findings": "Version identified via SSH as FortiSIEM-7.6.1.0753-7.x86_64. Inspected deployed Jersey REST classes (EntityLookupResource /namedValue/{entity}, cmdb/EventResource /cmdb/event/type2group, OrganizationResource /organization/list). Local workstation lacks live API credentials and TLS cert is self-signed (SHA-256 403cac7570f0ea3afbd2e56bde0e451050587ebe3f52236efad4ec039a399618); Cycle 4a super/test probes previously returned 403/404/406 on non-CMDB endpoints."
+    },
+    {
+      "method": "Method B \u2014 FortiSIEM GUI (H5)",
+      "status": "INSUFFICIENT_CHROME_CERT_INTERSTITIAL_AND_NO_CREDENTIALS",
+      "findings": "Discovered exact H5 GUI REST classes (h5/GroupResource, h5/EventTypeResource, h5/DeviceResource, h5/AppResource, h5/MiscResource). Browser subagent hit net::ERR_CERT_AUTHORITY_INVALID on https://172.26.26.31/phoenix/login.html; OS dialog from exebox desktop was not user-visible."
+    },
+    {
+      "method": "Method C \u2014 Authorized SSH Read-Only Discovery",
+      "status": "SUCCEEDED_FOR_METADATA_AND_STATIC_CROSSCHECK",
+      "findings": "Authenticated cleanly via ssh fortisiem-server (antigravity_ro, Ed25519 key). Discovered exact FortiSIEM version (7.6.1.0753-7), deployed REST/H5 endpoints, and static /opt/phoenix/data-definition/ seed CSVs used as secondary cross-check."
+    },
+    {
+      "method": "Method D \u2014 Read-Only PostgreSQL Acquisition (phoenixdb)",
+      "status": "SUCCEEDED_PRIMARY_AUTHORITATIVE_SOURCE",
+      "findings": "Authorized by user after Methods A/B/C could not retrieve live tenant-scoped memberships. Connected via local UNIX socket using phoenix read-only transactions (BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout='15000'). Acquired 100% (20/20) authoritative dependency definitions and memberships."
+    }
+  ],
+  "dependency_provenance": [
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540540,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "64e6833f23e4a21b9c72ee08ba2d226878ab2a7f6294c262d3d124bc6e2a3f5f"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540479,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "8f14807b1b221c9c31054c15919d7ba5a41edbf7cbe369350343a0887aa4edaa"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540554,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "4b22c7a0cd92139aa98872b1a4af3e7510c4205f8114e29526a4de0a812589ec"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540555,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "047cb90d718e0f905d6b1db799151118193738e16d7fd55c752390018ae7c7f7"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540541,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "ffc5fc9b2f385b3035a562b4edeaac46c42bdc64b2862edace542ef938ed4df4"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540539,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "292d0bfe665c25e5df304da2d4d9d3bc28342a48c844275642ef4e62eae93916"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540542,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "f9d5ac382dbe4e7e95ab4d2e4fa4b8824019d89fa487d01dc9eb6560bbf4970b"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540600,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "1eb86f41fc46ec2bd55a835d46d66211199752384c1775d6f27e63422abb7b96"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540591,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "38984e3f5f42225322927ef43ff133d71af2095678288f07fbba613aa401c8b9"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_event_type"
+      ],
+      "ph_group_id": 540717,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/event_group_members.csv",
+      "member_sha256": "cb92ff4d4152835075343d8aa76ea7456577c5853723d219555696d184a73cf1"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_device",
+        "ph_device_type"
+      ],
+      "ph_group_id": 500266,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/device_group_members.csv",
+      "member_sha256": "e45e8653c9672f5d52a6fe5e24e87c4b0fc1de6ada52c659236e3b3534ba3e57"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_device",
+        "ph_device_type"
+      ],
+      "ph_group_id": 500253,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/device_group_members.csv",
+      "member_sha256": "40e64e023bb901529e724d41af433cc2aa5f397e175214c59a76adb495f84069"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_device",
+        "ph_device_type"
+      ],
+      "ph_group_id": 500267,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/device_group_members.csv",
+      "member_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_network"
+      ],
+      "ph_group_id": 500518,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/network_group_members.csv",
+      "member_sha256": "544c301b5d555ab3071bdf92ccf02019f74b5b0356629e20cb753fba22b1159a"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_network"
+      ],
+      "ph_group_id": 500517,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/network_group_members.csv",
+      "member_sha256": "c963ec6092928ac67fca5f7bebbe11ac0f241827c6d84eea3050b4e8dd19bee0"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_network"
+      ],
+      "ph_group_id": 500524,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/network_group_members.csv",
+      "member_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_network"
+      ],
+      "ph_group_id": 500520,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/network_group_members.csv",
+      "member_sha256": "41ac6440de4e606c13c6fc7f61ead791808c7365fef39a56013f96cca2d43093"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_app_pkg",
+        "ph_app"
+      ],
+      "ph_group_id": 500324,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/app_group_items.csv",
+      "member_sha256": "4b277ca05bd29b721703d2def5d5b48b78147afe37f7c0b2b53e20c909ea19c5"
+    },
+    {
+      "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_app_pkg",
+        "ph_app"
+      ],
+      "ph_group_id": 500309,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/app_group_items.csv",
+      "member_sha256": "1dc77d781046438341e155aad88ee61bc861f6b7dcd31287a2b84eb105e5a647"
+    },
+    {
+      "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+      "authoritative_source": "FortiSIEM Supervisor PostgreSQL (phoenixdb)",
+      "retrieval_method": "METHOD_D_READONLY_PGSQL_OVER_SSH_KEY",
+      "tables_queried": [
+        "ph_group",
+        "ph_group_item",
+        "ph_geo_myhome",
+        "ph_geo_country"
+      ],
+      "ph_group_id": 500589,
+      "ph_group_version": "1025",
+      "acquired_at_utc": "2026-12-04T13:33:23.032606+00:00",
+      "raw_evidence_file": "evidence/phoenixdb/ph_geo_myhome.csv",
+      "member_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  ]
+}

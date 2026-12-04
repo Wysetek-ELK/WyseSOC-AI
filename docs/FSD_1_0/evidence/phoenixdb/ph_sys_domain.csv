@@ -1,0 +1,6 @@
+domain_id,name,company_name,disabled,include_range,exclude_range
+0,system,,,,
+1,Super,Super Customer,,,
+2,service,,,,
+2000,Demo-SOC,,,,
+2001,GDC_NOC,,,,
