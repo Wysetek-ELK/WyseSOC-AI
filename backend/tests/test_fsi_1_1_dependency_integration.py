@@ -565,6 +565,10 @@ async def test_batch_import_idempotency_atomic_rollback_and_snapshot_rollback():
         assert res1["error_count"] == 0
         assert res1["rolled_back"] is False
 
+        # Verify timezone-aware ISO timestamps were normalized to naive UTC for PostgreSQL compatibility
+        any_dep = (await db.execute(select(RuleDependency).where(RuleDependency.dependency_identifier == "Group@PH_SYS_EVENT_BiNetflowTraffic"))).scalar_one()
+        assert any_dep.extracted_at is not None and any_dep.extracted_at.tzinfo is None
+
         # 3. Idempotent re-import produces unchanged_count == 25
         res2 = await import_rule_dependencies_batch(
             DependencyBatchImportRequest(items=all_items, atomic=True),

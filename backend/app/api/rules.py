@@ -29,7 +29,7 @@ from app.services.cache_service import CacheService
 from app.services.fortisiem_xml_importer import FortiSIEMXmlImportService
 from app.services.rule_mapping_service import RuleMappingService
 from app.services.tenant_scope import apply_customer_filter, effective_tenant_scope
-from app.utils.datetime_utils import utc_now
+from app.utils.datetime_utils import to_naive_utc, utc_now
 
 router = APIRouter(prefix="/rules", tags=["SIEM Rules"])
 
@@ -874,10 +874,10 @@ def _apply_validated_dependency_update(
     if item_meta.get("membership_expression") is not None:
         dep.membership_expression = item_meta.get("membership_expression")
     dep.source_revision = item_meta.get("source_revision") or dep.source_revision
-    dep.effective_from = item_meta.get("effective_from")
-    dep.effective_until = item_meta.get("effective_until")
+    dep.effective_from = to_naive_utc(item_meta.get("effective_from"))
+    dep.effective_until = to_naive_utc(item_meta.get("effective_until"))
     if item_meta.get("extracted_at") is not None:
-        dep.extracted_at = item_meta.get("extracted_at")
+        dep.extracted_at = to_naive_utc(item_meta.get("extracted_at"))
     if source:
         dep.source = source
     dep.validation_status = val_res["validation_status"]
@@ -1002,9 +1002,9 @@ async def resolve_rule_dependency(
         dep.group_type = req.group_type or getattr(dep, "group_type", None) or dep.dependency_type
         dep.membership_expression = req.membership_expression
         dep.source_revision = req.source_revision
-        dep.effective_from = req.effective_from
-        dep.effective_until = req.effective_until
-        dep.extracted_at = req.extracted_at
+        dep.effective_from = to_naive_utc(req.effective_from)
+        dep.effective_until = to_naive_utc(req.effective_until)
+        dep.extracted_at = to_naive_utc(req.extracted_at)
         dep.validation_status = val_res["validation_status"]
         dep.membership_checksum = val_res["membership_checksum"]
         dep.version_or_snapshot = req.version_or_snapshot or now.strftime("snap-%Y%m%dT%H%M%SZ")
@@ -1375,57 +1375,23 @@ async def import_rule_dependencies_batch(
                     )
                 )
             ).scalars().first()
-        if not dep and eff_scope != "GLOBAL":
-            global_dep = (
-                await db.execute(
-                    select(RuleDependency).where(
-                        RuleDependency.dependency_identifier.in_([clean_id, alt_id]),
-                        RuleDependency.organization_scope == "GLOBAL",
-                        RuleDependency.siem_instance_id == eff_siem,
-                    )
-                )
-            ).scalars().first()
-            if global_dep:
-                dep = RuleDependency(
-                    dependency_identifier=global_dep.dependency_identifier,
-                    dependency_type=item.dependency_type or global_dep.dependency_type,
-                    group_type=item.group_type or getattr(global_dep, "group_type", None) or item.dependency_type or global_dep.dependency_type,
-                    siem_instance_id=eff_siem,
-                    organization_scope=eff_scope,
-                    referencing_rule_count=global_dep.referencing_rule_count,
-                    referencing_event_types_json=list(global_dep.referencing_event_types_json or []),
-                )
-                db.add(dep)
-                await db.flush()
-        if not dep and req.create_if_missing:
-            inferred_type = item.dependency_type or (
-                "EVENT_GROUP" if "PH_SYS_EVENT_" in clean_id
-                else ("DEVICE_GROUP" if "PH_SYS_DEVICE_" in clean_id else "REFERENCE_LIST")
-            )
-            dep = RuleDependency(
-                dependency_identifier=clean_id if clean_id.startswith("Group@") else f"Group@{clean_id}",
-                dependency_type=inferred_type,
-                group_type=item.group_type or inferred_type,
-                siem_instance_id=eff_siem,
-                organization_scope=eff_scope,
-                source="FORTISIEM_BATCH_IMPORT",
-                referencing_rule_count=0,
-                referencing_event_types_json=[],
-            )
-            db.add(dep)
-            await db.flush()
         if not dep:
-            errors.append({"dependency_identifier": clean_id, "organization_scope": eff_scope, "error": "Matching RuleDependency record not found in DB."})
-            continue
-
+            if not req.create_if_missing and eff_scope == "GLOBAL":
+                errors.append({"dependency_identifier": clean_id, "organization_scope": eff_scope, "error": "Matching RuleDependency record not found in DB."})
+                continue
         existing_tenant_res = await load_tenant_dependency_resolution(
             db, siem_instance_id=eff_siem, tenant_scope=eff_scope
         )
+        candidate_id = dep.dependency_identifier if dep else (clean_id if clean_id.startswith("Group@") else f"Group@{clean_id}")
+        inferred_type = item.dependency_type or (dep.dependency_type if dep else (
+            "EVENT_GROUP" if "PH_SYS_EVENT_" in clean_id
+            else ("DEVICE_GROUP" if "PH_SYS_DEVICE_" in clean_id else "REFERENCE_LIST")
+        ))
         val_res = OfflineDependencyValidator.validate_payload(
             {
-                "dependency_identifier": dep.dependency_identifier,
-                "dependency_type": item.dependency_type or dep.dependency_type,
-                "group_type": item.group_type or getattr(dep, "group_type", None) or dep.dependency_type,
+                "dependency_identifier": candidate_id,
+                "dependency_type": inferred_type,
+                "group_type": item.group_type or (getattr(dep, "group_type", None) if dep else None) or inferred_type,
                 "siem_instance_id": eff_siem,
                 "organization_scope": eff_scope,
                 "scope_resolution_policy": item.scope_resolution_policy,
@@ -1452,8 +1418,45 @@ async def import_rule_dependencies_batch(
             strict_provenance=True,
         )
         if not val_res["valid"]:
-            errors.append({"dependency_identifier": dep.dependency_identifier, "organization_scope": eff_scope, "error": "; ".join(val_res["errors"])})
+            errors.append({"dependency_identifier": candidate_id, "organization_scope": eff_scope, "error": "; ".join(val_res["errors"])})
             continue
+
+        if not dep and eff_scope != "GLOBAL":
+            global_dep = (
+                await db.execute(
+                    select(RuleDependency).where(
+                        RuleDependency.dependency_identifier.in_([clean_id, alt_id]),
+                        RuleDependency.organization_scope == "GLOBAL",
+                        RuleDependency.siem_instance_id == eff_siem,
+                    )
+                )
+            ).scalars().first()
+            if global_dep:
+                dep = RuleDependency(
+                    dependency_identifier=global_dep.dependency_identifier,
+                    dependency_type=item.dependency_type or global_dep.dependency_type,
+                    group_type=item.group_type or getattr(global_dep, "group_type", None) or item.dependency_type or global_dep.dependency_type,
+                    siem_instance_id=eff_siem,
+                    organization_scope=eff_scope,
+                    referencing_rule_count=global_dep.referencing_rule_count,
+                    referencing_event_types_json=list(global_dep.referencing_event_types_json or []),
+                )
+                db.add(dep)
+        if not dep:
+            if not req.create_if_missing:
+                errors.append({"dependency_identifier": clean_id, "organization_scope": eff_scope, "error": "Matching RuleDependency record not found in DB."})
+                continue
+            dep = RuleDependency(
+                dependency_identifier=candidate_id,
+                dependency_type=inferred_type,
+                group_type=item.group_type or inferred_type,
+                siem_instance_id=eff_siem,
+                organization_scope=eff_scope,
+                source="FORTISIEM_BATCH_IMPORT",
+                referencing_rule_count=0,
+                referencing_event_types_json=[],
+            )
+            db.add(dep)
 
         changed = _apply_validated_dependency_update(
             dep,

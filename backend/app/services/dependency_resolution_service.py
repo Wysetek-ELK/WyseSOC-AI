@@ -27,7 +27,7 @@ from app.services.deterministic_rule_engine import (
     expand_group_dependencies,
     parse_ip_member_matcher,
 )
-from app.utils.datetime_utils import utc_now
+from app.utils.datetime_utils import to_naive_utc, utc_now
 
 VALID_SCOPE_RESOLUTION_POLICIES = frozenset({
     "UNSPECIFIED",
@@ -255,8 +255,8 @@ def resolve_tenant_dependencies_from_rows(
             unresolved_conflicts[row.dependency_identifier] = f"AUTHORITATIVE_VERIFICATION_INCOMPLETE:{row_ver_status}"
             continue
 
-        eff_from = getattr(row, "effective_from", None)
-        eff_until = getattr(row, "effective_until", None)
+        eff_from = to_naive_utc(getattr(row, "effective_from", None))
+        eff_until = to_naive_utc(getattr(row, "effective_until", None))
         if eff_from is not None and now < eff_from:
             unresolved_conflicts[row.dependency_identifier] = "DEPENDENCY_NOT_YET_EFFECTIVE"
             continue
@@ -568,9 +568,13 @@ class OfflineDependencyValidator:
         eff_until = payload.get("effective_until")
         if eff_from and eff_until:
             try:
-                dt_from = eff_from if isinstance(eff_from, datetime) else datetime.fromisoformat(str(eff_from).replace("Z", "+00:00"))
-                dt_until = eff_until if isinstance(eff_until, datetime) else datetime.fromisoformat(str(eff_until).replace("Z", "+00:00"))
-                if dt_from > dt_until:
+                dt_from = to_naive_utc(
+                    eff_from if isinstance(eff_from, datetime) else datetime.fromisoformat(str(eff_from).replace("Z", "+00:00"))
+                )
+                dt_until = to_naive_utc(
+                    eff_until if isinstance(eff_until, datetime) else datetime.fromisoformat(str(eff_until).replace("Z", "+00:00"))
+                )
+                if dt_from is not None and dt_until is not None and dt_from > dt_until:
                     errors.append("INVALID_EFFECTIVE_DATE_RANGE")
             except ValueError:
                 errors.append("MALFORMED_EFFECTIVE_DATES")
