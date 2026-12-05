@@ -1,0 +1,853 @@
+{
+  "total": 27,
+  "items": [
+    {
+      "id": "d29fbd22-e8d9-495d-bcc0-3eb9ea22e522",
+      "customer": "GDC_NOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.25.27.0/24",
+      "match_pattern": "172.25.27.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.25.27.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.25.27.101, 172.25.27.98, 172.25.27.99; incidents: 10548, 13445, 8562). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "10548",
+          "13445",
+          "8562"
+        ],
+        "sample_lan_ips": [
+          "172.25.27.101",
+          "172.25.27.98",
+          "172.25.27.99"
+        ]
+      }
+    },
+    {
+      "id": "a72643f9-4663-44d6-8504-08b52b198ac4",
+      "customer": "GDC_NOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.25.26.0/24",
+      "match_pattern": "172.25.26.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.25.26.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.25.26.63; incidents: 6562). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "6562"
+        ],
+        "sample_lan_ips": [
+          "172.25.26.63"
+        ]
+      }
+    },
+    {
+      "id": "c23df8ae-e2ea-4d57-94ef-929c619cd142",
+      "customer": "GDC_NOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.25.25.0/24",
+      "match_pattern": "172.25.25.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.25.25.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.25.25.14, 172.25.25.45, 172.25.25.57, 172.25.25.6; incidents: 12440, 12942, 13445, 22284). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "12440",
+          "12942",
+          "13445",
+          "22284"
+        ],
+        "sample_lan_ips": [
+          "172.25.25.14",
+          "172.25.25.45",
+          "172.25.25.57",
+          "172.25.25.6"
+        ]
+      }
+    },
+    {
+      "id": "c27369bf-8e9b-49e9-8fdb-1b1196bc5d33",
+      "customer": "GDC_NOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.25.24.0/24",
+      "match_pattern": "172.25.24.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.25.24.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.25.24.12, 172.25.24.175, 172.25.24.194, 172.25.24.221, 172.25.24.223; incidents: 13445, 5530, 6562). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "13445",
+          "5530",
+          "6562"
+        ],
+        "sample_lan_ips": [
+          "172.25.24.12",
+          "172.25.24.175",
+          "172.25.24.194",
+          "172.25.24.221",
+          "172.25.24.223",
+          "172.25.24.225"
+        ]
+      }
+    },
+    {
+      "id": "479d57cd-8b32-4404-b6a3-5c05c0eddd78",
+      "customer": "Demo-SOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.27.29.0/24",
+      "match_pattern": "172.27.29.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.27.29.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.27.29.100, 172.27.29.50; incidents: 12331, 155). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "12331",
+          "155"
+        ],
+        "sample_lan_ips": [
+          "172.27.29.100",
+          "172.27.29.50"
+        ]
+      }
+    },
+    {
+      "id": "6da77771-e60a-49bb-bfc1-7426542253e8",
+      "customer": "Demo-SOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.26.41.0/24",
+      "match_pattern": "172.26.41.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.26.41.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.26.41.163, 172.26.41.49; incidents: 18092, 5594). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "18092",
+          "5594"
+        ],
+        "sample_lan_ips": [
+          "172.26.41.163",
+          "172.26.41.49"
+        ]
+      }
+    },
+    {
+      "id": "d6b632eb-b7b9-4557-9b8a-ef32fe280232",
+      "customer": "Demo-SOC",
+      "context_type": "INTERNAL_IP_RANGE",
+      "context_value": "Observed LAN Subnet 172.26.27.0/24",
+      "match_pattern": "172.26.27.0/24",
+      "description": "Proposed RFC1918 LAN subnet 172.26.27.0/24 observed on srcintfrole/dstintfrole=lan (sample hosts: 172.26.27.50; incidents: 12058, 8531). Requires human verification of actual subnet mask; does not authorize activity.",
+      "source_system": "FIREWALL_LAN_INTERFACE_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FIREWALL_LAN_INTERFACE_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "12058",
+          "8531"
+        ],
+        "sample_lan_ips": [
+          "172.26.27.50"
+        ]
+      }
+    },
+    {
+      "id": "45016da9-beb4-4a29-876f-7ab51aa9ae00",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "FortiGate-120G, HOST-45.64.199.219 (45.64.199.219)",
+      "match_pattern": "45.64.199.219",
+      "description": "Proposed observed device/firewall inventory (FortiGate-120G, HOST-45.64.199.219) from verified telemetry/CMDB for incidents ['10548', '12440', '12942', '13445', '21614', '22284', '5530', '6562', '8562']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY+VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY",
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "10548",
+          "12440",
+          "12942",
+          "13445",
+          "21614",
+          "22284",
+          "5530",
+          "6562",
+          "8562"
+        ],
+        "device_names": [
+          "FortiGate-120G",
+          "HOST-45.64.199.219"
+        ],
+        "device_ids": [
+          "FG120GTK25043451"
+        ]
+      }
+    },
+    {
+      "id": "62228631-63cf-4710-9b11-3a4a916e699e",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "GDC-NOC_Collector (172.26.41.41)",
+      "match_pattern": "172.26.41.41",
+      "description": "Proposed observed device/firewall inventory (GDC-NOC_Collector) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "GDC-NOC_Collector"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "6ca6c3cd-4212-4ce1-ada4-6520a361931d",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onpremworker2.local (172.26.26.42)",
+      "match_pattern": "172.26.26.42",
+      "description": "Proposed observed device/firewall inventory (onpremworker2.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onpremworker2.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "483a4493-386e-4fb7-9790-f984c5dee81c",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onpremworker1.local (172.26.26.41)",
+      "match_pattern": "172.26.26.41",
+      "description": "Proposed observed device/firewall inventory (onpremworker1.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onpremworker1.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "df3351a3-7077-493a-8f92-516a5257ec47",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onprem_supervisor.local (172.26.26.31)",
+      "match_pattern": "172.26.26.31",
+      "description": "Proposed observed device/firewall inventory (onprem_supervisor.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onprem_supervisor.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "79a3a0ec-f219-42d1-8de9-70e64ed24857",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "HOST-172.26.26.200 (172.26.26.200)",
+      "match_pattern": "172.26.26.200",
+      "description": "Proposed observed device/firewall inventory (HOST-172.26.26.200) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "HOST-172.26.26.200"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "82491fb4-a126-4ff6-bc02-0c14269cc4c3",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "GDC-MSSP-FW2, HOST-172.27.31.254, MSSP-Primary (172.27.31.254)",
+      "match_pattern": "172.27.31.254",
+      "description": "Proposed observed device/firewall inventory (GDC-MSSP-FW2, HOST-172.27.31.254, MSSP-Primary) from verified telemetry/CMDB for incidents ['109', '12331', '155', '18988']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY+VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY",
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "109",
+          "12331",
+          "155",
+          "18988"
+        ],
+        "device_names": [
+          "GDC-MSSP-FW2",
+          "HOST-172.27.31.254",
+          "MSSP-Primary"
+        ],
+        "device_ids": [
+          "FG120GTK26016257",
+          "FGT40FTK2109C1BV"
+        ]
+      }
+    },
+    {
+      "id": "39e7b165-8c2f-44aa-bff1-df4df793ea64",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "GDC-MSSP-FW1, GDC-MSSP-FW2, HOST-172.26.31.254, MSSP-Primary (172.26.31.254)",
+      "match_pattern": "172.26.31.254",
+      "description": "Proposed observed device/firewall inventory (GDC-MSSP-FW1, GDC-MSSP-FW2, HOST-172.26.31.254, MSSP-Primary) from verified telemetry/CMDB for incidents ['11990', '12058', '18092', '18988', '5594', '8531']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY+VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY",
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "11990",
+          "12058",
+          "18092",
+          "18988",
+          "5594",
+          "8531"
+        ],
+        "device_names": [
+          "GDC-MSSP-FW1",
+          "GDC-MSSP-FW2",
+          "HOST-172.26.31.254",
+          "MSSP-Primary"
+        ],
+        "device_ids": [
+          "FG120GTK26016257",
+          "FG120GTK26016637",
+          "FGT40FTK2109C1BV"
+        ]
+      }
+    },
+    {
+      "id": "d231386f-4d66-485c-b8a6-17d253f52431",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "HOST-172.26.26.51 (172.26.26.51)",
+      "match_pattern": "172.26.26.51",
+      "description": "Proposed observed device/firewall inventory (HOST-172.26.26.51) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "HOST-172.26.26.51"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "9c7d949d-20a6-49c3-b0aa-193cf5577c9d",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "OnpremDemoCollector (172.26.26.50)",
+      "match_pattern": "172.26.26.50",
+      "description": "Proposed observed device/firewall inventory (OnpremDemoCollector) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "OnpremDemoCollector"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "b99ac3f7-3708-4c61-b7fb-5a749e15e599",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onpremworker2.local (172.26.26.42)",
+      "match_pattern": "172.26.26.42",
+      "description": "Proposed observed device/firewall inventory (onpremworker2.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onpremworker2.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "852931b5-f54b-43e4-a6b5-bcf8bd50ec06",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onpremworker1.local (172.26.26.41)",
+      "match_pattern": "172.26.26.41",
+      "description": "Proposed observed device/firewall inventory (onpremworker1.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onpremworker1.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "c6d8acfb-1974-430f-bacd-acebf693dc70",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "onprem_supervisor.local (172.26.26.31)",
+      "match_pattern": "172.26.26.31",
+      "description": "Proposed observed device/firewall inventory (onprem_supervisor.local) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "onprem_supervisor.local"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "d13af12b-d681-4986-bb30-96f6ed190f8b",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "HOST-172.26.26.200 (172.26.26.200)",
+      "match_pattern": "172.26.26.200",
+      "description": "Proposed observed device/firewall inventory (HOST-172.26.26.200) from verified telemetry/CMDB for incidents ['CMDB']. Requires human verification; does not authorize traffic.",
+      "source_system": "FORTISIEM_CMDB_DEVICE_INVENTORY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "FORTISIEM_CMDB_DEVICE_INVENTORY"
+        ],
+        "observed_incident_ids": [],
+        "device_names": [
+          "HOST-172.26.26.200"
+        ],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "801414b3-0393-4166-a4fd-0bd58ae497dd",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device HOST-45.64.199.219 (HOST-45.64.199.219)",
+      "match_pattern": "HOST-45.64.199.219",
+      "description": "Proposed observed device/firewall inventory (Reporting Device HOST-45.64.199.219) from verified telemetry/CMDB for incidents ['10548', '12440', '12942', '13445', '21614', '22284', '5530', '6562', '8562']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "10548",
+          "12440",
+          "12942",
+          "13445",
+          "21614",
+          "22284",
+          "5530",
+          "6562",
+          "8562"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "3ef24499-447e-4a3d-9299-6e680274b75c",
+      "customer": "GDC_NOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device GDC-NOC_Collector (GDC-NOC_Collector)",
+      "match_pattern": "GDC-NOC_Collector",
+      "description": "Proposed observed device/firewall inventory (Reporting Device GDC-NOC_Collector) from verified telemetry/CMDB for incidents ['6901']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "6901"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "a5b4d7fd-61df-4f60-b695-44087785df5b",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device OnpremDemoCollector (OnpremDemoCollector)",
+      "match_pattern": "OnpremDemoCollector",
+      "description": "Proposed observed device/firewall inventory (Reporting Device OnpremDemoCollector) from verified telemetry/CMDB for incidents ['4317']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "4317"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "edbe46a2-ceee-4aea-9f3f-acb2644ca392",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device HOST-172.27.31.254 (HOST-172.27.31.254)",
+      "match_pattern": "HOST-172.27.31.254",
+      "description": "Proposed observed device/firewall inventory (Reporting Device HOST-172.27.31.254) from verified telemetry/CMDB for incidents ['109', '12331', '155']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "109",
+          "12331",
+          "155"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "858eba4b-ba8c-4532-9714-bb95cc16d6ca",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device HOST-172.26.31.254,HOST-172.27.31.254 (HOST-172.26.31.254,HOST-172.27.31.254)",
+      "match_pattern": "HOST-172.26.31.254,HOST-172.27.31.254",
+      "description": "Proposed observed device/firewall inventory (Reporting Device HOST-172.26.31.254,HOST-172.27.31.254) from verified telemetry/CMDB for incidents ['18988']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "18988"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    },
+    {
+      "id": "29dc9aee-7e0e-47e5-a73c-3281ba4a24f3",
+      "customer": "Demo-SOC",
+      "context_type": "ASSET_INVENTORY",
+      "context_value": "Reporting Device HOST-172.26.31.254 (HOST-172.26.31.254)",
+      "match_pattern": "HOST-172.26.31.254",
+      "description": "Proposed observed device/firewall inventory (Reporting Device HOST-172.26.31.254) from verified telemetry/CMDB for incidents ['11990', '12058', '18092', '5594', '8531']. Requires human verification; does not authorize traffic.",
+      "source_system": "VERIFIED_EVENT_ATTRIBUTES+VERIFIED_INCIDENT_TELEMETRY",
+      "verification_status": "PROPOSED",
+      "approval_status": "PENDING",
+      "approved_by": null,
+      "valid_from": null,
+      "valid_until": null,
+      "record_version": 1,
+      "metadata_json": {
+        "auto_discovered": true,
+        "requires_human_verification": true,
+        "grants_authorization": false,
+        "provenance_sources": [
+          "VERIFIED_EVENT_ATTRIBUTES",
+          "VERIFIED_INCIDENT_TELEMETRY"
+        ],
+        "observed_incident_ids": [
+          "11990",
+          "12058",
+          "18092",
+          "5594",
+          "8531"
+        ],
+        "device_names": [],
+        "device_ids": []
+      }
+    }
+  ]
+}

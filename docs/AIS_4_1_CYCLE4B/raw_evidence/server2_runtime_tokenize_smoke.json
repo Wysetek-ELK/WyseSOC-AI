@@ -1,0 +1,157 @@
+{
+  "runtime": {
+    "verified_at_utc": "2026-12-04T16:06:34.146344",
+    "endpoint": "http://13.204.214.64:8000/v1",
+    "configured_model_name": "Qwen/Qwen3-14B-AWQ",
+    "configured_context_budget": 8192,
+    "configured_max_tokens": 768,
+    "models_http_status": 200,
+    "models_payload": {
+      "object": "list",
+      "data": [
+        {
+          "id": "Qwen/Qwen3-14B-AWQ",
+          "object": "model",
+          "created": 1796400393,
+          "owned_by": "vllm",
+          "root": "Qwen/Qwen3-14B-AWQ",
+          "parent": null,
+          "max_model_len": 8192,
+          "permission": [
+            {
+              "id": "modelperm-8f75c8c2164c687e",
+              "object": "model_permission",
+              "created": 1796400393,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "health_http_status": 200,
+    "version_payload": {
+      "version": "0.33.0"
+    },
+    "probe_latency_ms": 18.54,
+    "errors": []
+  },
+  "tokenize": {
+    "verified_at_utc": "2026-12-04T16:06:34.344572",
+    "endpoint": "http://13.204.214.64:8000/v1",
+    "model_name": "Qwen/Qwen3-14B-AWQ",
+    "cases": {
+      "small": {
+        "token_count": 37,
+        "local_estimate": 91,
+        "drift_tokens": -54,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      },
+      "medium": {
+        "token_count": 1630,
+        "local_estimate": 1850,
+        "drift_tokens": -220,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      },
+      "mode_a_neutral": {
+        "token_count": 1690,
+        "local_estimate": 2050,
+        "drift_tokens": -360,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      },
+      "mode_b_policy": {
+        "token_count": 1914,
+        "local_estimate": 1784,
+        "drift_tokens": 130,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      },
+      "escaped_windows_paths": {
+        "token_count": 302,
+        "local_estimate": 418,
+        "drift_tokens": -116,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      },
+      "near_limit": {
+        "token_count": 6410,
+        "local_estimate": 6370,
+        "drift_tokens": 40,
+        "source": "vllm_tokenize_api",
+        "tokenize_mode": "messages_chat_template"
+      }
+    }
+  },
+  "smoke": {
+    "ok": true,
+    "request_timestamp_utc": "2026-12-04T16:06:34.400354",
+    "response_timestamp_utc": "2026-12-04T16:06:43.355195",
+    "endpoint": "http://13.204.214.64:8000/v1/chat/completions",
+    "http_status": 200,
+    "latency_ms": 8954.84,
+    "request_sha256": "61d0aacc455e2bf37d2cc5af5617c8a403243b6f52d912eabccfbd7ea9749590",
+    "vllm_response_id": "chatcmpl-805911c42a8574a6",
+    "model_returned": "Qwen/Qwen3-14B-AWQ",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 47,
+      "total_tokens": 61,
+      "completion_tokens": 14,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": null
+    },
+    "raw_response_text": "{\"smoke_test\":\"OK\",\"engine\":\"vllm\"}",
+    "raw_response_sha256": "f1f83c121dd10f2bcad8c509410ba31c9520f4920d3862cff844be57908f5d6a",
+    "raw_vllm_envelope": {
+      "id": "chatcmpl-805911c42a8574a6",
+      "object": "chat.completion",
+      "created": 1796400393,
+      "model": "Qwen/Qwen3-14B-AWQ",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"smoke_test\":\"OK\",\"engine\":\"vllm\"}",
+            "refusal": null,
+            "annotations": null,
+            "audio": null,
+            "function_call": null,
+            "reasoning": null
+          },
+          "logprobs": null,
+          "finish_reason": "stop",
+          "stop_reason": null,
+          "token_ids": null,
+          "routed_experts": null,
+          "weight_versions": null
+        }
+      ],
+      "service_tier": null,
+      "system_fingerprint": "vllm-0.33.0-70c6f338",
+      "usage": {
+        "prompt_tokens": 47,
+        "total_tokens": 61,
+        "completion_tokens": 14,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      },
+      "prompt_logprobs": null,
+      "prompt_token_ids": null,
+      "prompt_text": null,
+      "kv_transfer_params": null,
+      "ec_transfer_params": null,
+      "metrics": null
+    }
+  }
+}

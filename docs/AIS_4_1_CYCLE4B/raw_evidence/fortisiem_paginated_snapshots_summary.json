@@ -1,0 +1,59 @@
+{
+  "18988": {
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 100,
+    "completeness_ratio": null,
+    "completeness_status": "RETRIEVED_UNKNOWN_TOTAL",
+    "snapshot_sha256": "86aaf3adca93ebcde3d7e61b5aac44b00bcc804de469edfc3b0e5a49ffaa0205",
+    "pagination_meta": {
+      "endpoint_used": "https://172.26.26.31/phoenix/rest/pub/incident/triggeringEvents",
+      "pages_fetched": 1,
+      "retrieved_raw_count": 100,
+      "unique_event_count": 100,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    }
+  },
+  "8562": {
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 0,
+    "completeness_ratio": null,
+    "completeness_status": "EMPTY_UPSTREAM",
+    "snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "pagination_meta": {
+      "endpoint_used": null,
+      "pages_fetched": 0,
+      "retrieved_raw_count": 0,
+      "unique_event_count": 0,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    }
+  },
+  "12942": {
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 0,
+    "completeness_ratio": null,
+    "completeness_status": "EMPTY_UPSTREAM",
+    "snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "pagination_meta": {
+      "endpoint_used": null,
+      "pages_fetched": 0,
+      "retrieved_raw_count": 0,
+      "unique_event_count": 0,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    }
+  }
+}

@@ -1,0 +1,1478 @@
+{
+  "cohort_key": "AIS_4_1_DEV20",
+  "blind_review_enforced": true,
+  "prior_human_labels_sealed": true,
+  "excluded_from_learning": true,
+  "total_items": 20,
+  "discrepancy_count": 4,
+  "items": [
+    {
+      "fortisiem_incident_id": "155",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "rule_name": "End User DNS Queries to Unauthorized DNS Servers",
+      "raw_events_count": 72,
+      "raw_evidence_sha256": "a7f627c25d4a14b33814f8e2159a8a277bd99785f4b6fbdb44b5e8438b44f240",
+      "rule_condition_summary": "IF\nipProto = 17 AND destIpPort = 53 AND destIpAddr NOT IN (Group@PH_SYS_APP_DNS_SERVER) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_PUBLIC_DNS) AND srcIpAddr NOT IN (Group@PH_SYS_APP_DNS_SERVER,Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic, Group@PH_SYS_EVENT_DenyNetTraffic)\nWHERE\nCOUNT(DISTINCT destIpAddr)>=10\nGROUP BY\nsrcIpAddr, srcGeoCountry\nTime window: 300s",
+      "rule_description": "Detects a scenario where a host, that is itself not a DNS server, is trying to send DNS requests to unauthorized DNS servers. Authorized DNS servers are represented by the \"DNS Server\" group. In a typical scenario, end hosts always send DNS requests to authorized DNS servers which in turn communicate to other DNS servers - so this behavior may indicate malware running on the end host.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_APP_DNS_SERVER",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_NETWORK_PUBLIC_DNS"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746793885528",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-19T10:56:11",
+          "source_ip": "172.27.29.100",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 19 16:25:47 172.27.31.254 date=2026-11-19 time=16:25:47 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795085747564201560 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.100 srcport=64110 srcintf=\"lan\" srcintfrole=\"lan\" dstip=199.7.91.13 dstport=53 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Uni"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746793885551",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-19T10:56:11",
+          "source_ip": "172.27.29.100",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 19 16:25:49 172.27.31.254 date=2026-11-19 time=16:25:48 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795085748314211040 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.100 srcport=64564 srcintf=\"lan\" srcintfrole=\"lan\" dstip=205.251.199.25 dstport=53 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\""
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746793885552",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-19T10:56:11",
+          "source_ip": "172.27.29.100",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 19 16:25:49 172.27.31.254 date=2026-11-19 time=16:25:48 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795085748584211840 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.100 srcport=57635 srcintf=\"lan\" srcintfrole=\"lan\" dstip=205.251.195.16 dstport=53 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\""
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746793786699",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-19T10:56:11",
+          "source_ip": "172.27.29.100",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 19 16:25:49 172.27.31.254 date=2026-11-19 time=16:25:48 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795085748564201500 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.100 srcport=57635 srcintf=\"lan\" srcintfrole=\"lan\" dstip=205.251.192.121 dstport=53 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry="
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746793786714",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-19T10:56:11",
+          "source_ip": "172.27.29.100",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 19 16:25:50 172.27.31.254 date=2026-11-19 time=16:25:49 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795085749154254040 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.100 srcport=63787 srcintf=\"lan\" srcintfrole=\"lan\" dstip=205.251.195.16 dstport=53 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\""
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "rule_name": "Traffic to bogon networks",
+      "raw_events_count": 1,
+      "raw_evidence_sha256": "90135f586eceb11bf0f7a0d77dc9a6128c6342ac60ab914b16c66ac37cc02dba",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr IN (Group@PH_SYS_NETWORK_BOGON_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\nCOUNT(*)>=1\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry\nTime window: 600s",
+      "rule_description": "Detects outbound permitted traffic to bogon networks. These are IP address spaces not yet allocated by IANA and may indicate that the source host is compromised. Note that these addresses change frequently.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_BOGON_NET",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746816413409",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-23T02:48:58",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 23 08:18:51 172.26.31.254 date=2026-11-23 time=08:18:51 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795402131045737248 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=64431 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.0.2.50 dstport=8000 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Reserv"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+      ],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "rule_name": "No logs from any device via Collector/Worker",
+      "raw_events_count": 1,
+      "raw_evidence_sha256": "bdc98f253e160bf7e711d90f52be621b3682d44e781ae15d563c3afb3d6ba857",
+      "rule_condition_summary": "IF\neventType = \"PH_DEV_MON_LOG_ALL_DEVICE_DELAY_HIGH\"\nWHERE\nCOUNT(*)>=1\nGROUP BY\nrelayDevName\nTime window: 600s",
+      "rule_description": "Detects that a FortiSIEM system (e.g. Collector, Worker) is not relaying logs for any device. This indicates that the FortiSIEM system has a problem in a specific module or there is a connectivity issue with the FortiSIEM cloud.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "786863297404388922",
+          "event_type": "PH_DEV_MON_LOG_ALL_DEVICE_DELAY_HIGH",
+          "timestamp": "2026-11-20T13:49:17",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "GDC-NOC_Collector",
+          "raw_log": "Nov 20 19:19:17 [PH_DEV_MON_LOG_ALL_DEVICE_DELAY_HIGH]:[eventSeverity]=PHL_INFO,[phEventCategory]=3,[procName]=AppServer,[phCustId]=2001,[relayDevName]=GDC-NOC_Collector,[relayDevIpAddr]=172.26.41.41,[collectorId]=10001,[phLogDetail]=Log receipt delay for all devices from a collection point crossed high water mark"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "rule_name": "No logs from a device",
+      "raw_events_count": 1,
+      "raw_evidence_sha256": "638bcb082a73bdadcf688451d1544f91dc3275be46162053f3e774bbc37dd2ad",
+      "rule_condition_summary": "IF\neventType = \"PH_DEV_MON_LOG_DEVICE_DELAY_HIGH\" AND hostIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM)\nWHERE\nCOUNT(*)>=1\nGROUP BY\nhostIpAddr, jobName\nTime window: 600s",
+      "rule_description": "Detects that a FortiSIEM has not received a log from a device for a configured period of time. This indicates that (a) the FortiSIEM system has a log collection/delivery problem in a specific module or (b) there is a connectivity issue between the device and FortiSIEM or (c) there is a connectivity problem within the FortiSIEM cloud.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "786863297401941389",
+          "event_type": "PH_DEV_MON_LOG_DEVICE_DELAY_HIGH",
+          "timestamp": "2026-11-19T19:45:47",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "OnpremDemoCollector",
+          "raw_log": "Nov 20 01:15:47 [PH_DEV_MON_LOG_DEVICE_DELAY_HIGH]:[eventSeverity]=PHL_INFO,[phEventCategory]=3,[procName]=AppServer,[phCustId]=2000,[relayDevName]=OnpremDemoCollector,[relayDevIpAddr]=172.26.26.50,[hostIpAddr]=172.26.26.51,[hostName]=HOST-172.26.26.51,[collectorId]=10000,[jobName]=Syslog,[phLogDetail]=Log receipt delay for a single device crossed high water mark"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "rule_name": "Sudden Increase In DNS Requests From A Specific Host",
+      "raw_events_count": 34,
+      "raw_evidence_sha256": "f172f6c2826d14b887f4fb8caf246a66df82b24651529236b4d81edc18ef2e36",
+      "rule_condition_summary": "IF\ndestIpPort = 53 AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\n(COUNT(*)-STAT_AVG(COUNT(*):113))/STAT_STDDEV(COUNT(*):113)>=3 AND STAT_STDDEV(COUNT(*):113)>0 AND COUNT(*)>=100\nGROUP BY\nsrcIpAddr, srcGeoCountry\nTime window: 900s",
+      "rule_description": "Detects sudden increase in DNS requests from a specific source IP - over a 15 minute period, a particular source IP is doing excessive DNS requests. Excessive DNS requests is defined as at least 100 requests and current count is 3 standard deviations away from mean for the current hour. Excessive Destination names is defined as 50 distinct name resolutions and current count is more than 3 standard deviations away from the mean for the current hour",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427093688836",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-24T09:35:49",
+          "source_ip": "172.25.25.45",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=15:05:49 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795512949336107966 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.45 srcport=60748 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa14e7a-5e"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427093691082",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-24T09:38:58",
+          "source_ip": "172.25.25.45",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=15:08:58 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795513137208109815 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.45 srcport=54770 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa14e7a-5e"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427093740479",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-24T09:40:03",
+          "source_ip": "172.25.25.45",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=15:10:03 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795513203148108712 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.45 srcport=50900 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa14e7a-5e"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427093788401",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-24T09:42:20",
+          "source_ip": "172.25.25.45",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=15:12:20 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795513339680109951 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.45 srcport=59718 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa14e7a-5e"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427093788743",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-24T09:42:49",
+          "source_ip": "172.25.25.45",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=15:12:49 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795513368680108048 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.45 srcport=54240 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa14e7a-5e"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "rule_name": "Outbound insecure protocol traffic from non guest network detected",
+      "raw_events_count": 2,
+      "raw_evidence_sha256": "1613a8439c33ae9d5a10ddff3d4d5280aa6238b538f8a4bf5bf81ef3015d7ab7",
+      "rule_condition_summary": "IF\ndestIpPort IN  (21,23,109,110,143) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND srcIpAddr NOT IN (Group@PH_SYS_NETWORK_GUEST) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\nCOUNT(*)>=1\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry, ipProto, destIpPort\nTime window: 600s",
+      "rule_description": "Detects outbound usage of protocols that use clear text passwords e.g. FTP, Telnet, POP from non-guest network",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "Group@PH_SYS_NETWORK_GUEST"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746799212148",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-20T07:07:11",
+          "source_ip": "172.26.41.163",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 20 12:36:53 172.26.31.254 date=2026-11-20 time=12:36:53 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795158413133738511 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.163 srcport=59247 srcintf=\"x1\" srcintfrole=\"lan\" dstip=103.20.234.95 dstport=21 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Sing"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746798968413",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-20T07:07:11",
+          "source_ip": "172.26.41.163",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 20 12:37:03 172.26.31.254 date=2026-11-20 time=12:37:03 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795158422569741313 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.163 srcport=6682 srcintf=\"x1\" srcintfrole=\"lan\" dstip=103.20.234.95 dstport=21 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Singa"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "109",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "rule_name": "Successful VPN Logon From Outside My Country",
+      "raw_events_count": 4,
+      "raw_evidence_sha256": "16d419cde43b16b4cece666bc94f841d0e773ef845e846488d0ff11070d27547",
+      "rule_condition_summary": "IF\neventType IN (Group@PH_SYS_EVENT_VPNLogonSuccess, Group@PH_SYS_EVENT_VPNLogoff) AND srcGeoCountry NOT IN (Group@PH_COUNTRY_GROUP_MYHOME) AND eventType NOT IN (\"ASA-713049-SiteToSite-VPN-Logon-success\",\"FortiGate-ipsec-phase2-up\")\nWHERE\nCOUNT(*)>=1\nGROUP BY\nsrcIpAddr, srcGeoCountry, user\nTime window: 600s",
+      "rule_description": "Detects VPN logon from outside my country. My Country is set to \"United States\" and may need to be changed for outside United States deployments",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_COUNTRY_GROUP_MYHOME",
+        "Group@PH_SYS_EVENT_VPNLogoff",
+        "Group@PH_SYS_EVENT_VPNLogonSuccess"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746795547132",
+          "event_type": "FortiGate-ipsec-tunnel-down",
+          "timestamp": "2026-11-19T17:03:19",
+          "source_ip": "203.134.248.147",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<189>Nov 19 22:32:59 172.26.31.254 date=2026-11-19 time=22:32:59 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795107779210286963 tz=\"+0530\" logid=\"0101037138\" type=\"event\" subtype=\"vpn\" level=\"notice\" vd=\"root\" logdesc=\"IPsec connection status changed\" msg=\"IPsec connection status change\" action=\"tunnel-down\" remip=203.134.248.147 locip=45.64.199.10 remport=12001 locport=4500 outintf"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746795449405",
+          "event_type": "FortiGate-ipsec-tunnel-up",
+          "timestamp": "2026-11-19T17:03:19",
+          "source_ip": "203.134.248.147",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<189>Nov 19 22:33:03 172.26.31.254 date=2026-11-19 time=22:33:03 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795107783525908855 tz=\"+0530\" logid=\"0101037138\" type=\"event\" subtype=\"vpn\" level=\"notice\" vd=\"root\" logdesc=\"IPsec connection status changed\" msg=\"IPsec connection status change\" action=\"tunnel-up\" remip=203.134.248.147 locip=45.64.199.10 remport=12001 locport=4500 outintf=\""
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746788864940",
+          "event_type": "FortiGate-ipsec-tunnel-down",
+          "timestamp": "2026-11-18T17:12:54",
+          "source_ip": "203.134.248.147",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<189>Nov 18 22:42:31 172.26.31.254 date=2026-11-18 time=22:42:31 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795021950611165183 tz=\"+0530\" logid=\"0101037138\" type=\"event\" subtype=\"vpn\" level=\"notice\" vd=\"root\" logdesc=\"IPsec connection status changed\" msg=\"IPsec connection status change\" action=\"tunnel-down\" remip=203.134.248.147 locip=45.64.199.10 remport=12001 locport=4500 outintf"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746794021385",
+          "event_type": "FortiGate-ipsec-tunnel-up",
+          "timestamp": "2026-11-19T11:52:52",
+          "source_ip": "203.134.248.147",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<189>Nov 19 17:22:33 172.26.31.254 date=2026-11-19 time=17:22:33 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795089152811106058 tz=\"+0530\" logid=\"0101037138\" type=\"event\" subtype=\"vpn\" level=\"notice\" vd=\"root\" logdesc=\"IPsec connection status changed\" msg=\"IPsec connection status change\" action=\"tunnel-up\" remip=203.134.248.147 locip=45.64.199.10 remport=12001 locport=4500 outintf=\""
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "rule_name": "Heavy TCP Port Scan: Single Destination",
+      "raw_events_count": 25,
+      "raw_evidence_sha256": "1221247751671a6195fabebd7eb8b210fe66125d1288c76115cc4ab47b625ec0",
+      "rule_condition_summary": "IF\nipProto = 6 AND srcIpPort >= 1024 AND eventType NOT IN (\"Win-Security-5156\", \"ASA-302014\", \"PIX-302014\",\"FWSM-302014\") AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic) AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\nCOUNT(DISTINCT destIpPort)>=20\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry\nTime window: 120s",
+      "rule_description": "Detects a host performing a port scan - this involves excessive permitted TCP connections from the same source to many distinct ports on a host in a short period of time. The thresholds are at least 20 distinct ports in a 2 minute window",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746825539995",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:57 172.27.31.254 date=2026-11-24 time=15:04:57 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512897364212959 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=24111 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=135 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Re"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746825589302",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:59 172.27.31.254 date=2026-11-24 time=15:04:59 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512899144208739 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=2001 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=25 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Rese"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746825888311",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:05:00 172.27.31.254 date=2026-11-24 time=15:05:00 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512900094207859 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=17938 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=79 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Res"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746825888342",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:05:01 172.27.31.254 date=2026-11-24 time=15:05:01 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512900804207239 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=37297 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=1917 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"R"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746825787859",
+          "event_type": "FortiGate-traffic-end-forward-timeout",
+          "timestamp": "2026-11-24T09:35:08",
+          "source_ip": "172.27.29.50",
+          "destination_ip": null,
+          "host": "HOST-172.27.31.254",
+          "raw_log": "<13>Nov 24 15:04:59 172.27.31.254 date=2026-11-24 time=15:04:59 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1795512898964204559 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.27.29.50 srcport=3080 srcintf=\"lan\" srcintfrole=\"lan\" dstip=172.20.22.92 dstport=1025 dstintf=\"Microscan\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Re"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "13445",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+      "raw_events_count": 100,
+      "raw_evidence_sha256": "60eaf95ac45611361cc55b6cdd96b44530c432b4a9a9d7d21b012d89b9973de1",
+      "rule_condition_summary": "IF\nreptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND   eventType IN (Group@PH_SYS_EVENT_DenyNetTraffic) AND   srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\n(COUNT(*)-STAT_AVG(COUNT(*):107))/STAT_STDDEV(COUNT(*):107)>=3 AND STAT_STDDEV(COUNT(*):107)>0\nGROUP BY\ndestIpPort, ipProto\nTime window: 1800s",
+      "rule_description": "Detects anomalous denied outbound traffic profile on a specific TCP/UDP port - over a 30 minute window, both the total number of denies or the number of unique destination IP addresses are at least 3 standard deviations away from the mean for the current hour",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427095057957",
+          "event_type": "FortiGate-traffic-end-forward-denied",
+          "timestamp": "2026-11-25T04:58:42",
+          "source_ip": "172.25.25.6",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-25 time=10:28:42 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795582721491392529 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.6 srcport=50015 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.168.0.101 dstport=7680 dstintf=\"port15\" dstintfrole=\"undefined\" srccountry=\"Reserved\" dstcountry=\"Reserved\" sessionid=131590"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427095007494",
+          "event_type": "FortiGate-traffic-end-forward-denied",
+          "timestamp": "2026-11-25T04:57:33",
+          "source_ip": "172.25.25.6",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-25 time=10:27:33 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795582652289005364 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.6 srcport=57913 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.168.0.101 dstport=7680 dstintf=\"port15\" dstintfrole=\"undefined\" srccountry=\"Reserved\" dstcountry=\"Reserved\" sessionid=131587"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427095106134",
+          "event_type": "FortiGate-traffic-end-forward-denied",
+          "timestamp": "2026-11-25T04:57:36",
+          "source_ip": "172.25.25.6",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-25 time=10:27:36 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795582655310004620 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.6 srcport=57913 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.168.0.101 dstport=7680 dstintf=\"port15\" dstintfrole=\"undefined\" srccountry=\"Reserved\" dstcountry=\"Reserved\" sessionid=131587"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427095106256",
+          "event_type": "FortiGate-traffic-end-forward-denied",
+          "timestamp": "2026-11-25T04:57:40",
+          "source_ip": "172.25.25.6",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-25 time=10:27:40 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795582659325821740 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.6 srcport=57913 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.168.0.101 dstport=7680 dstintf=\"port14\" dstintfrole=\"undefined\" srccountry=\"Reserved\" dstcountry=\"Reserved\" sessionid=131587"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427095057445",
+          "event_type": "FortiGate-traffic-end-forward-denied",
+          "timestamp": "2026-11-25T04:57:48",
+          "source_ip": "172.25.25.6",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-25 time=10:27:48 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795582667336824221 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.6 srcport=57913 srcintf=\"x1\" srcintfrole=\"lan\" dstip=192.168.0.101 dstport=7680 dstintf=\"port14\" dstintfrole=\"undefined\" srccountry=\"Reserved\" dstcountry=\"Reserved\" sessionid=131588"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "raw_events_count": 4,
+      "raw_evidence_sha256": "e2f226d2d7761fa8ca84edb23e2a03b14872316a69ebfc3866d4e4021e06fbaf",
+      "rule_condition_summary": "IF\nreptModel = \"FortiOS\" AND eventType IN (Group@PH_SYS_EVENT_ConfigChange) AND osObjName IS NOT NULL AND configValue IS NOT NULL\nWHERE\nCOUNT(*)>=1\nGROUP BY\nreptDevIpAddr, osObjName, objectPath, configValue, user\nTime window: 300s",
+      "rule_description": "Triggers when a FortiOS Config Change event is seen",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_ConfigChange"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746824329077",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:05:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:35:23 172.26.31.254 date=2026-11-24 time=12:35:23 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795503923620756955 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"GUI(172.26.27.51)\" action=\"Edit\" cfgtid=127467998 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.e"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746824449414",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:05:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:35:24 172.26.31.254 date=2026-11-24 time=12:35:23 devname=\"GDC-MSSP-FW1\" devid=\"FG120GTK26016637\" eventtime=1795503923424710327 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"ha_daemon\" action=\"Edit\" cfgtid=135987627 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.external-"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746824592405",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:10:58",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:40:48 172.26.31.254 date=2026-11-24 time=12:40:48 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795504248826190860 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"GUI(172.26.27.51)\" action=\"Edit\" cfgtid=127468000 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.e"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746824453614",
+          "event_type": "FortiGate-event-config-objattr",
+          "timestamp": "2026-11-24T07:10:58",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<190>Nov 24 12:40:49 172.26.31.254 date=2026-11-24 time=12:40:48 devname=\"GDC-MSSP-FW1\" devid=\"FG120GTK26016637\" eventtime=1795504248629034096 tz=\"+0530\" logid=\"0100044547\" type=\"event\" subtype=\"system\" level=\"information\" vd=\"root\" logdesc=\"Object attribute configured\" user=\"rohitp\" ui=\"ha_daemon\" action=\"Edit\" cfgtid=135987629 uuid=\"e5e29718-e7d4-51f1-fb60-141f47cb1f85\" cfgpath=\"system.external-"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "rule_name": "Excessive Denied Connections From An External Country",
+      "raw_events_count": 100,
+      "raw_evidence_sha256": "9acfc4e223bb09133237098bdcb6d7f30588e7aea596ada912e8d89fd80b63e8",
+      "rule_condition_summary": "IF\nsrcGeoCountry IS NOT NULL AND eventType IN (Group@PH_SYS_EVENT_DenyNetTraffic) AND srcIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\nCOUNT(*)>=500\nGROUP BY\nsrcGeoCountry\nTime window: 900s",
+      "rule_description": "Detects excessive denies from the an external country in a short period of time. The intent could be beginning of some sort of day zero attack",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746849379038",
+          "event_type": "FortiGate-traffic-denied",
+          "timestamp": "2026-11-30T04:27:17",
+          "source_ip": "77.239.124.252",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254,HOST-172.27.31.254",
+          "raw_log": "<13>Nov 30 09:56:57 172.27.31.254 date=2026-11-30 time=09:56:57 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1796012817108680420 tz=\"+0530\" logid=\"0001000014\" type=\"traffic\" subtype=\"local\" level=\"notice\" vd=\"root\" srcip=77.239.124.252 srcport=59070 srcintf=\"Microscan\" srcintfrole=\"wan\" dstip=103.226.140.202 dstport=8513 dstintf=\"root\" dstintfrole=\"undefined\" srccountry=\"Netherlands\" "
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746849379075",
+          "event_type": "FortiGate-traffic-denied",
+          "timestamp": "2026-11-30T04:27:17",
+          "source_ip": "77.239.124.252",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254,HOST-172.27.31.254",
+          "raw_log": "<189>Nov 30 09:57:00 172.26.31.254 date=2026-11-30 time=09:57:00 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796012819973255245 tz=\"+0530\" logid=\"0001000014\" type=\"traffic\" subtype=\"local\" level=\"notice\" vd=\"root\" srcip=45.198.224.220 srcport=52976 srcintf=\"port15\" srcintfrole=\"wan\" dstip=45.64.199.12 dstport=20590 dstintf=\"root\" dstintfrole=\"undefined\" srccountry=\"Canada\" dstcountr"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746849636287",
+          "event_type": "FortiGate-traffic-denied",
+          "timestamp": "2026-11-30T04:27:17",
+          "source_ip": "77.239.124.252",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254,HOST-172.27.31.254",
+          "raw_log": "<189>Nov 30 09:56:59 172.26.31.254 date=2026-11-30 time=09:56:59 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796012818899711527 tz=\"+0530\" logid=\"0001000014\" type=\"traffic\" subtype=\"local\" level=\"notice\" vd=\"root\" srcip=77.239.124.252 srcport=47399 srcintf=\"port16\" srcintfrole=\"wan\" dstip=103.136.46.37 dstport=23340 dstintf=\"root\" dstintfrole=\"undefined\" srccountry=\"Netherlands\" dst"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746849636289",
+          "event_type": "FortiGate-traffic-denied",
+          "timestamp": "2026-11-30T04:27:17",
+          "source_ip": "77.239.124.252",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254,HOST-172.27.31.254",
+          "raw_log": "<189>Nov 30 09:56:59 172.26.31.254 date=2026-11-30 time=09:56:59 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796012819135562855 tz=\"+0530\" logid=\"0001000014\" type=\"traffic\" subtype=\"local\" level=\"notice\" vd=\"root\" srcip=77.239.124.252 srcport=46923 srcintf=\"port16\" srcintfrole=\"wan\" dstip=103.136.46.37 dstport=625 dstintf=\"root\" dstintfrole=\"undefined\" srccountry=\"Netherlands\" dstco"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746849379094",
+          "event_type": "FortiGate-traffic-denied",
+          "timestamp": "2026-11-30T04:27:17",
+          "source_ip": "77.239.124.252",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254,HOST-172.27.31.254",
+          "raw_log": "<13>Nov 30 09:57:02 172.27.31.254 date=2026-11-30 time=09:57:02 devname=\"MSSP-Primary\" devid=\"FGT40FTK2109C1BV\" eventtime=1796012821927594100 tz=\"+0530\" logid=\"0001000014\" type=\"traffic\" subtype=\"local\" level=\"notice\" vd=\"root\" srcip=77.239.124.252 srcport=49931 srcintf=\"Blazenet\" srcintfrole=\"wan\" dstip=103.205.126.82 dstport=20864 dstintf=\"root\" dstintfrole=\"undefined\" srccountry=\"Netherlands\" d"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "rule_name": "Heavy TCP Host Scan",
+      "raw_events_count": 100,
+      "raw_evidence_sha256": "fe5df586683653b0979f513ceb7c6bbc9ac8f975c7e3929f76ece171b22e851f",
+      "rule_condition_summary": "IF\nipProto = 6 AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic) AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\nCOUNT(DISTINCT destIpAddr)>=200\nGROUP BY\nsrcIpAddr, srcGeoCountry\nTime window: 180s",
+      "rule_description": "Detects excessive permitted TCP connections from the same source to many distinct destinations in a short period of time. The threshold is 200 flows within 3 minutes. Scanning may be a precursor to exploits. However, network management and mapping tools often scan the network for discovery purposes and authorized scanners need to be blocklisted. P2P clients also exhibit this behavior when they attempt to establish connections to (non-existent) peers.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427090264784",
+          "event_type": "FortiGate-traffic-end-forward-allowed",
+          "timestamp": "2026-11-23T03:05:55",
+          "source_ip": "172.25.27.98",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=08:35:55 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795403155572109519 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.98 srcport=61400 srcintf=\"x1\" srcintfrole=\"lan\" dstip=44.253.74.191 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"e87af47c-75f4-51f1-324b-ec3ae42ba539\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427090215251",
+          "event_type": "FortiGate-traffic-end-forward-allowed",
+          "timestamp": "2026-11-23T03:06:17",
+          "source_ip": "172.25.27.98",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=08:36:17 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795403177128115079 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.98 srcport=62650 srcintf=\"x1\" srcintfrole=\"lan\" dstip=150.171.22.11 dstport=443 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"e87af47c-75f4-51f1-324b-ec3ae42ba539\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427090264762",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-23T03:05:48",
+          "source_ip": "172.25.27.98",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=08:35:48 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795403147988110827 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.98 srcport=63967 srcintf=\"x1\" srcintfrole=\"lan\" dstip=98.70.192.224 dstport=443 dstintf=\"port15\" dstintfrole=\"undefined\" srcuuid=\"e87af47c-75f4-51f1-324b-ec3ae42ba539\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427090264764",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-23T03:05:48",
+          "source_ip": "172.25.27.98",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=08:35:48 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795403147944109343 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.98 srcport=63968 srcintf=\"x1\" srcintfrole=\"lan\" dstip=98.70.192.224 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"e87af47c-75f4-51f1-324b-ec3ae42ba539\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427090264781",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-23T03:05:55",
+          "source_ip": "172.25.27.98",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=08:35:55 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795403155360109659 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.98 srcport=64965 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.4.4 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"e87af47c-75f4-51f1-324b-ec3ae42ba539\" dstuuid=\"2aa14e7a-5"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Same Source and Destination",
+      "raw_events_count": 8,
+      "raw_evidence_sha256": "cbf74990ef47736d7c207d18f9cc697bfae6d4cc032d3b77f33c7bd6cc683f83",
+      "rule_condition_summary": "IF\n(eventType IN (Group@PH_SYS_EVENT_DenyWebTraffic,Group@PH_SYS_EVENT_WebsiteCategoryViolation) AND webCategory IS NOT NULL) OR (eventType IN (Group@PH_SYS_EVENT_PermitWebTraffic) AND webCategory IN (\"Malicious Websites\"))\nWHERE\nCOUNT(*)>=1\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destName, destGeoCountry, webCategory\nTime window: 600s",
+      "rule_description": "A Network Firewall or IDS detects inappropriate website access from the same source to the same destination. The traffic was denied, and the website category (webCategory) of the log was populated. Alternatively, this rule matches if FortiOS web traffic was either permitted or denied, and the website category is \"Malicious Websites\"",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427102562611",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-30T04:38:49",
+          "source_ip": "172.25.25.57",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-30 time=10:08:49 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1796013529580666560 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=137304793 srcip=172.25.25.57 srcport=58522 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrole"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427102432443",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-30T04:38:49",
+          "source_ip": "172.25.25.57",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-30 time=10:08:49 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1796013529580685668 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=137304794 srcip=172.25.25.57 srcport=61306 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrole"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427102562612",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-30T04:38:50",
+          "source_ip": "172.25.25.57",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-30 time=10:08:50 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1796013530214399452 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=137304824 srcip=172.25.25.57 srcport=63139 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrole"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427102526570",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-30T04:38:50",
+          "source_ip": "172.25.25.57",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-30 time=10:08:50 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1796013530194180966 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=137304819 srcip=172.25.25.57 srcport=65330 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrole"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427102526572",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-30T04:38:50",
+          "source_ip": "172.25.25.57",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-30 time=10:08:50 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1796013530210707121 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=137304822 srcip=172.25.25.57 srcport=51880 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrole"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "rule_name": "Website access policy violation: Same Source and Multiple Categories",
+      "raw_events_count": 32,
+      "raw_evidence_sha256": "8d9260a909d5be77d7a908ac5763ee192f2ba826d9239658da035a8933c75fd9",
+      "rule_condition_summary": "IF\n(eventType IN (Group@PH_SYS_EVENT_DenyWebTraffic,Group@PH_SYS_EVENT_WebsiteCategoryViolation) AND webCategory IS NOT NULL) OR (eventType IN (Group@PH_SYS_EVENT_PermitWebTraffic) AND webCategory IN (\"Malicious Websites\"))\nWHERE\nCOUNT(DISTINCT webCategory)>=5\nGROUP BY\nsrcIpAddr, srcGeoCountry\nTime window: 3600s",
+      "rule_description": "Detects web traffic blocked from the same source to many distinct webCategories - excessive is defined by (more  than 5 distinct categories in 1 hour). The traffic was denied, and the website category (webCategory) of the log was populated. Alternatively, this rule matches if FortiOS web traffic was either permitted or denied, and the website category is \"Malicious Websites\"",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427088061743",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T06:16:39",
+          "source_ip": "172.25.24.221",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=11:46:39 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795155398752203389 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126470896 srcip=172.25.24.221 srcport=57286 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427088061748",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T06:16:39",
+          "source_ip": "172.25.24.221",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=11:46:39 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795155399103645695 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126470937 srcip=172.25.24.221 srcport=53162 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427088012208",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T06:16:39",
+          "source_ip": "172.25.24.221",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=11:46:39 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795155399125210968 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126470943 srcip=172.25.24.221 srcport=53371 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427088310513",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T06:16:39",
+          "source_ip": "172.25.24.221",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=11:46:39 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795155399244067910 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126470956 srcip=172.25.24.221 srcport=55097 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427088111150",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T06:16:39",
+          "source_ip": "172.25.24.221",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=11:46:39 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795155398926820813 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126470923 srcip=172.25.24.221 srcport=59204 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Multiple Sources and Same Destination",
+      "raw_events_count": 8,
+      "raw_evidence_sha256": "e38e9837b689a3bae6a97891292d906f5b22fd374cae94aa3e33c98eb79df0b0",
+      "rule_condition_summary": "IF\n(eventType IN (Group@PH_SYS_EVENT_DenyWebTraffic,Group@PH_SYS_EVENT_WebsiteCategoryViolation) AND webCategory IS NOT NULL) OR (eventType IN (Group@PH_SYS_EVENT_PermitWebTraffic) AND webCategory IN (\"Malicious Websites\"))\nWHERE\nCOUNT(DISTINCT srcIpAddr)>=5\nGROUP BY\ndestIpAddr, destGeoCountry, destName\nTime window: 3600s",
+      "rule_description": "Detects web traffic blocked to the same destination from many distinct source IPs - excessive is defined by (more  than 5 distinct source IPs in 1 hour). The traffic was denied, and the website category (webCategory) of the log was populated. Alternatively, this rule matches if FortiOS web traffic was either permitted or denied, and the website category is \"Malicious Websites\"",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "Group@PH_SYS_EVENT_WebsiteCategoryViolation"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427088963045",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T11:27:12",
+          "source_ip": "172.25.24.175",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=16:57:12 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795174032171515453 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=127042226 srcip=172.25.24.175 srcport=58758 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427089110334",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T11:27:13",
+          "source_ip": "172.25.24.175",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=16:57:13 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795174032592860696 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=127042244 srcip=172.25.24.175 srcport=61698 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427088701306",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T10:42:44",
+          "source_ip": "172.25.24.175",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=16:12:44 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795171364161408201 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126985949 srcip=172.25.24.223 srcport=64579 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427088652023",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T10:43:12",
+          "source_ip": "172.25.24.175",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=16:13:11 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795171391512042871 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126987038 srcip=172.25.24.223 srcport=61743 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427088751631",
+          "event_type": "FortiGate-web-ftgd-cat-blk",
+          "timestamp": "2026-11-20T10:45:34",
+          "source_ip": "172.25.24.175",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<188>date=2026-11-20 time=16:15:34 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795171534109472036 tz=\"+0530\" logid=\"0316013056\" type=\"utm\" subtype=\"webfilter\" eventtype=\"ftgd_blk\" level=\"warning\" vd=\"root\" policyid=5 poluuid=\"6e7a592e-75f9-51f1-0a61-931e74230d7f\" policytype=\"policy\" sessionid=126990130 srcip=172.25.24.194 srcport=64577 srccountry=\"Reserved\" srcintf=\"x1\" srcintfrol"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "raw_events_count": 100,
+      "raw_evidence_sha256": "87717f9464630e08f5f9a15883c77813d0bc955b40109cc5b1b60f21477cb8bc",
+      "rule_condition_summary": "IF\nipProto = 6 AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic) AND eventType NOT IN (Group@PH_SYS_EVENT_BiNetflowTraffic) AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\nWHERE\nCOUNT(DISTINCT destIpAddr)>=100\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpPort\nTime window: 180s",
+      "rule_description": "Detects excessive permitted TCP sessions from the same source to many distinct destinations and on the same destination port in a short period of time. The threshold is 200 flows within 3 minutes. A fixed destination port may indicate that the scanning host is attempting to find hosts on a well known port (with a vulnerability). Scanning may be a precursor to exploits. However, network management and mapping tools often scan the network for discovery purposes and authorized scanners need to be blocklisted. P2P clients also exhibit this behavior when they attempt to establish connections to (non-existent) peers.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427094432640",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-24T16:42:29",
+          "source_ip": "172.25.25.14",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=22:12:29 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795538549112110156 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.14 srcport=58785 srcintf=\"x1\" srcintfrole=\"lan\" dstip=167.235.72.200 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427094432638",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-24T16:42:29",
+          "source_ip": "172.25.25.14",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=22:12:29 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795538549036108272 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.14 srcport=58830 srcintf=\"x1\" srcintfrole=\"lan\" dstip=45.159.97.144 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427094432639",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-24T16:42:29",
+          "source_ip": "172.25.25.14",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=22:12:29 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795538549076110477 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.14 srcport=58817 srcintf=\"x1\" srcintfrole=\"lan\" dstip=185.40.234.113 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427094480399",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-24T16:42:55",
+          "source_ip": "172.25.25.14",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=22:12:54 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795538574940110080 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.14 srcport=57182 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.237.72.43 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2aa1"
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427094432785",
+          "event_type": "FortiGate-traffic-end-forward-client-rst",
+          "timestamp": "2026-11-24T16:43:19",
+          "source_ip": "172.25.25.14",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-24 time=22:13:19 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795538599532108902 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.25.14 srcport=58639 srcintf=\"x1\" srcintfrole=\"lan\" dstip=104.113.241.183 dstport=443 dstintf=\"port14\" dstintfrole=\"undefined\" srcuuid=\"dac137ce-75f4-51f1-8e95-88c2d784071d\" dstuuid=\"2a"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "rule_name": "Excessive End User DNS Queries",
+      "raw_events_count": 100,
+      "raw_evidence_sha256": "049e8c00214c817b30527b4cd68f6cb350064c24900988086fcd9ea1292c37cd",
+      "rule_condition_summary": "SubPattern ExcessiveDNSFromFlow:\n  IF ipProto = 17 AND destIpPort = 53 AND srcIpAddr NOT IN (Group@PH_SYS_APP_DNS_SERVER) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL,Group@PH_SYS_DEVICE_ROUTER_SWITCH) AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic, Group@PH_SYS_EVENT_DenyNetTraffic)\n  WHERE COUNT(*)>=500\n  GROUP BY srcIpAddr, srcGeoCountry\nOPERATOR OR\nSubPattern ExcessiveDNSFromServer:\n  IF srcIpAddr NOT IN (Group@PH_SYS_APP_DNS_SERVER) AND reptDevIpAddr IN (Group@PH_SYS_APP_DNS_SERVER) AND (eventType CONTAIN \"BIND_DNS\" OR eventType CONTAIN \"MS_DNS\") AND srcIpAddr NOT IN (Group@PH_SYS_APP_ACCELOPS,Group@PH_SYS_DEVICE_FSM) AND srcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET)\n  WHERE COUNT(DISTINCT destName)>=200\n  GROUP BY srcIpAddr, srcGeoCountry\nGlobalConstr: ExcessiveDNSFromFlow.srcIpAddr = ExcessiveDNSFromServer.srcIpAddr\nTime window: 300s",
+      "rule_description": "Detects a scenario where a host, that is itself not an DNS server, is sending excessive DNS requests. Authorized DNS servers are represented by the \"DNS Server\" group. In a typical scenario, the frequency of end host DNS requests is not high unless, there is a script running - this might indicate the presence of malware on the end host.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_APP_ACCELOPS",
+        "Group@PH_SYS_APP_DNS_SERVER",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_DEVICE_FSM",
+        "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746849783104",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-30T04:37:28",
+          "source_ip": "172.26.41.49",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 30 10:07:07 172.26.31.254 date=2026-11-30 time=10:07:07 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796013427025739742 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.49 srcport=47902 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"United Stat"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746849783110",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-30T04:37:28",
+          "source_ip": "172.26.41.49",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 30 10:07:07 172.26.31.254 date=2026-11-30 time=10:07:07 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796013426897746218 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.49 srcport=41489 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"United Stat"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746849783116",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-30T04:37:28",
+          "source_ip": "172.26.41.49",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 30 10:07:08 172.26.31.254 date=2026-11-30 time=10:07:08 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796013427837737917 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.49 srcport=33628 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"United Stat"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746849525358",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-30T04:37:28",
+          "source_ip": "172.26.41.49",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 30 10:07:10 172.26.31.254 date=2026-11-30 time=10:07:10 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796013430477741865 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.49 srcport=38330 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"United Stat"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746849525363",
+          "event_type": "FortiGate-traffic-end-forward",
+          "timestamp": "2026-11-30T04:37:28",
+          "source_ip": "172.26.41.49",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 30 10:07:11 172.26.31.254 date=2026-11-30 time=10:07:11 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1796013430897737875 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.41.49 srcport=41335 srcintf=\"x1\" srcintfrole=\"lan\" dstip=8.8.8.8 dstport=53 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"United Stat"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+      ],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "rule_name": "Large Outbound Transfer",
+      "raw_events_count": 4,
+      "raw_evidence_sha256": "cdcf96ab507d82fc001d9d50d5b2e1565870302f7fd89af1837af071603b5072",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic)\nWHERE\nSUM(sentBytes64)>=2000000000\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry, destGeoOrg\nTime window: 600s",
+      "rule_description": "Detects a large outbound transfer (larger than 2GB in 10 minutes) from an internal host to an external destination",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427091533789",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:18:14",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:48:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429093589906580 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427091435286",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:20:14",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:50:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429213892282185 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427091487700",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:22:15",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:52:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429334190695183 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427091488994",
+          "event_type": "FortiGate-traffic-forward",
+          "timestamp": "2026-11-23T10:24:15",
+          "source_ip": "172.25.27.99",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "<189>date=2026-11-23 time=15:54:14 devname=\"FortiGate-120G\" devid=\"FG120GTK25043451\" eventtime=1795429454496194658 tz=\"+0530\" logid=\"0000000020\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.25.27.99 srcport=55758 srcintf=\"x1\" srcintfrole=\"lan\" dstip=172.40.20.250 dstport=22 dstintf=\"GDC-HO\" dstintfrole=\"undefined\" srcuuid=\"5fec5230-5ff2-51f1-d8d2-51bf23db9892\" dstuuid=\"5ff12"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA",
+        "NOTES_REQUEST_EXTERNAL_OR_OWNER_CONFIRMATION"
+      ],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "rule_name": "Large Outbound Transfer To Outside My Country",
+      "raw_events_count": 18,
+      "raw_evidence_sha256": "c695faf56bd7f313c4a7200228b0c36eec70003d4cd922f7f211192b18f7479e",
+      "rule_condition_summary": "IF\nsrcIpAddr IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND destIpAddr NOT IN (Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET) AND reptDevIpAddr IN (Group@PH_SYS_DEVICE_FIREWALL) AND eventType IN (Group@PH_SYS_EVENT_PermitNetTraffic, Group@PH_SYS_EVENT_NetflowTraffic, Group@PH_SYS_EVENT_BiNetflowTraffic) AND destGeoCountry NOT IN (Group@PH_COUNTRY_GROUP_MYHOME)\nWHERE\nSUM(sentBytes64)>=2000000000\nGROUP BY\nsrcIpAddr, srcGeoCountry, destIpAddr, destGeoCountry, destGeoOrg\nTime window: 600s",
+      "rule_description": "Detects a large outbound transfer (larger than 2GB in 10 minutes) from an internal host to an external destination that is outside my country. The rule is written for United States and may need to be tuned for other countries.",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [
+        "Group@PH_COUNTRY_GROUP_MYHOME",
+        "Group@PH_SYS_DEVICE_FIREWALL",
+        "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "Group@PH_SYS_EVENT_NetflowTraffic",
+        "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET"
+      ],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "3211488746824605841",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307277739077 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50139 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 2,
+          "event_id": "3211488746824648233",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307277741483 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=64552 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 3,
+          "event_id": "3211488746824743672",
+          "event_type": "FortiGate-traffic-end-forward-close",
+          "timestamp": "2026-11-24T07:28:48",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:27 172.26.31.254 date=2026-11-24 time=12:58:27 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505307333738195 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=59613 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 4,
+          "event_id": "3211488746824696679",
+          "event_type": "FortiGate-traffic-end-forward-server-rst",
+          "timestamp": "2026-11-24T07:28:28",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:21 172.26.31.254 date=2026-11-24 time=12:58:21 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505301225738580 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50137 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port15\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        },
+        {
+          "index": 5,
+          "event_id": "3211488746824743626",
+          "event_type": "FortiGate-traffic-end-forward-server-rst",
+          "timestamp": "2026-11-24T07:28:28",
+          "source_ip": "172.26.27.50",
+          "destination_ip": null,
+          "host": "HOST-172.26.31.254",
+          "raw_log": "<189>Nov 24 12:58:22 172.26.31.254 date=2026-11-24 time=12:58:21 devname=\"GDC-MSSP-FW2\" devid=\"FG120GTK26016257\" eventtime=1795505301521736956 tz=\"+0530\" logid=\"0000000013\" type=\"traffic\" subtype=\"forward\" level=\"notice\" vd=\"root\" srcip=172.26.27.50 srcport=50136 srcintf=\"x1\" srcintfrole=\"lan\" dstip=13.107.139.11 dstport=443 dstintf=\"port16\" dstintfrole=\"wan\" srccountry=\"Reserved\" dstcountry=\"Unit"
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [
+        "VERDICT_INCONCLUSIVE_WITH_SUFFICIENT_METADATA"
+      ],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "rule_name": "Sudden Decrease in Reported Events From A Host",
+      "raw_events_count": 20,
+      "raw_evidence_sha256": "94245a15e6ce7c0c894f83d67aa3191f2a00381e4d7b46d2968e9d32cf9845ce",
+      "rule_condition_summary": "IF\nphEventCategory = 3 AND   eventType = \"PH_SYSTEM_IP_EVENTS_PER_SEC\"\nWHERE\n(AVG(eventsPerSec)-STAT_AVG(AVG(eventsPerSec):116))/STAT_STDDEV(AVG(eventsPerSec):116)<=-3 AND AVG(eventsPerSec)<=0.5*STAT_AVG(AVG(eventsPerSec):116) AND STAT_STDDEV(AVG(eventsPerSec):116)>0 AND STAT_AVG(AVG(eventsPerSec):116)>10\nGROUP BY\nreptDevName, reptDevIpAddr\nTime window: 600s",
+      "rule_description": "Detects that a reporting device is suddenly reporting less events. The current average over the one hour time window is less than 3 times the standard deviation and also 50% less than the statistical mean",
+      "rule_source_type": "AUTHORITATIVE_XML",
+      "unresolved_dependencies": [],
+      "resolved_dependencies": [],
+      "organizational_context_records": [],
+      "raw_events_preview": [
+        {
+          "index": 1,
+          "event_id": "8586253427102506996",
+          "event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC",
+          "timestamp": "2026-11-30T03:52:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "[PH_SYSTEM_IP_EVENTS_PER_SEC]:[eventSeverity]=PHL_INFO,[fileName]=parserProcess.cpp,[lineNumber]=2771,[eventsPerSec]=21.06,[reptDevIpAddr]=45.64.199.219,[reptDevName]=HOST-45.64.199.219,[phCustId]=2001,[phLogDetail]="
+        },
+        {
+          "index": 2,
+          "event_id": "8586253427102462350",
+          "event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC",
+          "timestamp": "2026-11-30T03:55:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "[PH_SYSTEM_IP_EVENTS_PER_SEC]:[eventSeverity]=PHL_INFO,[fileName]=parserProcess.cpp,[lineNumber]=2771,[eventsPerSec]=29.44,[reptDevIpAddr]=45.64.199.219,[reptDevName]=HOST-45.64.199.219,[phCustId]=2001,[phLogDetail]="
+        },
+        {
+          "index": 3,
+          "event_id": "8586253427102463333",
+          "event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC",
+          "timestamp": "2026-11-30T03:58:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "[PH_SYSTEM_IP_EVENTS_PER_SEC]:[eventSeverity]=PHL_INFO,[fileName]=parserProcess.cpp,[lineNumber]=2771,[eventsPerSec]=22.59,[reptDevIpAddr]=45.64.199.219,[reptDevName]=HOST-45.64.199.219,[phCustId]=2001,[phLogDetail]="
+        },
+        {
+          "index": 4,
+          "event_id": "8586253427102416681",
+          "event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC",
+          "timestamp": "2026-11-30T04:01:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "[PH_SYSTEM_IP_EVENTS_PER_SEC]:[eventSeverity]=PHL_INFO,[fileName]=parserProcess.cpp,[lineNumber]=2771,[eventsPerSec]=21.33,[reptDevIpAddr]=45.64.199.219,[reptDevName]=HOST-45.64.199.219,[phCustId]=2001,[phLogDetail]="
+        },
+        {
+          "index": 5,
+          "event_id": "8586253427102396722",
+          "event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC",
+          "timestamp": "2026-11-30T04:04:43",
+          "source_ip": "",
+          "destination_ip": null,
+          "host": "HOST-45.64.199.219",
+          "raw_log": "[PH_SYSTEM_IP_EVENTS_PER_SEC]:[eventSeverity]=PHL_INFO,[fileName]=parserProcess.cpp,[lineNumber]=2771,[eventsPerSec]=23.27,[reptDevIpAddr]=45.64.199.219,[reptDevName]=HOST-45.64.199.219,[phCustId]=2001,[phLogDetail]="
+        }
+      ],
+      "blind_review_enforced": true,
+      "ai_verdict_hidden": true,
+      "prior_human_labels_sealed": true,
+      "current_review": null,
+      "locked_reviewers_count": 1,
+      "certification_status": "GT2_SINGLE_REVIEW",
+      "discrepancies": [],
+      "missing_dependency_hints": [
+        "No approved organizational context records for tenant"
+      ],
+      "revisions": []
+    }
+  ]
+}

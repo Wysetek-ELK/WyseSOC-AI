@@ -1,0 +1,52 @@
+{
+  "status": "healthy",
+  "environment": "production",
+  "test_environment": null,
+  "version": "1.0.0",
+  "timestamp": 1796409738.752476,
+  "components": {
+    "database": {
+      "status": "healthy",
+      "database_type": "postgresql",
+      "latency_ms": 0.94,
+      "connected": true,
+      "pool": {
+        "pool_size": 20,
+        "checked_in": 2,
+        "checked_out": 2,
+        "overflow": -16
+      }
+    },
+    "redis_celery": {
+      "status": "healthy",
+      "reachable": true,
+      "broker_url_redacted": "redis://127.0.0.1:6379/0",
+      "live_triage_queue_depth": 0
+    },
+    "local_llm": {
+      "status": "healthy",
+      "reachable": true,
+      "endpoint_configured": true,
+      "base_url_redacted": "http://<configured>:8000/v1",
+      "model_name": "Qwen/Qwen3-14B-AWQ",
+      "server_name": "Verdictum Cortex",
+      "logical_hostname": "verdictum-cortex-01",
+      "configured_provider": "OPENAI_COMPATIBLE",
+      "endpoint_provenance": "LIVE_PROVIDER",
+      "current_s2_health": "ONLINE",
+      "gpu_telemetry_verified": false,
+      "circuit_breaker_state": "CLOSED",
+      "active_concurrent_slots": 1,
+      "max_concurrent_slots": 4
+    },
+    "system": {
+      "server_name": "Verdictum Core",
+      "logical_hostname": "verdictum-core-01",
+      "cpu_percent": 21.1,
+      "memory_percent": 84.9,
+      "memory_used_gb": 13.04,
+      "memory_total_gb": 15.36,
+      "disk_percent": 10.0
+    }
+  }
+}
