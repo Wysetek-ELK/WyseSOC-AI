@@ -1,0 +1,10 @@
+{
+  "status": "PENDING_HUMAN_VERIFICATION",
+  "cohort": "AIS_4_1_DEV20",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "max_model_len": 8192,
+  "concurrency": 1,
+  "stage_a_pilot": "NOT_EXECUTED_PRE_CHECKPOINT",
+  "stage_b_dev20_eval": "NOT_EXECUTED_PRE_CHECKPOINT",
+  "stage_c_repeatability": "NOT_EXECUTED_PRE_CHECKPOINT"
+}

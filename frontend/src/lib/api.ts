@@ -4720,6 +4720,7 @@ export interface GroundTruthQueueItem {
   priority_rank?: number | null;
   eligibility_status: string;
   certification_status: string;
+  review_status_label?: string;
   certified_verdict?: string | null;
   locked_reviewers_count: number;
   my_review_status: "NOT_STARTED" | "DRAFT" | "LOCKED";
@@ -5023,10 +5024,14 @@ export interface Ais32OrgContextItem {
   verification_status: string;
   approval_status: string;
   approved_by?: string | null;
+  approved_at?: string | null;
   valid_from?: string | null;
   valid_until?: string | null;
   record_version: number;
   metadata_json?: Record<string, any>;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export const ais32Api = {
@@ -5092,6 +5097,7 @@ export const ais32Api = {
     source_system?: string;
     valid_from?: string | null;
     valid_until?: string | null;
+    metadata_json?: Record<string, any>;
     auto_approve?: boolean;
   }): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context`, {
@@ -5104,10 +5110,30 @@ export const ais32Api = {
   },
   async decideOrgContext(
     recordId: string,
-    payload: { action: "APPROVE" | "REJECT" | "REVOKE"; reason?: string }
+    payload: { action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN"; reason?: string }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/${encodeURIComponent(recordId)}/decision`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async updateOrgContext(
+    recordId: string,
+    payload: {
+      match_pattern?: string;
+      description?: string;
+      source_system?: string;
+      valid_from?: string | null;
+      valid_until?: string | null;
+      metadata_json?: Record<string, any>;
+      clear_validity?: boolean;
+    }
+  ): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/${encodeURIComponent(recordId)}`, {
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });

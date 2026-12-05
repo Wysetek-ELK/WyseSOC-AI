@@ -68,6 +68,24 @@ from app.utils.datetime_utils import utc_now
 
 logger = logging.getLogger("ai_verdict.ground_truth")
 
+_REVIEW_STATUS_LABEL_MAP: Dict[str, str] = {
+    "GT0_UNREVIEWED": "Pending Review",
+    "GT1_HISTORICAL_ONLY": "Pending Review",
+    "GT2_SINGLE_REVIEW": "Pending Review",
+    "PENDING_SECOND_REVIEW": "Pending Review",
+    "IN_PROGRESS": "In Review",
+    "CONFLICT_PENDING_ADJUDICATION": "Disputed",
+    "GT3_CERTIFIED": "Certified",
+    "CERTIFIED_INCONCLUSIVE": "Insufficient Evidence",
+}
+
+
+def _human_review_status_label(cert_status: str, my_status: str = "NOT_STARTED") -> str:
+    st = str(cert_status or "").upper().strip()
+    if my_status == "DRAFT" and st in ("GT0_UNREVIEWED", "GT1_HISTORICAL_ONLY", "IN_PROGRESS"):
+        return "In Review"
+    return _REVIEW_STATUS_LABEL_MAP.get(st, "Pending Review")
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_FIXTURE_ZIP = _REPO_ROOT / "fixtures" / "Incident json.zip"
 
@@ -747,8 +765,14 @@ class GroundTruthCertificationService:
                 continue
             if priority_only is False and it.is_priority:
                 continue
-            if certification_status and it.certification_status != certification_status:
-                continue
+            review_label = _human_review_status_label(it.certification_status, my_status)
+            if certification_status:
+                cs_filter = certification_status.strip()
+                if cs_filter in ("Pending Review", "In Review", "Certified", "Disputed", "Insufficient Evidence"):
+                    if review_label != cs_filter:
+                        continue
+                elif it.certification_status != cs_filter:
+                    continue
             if vendor and item_vendor.lower() != vendor.lower():
                 continue
             if customer and (it.customer or "").lower() != customer.lower():
@@ -791,6 +815,7 @@ class GroundTruthCertificationService:
                     priority_rank=it.priority_rank,
                     eligibility_status=it.eligibility_status,
                     certification_status=it.certification_status,
+                    review_status_label=review_label,
                     certified_verdict=it.certified_verdict if is_cert_done else None,
                     locked_reviewers_count=len({r.reviewer_id for r in locked_revs}),
                     my_review_status=my_status,
@@ -1155,6 +1180,7 @@ class GroundTruthCertificationService:
             has_prompt_capture=False,
         )
 
+        my_rev_status = "LOCKED" if (my_rev and my_rev.is_locked) else ("DRAFT" if my_rev else "NOT_STARTED")
         q_item = GroundTruthQueueItem(
             cohort_item_id=item.id,
             cohort_key=cohort.cohort_key,
@@ -1171,9 +1197,10 @@ class GroundTruthCertificationService:
             priority_rank=item.priority_rank,
             eligibility_status=item.eligibility_status,
             certification_status=item.certification_status,
+            review_status_label=_human_review_status_label(item.certification_status, my_rev_status),
             certified_verdict=item.certified_verdict if is_cert_done else None,
             locked_reviewers_count=len(locked_distinct_reviewers),
-            my_review_status="LOCKED" if (my_rev and my_rev.is_locked) else ("DRAFT" if my_rev else "NOT_STARTED"),
+            my_review_status=my_rev_status,
             my_review_verdict=my_rev.analyst_verdict if my_rev else None,
             exposure_risk_flag=exp_flag,
             exposure_risk_reason=exp_reason_calc,
@@ -1184,62 +1211,193 @@ class GroundTruthCertificationService:
             updated_at=item.updated_at,
         )
 
-        # Load non-leaky dependency & approved organizational context visibility for blind review
+        # Load non-leaky deterministic evaluation, dependency memberships, and verified org context
         unresolved_deps: List[str] = []
         resolved_deps: List[str] = []
+        dep_membership_results: List[Dict[str, Any]] = []
+        det_eval_payload: Dict[str, Any] = {}
         org_context_items: List[Dict[str, Any]] = []
+        verified_org_context_summary: Dict[str, Any] = {
+            "tenant": str(item.customer or "DEFAULT"),
+            "context_status": "UNKNOWN",
+            "authorizes_activity": False,
+            "matched_records": [],
+            "summary": "No verified incident-relevant organizational context matched; status is UNKNOWN.",
+        }
+        hist_ver_status: Optional[str] = None
         try:
-            from app.models.rule_versioning import RuleDependency
-            from app.models.ais32_intelligence import OrganizationalContextRecord
+            from datetime import datetime as _dt, timezone as _tz
+            from app.services.deterministic_evidence_engine import (
+                DeterministicEvidenceNormalizer,
+                DeterministicMathEngine,
+                EvidenceCompletenessEngine,
+            )
+            from app.services.deterministic_rule_engine import (
+                DeterministicRuleEngine,
+                classify_dependency_identifier,
+                extract_rule_dependencies,
+            )
+            from app.services.intelligence_package_builder import IntelligencePackageBuilder
+            from app.services.organizational_context_service import OrganizationalContextService
+            from app.services.rule_intelligence_engine import ARCHETYPE_ORG_CONTEXT_MAP, RuleIntelligenceEngine
+            from app.services.universal_prompt_engine import UniversalPromptEngine
 
-            if rule and getattr(rule, "event_type", None):
-                dep_rows = (
-                    await db.execute(
-                        select(RuleDependency).where(
-                            RuleDependency.siem_instance_id == (getattr(rule, "siem_instance_id", None) or "default")
-                        )
-                    )
-                ).scalars().all()
-                for dr in dep_rows:
-                    if rule.event_type not in (dr.referencing_event_types_json or []):
-                        continue
-                    dep_id = str(getattr(dr, "dependency_identifier", "") or "")
-                    if not dep_id:
-                        continue
-                    if getattr(dr, "membership_available", False):
-                        resolved_deps.append(dep_id)
-                    elif str(getattr(dr, "resolution_status", "") or "") != "OUTPUT_ONLY":
-                        unresolved_deps.append(dep_id)
+            fsi_deps, hist_ver_status, fsi_rule_prov = await IntelligencePackageBuilder.load_fsi_rule_context(
+                db, inc, rule
+            )
+            dep_meta_map = (fsi_rule_prov or {}).get("dependency_metadata") or {}
+            rule_text_for_eval = str(
+                (rule.pattern_logic if rule else "")
+                or (rule.raw_rule_text if rule else "")
+                or ""
+            )
+            referenced_deps = [d["identifier"] for d in extract_rule_dependencies(rule_text_for_eval)]
+            for dep_id in referenced_deps:
+                dm = dep_meta_map.get(dep_id) or {}
+                if dep_id in fsi_deps and fsi_deps.get(dep_id) is not None:
+                    resolved_deps.append(dep_id)
+                    members_list = list(fsi_deps.get(dep_id) or [])
+                    dep_membership_results.append({
+                        "dependency_identifier": dep_id,
+                        "dependency_type": dm.get("dependency_type") or classify_dependency_identifier(dep_id),
+                        "verification_status": dm.get("verification_status") or ("VERIFIED_EMPTY" if len(members_list) == 0 else "VERIFIED_COMPLETE"),
+                        "resolved_member_count": len(members_list),
+                        "app_package_count": len(dm.get("app_packages") or []) if isinstance(dm.get("app_packages"), list) else None,
+                        "sample_members": members_list[:12],
+                    })
+                else:
+                    unresolved_deps.append(dep_id)
+                    dep_membership_results.append({
+                        "dependency_identifier": dep_id,
+                        "dependency_type": classify_dependency_identifier(dep_id),
+                        "verification_status": "UNRESOLVED",
+                        "resolved_member_count": 0,
+                        "sample_members": [],
+                    })
 
-            cust_key = str(item.customer or "DEFAULT")
-            org_rows = (
-                await db.execute(
-                    select(OrganizationalContextRecord).where(
-                        OrganizationalContextRecord.approval_status == "APPROVED",
-                        OrganizationalContextRecord.customer.in_([cust_key, "DEFAULT", "GLOBAL"]),
-                    )
+            if inc:
+                raw_ev_dicts: List[Dict[str, Any]] = []
+                if inc.events:
+                    for ev in inc.events:
+                        attrs = dict(ev.attributes or {}) if isinstance(ev.attributes, dict) else {}
+                        raw_ev_dicts.append({
+                            **attrs,
+                            "eventId": ev.event_id,
+                            "eventType": ev.event_type or inc.event_type,
+                            "eventReceiveTime": ev.event_receive_time,
+                            "rawEventLog": ev.raw_log,
+                        })
+                elif isinstance(inc.raw_payload, list):
+                    raw_ev_dicts = [r for r in inc.raw_payload if isinstance(r, dict)]
+                elif isinstance(inc.raw_payload, dict):
+                    raw_ev_dicts = list(inc.raw_payload.get("rawEvents") or [inc.raw_payload])
+
+                norm_evs, _, _ = DeterministicEvidenceNormalizer.normalize_events(
+                    incident_id=str(item.fortisiem_incident_id),
+                    raw_events=raw_ev_dicts,
                 )
-            ).scalars().all()
-            org_context_items = [
-                {
-                    "context_type": r.context_type,
-                    "context_value": r.context_value,
-                    "description": r.description,
-                }
-                for r in org_rows[:20]
-            ]
+                _, math_summary = DeterministicMathEngine.compute_event_facts(
+                    events=norm_evs,
+                    rule_version=str(getattr(rule, "current_version_number", 1) or 1),
+                )
+                pop_comp = EvidenceCompletenessEngine.assess_completeness(
+                    supplied_events=norm_evs,
+                    retrieval_metadata=None,
+                    incident_metadata={"event_count": getattr(inc, "event_count", None)},
+                )
+                if rule_text_for_eval.strip():
+                    corr_res = DeterministicRuleEngine.execute_rule(
+                        rule_id=item.rule_id,
+                        rule_version=str(getattr(rule, "current_version_number", 1) or 1),
+                        rule_text=rule_text_for_eval,
+                        events=norm_evs,
+                        population_completeness=pop_comp,
+                        contract_approval_status="PROVISIONAL",
+                        math_summary=math_summary,
+                        resolved_dependencies=fsi_deps,
+                        resolved_dependency_metadata=dep_meta_map,
+                        historical_version_status=hist_ver_status,
+                    )
+                    det_summary = corr_res.deterministic_summary or {}
+                    dep_pred_evals = det_summary.get("dependency_predicate_evaluations") or []
+                    pred_by_dep: Dict[str, str] = {}
+                    for dp in dep_pred_evals:
+                        agg_s = str(dp.get("aggregate_status") or "UNKNOWN")
+                        for ident_s in (dp.get("dependency_identifiers") or [dp.get("dependency_identifier")]):
+                            if ident_s:
+                                pred_by_dep[str(ident_s)] = agg_s
+                    for dm_row in dep_membership_results:
+                        dm_row["predicate_status"] = pred_by_dep.get(dm_row["dependency_identifier"], "EVALUATED")
+
+                    det_eval_payload = {
+                        "deterministic_status": corr_res.deterministic_status,
+                        "rule_semantic_support": corr_res.rule_semantic_support.value,
+                        "supplied_event_rule_reproduction": corr_res.supplied_event_rule_reproduction.value,
+                        "original_fortisiem_trigger_validity": corr_res.original_fortisiem_trigger_validity.value,
+                        "population_completeness": pop_comp.status.value,
+                        "supplied_event_count": len(norm_evs),
+                        "observed_distinct_sources": corr_res.qualifying_bounds.observed_distinct_source_count,
+                        "maximum_possible_qualifying_sources": corr_res.qualifying_bounds.maximum_possible_qualifying_sources,
+                        "required_threshold": corr_res.qualifying_bounds.required_threshold,
+                        "minimum_threshold_deficit": corr_res.qualifying_bounds.minimum_threshold_deficit,
+                        "time_window_seconds": corr_res.time_window_seconds,
+                        "unsupported_operators": list(corr_res.unsupported_operators or []),
+                        "statistical_evaluation": det_summary.get("statistical_evaluation"),
+                        "subpattern_evaluations": det_summary.get("subpattern_evaluations"),
+                    }
+
+                # Strictly tenant-isolated, incident-relevant verified org context lookup
+                norm_tmp, _, _ = UniversalPromptEngine.prepare_canonical_incident(
+                    incident=inc, rule=rule, fortisiem_incident_id=item.fortisiem_incident_id
+                )
+                dyn_contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule) if rule else (None, None)
+                allowed_ctx_types = (
+                    dyn_contract.approved_organizational_context_types
+                    if dyn_contract
+                    else ARCHETYPE_ORG_CONTEXT_MAP.get("GENERIC_UNKNOWN", [])
+                )
+                inc_ts = None
+                fs_ep = getattr(inc, "first_seen_epoch", None)
+                if isinstance(fs_ep, (int, float)) and fs_ep > 0:
+                    sec = fs_ep / 1000.0 if fs_ep > 1e12 else float(fs_ep)
+                    inc_ts = _dt.fromtimestamp(sec, tz=_tz.utc).replace(tzinfo=None)
+                verified_org_context_summary = await OrganizationalContextService.resolve_relevant_context(
+                    db,
+                    customer=item.customer or getattr(inc, "customer", None) or "DEFAULT",
+                    allowed_context_types=allowed_ctx_types,
+                    observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
+                    incident_timestamp=inc_ts,
+                )
+                org_context_items = list(verified_org_context_summary.get("matched_records") or [])
         except Exception as exc:
-            logger.debug(f"Blind review context lookup skipped: {exc}")
+            logger.debug(f"Blind review deterministic/context enrichment skipped: {exc}")
 
         missing_ev_notes: List[str] = []
+        unresolved_questions: List[str] = []
         if len(raw_logs) == 0:
             missing_ev_notes.append("No raw log events stored")
+            unresolved_questions.append("Are triggering raw events available in FortiSIEM for this incident window?")
         if unresolved_deps:
             missing_ev_notes.append(f"{len(unresolved_deps)} unresolved FortiSIEM dependency groups")
+            unresolved_questions.append(f"What are the authoritative memberships for unresolved Group@ references: {', '.join(unresolved_deps[:4])}?")
         if not org_context_items:
-            missing_ev_notes.append("No approved organizational context records for tenant")
+            missing_ev_notes.append("No verified incident-relevant organizational context records for tenant")
+            unresolved_questions.append("Is the observed source/destination asset, scanner, DNS server, change ticket, or external transfer authorized in tenant organizational context?")
         if not rule or getattr(rule, "source_type", None) != "AUTHORITATIVE_XML":
             missing_ev_notes.append("Rule lacks AUTHORITATIVE_XML provenance")
+        if hist_ver_status == "HISTORICAL_RULE_VERSION_UNVERIFIED":
+            missing_ev_notes.append("Historical rule version effective timestamp unverified")
+            unresolved_questions.append("Was the imported FortiSIEM XML rule definition active without modification at incident trigger time?")
+        if det_eval_payload.get("population_completeness") in ("UNKNOWN", "INCOMPLETE"):
+            missing_ev_notes.append(f"Triggering event population completeness is {det_eval_payload.get('population_completeness')}")
+            if det_eval_payload.get("minimum_threshold_deficit"):
+                unresolved_questions.append(
+                    f"Supplied events ({det_eval_payload.get('supplied_event_count')}) are below rule threshold ({det_eval_payload.get('required_threshold')}); did FortiSIEM truncate triggeringEvents?"
+                )
+        stat_eval = det_eval_payload.get("statistical_evaluation")
+        if isinstance(stat_eval, dict) and stat_eval.get("missing_baseline_ids"):
+            missing_ev_notes.append(f"Missing FortiSIEM historical baseline profiles: {', '.join(stat_eval['missing_baseline_ids'])}")
+            unresolved_questions.append(f"What were the FortiSIEM historical baseline AVG/STDDEV values for {', '.join(stat_eval['missing_baseline_ids'])}?")
 
         incident_overview = {
             "fortisiem_incident_id": item.fortisiem_incident_id,
@@ -1256,13 +1414,18 @@ class GroundTruthCertificationService:
             "target_host": meta.get("target_host"),
             "created_at_utc": inc.created_at.isoformat() if (inc and inc.created_at) else None,
             "event_count": len(raw_logs),
-            "rule_version_basis": "CURRENT_RULE_REPLAY",
+            "review_status_label": q_item.review_status_label,
+            "rule_version_basis": hist_ver_status or "CURRENT_RULE_REPLAY",
             "rule_source_type": getattr(rule, "source_type", None) or "NON_XML_METADATA",
+            "deterministic_evaluation": det_eval_payload,
+            "dependency_membership_results": dep_membership_results,
             "unresolved_dependencies": sorted(set(unresolved_deps)),
             "resolved_dependencies": sorted(set(resolved_deps)),
             "organizational_context_records_count": len(org_context_items),
             "organizational_context_records": org_context_items,
+            "verified_organizational_context": verified_org_context_summary,
             "missing_evidence_summary": missing_ev_notes,
+            "unresolved_questions": unresolved_questions,
         }
 
         return GroundTruthDetailResponse(

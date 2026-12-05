@@ -549,7 +549,20 @@ class ModelClaimExtractor:
 
         # 4. Security Action Predicate (Blocked, Quarantined, Terminated)
         sec_action_keywords = ("blocked", "quarantined", "terminated", "dropped", "prevented")
-        if any(kw in claim_corpus for kw in sec_action_keywords) and not any(neg in claim_corpus for neg in ("not blocked", "unblocked", "not quarantined")):
+        # Distinguish rate/volume decreases ("EPS dropped from X to Y") from firewall/EDR packet/process "dropped"
+        is_metric_drop_only = (
+            "dropped" in claim_corpus
+            and not any(k in claim_corpus for k in ("blocked", "quarantined", "terminated", "prevented"))
+            and (
+                rec_field.startswith("telemetry.")
+                or "events_per_sec" in rec_field
+                or (
+                    bool(re.search(r"\b(?:eps|rate|events?(?:\s+per\s+sec(?:ond)?)?|volume|throughput|count)\s+(?:has\s+|have\s+|suddenly\s+)?dropped\b", claim_corpus))
+                    and not bool(re.search(r"\b(?:packet|connection|session|firewall|edr|request)\b", claim_corpus))
+                )
+            )
+        )
+        if not is_metric_drop_only and any(kw in claim_corpus for kw in sec_action_keywords) and not any(neg in claim_corpus for neg in ("not blocked", "unblocked", "not quarantined")):
             action_fields = ("security.action", "endpoint.process_blocked", "endpoint.file_quarantined", "action", "security.event_type")
             has_action_field = any(rec_field.startswith(af) or af == rec_field for af in action_fields)
             if not has_action_field and candidate_grounding:
@@ -933,9 +946,15 @@ class ModelClaimExtractor:
                         "network_bytes_out": ("FACT-DIST-BYTES-SENT",),
                         "bytes_sent": ("FACT-DIST-BYTES-SENT",),
                         "bytes_sent_total": ("FACT-DIST-BYTES-SENT",),
+                        "bytes_out_total": ("FACT-DIST-BYTES-SENT",),
+                        "bytes_out": ("FACT-DIST-BYTES-SENT",),
+                        "total_bytes_out": ("FACT-DIST-BYTES-SENT",),
                         "network_bytes_in": ("FACT-DIST-BYTES-RECV",),
                         "bytes_received": ("FACT-DIST-BYTES-RECV",),
                         "bytes_received_total": ("FACT-DIST-BYTES-RECV",),
+                        "bytes_in_total": ("FACT-DIST-BYTES-RECV",),
+                        "bytes_in": ("FACT-DIST-BYTES-RECV",),
+                        "total_bytes_in": ("FACT-DIST-BYTES-RECV",),
                         "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
                     }
                     norm_cf = cls._norm_field_key(claim.field)

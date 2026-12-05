@@ -705,7 +705,8 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-"))))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-"))))
+            is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
                 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
@@ -992,7 +993,7 @@ class AIS32BenchmarkService:
                     normalization_result=composed["norm_result"],
                     candidate_grounding=use_val_c1,
                     deterministic_facts=det_facts_c1,
-                    resolve_canonical_fields=use_c3,
+                    resolve_canonical_fields=(use_c3 and not is_stage_c_legacy),
                 )
             val_res = ModularVerdictValidator.validate(
                 incident_id=it.fortisiem_incident_id,
@@ -1061,6 +1062,7 @@ class AIS32BenchmarkService:
                     evidence_audit=composed.get("evidence_audit"),
                     overflow_error=composed.get("overflow_error"),
                     execution_provenance_verified=bool(raw_env.get("ok")),
+                    candidate_profile=candidate_profile,
                 )
                 gov_audit_dict = gov_audit.model_dump(mode="json")
                 if candidate_profile:

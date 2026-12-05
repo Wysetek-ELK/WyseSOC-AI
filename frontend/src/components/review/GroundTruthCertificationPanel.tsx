@@ -644,7 +644,12 @@ export function GroundTruthCertificationPanel() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-2 py-1 text-xs rounded border border-slate-800 bg-slate-900 text-slate-300"
           >
-            <option value="">All Cert States</option>
+            <option value="">All Review States</option>
+            <option value="Pending Review">Pending Review</option>
+            <option value="In Review">In Review</option>
+            <option value="Certified">Certified</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Insufficient Evidence">Insufficient Evidence</option>
             <option value="GT0_UNREVIEWED">GT-0 Unreviewed</option>
             <option value="GT1_HISTORICAL_ONLY">GT-1 Historical Only</option>
             <option value="IN_PROGRESS">Draft / In Progress</option>
@@ -801,10 +806,10 @@ export function GroundTruthCertificationPanel() {
                             item.certification_status
                           )}`}
                         >
-                          {item.certification_status}
+                          {item.review_status_label || item.certification_status}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          Reviewers locked: {item.locked_reviewers_count}/{activeCohort?.required_reviewers ?? 2}
+                          {item.certification_status} • {item.locked_reviewers_count}/{activeCohort?.required_reviewers ?? 2}
                           {item.certified_verdict ? ` • Final: ${item.certified_verdict}` : ""}
                         </span>
                       </div>
@@ -1033,6 +1038,101 @@ export function GroundTruthCertificationPanel() {
                       {JSON.stringify(detail.rule_definition.raw_rule_spec, null, 2)}
                     </pre>
                   )}
+                </div>
+
+                {/* 1b. Deterministic Rule Evaluation, Dependency Memberships, Missing Evidence & Verified Org Context */}
+                <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 space-y-2.5">
+                  <h3 className="text-xs font-bold text-slate-100">
+                    Deterministic Rule Evaluation, Dependencies &amp; Verified Organizational Context
+                  </h3>
+                  {detail.incident_overview?.deterministic_evaluation && Object.keys(detail.incident_overview.deterministic_evaluation).length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Deterministic Status</span>
+                        <span className={
+                          detail.incident_overview.deterministic_evaluation.deterministic_status === "RULE_SATISFIED"
+                            ? "text-emerald-300 font-bold"
+                            : detail.incident_overview.deterministic_evaluation.deterministic_status === "UNSUPPORTED_RULE"
+                            ? "text-rose-300 font-bold"
+                            : "text-amber-300 font-bold"
+                        }>
+                          {detail.incident_overview.deterministic_evaluation.deterministic_status}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Supplied Replay / Trigger</span>
+                        <span className="text-slate-200">
+                          {detail.incident_overview.deterministic_evaluation.supplied_event_rule_reproduction} / {detail.incident_overview.deterministic_evaluation.original_fortisiem_trigger_validity}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Population Completeness</span>
+                        <span className="text-slate-200">
+                          {detail.incident_overview.deterministic_evaluation.population_completeness} ({detail.incident_overview.deterministic_evaluation.supplied_event_count ?? detail.raw_logs.length} evts)
+                        </span>
+                      </div>
+                      <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                        <span className="text-slate-500 block text-[10px]">Window / Threshold</span>
+                        <span className="text-slate-200">
+                          {detail.incident_overview.deterministic_evaluation.time_window_seconds ?? "N/A"}s • req={detail.incident_overview.deterministic_evaluation.required_threshold ?? "N/A"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(detail.incident_overview?.dependency_membership_results) && detail.incident_overview.dependency_membership_results.length > 0 && (
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-semibold text-cyan-300">
+                        Dependency Membership Results ({detail.incident_overview.dependency_membership_results.length})
+                      </div>
+                      <div className="space-y-1 text-[10px] font-mono">
+                        {detail.incident_overview.dependency_membership_results.map((dm: any) => (
+                          <div key={dm.dependency_identifier} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900 pb-1">
+                            <span className="text-slate-200">{dm.dependency_identifier}</span>
+                            <span className="text-slate-400">
+                              {dm.dependency_type} • {dm.verification_status} • members={dm.resolved_member_count}
+                              {dm.predicate_status ? ` • predicate=${dm.predicate_status}` : ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-semibold text-amber-300">
+                        Missing Evidence &amp; Unresolved Questions
+                      </div>
+                      {Array.isArray(detail.incident_overview?.unresolved_questions) && detail.incident_overview.unresolved_questions.length > 0 ? (
+                        <ul className="list-disc pl-4 space-y-0.5 text-slate-300 text-[10px]">
+                          {detail.incident_overview.unresolved_questions.map((q: string, idx: number) => (
+                            <li key={idx}>{q}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className="text-[10px] text-emerald-300">No unresolved deterministic or evidence questions.</div>
+                      )}
+                    </div>
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-semibold text-indigo-300">
+                        Verified Organizational Context ({detail.incident_overview?.verified_organizational_context?.context_status || ((detail.incident_overview?.organizational_context_records_count || 0) > 0 ? "VERIFIED_MATCH" : "UNKNOWN")})
+                      </div>
+                      {Array.isArray(detail.incident_overview?.organizational_context_records) && detail.incident_overview.organizational_context_records.length > 0 ? (
+                        <div className="space-y-1 font-mono text-[10px] text-slate-300">
+                          {detail.incident_overview.organizational_context_records.map((ctx: any, idx: number) => (
+                            <div key={idx}>
+                              [{ctx.context_type}] {ctx.context_value} (auth={String(Boolean(ctx.grants_authorization))})
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-[10px] text-amber-300">
+                          UNKNOWN — No verified, non-expired, tenant-matched organizational context applies to this incident.
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* 2. Original Raw Logs (Searchable & Copyable) */}
@@ -1496,7 +1596,52 @@ export function GroundTruthCertificationPanel() {
                   </form>
                 )}
 
-                {/* 7. Post-Certification Final Result & Optional Comparison (UNLOCKED ONLY AFTER GT-3) */}
+                {/* 7. Certification Status, Provenance & Reviewer Audit History */}
+                <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-slate-100">
+                      Certification Status, Provenance &amp; Reviewer Audit History
+                    </h3>
+                    <span className="text-[10px] font-mono text-cyan-300">
+                      {detail.cohort_item.review_status_label || detail.cohort_item.certification_status} ({detail.cohort_item.certification_status})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono text-slate-400">
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                      <span className="text-slate-500 block">Raw Evidence SHA-256</span>
+                      <span className="text-slate-300 break-all">{detail.raw_evidence_sha256 ? `${detail.raw_evidence_sha256.slice(0, 20)}...` : "N/A"}</span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                      <span className="text-slate-500 block">Canonical Evidence SHA-256</span>
+                      <span className="text-slate-300 break-all">{detail.canonical_evidence_sha256 ? `${detail.canonical_evidence_sha256.slice(0, 20)}...` : "N/A"}</span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
+                      <span className="text-slate-500 block">My Review Identity / Timestamp</span>
+                      <span className="text-slate-300">
+                        {detail.my_review ? `${detail.my_review.reviewer_id} • v${detail.my_review.certification_version} • ${detail.my_review.created_at || "Draft"}` : "Not started"}
+                      </span>
+                    </div>
+                  </div>
+                  {Array.isArray(detail.revisions) && detail.revisions.length > 0 && (
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-semibold text-slate-300">
+                        Revision &amp; Audit History ({detail.revisions.length})
+                      </div>
+                      <ul className="space-y-1 text-[10px] font-mono text-slate-400">
+                        {detail.revisions.map((rev: any) => (
+                          <li key={rev.id} className="flex flex-wrap justify-between gap-2 border-b border-slate-900 pb-1">
+                            <span>
+                              {rev.revised_by_user_id}: {rev.previous_verdict} &rarr; {rev.new_verdict} ({rev.revision_reason})
+                            </span>
+                            <span>{rev.created_at || ""}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* 8. Post-Certification Final Result & Optional Comparison (UNLOCKED ONLY AFTER GT-3) */}
                 {detail.certified_result && (
                   <div className="rounded-lg border border-emerald-800/70 bg-emerald-950/20 p-3.5 space-y-2">
                     <div className="flex items-center justify-between">

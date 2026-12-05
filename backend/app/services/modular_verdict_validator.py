@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
+        use_c4c = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
+        use_c4 = use_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         use_sem_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
@@ -491,7 +492,7 @@ class ModularVerdictValidator:
                 failure_severity = "MEDIUM"
                 failure_classification = "EVIDENCE_INSUFFICIENCY"
                 action_directive = f"Missing expected telemetry fields for {canon_arch}."
-            elif has_org_auth and canon_arch in ("NETWORK_RECONNAISSANCE", "CONFIGURATION_MONITORING"):
+            elif has_org_auth and canon_arch in ("NETWORK_RECONNAISSANCE", "CONFIGURATION_MONITORING", "DNS_SECURITY", "DATA_TRANSFER"):
                 final_verdict = "REQUIRES_ATTENTION"
                 validation_status = "REJECTED"
                 reason_codes.append("BENIGN_CONTEXT_CONTRADICTION")
@@ -499,6 +500,26 @@ class ModularVerdictValidator:
                 failure_severity = "HIGH"
                 failure_classification = "CONTRADICTION"
                 action_directive = "TRUE_POSITIVE conflicts with verified organizational authorization context."
+            elif use_c4c and canon_arch == "DNS_SECURITY":
+                au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                has_malicious_dns_claim = any(
+                    any(
+                        tok in f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()} {str(c.asserted_value or '').lower()}"
+                        for tok in ("threat_intel", "ioc.", "reputation.", "malware", "dga", "tunneling", "dns_tunnel", "c2", "command_and_control")
+                    )
+                    for c in grounded_claims
+                )
+                if au_raw != "VERIFIED_UNAUTHORIZED" and not has_malicious_dns_claim:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                    failed_check = "DNS_AUTHORIZATION_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Port-53 DNS traffic without verified unauthorized DNS server status or affirmative threat-intel/tunneling/DGA "
+                        "indicators cannot substantiate TRUE_POSITIVE; requires DNS authorization verification."
+                    )
             elif use_c3 and canon_arch == "CONFIGURATION_MONITORING":
                 # Absence of an ITSM change ticket in empty org context alone cannot substantiate TP
                 au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()

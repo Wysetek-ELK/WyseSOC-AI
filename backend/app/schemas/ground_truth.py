@@ -71,6 +71,7 @@ class GroundTruthQueueItem(BaseModel):
     priority_rank: Optional[int] = None
     eligibility_status: str
     certification_status: str
+    review_status_label: str = "Pending Review"
     certified_verdict: Optional[str] = None  # ONLY populated once GT3_CERTIFIED / CERTIFIED_INCONCLUSIVE
     locked_reviewers_count: int = 0
     my_review_status: Literal["NOT_STARTED", "DRAFT", "LOCKED"] = "NOT_STARTED"

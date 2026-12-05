@@ -309,9 +309,23 @@ class OrganizationalContextService:
             rec.record_version += 1
         elif act in ("REJECT", "REVOKE"):
             rec.approval_status = "REVOKED" if act == "REVOKE" else "REJECTED"
+            rec.verification_status = "REJECTED" if act == "REJECT" else rec.verification_status
+            rec.approved_by = actor_username
+            rec.approved_at = utc_now()
+            rec.record_version += 1
+        elif act in ("UNKNOWN", "MARK_UNKNOWN"):
+            rec.approval_status = "UNKNOWN"
+            rec.verification_status = "UNKNOWN"
+            rec.approved_by = actor_username
+            rec.approved_at = utc_now()
             rec.record_version += 1
         else:
             raise ValueError(f"Unsupported approval action '{action}'.")
+
+        if reason:
+            meta = dict(rec.metadata_json or {})
+            meta["verification_reason"] = str(reason).strip()
+            rec.metadata_json = meta
 
         db.add(rec)
         db.add(
@@ -320,7 +334,85 @@ class OrganizationalContextService:
                 action=f"ORG_CONTEXT_{act}",
                 resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
-                details={"customer": rec.customer, "context_type": rec.context_type, "reason": reason},
+                details={"customer": rec.customer, "context_type": rec.context_type, "reason": reason, "approval_status": rec.approval_status, "verification_status": rec.verification_status},
+            )
+        )
+        await db.commit()
+        await db.refresh(rec)
+        cls.invalidate_tenant_cache(rec.customer)
+        return rec
+
+    @classmethod
+    async def update_record(
+        cls,
+        db: AsyncSession,
+        *,
+        record_id: str,
+        actor_username: str,
+        actor_customer: Optional[str] = None,
+        is_admin: bool = False,
+        match_pattern: Optional[str] = None,
+        description: Optional[str] = None,
+        source_system: Optional[str] = None,
+        valid_from: Optional[datetime] = None,
+        valid_until: Optional[datetime] = None,
+        metadata_json: Optional[Dict[str, Any]] = None,
+        clear_validity: bool = False,
+    ) -> OrganizationalContextRecord:
+        """
+        Updates editable verification metadata (description, supporting_evidence, scope, validity).
+        If an APPROVED record is modified, reverts status to PENDING/PROPOSED to require re-verification.
+        """
+        rec = (
+            await db.execute(
+                select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == record_id)
+            )
+        ).scalar_one_or_none()
+        if not rec:
+            raise ValueError(f"Organizational context record '{record_id}' not found.")
+        if not is_admin:
+            raise PermissionError("Only Administrators may update organizational context records.")
+        if actor_customer and actor_customer != "DEFAULT" and rec.customer != actor_customer:
+            raise PermissionError("Cross-tenant organizational context modification denied.")
+
+        if match_pattern is not None and match_pattern.strip():
+            rec.match_pattern = match_pattern.strip()
+            rec.dedup_hash = _compute_dedup_hash(rec.customer, rec.context_type, rec.context_value, rec.match_pattern)
+        if description is not None:
+            rec.description = description.strip()
+        if source_system is not None and source_system.strip():
+            src_u = source_system.upper().strip()
+            if any(bad in src_u for bad in ("ANALYST_VERDICT", "GROUND_TRUTH", "HOLDOUT", "BENCHMARK_LABEL")):
+                raise ValueError("Prohibited source_system: historical analyst verdicts cannot become organizational context.")
+            rec.source_system = source_system.strip()
+        if clear_validity:
+            rec.valid_from = None
+            rec.valid_until = None
+        else:
+            if valid_from is not None:
+                rec.valid_from = valid_from
+            if valid_until is not None:
+                rec.valid_until = valid_until
+        if metadata_json is not None:
+            merged_meta = dict(rec.metadata_json or {})
+            merged_meta.update(metadata_json)
+            rec.metadata_json = merged_meta
+
+        if rec.approval_status == "APPROVED":
+            rec.approval_status = "PENDING"
+            rec.verification_status = "PROPOSED"
+            rec.approved_by = None
+            rec.approved_at = None
+        rec.record_version += 1
+
+        db.add(rec)
+        db.add(
+            AuditLog(
+                username=actor_username,
+                action="ORG_CONTEXT_UPDATED",
+                resource_type="ORGANIZATIONAL_CONTEXT",
+                resource_id=rec.id,
+                details={"customer": rec.customer, "context_type": rec.context_type, "record_version": rec.record_version},
             )
         )
         await db.commit()

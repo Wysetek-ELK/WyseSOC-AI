@@ -333,6 +333,7 @@ class VerdictGovernanceEngine:
         overflow_error: Optional[str] = None,
         inference_failed: bool = False,
         execution_provenance_verified: Optional[bool] = None,
+        candidate_profile: Optional[str] = None,
     ) -> GovernanceAuditRecord:
         eval_id = evaluation_id or f"GOV-{uuid.uuid4().hex[:12]}"
         inc_id = str(package.incident_reference.get("incident_id") or "UNKNOWN")
@@ -345,7 +346,11 @@ class VerdictGovernanceEngine:
         pop = package.population_completeness
         org = package.verified_organizational_context
         arch = str(package.rule_reference.get("archetype") or "GENERIC_UNKNOWN")
-        sem_rule = VerdictSemanticsEngine.get_mapping_rule(arch)
+        sem_rule = VerdictSemanticsEngine.get_mapping_rule(
+            arch,
+            rule_id=str(package.rule_reference.get("rule_id") or "") or None,
+            candidate_profile=candidate_profile,
+        )
 
         # ------------------------------------------------------------------
         # 1. MANDATORY UPSTREAM / INTEGRITY HOLD CHECKS (Precedence 1-4)

@@ -28,7 +28,11 @@ from app.services.ais32_benchmark_service import (
 )
 from app.services.detection_archetype_registry import DetectionArchetypeRegistry
 from app.services.modular_verdict_validator import ModularVerdictValidator
-from app.services.organizational_context_service import OrganizationalContextService, SUPPORTED_CONTEXT_TYPES
+from app.services.organizational_context_service import (
+    ALL_SUPPORTED_CONTEXT_TYPES,
+    OrganizationalContextService,
+    SUPPORTED_CONTEXT_TYPES,
+)
 from app.services.policy_governance import resolve_canonical_rule
 from app.services.rule_intelligence_engine import RuleIntelligenceEngine
 from app.services.cache_service import CacheService
@@ -67,8 +71,18 @@ class OrgContextCreateRequest(BaseModel):
 
 
 class OrgContextDecisionRequest(BaseModel):
-    action: str  # APPROVE | REJECT | REVOKE
+    action: str  # APPROVE | REJECT | REVOKE | UNKNOWN
     reason: str = ""
+
+
+class OrgContextUpdateRequest(BaseModel):
+    match_pattern: Optional[str] = None
+    description: Optional[str] = None
+    source_system: Optional[str] = None
+    valid_from: Optional[datetime] = None
+    valid_until: Optional[datetime] = None
+    metadata_json: Optional[Dict[str, Any]] = None
+    clear_validity: bool = False
 
 
 class OrgContextBulkImportRequest(BaseModel):
@@ -399,7 +413,7 @@ async def update_or_approve_rule_contract(
 async def list_org_context_types(
     current_user: User = Depends(get_current_active_user),
 ):
-    return {"supported_types": list(SUPPORTED_CONTEXT_TYPES)}
+    return {"supported_types": list(ALL_SUPPORTED_CONTEXT_TYPES)}
 
 
 @router.get("/org-context")
@@ -433,10 +447,14 @@ async def list_org_context(
                 "verification_status": r.verification_status,
                 "approval_status": r.approval_status,
                 "approved_by": r.approved_by,
+                "approved_at": r.approved_at.isoformat() if getattr(r, "approved_at", None) else None,
                 "valid_from": r.valid_from.isoformat() if r.valid_from else None,
                 "valid_until": r.valid_until.isoformat() if r.valid_until else None,
                 "record_version": r.record_version,
                 "metadata_json": r.metadata_json or {},
+                "created_by": getattr(r, "created_by", None),
+                "created_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
+                "updated_at": r.updated_at.isoformat() if getattr(r, "updated_at", None) else None,
             }
             for r in rows
         ],
@@ -530,7 +548,48 @@ async def decide_org_context(
             is_admin=(current_user.role == "Administrator"),
             reason=req.reason,
         )
-        return {"id": rec.id, "approval_status": rec.approval_status, "record_version": rec.record_version}
+        return {
+            "id": rec.id,
+            "approval_status": rec.approval_status,
+            "verification_status": rec.verification_status,
+            "approved_by": rec.approved_by,
+            "approved_at": rec.approved_at.isoformat() if rec.approved_at else None,
+            "record_version": rec.record_version,
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/org-context/{record_id}")
+async def update_org_context(
+    record_id: str,
+    req: OrgContextUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        rec = await OrganizationalContextService.update_record(
+            db,
+            record_id=record_id,
+            actor_username=current_user.username,
+            actor_customer=getattr(current_user, "customer", None),
+            is_admin=(current_user.role == "Administrator"),
+            match_pattern=req.match_pattern,
+            description=req.description,
+            source_system=req.source_system,
+            valid_from=req.valid_from,
+            valid_until=req.valid_until,
+            metadata_json=req.metadata_json,
+            clear_validity=req.clear_validity,
+        )
+        return {
+            "id": rec.id,
+            "approval_status": rec.approval_status,
+            "verification_status": rec.verification_status,
+            "record_version": rec.record_version,
+        }
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
     except ValueError as ve:
@@ -630,7 +689,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),

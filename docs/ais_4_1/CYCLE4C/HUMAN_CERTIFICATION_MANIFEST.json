@@ -1,0 +1,7 @@
+{
+  "status": "PENDING_HUMAN_VERIFICATION",
+  "cohort": "AIS_4_1_DEV20",
+  "gt3_certified_count": 0,
+  "total_incidents": 20,
+  "pending_action": "See docs/AIS_4_1/CYCLE4C/02_HUMAN_ACTION_REQUIRED.md"
+}

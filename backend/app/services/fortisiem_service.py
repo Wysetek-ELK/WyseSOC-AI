@@ -1111,18 +1111,28 @@ class FortiSIEMService:
         from app.services.ingestion_service import extract_incident_timestamps, extract_incident_network_endpoints
 
         first_seen, last_seen, created_at, _ = extract_incident_timestamps(incident_data)
-        start_ms = first_seen or created_at
-        end_ms = last_seen or start_ms
+        start_ms = first_seen or created_at or incident_data.get("first_seen_epoch") or incident_data.get("created_at_epoch")
+        end_ms = last_seen or incident_data.get("last_seen_epoch") or start_ms
         if not start_ms or not end_ms:
             return None
 
-        # Convert ms to seconds and pad slightly (+/- 60s) for clock/indexing skew
-        start_sec = max(0, int(start_ms // 1000) - 60)
-        end_sec = int(end_ms // 1000) + 60
+        # Normalize seconds vs milliseconds defensively
+        start_num = int(start_ms)
+        end_num = int(end_ms)
+        if start_num > 10_000_000_000:
+            start_num = start_num // 1000
+        if end_num > 10_000_000_000:
+            end_num = end_num // 1000
+
+        # Pad +/- 60s for indexing/clock skew
+        start_sec = max(0, start_num - 60)
+        end_sec = end_num + 60
         if end_sec <= start_sec:
             end_sec = start_sec + 300
 
         src_ip, rpt_ip, _ = extract_incident_network_endpoints(incident_data)
+        src_ip = src_ip or str(incident_data.get("source_ip") or "").strip()
+        rpt_ip = rpt_ip or str(incident_data.get("reporting_ip") or "").strip()
         target_str = str(incident_data.get("incidentTarget") or "")
         port_match = re.search(r"destIpPort\s*[:=]\s*(\d+)", target_str, re.IGNORECASE)
         dest_port = port_match.group(1) if port_match else ""
@@ -1136,6 +1146,7 @@ class FortiSIEMService:
             except Exception:
                 detail_json = None
         ip_proto = str(detail_json.get("ipProto")) if isinstance(detail_json, dict) and detail_json.get("ipProto") is not None else ""
+        ev_type = str(incident_data.get("eventType") or "").strip()
 
         clauses: List[str] = []
         if rpt_ip:
@@ -1146,26 +1157,28 @@ class FortiSIEMService:
             clauses.append(f"destIpPort = {dest_port}")
         if ip_proto and ip_proto.isdigit():
             clauses.append(f"ipProto = {ip_proto}")
+        if not clauses and ev_type:
+            clauses.append(f"eventType = '{escape(ev_type)}'")
 
-        # Require at least one concrete network/device anchor so we never issue an unbounded query
+        # Require at least one concrete network/device/type anchor so we never issue an unbounded query
         if not clauses:
             return None
 
         cust_id = str(incident_data.get("custId") or "").strip()
         cust_clause = f"<CustId>{escape(cust_id)}</CustId>" if cust_id.isdigit() else ""
         constr = " AND ".join(clauses)
-        safe_limit = max(1, min(int(limit), 100))
+        safe_limit = max(1, min(int(limit), 2000))
 
         return (
             "<Reports><Report id=\"verdictum_evt_backfill\" group=\"event\">"
             "<Name>Verdictum Event Backfill</Name>"
-            "<SelectClause><AttrList>eventId,eventType,phRecvTime,reptDevIpAddr,srcIpAddr,destIpAddr,destIpPort,ipProto,rawEventLog</AttrList></SelectClause>"
+            "<SelectClause><AttrList>eventId,eventType,phRecvTime,phEventCategory,reptDevName,reptDevIpAddr,srcIpAddr,srcGeoCountry,destIpAddr,destIpPort,destName,ipProto,eventsPerSec,sentBytes64,recvBytes64,appName,domainName,user,eventSeverity,eventName,rawEventLog</AttrList></SelectClause>"
             f"<ReportInterval><Window unit=\"Epoch\" val=\"{start_sec},{end_sec}\"/></ReportInterval>"
             f"<PatternClause><SubPattern displayName=\"events\" name=\"events\">"
             f"<SingleEvtConstr>{escape(constr)}</SingleEvtConstr>"
             f"</SubPattern></PatternClause>"
             f"{cust_clause}"
-            f"<RelevantFilter/><OrderBy/><SyncOrAsync/><PageSize>{safe_limit}</PageSize>"
+            f"<RelevantFilter/><OrderBy/><SyncOrAsync/><PageSize>{min(safe_limit, 500)}</PageSize>"
             "</Report></Reports>"
         )
 
@@ -1175,11 +1188,12 @@ class FortiSIEMService:
         base_url: str,
         auth: Optional[Tuple[str, str]],
         incident_data: Dict[str, Any],
-        limit: int = 100,
-        timeout: float = 10.0,
+        limit: int = 500,
+        timeout: float = 15.0,
     ) -> List[Dict[str, Any]]:
-        """Queries FortiSIEM eventQuery API over the incident window when triggeringEvents returns empty."""
-        query_xml = self._build_event_query_xml(incident_data, limit=limit)
+        """Queries FortiSIEM eventQuery API over the incident window when triggeringEvents returns empty or truncated."""
+        safe_limit = max(1, min(int(limit), 2000))
+        query_xml = self._build_event_query_xml(incident_data, limit=safe_limit)
         if not query_xml:
             return []
 
@@ -1223,8 +1237,8 @@ class FortiSIEMService:
         if not query_id:
             return []
 
-        # Brief bounded progress poll (max 5 x 0.4s = 2s)
-        for _ in range(5):
+        # Bounded progress poll (max 15 x 0.4s = 6s)
+        for _ in range(15):
             try:
                 prog = await client.get(
                     f"{base_url}/phoenix/rest/query/progress/{query_id}",
@@ -1239,18 +1253,31 @@ class FortiSIEMService:
                 break
             await asyncio.sleep(0.4)
 
+        collected: List[Dict[str, Any]] = []
+        offset = 0
+        page_size = min(200, safe_limit)
         try:
-            ev_res = await client.get(
-                f"{base_url}/phoenix/rest/query/events/{query_id}/0/{max(1, min(limit, 100))}",
-                auth=auth,
-                headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
-                timeout=timeout,
-            )
-            if ev_res.status_code == 200:
-                return self._parse_events_response(ev_res)
+            while len(collected) < safe_limit:
+                step = min(page_size, safe_limit - len(collected))
+                ev_res = await client.get(
+                    f"{base_url}/phoenix/rest/query/events/{query_id}/{offset}/{step}",
+                    auth=auth,
+                    headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
+                    timeout=timeout,
+                )
+                if ev_res.status_code != 200:
+                    break
+                page_events = self._parse_events_response(ev_res)
+                if not page_events:
+                    break
+                collected.extend(page_events)
+                if len(page_events) < step:
+                    break
+                offset += len(page_events)
+            return collected[:safe_limit]
         except Exception as exc:
             logger.warning(f"FortiSIEM query/events fetch failed for queryId={query_id}: {exc}")
-        return []
+        return collected[:safe_limit]
 
     async def _fetch_paginated_triggering_events(
         self,
@@ -3970,27 +3997,36 @@ class FortiSIEMService:
                 acq_events = list(trig_events)
                 acq_method = "PAGINATED_TRIGGERING_EVENTS"
 
-                # 3. Optional bounded eventQuery fallback if triggeringEvents still truncated below source count
+                # 3. Bounded eventQuery fallback when triggeringEvents is empty (aged-out cache),
+                # capped (e.g., 100 from /triggeringEvents), or truncated below source_count.
                 event_query_count = 0
-                if (
-                    allow_event_query_fallback
-                    and source_count is not None
-                    and len(acq_events) < source_count
-                ):
-                    win_payload = dict(detail_meta) if detail_meta else {
-                        "incidentId": clean_id,
-                        "incidentFirstSeen": inc.incident_first_seen,
-                        "incidentLastSeen": inc.incident_last_seen,
-                        "incidentSrc": inc.source_ip,
-                        "incidentTarget": inc.destination_ip,
-                        "eventType": inc.event_type,
-                    }
+                should_run_event_query = allow_event_query_fallback and (
+                    len(acq_events) == 0
+                    or (source_count is not None and len(acq_events) < source_count)
+                    or (source_count is None and len(acq_events) >= 100)
+                )
+                if should_run_event_query:
+                    raw_inc = inc.raw_payload if isinstance(inc.raw_payload, dict) else {}
+                    win_payload: Dict[str, Any] = dict(raw_inc)
+                    if isinstance(detail_meta, dict) and detail_meta:
+                        win_payload.update(detail_meta)
+                    win_payload.setdefault("incidentId", clean_id)
+                    win_payload.setdefault("incidentFirstSeen", inc.first_seen_epoch)
+                    win_payload.setdefault("incidentLastSeen", inc.last_seen_epoch)
+                    win_payload.setdefault("incidentSrc", inc.source_ip)
+                    win_payload.setdefault("incidentRptIp", inc.reporting_ip)
+                    win_payload.setdefault("eventType", inc.event_type)
+                    win_payload.setdefault("incidentDetail", inc.detail)
+                    if cust_id:
+                        win_payload.setdefault("custId", cust_id)
+
+                    target_limit = min(max_events, max(source_count or 0, 500))
                     q_events = await self._query_events_by_incident_window(
                         client=client,
                         base_url=base_url,
                         auth=auth,
                         incident_data=win_payload,
-                        limit=min(max_events, max(source_count, 500)),
+                        limit=target_limit,
                         timeout=30.0,
                     )
                     event_query_count = len(q_events or [])
@@ -4003,12 +4039,21 @@ class FortiSIEMService:
                 unique_cnt = len(acq_events)
                 if unique_cnt == 0:
                     comp_status = "EMPTY_UPSTREAM"
+                    retention_reason = (
+                        "Triggering events cache and bounded eventQuery over the historical incident "
+                        "correlation window both returned 0 events (upstream retention window likely expired)."
+                    )
                 elif source_count is not None and unique_cnt >= source_count:
                     comp_status = "COMPLETE"
+                    retention_reason = "Retrieved event count satisfies reported upstream incident count."
                 elif source_count is not None and unique_cnt < source_count:
                     comp_status = f"PARTIAL_{unique_cnt}_OF_{source_count}"
+                    retention_reason = f"Upstream returned {unique_cnt} of {source_count} reported events."
                 else:
                     comp_status = "RETRIEVED_UNKNOWN_TOTAL"
+                    retention_reason = (
+                        f"Retrieved {unique_cnt} events via {acq_method}; authoritative total count not exposed by pub/incident."
+                    )
 
                 result: Dict[str, Any] = {
                     "incident_id": clean_id,
@@ -4018,11 +4063,13 @@ class FortiSIEMService:
                     "acquisition_method": acq_method,
                     "source_reported_count": source_count,
                     "retrieved_event_count": unique_cnt,
+                    "event_query_fallback_attempted": bool(should_run_event_query),
                     "event_query_fallback_count": event_query_count,
                     "completeness_ratio": (
                         round(unique_cnt / source_count, 4) if source_count and source_count > 0 else None
                     ),
                     "completeness_status": comp_status,
+                    "completeness_reason": retention_reason,
                     "pagination_meta": pag_meta,
                     "snapshot_sha256": snapshot_sha256,
                 }

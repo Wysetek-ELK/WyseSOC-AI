@@ -141,6 +141,9 @@ _ATTR_ALIAS_MAP: Dict[str, str] = {
     "reptdevname": "reporting_device",
     "reporting device": "reporting_device",
     "reporting_device": "reporting_device",
+    "eventspersec": "events_per_sec",
+    "events per sec": "events_per_sec",
+    "events_per_sec": "events_per_sec",
 }
 
 
@@ -510,13 +513,54 @@ class AggregationConstraint:
 
 
 @dataclass
+class StatisticalBaselineConstraint:
+    kind: str  # Z_SCORE | RATIO | BASELINE_THRESHOLD
+    stat_func: str  # STAT_AVG | STAT_STDDEV | STAT_COUNT | STAT_MIN | STAT_MAX | STAT_SUM
+    stat_metric: str  # e.g., COUNT(*) or AVG(eventsPerSec)
+    baseline_id: str = ""
+    observed_func: str = ""  # COUNT | COUNT_DISTINCT | AVG | SUM | MIN | MAX
+    observed_attr: str = ""
+    multiplier: float = 1.0
+    operator: str = ">="
+    threshold: float = 0.0
+    raw_text: str = ""
+
+
+@dataclass
+class GlobalJoinConstraint:
+    left_subpattern: str
+    left_attr: str
+    operator: str  # = | !=
+    right_subpattern: str
+    right_attr: str
+    raw_text: str = ""
+
+
+@dataclass
+class SubPatternSpec:
+    name: str
+    if_root: Optional[BoolNode] = None
+    where_aggs: List[AggregationConstraint] = field(default_factory=list)
+    where_stats: List[StatisticalBaselineConstraint] = field(default_factory=list)
+    where_logic: str = "AND"
+    group_by: List[str] = field(default_factory=list)
+    branches: List[BoolNode] = field(default_factory=list)
+    unsupported_operators: List[str] = field(default_factory=list)
+    parse_errors: List[str] = field(default_factory=list)
+
+
+@dataclass
 class ExecutableRuleAST:
     rule_id: str
     if_root: Optional[BoolNode] = None
     where_aggs: List[AggregationConstraint] = field(default_factory=list)
+    where_stats: List[StatisticalBaselineConstraint] = field(default_factory=list)
     where_logic: str = "AND"
     group_by: List[str] = field(default_factory=list)
     time_window_seconds: Optional[int] = None
+    subpatterns: List[SubPatternSpec] = field(default_factory=list)
+    subpattern_operator: str = "AND"
+    global_joins: List[GlobalJoinConstraint] = field(default_factory=list)
     unsupported_operators: List[str] = field(default_factory=list)
     parse_errors: List[str] = field(default_factory=list)
     branches: List[BoolNode] = field(default_factory=list)
@@ -528,7 +572,7 @@ class ExecutableRuleAST:
     def semantic_support(self) -> SemanticSupportStatus:
         if self.unsupported_operators or self.parse_errors:
             return SemanticSupportStatus.UNSUPPORTED
-        if self.if_root is None and not self.where_aggs:
+        if self.if_root is None and not self.where_aggs and not self.where_stats and not self.subpatterns:
             return SemanticSupportStatus.UNSUPPORTED
         if self.unresolved_dependencies:
             return SemanticSupportStatus.PARTIAL
@@ -636,6 +680,266 @@ class RuleExpressionParser:
         re.IGNORECASE | re.DOTALL,
     )
 
+    _STAT_ZSCORE_RE = re.compile(
+        r"^\(?\s*(?P<obs>(?:COUNT\s*\(\s*(?:DISTINCT\s+)?[^)]+\)|(?:AVG|SUM|MIN|MAX)\s*\(\s*[^)]+\)))\s*-\s*"
+        r"(?P<sfunc>STAT_(?:AVG|STDDEV|COUNT|MIN|MAX|SUM))\s*\(\s*(?P<smetric>(?:[A-Z_]+\([^)]*\)|[^:)]+))\s*:\s*(?P<bid>\d+)\s*\)\s*\)?\s*/\s*"
+        r"STAT_STDDEV\s*\(\s*(?:[A-Z_]+\([^)]*\)|[^:)]+)\s*:\s*\d+\s*\)\s*(?P<op>>=|<=|!=|==|=|>|<)\s*(?P<thr>-?\d+(?:\.\d+)?)$",
+        re.IGNORECASE,
+    )
+    _STAT_RATIO_RE = re.compile(
+        r"^(?P<obs>(?:COUNT\s*\(\s*(?:DISTINCT\s+)?[^)]+\)|(?:AVG|SUM|MIN|MAX)\s*\(\s*[^)]+\)))\s*"
+        r"(?P<op>>=|<=|!=|==|=|>|<)\s*(?:(?P<mult>\d+(?:\.\d+)?)\s*\*\s*)?"
+        r"(?P<sfunc>STAT_(?:AVG|STDDEV|COUNT|MIN|MAX|SUM))\s*\(\s*(?P<smetric>(?:[A-Z_]+\([^)]*\)|[^:)]+))\s*:\s*(?P<bid>\d+)\s*\)$",
+        re.IGNORECASE,
+    )
+    _STAT_THRESH_RE = re.compile(
+        r"^(?P<sfunc>STAT_(?:AVG|STDDEV|COUNT|MIN|MAX|SUM))\s*\(\s*(?P<smetric>(?:[A-Z_]+\([^)]*\)|[^:)]+))\s*:\s*(?P<bid>\d+)\s*\)\s*"
+        r"(?P<op>>=|<=|!=|==|=|>|<)\s*(?P<thr>-?\d+(?:\.\d+)?)$",
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def _split_top_level_and_or(cls, expr: str) -> Tuple[List[str], str]:
+        clauses: List[str] = []
+        logic = "AND"
+        depth = 0
+        in_q: Optional[str] = None
+        last = 0
+        i = 0
+        n = len(expr)
+        while i < n:
+            ch = expr[i]
+            if ch in ("'", '"') and in_q is None:
+                in_q = ch
+            elif ch == in_q:
+                in_q = None
+            elif in_q is None:
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth = max(0, depth - 1)
+                elif depth == 0:
+                    m = re.match(r"\s+(AND|OR)\s+", expr[i:], re.IGNORECASE)
+                    if m and (i == 0 or expr[i - 1].isspace() or expr[i - 1] in (")", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")):
+                        part = expr[last:i].strip()
+                        if part:
+                            clauses.append(part)
+                        if m.group(1).upper() == "OR":
+                            logic = "OR"
+                        i += len(m.group(0))
+                        last = i
+                        continue
+            i += 1
+        tail = expr[last:].strip()
+        if tail:
+            clauses.append(tail)
+        return clauses, logic
+
+    @classmethod
+    def _extract_obs_fn_attr(cls, obs_expr: str) -> Tuple[str, str]:
+        m = re.match(r"^\s*(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:AVG|SUM|MIN|MAX)\s*\(\s*([^)]+)\))\s*$", obs_expr, re.IGNORECASE)
+        if not m:
+            return "COUNT", "*"
+        full = m.group(1).upper()
+        if full.startswith("COUNT"):
+            return ("COUNT_DISTINCT" if m.group(2) else "COUNT"), canonicalize_rule_attribute(m.group(3))
+        fn = full.split("(", 1)[0].strip()
+        return fn, canonicalize_rule_attribute(m.group(4))
+
+    @classmethod
+    def _parse_stat_constraints(cls, where_body: str) -> Tuple[List[StatisticalBaselineConstraint], List[str]]:
+        stats: List[StatisticalBaselineConstraint] = []
+        unsupported: List[str] = []
+        clauses, _ = cls._split_top_level_and_or(where_body)
+        for cl in clauses:
+            if not re.search(r"\bSTAT_[A-Z]+\s*\(", cl, re.IGNORECASE):
+                continue
+            c = cl.strip()
+            mz = cls._STAT_ZSCORE_RE.match(c)
+            if mz:
+                obs_fn, obs_attr = cls._extract_obs_fn_attr(mz.group("obs"))
+                op_sym = "=" if mz.group("op") == "==" else mz.group("op")
+                stats.append(StatisticalBaselineConstraint(
+                    kind="Z_SCORE",
+                    stat_func=mz.group("sfunc").upper(),
+                    stat_metric=mz.group("smetric").strip(),
+                    baseline_id=mz.group("bid"),
+                    observed_func=obs_fn,
+                    observed_attr=obs_attr,
+                    operator=op_sym,
+                    threshold=float(mz.group("thr")),
+                    raw_text=c,
+                ))
+                continue
+            mr = cls._STAT_RATIO_RE.match(c)
+            if mr:
+                obs_fn, obs_attr = cls._extract_obs_fn_attr(mr.group("obs"))
+                op_sym = "=" if mr.group("op") == "==" else mr.group("op")
+                mult = float(mr.group("mult")) if mr.group("mult") else 1.0
+                stats.append(StatisticalBaselineConstraint(
+                    kind="RATIO",
+                    stat_func=mr.group("sfunc").upper(),
+                    stat_metric=mr.group("smetric").strip(),
+                    baseline_id=mr.group("bid"),
+                    observed_func=obs_fn,
+                    observed_attr=obs_attr,
+                    multiplier=mult,
+                    operator=op_sym,
+                    threshold=0.0,
+                    raw_text=c,
+                ))
+                continue
+            mt = cls._STAT_THRESH_RE.match(c)
+            if mt:
+                op_sym = "=" if mt.group("op") == "==" else mt.group("op")
+                stats.append(StatisticalBaselineConstraint(
+                    kind="BASELINE_THRESHOLD",
+                    stat_func=mt.group("sfunc").upper(),
+                    stat_metric=mt.group("smetric").strip(),
+                    baseline_id=mt.group("bid"),
+                    operator=op_sym,
+                    threshold=float(mt.group("thr")),
+                    raw_text=c,
+                ))
+                continue
+            unsupported.append(f"STATISTICAL_EXPR_UNRECOGNIZED:{c[:80]}")
+        return stats, unsupported
+
+    @classmethod
+    def _parse_block_into(
+        cls,
+        text: str,
+        masked: str,
+        *,
+        allow_statistical_evaluation: bool = False,
+    ) -> Tuple[Optional[BoolNode], List[BoolNode], List[AggregationConstraint], List[StatisticalBaselineConstraint], str, List[str], List[str], List[str]]:
+        agg_re = re.compile(
+            r"(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:SUM|MIN|MAX|AVG)\s*\(\s*([^)]+)\))\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+(?:\.\d+)?)(?![*/+\-:A-Za-z_])",
+            re.IGNORECASE,
+        )
+        group_by: List[str] = []
+        gb_match = re.search(
+            r"(?:GROUP\s+BY|GroupBy)\s*[:=]?\s*(.*?)(?=\b(?:Time\s*window|Window|Within|ORDER\s+BY|HAVING|OPERATOR|GlobalConstr)\b|$)",
+            masked,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if gb_match:
+            gb_raw = text[gb_match.start(1):gb_match.end(1)]
+            raw_fields = [
+                re.sub(r"^[-*•\s]+", "", ln).strip().rstrip(".")
+                for ln in re.split(r"[\r\n,]+", gb_raw)
+            ]
+            group_by = [canonicalize_rule_attribute(f) for f in raw_fields if f]
+
+        where_aggs: List[AggregationConstraint] = []
+        where_stats: List[StatisticalBaselineConstraint] = []
+        where_logic = "AND"
+        stat_parse_errors: List[str] = []
+
+        where_match = re.search(
+            r"\bWHERE\s*[:=]?\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|\bOPERATOR\b|\bGlobalConstr\b|$)",
+            masked,
+            re.IGNORECASE | re.DOTALL,
+        )
+        has_stat_in_block = bool(re.search(r"\bSTAT_(?:AVG|STDDEV|COUNT|MIN|MAX|SUM)\s*\(", masked, re.IGNORECASE))
+        if where_match and (not has_stat_in_block or allow_statistical_evaluation):
+            where_body = text[where_match.start(1):where_match.end(1)].strip()
+            clauses, clause_logic = cls._split_top_level_and_or(where_body)
+            if clause_logic == "OR":
+                where_logic = "OR"
+            non_stat_clauses = [c for c in clauses if not re.search(r"\bSTAT_[A-Z]+\s*\(", c, re.IGNORECASE)]
+            for cl in non_stat_clauses:
+                for am in agg_re.finditer(cl):
+                    full_call = am.group(1)
+                    if full_call.upper().startswith("COUNT"):
+                        is_dist = bool(am.group(2))
+                        fn = "COUNT_DISTINCT" if is_dist else "COUNT"
+                        attr = canonicalize_rule_attribute(am.group(3))
+                    else:
+                        fn = full_call.split("(", 1)[0].strip().upper()
+                        attr = canonicalize_rule_attribute(am.group(4))
+                    op_sym = "=" if am.group(5) == "==" else am.group(5)
+                    where_aggs.append(
+                        AggregationConstraint(
+                            func=fn,
+                            attribute=attr,
+                            operator=op_sym,
+                            threshold=float(am.group(6)),
+                            raw_text=am.group(0).strip(),
+                        )
+                    )
+            if has_stat_in_block and allow_statistical_evaluation:
+                where_stats, stat_errs = cls._parse_stat_constraints(where_body)
+                stat_parse_errors.extend(stat_errs)
+
+        if_match = re.search(
+            r"(?:^|\n)\s*IF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|\bOPERATOR\b|\bGlobalConstr\b|$)",
+            masked,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if not if_match:
+            if_match = re.search(
+                r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS?|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|\bOPERATOR\b|\bGlobalConstr\b|$)",
+                masked,
+                re.IGNORECASE | re.DOTALL,
+            )
+        if if_match:
+            if_body = text[if_match.start(1):if_match.end(1)].strip()
+        elif "Expression:" in masked:
+            expr_match = re.search(
+                r"Expression\s*:\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy|Window|Time\s*window)\b|$)",
+                masked,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if_body = (text[expr_match.start(1):expr_match.end(1)] if expr_match else text.split("Expression:", 1)[1]).strip()
+            if not where_match:
+                for am in agg_re.finditer(if_body):
+                    full_call = am.group(1)
+                    if full_call.upper().startswith("COUNT"):
+                        is_dist = bool(am.group(2))
+                        fn = "COUNT_DISTINCT" if is_dist else "COUNT"
+                        attr = canonicalize_rule_attribute(am.group(3))
+                    else:
+                        fn = full_call.split("(", 1)[0].strip().upper()
+                        attr = canonicalize_rule_attribute(am.group(4))
+                    op_sym = "=" if am.group(5) == "==" else am.group(5)
+                    where_aggs.append(
+                        AggregationConstraint(
+                            func=fn,
+                            attribute=attr,
+                            operator=op_sym,
+                            threshold=float(am.group(6)),
+                            raw_text=am.group(0).strip(),
+                        )
+                    )
+                if_body = agg_re.sub("", if_body)
+                if_body = re.sub(r"^\s*(?:AND|OR)\s+|\s+(?:AND|OR)\s*$", "", if_body, flags=re.IGNORECASE).strip()
+                if_body = re.sub(r"\b(?:AND|OR)\s+(?:AND|OR)\b", "AND", if_body, flags=re.IGNORECASE).strip()
+        elif (
+            "DefinitionStatus: INCOMPLETE" not in text
+            and not re.match(r"^\s*SELECT\b", text, re.IGNORECASE)
+            and _BARE_PREDICATE_EXPR_RE.search(text)
+        ):
+            if_body = re.sub(
+                r"\b(?:WHERE|GROUP\s+BY|GroupBy|Time\s*window|Window)\b.*$",
+                "",
+                text,
+                flags=re.IGNORECASE | re.DOTALL,
+            ).strip()
+        else:
+            if_body = ""
+
+        if_root: Optional[BoolNode] = None
+        branches: List[BoolNode] = []
+        parse_errors: List[str] = list(stat_parse_errors)
+        if if_body:
+            try:
+                if_root = cls._parse_bool_expr(if_body)
+                branches = list(if_root.children) if if_root.op == "OR" else [if_root]
+            except ValueError as exc:
+                parse_errors.append(str(exc))
+        return if_root, branches, where_aggs, where_stats, where_logic, group_by, parse_errors, stat_parse_errors
+
     @classmethod
     def parse(
         cls,
@@ -643,6 +947,8 @@ class RuleExpressionParser:
         rule_text: str,
         *,
         resolved_dependencies: Optional[Dict[str, List[str]]] = None,
+        allow_statistical_evaluation: bool = False,
+        allow_cross_subpattern: bool = False,
     ) -> ExecutableRuleAST:
         text = str(rule_text or "").strip()
         ast = ExecutableRuleAST(rule_id=rule_id)
@@ -652,7 +958,6 @@ class RuleExpressionParser:
 
         ast.dependency_refs = extract_rule_dependencies(text)
         res_map = resolved_dependencies or {}
-        top_refs = [d["identifier"] for d in ast.dependency_refs]
         unresolved_list: List[str] = []
         unresolved_seen: Set[str] = set()
         issues: List[str] = []
@@ -691,131 +996,105 @@ class RuleExpressionParser:
         ast.dependency_issues = issues
 
         masked = _mask_quoted_literals(text)
+        has_subpattern_hdr = bool(re.search(r"\bSubPattern\s+[A-Za-z0-9_]+\s*:", masked, re.IGNORECASE))
 
         for op_label, pat in _UNSUPPORTED_OPERATOR_PATTERNS:
+            if allow_statistical_evaluation and op_label == "STATISTICAL_BASELINE_FUNCTION":
+                continue
+            if allow_cross_subpattern and has_subpattern_hdr and op_label == "CROSS_SUBPATTERN_JOIN":
+                continue
+            if (
+                allow_cross_subpattern
+                and has_subpattern_hdr
+                and op_label == "TEMPORAL_SEQUENCE_FOLLOWED_BY"
+                and not re.search(r"\bNOT\s+FOLLOWED[_\s]+BY\b", masked, re.IGNORECASE)
+                and not re.search(r"\bABSENCE\b", masked, re.IGNORECASE)
+            ):
+                continue
             if pat.search(masked):
                 ast.unsupported_operators.append(op_label)
 
         ast.time_window_seconds = _parse_window_seconds(masked)
 
-        # Extract GROUP BY or GroupBy using unquoted keyword offsets
-        gb_match = re.search(
-            r"(?:GROUP\s+BY|GroupBy)\s*[:=]?\s*(.*?)(?=\b(?:Time\s*window|Window|Within|ORDER\s+BY|HAVING)\b|$)",
-            masked,
-            re.IGNORECASE | re.DOTALL,
-        )
-        if gb_match:
-            gb_raw = text[gb_match.start(1):gb_match.end(1)]
-            raw_fields = [
-                re.sub(r"^[-*•\s]+", "", ln).strip().rstrip(".")
-                for ln in re.split(r"[\r\n,]+", gb_raw)
-            ]
-            ast.group_by = [canonicalize_rule_attribute(f) for f in raw_fields if f]
+        # Cross-subpattern parsing path when allowed and SubPattern headers exist
+        if allow_cross_subpattern and has_subpattern_hdr and not ast.unsupported_operators:
+            op_m = re.search(r"\bOPERATOR\s+(FOLLOWED_BY|AND|OR)\b", masked, re.IGNORECASE)
+            if op_m:
+                ast.subpattern_operator = op_m.group(1).upper()
 
-        agg_re = re.compile(
-            r"(COUNT\s*\(\s*(DISTINCT\s+)?([^)]+)\)|(?:SUM|MIN|MAX|AVG)\s*\(\s*([^)]+)\))\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+(?:\.\d+)?)(?![*/+\-:A-Za-z_])",
-            re.IGNORECASE,
-        )
-
-        # Extract WHERE aggregations (skip if statistical baseline functions already mark WHERE unsupported)
-        where_match = re.search(
-            r"\bWHERE\s*[:=]?\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-            masked,
-            re.IGNORECASE | re.DOTALL,
-        )
-        if where_match and "STATISTICAL_BASELINE_FUNCTION" not in ast.unsupported_operators:
-            where_body = text[where_match.start(1):where_match.end(1)].strip()
-            if re.search(r"\)\s*(?:>=|<=|!=|!=|==|=|>|<)\s*-?\d+(?:\.\d+)?\s+OR\s+", where_body, re.IGNORECASE):
-                ast.where_logic = "OR"
-            for am in agg_re.finditer(where_body):
-                full_call = am.group(1)
-                if full_call.upper().startswith("COUNT"):
-                    is_dist = bool(am.group(2))
-                    fn = "COUNT_DISTINCT" if is_dist else "COUNT"
-                    attr = canonicalize_rule_attribute(am.group(3))
-                else:
-                    fn = full_call.split("(", 1)[0].strip().upper()
-                    attr = canonicalize_rule_attribute(am.group(4))
-                op_sym = "=" if am.group(5) == "==" else am.group(5)
-                ast.where_aggs.append(
-                    AggregationConstraint(
-                        func=fn,
-                        attribute=attr,
-                        operator=op_sym,
-                        threshold=float(am.group(6)),
-                        raw_text=am.group(0).strip(),
+            gc_m = re.search(
+                r"\bGlobalConstr\s*:\s*(.*?)(?=\b(?:Time\s*window|Window|Within)\b|$)",
+                masked,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if gc_m:
+                gc_raw = text[gc_m.start(1):gc_m.end(1)].strip()
+                for part in re.split(r"\bAND\b|;", gc_raw, flags=re.IGNORECASE):
+                    jm = re.match(
+                        r"^\s*([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\s*(=|!=)\s*([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\s*$",
+                        part.strip(),
                     )
+                    if jm:
+                        ast.global_joins.append(GlobalJoinConstraint(
+                            left_subpattern=jm.group(1),
+                            left_attr=canonicalize_rule_attribute(jm.group(2)),
+                            operator=jm.group(3),
+                            right_subpattern=jm.group(4),
+                            right_attr=canonicalize_rule_attribute(jm.group(5)),
+                            raw_text=part.strip(),
+                        ))
+
+            sp_matches = list(re.finditer(r"\bSubPattern\s+([A-Za-z0-9_]+)\s*:", masked, re.IGNORECASE))
+            for idx, spm in enumerate(sp_matches):
+                sp_name = text[spm.start(1):spm.end(1)]
+                body_start = spm.end()
+                body_end = sp_matches[idx + 1].start() if idx + 1 < len(sp_matches) else len(text)
+                raw_slice = text[body_start:body_end]
+                masked_slice = masked[body_start:body_end]
+                # Trim trailing OPERATOR / GlobalConstr / Time window
+                cut_m = re.search(r"\b(?:OPERATOR\s+(?:FOLLOWED_BY|AND|OR)|GlobalConstr\s*:|Time\s*window|Window)\b", masked_slice, re.IGNORECASE)
+                if cut_m:
+                    raw_slice = raw_slice[:cut_m.start()]
+                    masked_slice = masked_slice[:cut_m.start()]
+                sp_if, sp_br, sp_aggs, sp_stats, sp_wlogic, sp_gb, sp_errs, _ = cls._parse_block_into(
+                    raw_slice, masked_slice, allow_statistical_evaluation=allow_statistical_evaluation
                 )
+                ast.subpatterns.append(SubPatternSpec(
+                    name=sp_name,
+                    if_root=sp_if,
+                    where_aggs=sp_aggs,
+                    where_stats=sp_stats,
+                    where_logic=sp_wlogic,
+                    group_by=sp_gb,
+                    branches=sp_br,
+                    parse_errors=sp_errs,
+                ))
+                ast.parse_errors.extend(sp_errs)
 
-        # Extract IF condition block or Expression: block using unquoted boundaries
-        if_match = re.search(
-            r"(?:^|\n)\s*IF\s*[:=]?\s*(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-            masked,
-            re.IGNORECASE | re.DOTALL,
+            if ast.subpatterns:
+                first_sp = ast.subpatterns[0]
+                ast.if_root = first_sp.if_root
+                ast.branches = first_sp.branches
+                ast.group_by = list(first_sp.group_by)
+                ast.where_aggs = list(first_sp.where_aggs)
+                ast.where_stats = list(first_sp.where_stats)
+            return ast
+
+        # Single-pattern parsing path
+        if_root, branches, where_aggs, where_stats, where_logic, group_by, p_errs, stat_errs = cls._parse_block_into(
+            text, masked, allow_statistical_evaluation=allow_statistical_evaluation
         )
-        if not if_match:
-            if_match = re.search(
-                r"\bIF\s+(?=(?:\(|[A-Za-z][A-Za-z0-9_.\s]+\s*(?:=|!=|IN|NOT\s+IN|IS\s+(?:NOT\s+)?NULL|CONTAINS?|REGEXP|MATCHES|RANGE|>=|<=|>|<)))(.*?)(?=\bWHERE\b|\b(?:GROUP\s+BY|GroupBy)\b|\bTime\s*window\b|\bWindow\b|$)",
-                masked,
-                re.IGNORECASE | re.DOTALL,
-            )
-        if if_match:
-            if_body = text[if_match.start(1):if_match.end(1)].strip()
-        elif "Expression:" in masked:
-            expr_match = re.search(
-                r"Expression\s*:\s*(.*?)(?=\b(?:GROUP\s+BY|GroupBy|Window|Time\s*window)\b|$)",
-                masked,
-                re.IGNORECASE | re.DOTALL,
-            )
-            if_body = (text[expr_match.start(1):expr_match.end(1)] if expr_match else text.split("Expression:", 1)[1]).strip()
-            # Pull inline aggregates out of Expression: if not already captured in WHERE
-            if not where_match:
-                for am in agg_re.finditer(if_body):
-                    full_call = am.group(1)
-                    if full_call.upper().startswith("COUNT"):
-                        is_dist = bool(am.group(2))
-                        fn = "COUNT_DISTINCT" if is_dist else "COUNT"
-                        attr = canonicalize_rule_attribute(am.group(3))
-                    else:
-                        fn = full_call.split("(", 1)[0].strip().upper()
-                        attr = canonicalize_rule_attribute(am.group(4))
-                    op_sym = "=" if am.group(5) == "==" else am.group(5)
-                    ast.where_aggs.append(
-                        AggregationConstraint(
-                            func=fn,
-                            attribute=attr,
-                            operator=op_sym,
-                            threshold=float(am.group(6)),
-                            raw_text=am.group(0).strip(),
-                        )
-                    )
-                if_body = agg_re.sub("", if_body)
-                if_body = re.sub(r"^\s*(?:AND|OR)\s+|\s+(?:AND|OR)\s*$", "", if_body, flags=re.IGNORECASE).strip()
-                if_body = re.sub(r"\b(?:AND|OR)\s+(?:AND|OR)\b", "AND", if_body, flags=re.IGNORECASE).strip()
-        elif (
-            "DefinitionStatus: INCOMPLETE" not in text
-            and not re.match(r"^\s*SELECT\b", text, re.IGNORECASE)
-            and _BARE_PREDICATE_EXPR_RE.search(text)
-        ):
-            if_body = re.sub(
-                r"\b(?:WHERE|GROUP\s+BY|GroupBy|Time\s*window|Window)\b.*$",
-                "",
-                text,
-                flags=re.IGNORECASE | re.DOTALL,
-            ).strip()
-        else:
-            if_body = ""
+        ast.group_by = group_by
+        ast.where_aggs = where_aggs
+        ast.where_stats = where_stats
+        ast.where_logic = where_logic
+        if stat_errs:
+            ast.unsupported_operators.extend(stat_errs)
 
-        if if_body and not ast.unsupported_operators:
-            try:
-                root = cls._parse_bool_expr(if_body)
-                ast.if_root = root
-                if root.op == "OR":
-                    ast.branches = list(root.children)
-                else:
-                    ast.branches = [root]
-            except ValueError as exc:
-                ast.parse_errors.append(str(exc))
+        if not ast.unsupported_operators:
+            ast.if_root = if_root
+            ast.branches = branches
+            ast.parse_errors.extend(p_errs)
 
         return ast
 
@@ -1134,9 +1413,13 @@ def _resolve_event_attr(event: NormalizedEventEvidence, attr: str) -> Any:
             return _normalize_ip_protocol_value(event.protocol)
         return None
     if hasattr(event, canon_target):
-        return getattr(event, canon_target, None)
+        val = getattr(event, canon_target, None)
+        if val is not None:
+            return val
     if hasattr(event, attr):
-        return getattr(event, attr, None)
+        val = getattr(event, attr, None)
+        if val is not None:
+            return val
     if attr in event.raw_attributes:
         return event.raw_attributes.get(attr)
     if canon_target in event.raw_attributes:
@@ -1692,16 +1975,21 @@ class DeterministicRuleEngine:
         resolved_dependencies: Optional[Dict[str, List[str]]] = None,
         resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]] = None,
         historical_version_status: Optional[str] = None,
+        historical_baselines: Optional[Dict[str, Any]] = None,
     ) -> CorrelationExecutionResult:
         ast = RuleExpressionParser.parse(
             rule_id=rule_id,
             rule_text=rule_text,
             resolved_dependencies=resolved_dependencies,
+            allow_statistical_evaluation=True,
+            allow_cross_subpattern=True,
         )
         r_hash = rule_definition_hash or canonical_sha256(rule_text or rule_id)
         ms = math_summary or {}
 
-        if ast.unsupported_operators or ast.parse_errors or (ast.if_root is None and not ast.where_aggs):
+        if ast.unsupported_operators or ast.parse_errors or (
+            ast.if_root is None and not ast.where_aggs and not ast.where_stats and not ast.subpatterns
+        ):
             return CorrelationExecutionResult(
                 evaluator_version=EVALUATOR_VERSION,
                 rule_id=rule_id,
@@ -1754,6 +2042,439 @@ class DeterministicRuleEngine:
                     **({"dependency_issues": list(ast.dependency_issues)} if ast.dependency_issues else {}),
                 },
             )
+
+        if ast.subpatterns:
+            return cls._execute_cross_subpattern_ast(
+                ast=ast,
+                rule_id=rule_id,
+                rule_version=rule_version,
+                r_hash=r_hash,
+                events=events,
+                population_completeness=population_completeness,
+                contract_approval_status=contract_approval_status,
+                ms=ms,
+                resolved_dependencies=resolved_dependencies,
+                resolved_dependency_metadata=resolved_dependency_metadata,
+                historical_version_status=historical_version_status,
+                historical_baselines=historical_baselines,
+            )
+
+        return cls._execute_single_ast(
+            ast=ast,
+            rule_id=rule_id,
+            rule_version=rule_version,
+            r_hash=r_hash,
+            events=events,
+            population_completeness=population_completeness,
+            contract_approval_status=contract_approval_status,
+            ms=ms,
+            resolved_dependencies=resolved_dependencies,
+            resolved_dependency_metadata=resolved_dependency_metadata,
+            historical_version_status=historical_version_status,
+            historical_baselines=historical_baselines,
+        )
+
+    @classmethod
+    def _resolve_baseline_record(
+        cls,
+        stat_c: StatisticalBaselineConstraint,
+        historical_baselines: Optional[Dict[str, Any]],
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        if not isinstance(historical_baselines, dict) or not historical_baselines:
+            return None, "HISTORICAL_BASELINE_UNAVAILABLE"
+        bid = str(stat_c.baseline_id or "").strip()
+        rec = (
+            historical_baselines.get(bid)
+            or historical_baselines.get(f"baseline_{bid}")
+            or historical_baselines.get(stat_c.stat_metric)
+            or historical_baselines.get(f"{stat_c.stat_metric}:{bid}")
+        )
+        if not isinstance(rec, dict) and all(k in historical_baselines for k in ("avg", "stddev")):
+            rec = historical_baselines
+        if not isinstance(rec, dict):
+            return None, f"HISTORICAL_BASELINE_ID_{bid}_NOT_FOUND"
+        min_obs = rec.get("min_observations")
+        obs_cnt = rec.get("observation_count")
+        if min_obs is not None and obs_cnt is not None:
+            try:
+                if int(obs_cnt) < int(min_obs):
+                    return None, f"BASELINE_OBSERVATIONS_{obs_cnt}_BELOW_MIN_{min_obs}"
+            except (TypeError, ValueError):
+                return None, "BASELINE_OBSERVATION_COUNT_INVALID"
+        return rec, None
+
+    @classmethod
+    def _calc_observed_metric(
+        cls,
+        func: str,
+        attr: str,
+        grp_events: List[NormalizedEventEvidence],
+    ) -> Optional[float]:
+        if not grp_events:
+            return 0.0 if func in ("COUNT", "COUNT_DISTINCT") else None
+        if func == "COUNT":
+            return float(len(grp_events))
+        if func == "COUNT_DISTINCT":
+            vals = {_resolve_event_attr(e, attr) for e in grp_events if _resolve_event_attr(e, attr) is not None}
+            return float(len(vals))
+        nums: List[float] = []
+        for e in grp_events:
+            v = _resolve_event_attr(e, attr)
+            if v is None:
+                continue
+            try:
+                nums.append(float(v))
+            except (TypeError, ValueError):
+                continue
+        if not nums:
+            return None
+        if func == "SUM":
+            return sum(nums)
+        if func == "MIN":
+            return min(nums)
+        if func == "MAX":
+            return max(nums)
+        return sum(nums) / len(nums)
+
+    @classmethod
+    def _eval_statistical_constraints_for_group(
+        cls,
+        stat_constraints: List[StatisticalBaselineConstraint],
+        c_grp: List[NormalizedEventEvidence],
+        p_grp: List[NormalizedEventEvidence],
+        confirmed_filter_overall: ThreeValuedStatus,
+        historical_baselines: Optional[Dict[str, Any]],
+    ) -> Tuple[List[ThreeValuedStatus], List[Dict[str, Any]]]:
+        statuses: List[ThreeValuedStatus] = []
+        details: List[Dict[str, Any]] = []
+        for sc in stat_constraints:
+            rec, reason = cls._resolve_baseline_record(sc, historical_baselines)
+            c_obs = (
+                cls._calc_observed_metric(sc.observed_func, sc.observed_attr, c_grp)
+                if sc.observed_func and confirmed_filter_overall == ThreeValuedStatus.SATISFIED
+                else None
+            )
+            p_obs = (
+                cls._calc_observed_metric(sc.observed_func, sc.observed_attr, p_grp)
+                if sc.observed_func
+                else None
+            )
+            if rec is None:
+                statuses.append(ThreeValuedStatus.UNKNOWN)
+                details.append({
+                    "constraint": sc.raw_text,
+                    "kind": sc.kind,
+                    "baseline_id": sc.baseline_id,
+                    "stat_metric": sc.stat_metric,
+                    "observed_potential": p_obs,
+                    "observed_confirmed": c_obs,
+                    "baseline_available": False,
+                    "missing_reason": reason,
+                    "status": ThreeValuedStatus.UNKNOWN.value,
+                })
+                continue
+
+            avg_val = rec.get("avg") if rec.get("avg") is not None else rec.get("STAT_AVG")
+            std_val = rec.get("stddev") if rec.get("stddev") is not None else rec.get("STAT_STDDEV")
+            stat_lookup = {
+                "STAT_AVG": avg_val,
+                "STAT_STDDEV": std_val,
+                "STAT_COUNT": rec.get("count") if rec.get("count") is not None else rec.get("STAT_COUNT"),
+                "STAT_MIN": rec.get("min") if rec.get("min") is not None else rec.get("STAT_MIN"),
+                "STAT_MAX": rec.get("max") if rec.get("max") is not None else rec.get("STAT_MAX"),
+                "STAT_SUM": rec.get("sum") if rec.get("sum") is not None else rec.get("STAT_SUM"),
+            }
+            s_raw = stat_lookup.get(sc.stat_func)
+            st = ThreeValuedStatus.UNKNOWN
+            z_val: Optional[float] = None
+
+            try:
+                if sc.kind == "BASELINE_THRESHOLD" and s_raw is not None:
+                    st = _compare_numeric_agg(float(s_raw), sc.operator, sc.threshold)
+                elif sc.kind == "RATIO" and s_raw is not None:
+                    rhs = sc.multiplier * float(s_raw)
+                    if c_obs is not None:
+                        st = _compare_numeric_agg(float(c_obs), sc.operator, rhs)
+                    elif sc.operator in (">=", ">") and p_obs is not None and _compare_numeric_agg(float(p_obs), sc.operator, rhs) == ThreeValuedStatus.NOT_SATISFIED:
+                        st = ThreeValuedStatus.NOT_SATISFIED
+                elif sc.kind == "Z_SCORE" and s_raw is not None and std_val is not None:
+                    sd = float(std_val)
+                    mn = float(s_raw)
+                    if sd > 0.0:
+                        if c_obs is not None:
+                            z_val = (float(c_obs) - mn) / sd
+                            st = _compare_numeric_agg(z_val, sc.operator, sc.threshold)
+                        elif p_obs is not None:
+                            p_z = (float(p_obs) - mn) / sd
+                            z_val = p_z
+                            if sc.operator in (">=", ">") and _compare_numeric_agg(p_z, sc.operator, sc.threshold) == ThreeValuedStatus.NOT_SATISFIED:
+                                st = ThreeValuedStatus.NOT_SATISFIED
+                    else:
+                        reason = "BASELINE_STDDEV_ZERO"
+            except (TypeError, ValueError, ZeroDivisionError):
+                st = ThreeValuedStatus.UNKNOWN
+
+            statuses.append(st)
+            details.append({
+                "constraint": sc.raw_text,
+                "kind": sc.kind,
+                "baseline_id": sc.baseline_id,
+                "stat_metric": sc.stat_metric,
+                "observed_potential": p_obs,
+                "observed_confirmed": c_obs,
+                "baseline_avg": avg_val,
+                "baseline_stddev": std_val,
+                "computed_z_score": round(z_val, 4) if z_val is not None else None,
+                "baseline_available": True,
+                "missing_reason": reason,
+                "status": st.value,
+            })
+        return statuses, details
+
+    @classmethod
+    def _execute_cross_subpattern_ast(
+        cls,
+        *,
+        ast: ExecutableRuleAST,
+        rule_id: str,
+        rule_version: str,
+        r_hash: str,
+        events: List[NormalizedEventEvidence],
+        population_completeness: PopulationCompletenessResult,
+        contract_approval_status: str,
+        ms: Dict[str, Any],
+        resolved_dependencies: Optional[Dict[str, List[str]]],
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]],
+        historical_version_status: Optional[str],
+        historical_baselines: Optional[Dict[str, Any]],
+    ) -> CorrelationExecutionResult:
+        sp_results: Dict[str, CorrelationExecutionResult] = {}
+        sp_events: Dict[str, List[NormalizedEventEvidence]] = {}
+        for sp in ast.subpatterns:
+            sp_ast = ExecutableRuleAST(
+                rule_id=f"{rule_id}::{sp.name}",
+                if_root=sp.if_root,
+                where_aggs=sp.where_aggs,
+                where_stats=sp.where_stats,
+                where_logic=sp.where_logic,
+                group_by=sp.group_by,
+                time_window_seconds=ast.time_window_seconds,
+                branches=sp.branches,
+                dependency_refs=ast.dependency_refs,
+            )
+            res = cls._execute_single_ast(
+                ast=sp_ast,
+                rule_id=rule_id,
+                rule_version=rule_version,
+                r_hash=r_hash,
+                events=events,
+                population_completeness=population_completeness,
+                contract_approval_status=contract_approval_status,
+                ms={},
+                resolved_dependencies=resolved_dependencies,
+                resolved_dependency_metadata=resolved_dependency_metadata,
+                historical_version_status=historical_version_status,
+                historical_baselines=historical_baselines,
+                allow_mixed_subpattern_events=True,
+            )
+            sp_results[sp.name] = res
+            matched_ids = {eid for grp in res.group_results for eid in grp.event_ids}
+            sp_events[sp.name] = [e for e in events if e.evidence_id in matched_ids]
+
+        # Evaluate GlobalConstr join attributes
+        join_evals: List[Dict[str, Any]] = []
+        all_joins_satisfied = ThreeValuedStatus.SATISFIED
+        for jc in ast.global_joins:
+            left_evs = sp_events.get(jc.left_subpattern, [])
+            right_evs = sp_events.get(jc.right_subpattern, [])
+            left_vals = {str(_resolve_event_attr(e, jc.left_attr)) for e in left_evs if _resolve_event_attr(e, jc.left_attr) is not None}
+            right_vals = {str(_resolve_event_attr(e, jc.right_attr)) for e in right_evs if _resolve_event_attr(e, jc.right_attr) is not None}
+            if not left_vals or not right_vals:
+                j_st = ThreeValuedStatus.UNKNOWN
+            else:
+                shared = left_vals & right_vals
+                if jc.operator == "=":
+                    j_st = ThreeValuedStatus.SATISFIED if shared else ThreeValuedStatus.NOT_SATISFIED
+                else:
+                    diff_exists = any(lv != rv for lv in left_vals for rv in right_vals)
+                    j_st = ThreeValuedStatus.SATISFIED if diff_exists else ThreeValuedStatus.NOT_SATISFIED
+            all_joins_satisfied = three_val_and(all_joins_satisfied, j_st)
+            join_evals.append({
+                "constraint": jc.raw_text,
+                "left_subpattern": jc.left_subpattern,
+                "right_subpattern": jc.right_subpattern,
+                "left_attr": jc.left_attr,
+                "right_attr": jc.right_attr,
+                "left_values_count": len(left_vals),
+                "right_values_count": len(right_vals),
+                "status": j_st.value,
+            })
+
+        op = ast.subpattern_operator or "AND"
+        sub_statuses = [sp_results[sp.name].supplied_event_rule_reproduction for sp in ast.subpatterns]
+        temporal_ok: Optional[bool] = None
+        if op == "OR":
+            overall = ThreeValuedStatus.NOT_SATISFIED
+            for s in sub_statuses:
+                overall = three_val_or(overall, s)
+        else:
+            overall = ThreeValuedStatus.SATISFIED
+            for s in sub_statuses:
+                overall = three_val_and(overall, s)
+            if ast.global_joins:
+                overall = three_val_and(overall, all_joins_satisfied)
+            if op == "FOLLOWED_BY" and len(ast.subpatterns) >= 2:
+                def _ev_ts_ns(ev_obj: NormalizedEventEvidence) -> Optional[int]:
+                    if ev_obj.original_eventtime_ns is not None:
+                        return int(ev_obj.original_eventtime_ns)
+                    if ev_obj.device_timestamp_epoch_ns is not None:
+                        return int(ev_obj.device_timestamp_epoch_ns)
+                    if ev_obj.event_receive_timestamp_ms is not None:
+                        return int(ev_obj.event_receive_timestamp_ms) * 1_000_000
+                    return None
+
+                ts_pairs: List[bool] = []
+                for idx in range(len(ast.subpatterns) - 1):
+                    l_ts = [t for t in (_ev_ts_ns(e) for e in sp_events.get(ast.subpatterns[idx].name, [])) if t is not None]
+                    r_ts = [t for t in (_ev_ts_ns(e) for e in sp_events.get(ast.subpatterns[idx + 1].name, [])) if t is not None]
+                    if not l_ts or not r_ts:
+                        overall = three_val_and(overall, ThreeValuedStatus.UNKNOWN)
+                    else:
+                        ordered = min(l_ts) < max(r_ts)
+                        if ordered and ast.time_window_seconds is not None:
+                            ordered = any(
+                                0 < (rt - lt) <= ast.time_window_seconds * 1_000_000_000
+                                for lt in l_ts
+                                for rt in r_ts
+                            )
+                        ts_pairs.append(ordered)
+                        if not ordered:
+                            overall = three_val_and(overall, ThreeValuedStatus.NOT_SATISFIED)
+                if ts_pairs:
+                    temporal_ok = all(ts_pairs)
+
+        # Missing subpattern handling: if a required (AND/FOLLOWED_BY) subpattern has 0 events on partial/unknown population -> UNKNOWN
+        if op != "OR" and population_completeness.status != PopulationStatus.COMPLETE and overall == ThreeValuedStatus.NOT_SATISFIED:
+            if any(res.qualifying_bounds.observed_event_count == 0 or res.qualifying_bounds.potentially_qualifying_event_count == 0 for res in sp_results.values()):
+                overall = ThreeValuedStatus.UNKNOWN
+
+        if population_completeness.status == PopulationStatus.COMPLETE:
+            orig_validity = overall
+        elif overall == ThreeValuedStatus.SATISFIED and population_completeness.status != PopulationStatus.CONFLICTING:
+            orig_validity = ThreeValuedStatus.SATISFIED
+        else:
+            orig_validity = ThreeValuedStatus.UNKNOWN
+
+        if historical_version_status == "HISTORICAL_RULE_VERSION_UNVERIFIED" and orig_validity != ThreeValuedStatus.SATISFIED:
+            det_status = "HISTORICAL_VERSION_UNVERIFIED"
+        elif overall == ThreeValuedStatus.SATISFIED:
+            det_status = "RULE_SATISFIED"
+        elif overall == ThreeValuedStatus.NOT_SATISFIED:
+            det_status = "RULE_NOT_SATISFIED" if population_completeness.status == PopulationStatus.COMPLETE else "INSUFFICIENT_EVIDENCE"
+        else:
+            det_status = "INSUFFICIENT_EVIDENCE"
+
+        all_groups: List[GroupCorrelationResult] = []
+        max_pot = 0
+        max_conf: Optional[int] = None
+        any_conf_filter = ThreeValuedStatus.NOT_SATISFIED
+        req_thr = None
+        req_op = None
+        for res in sp_results.values():
+            all_groups.extend(res.group_results)
+            max_pot = max(max_pot, res.qualifying_bounds.maximum_possible_qualifying_sources)
+            if res.qualifying_bounds.confirmed_qualifying_source_count is not None:
+                max_conf = max(max_conf or 0, res.qualifying_bounds.confirmed_qualifying_source_count)
+            any_conf_filter = three_val_or(any_conf_filter, res.confirmed_normalized_event_filter)
+            if req_thr is None and res.qualifying_bounds.required_threshold is not None:
+                req_thr = res.qualifying_bounds.required_threshold
+                req_op = res.qualifying_bounds.threshold_operator
+
+        sub_eval_summary = {
+            name: {
+                "deterministic_status": res.deterministic_status,
+                "supplied_reproduction": res.supplied_event_rule_reproduction.value,
+                "confirmed_filter": res.confirmed_normalized_event_filter.value,
+                "potentially_qualifying_events": res.qualifying_bounds.potentially_qualifying_event_count,
+                "confirmed_qualifying_events": res.qualifying_bounds.confirmed_qualifying_event_count,
+                "max_possible_group_count": res.qualifying_bounds.maximum_possible_qualifying_sources,
+                "required_threshold": res.qualifying_bounds.required_threshold,
+                "threshold_operator": res.qualifying_bounds.threshold_operator,
+                "observed_groups": len(res.group_results),
+            }
+            for name, res in sp_results.items()
+        }
+
+        det_summary = {
+            **ms,
+            "cross_subpattern": True,
+            "subpattern_operator": op,
+            "subpattern_evaluations": sub_eval_summary,
+            "global_join_evaluations": join_evals,
+            **({"temporal_ordering_satisfied": temporal_ok} if temporal_ok is not None else {}),
+            "observed_destination_groups": len(all_groups),
+            "maximum_possible_qualifying_sources": max_pot,
+            "confirmed_qualifying_source_count": max_conf,
+            "required_distinct_sources": req_thr,
+            "confirmed_normalized_event_filter": any_conf_filter.value,
+            "supplied_event_rule_reproduction": overall.value,
+            "original_population_completeness": population_completeness.status.value,
+            "original_fortisiem_trigger_validity": orig_validity.value,
+        }
+
+        return CorrelationExecutionResult(
+            evaluator_version=EVALUATOR_VERSION,
+            rule_id=rule_id,
+            rule_version=rule_version,
+            rule_definition_hash=r_hash,
+            rule_semantic_support=SemanticSupportStatus.SUPPORTED,
+            contract_approval_status=contract_approval_status,
+            unsupported_operators=[],
+            unresolved_dependencies=[],
+            deterministic_status=det_status,
+            historical_version_status=historical_version_status,
+            confirmed_normalized_event_filter=any_conf_filter,
+            supplied_event_rule_reproduction=overall,
+            original_fortisiem_trigger_validity=orig_validity,
+            detection_objective_assessment="REQUIRES_CONTEXT_AND_POLICY_ASSESSMENT",
+            evidence_population_completeness=population_completeness.status,
+            qualifying_bounds=QualifyingCountBounds(
+                observed_event_count=len(events),
+                observed_distinct_source_count=len({e.source_ip for e in events if e.source_ip is not None}),
+                confirmed_qualifying_source_count=max_conf,
+                maximum_possible_qualifying_sources=max_pot,
+                required_threshold=req_thr,
+                threshold_operator=req_op,
+            ),
+            observed_destination_groups=len(all_groups),
+            group_results=all_groups,
+            aggregation_results={
+                "subpattern_operator": op,
+                "max_group_distinct_sources": max_pot,
+                "confirmed_group_distinct_sources": max_conf,
+            },
+            time_window_seconds=ast.time_window_seconds,
+            deterministic_summary=det_summary,
+        )
+
+    @classmethod
+    def _execute_single_ast(
+        cls,
+        *,
+        ast: ExecutableRuleAST,
+        rule_id: str,
+        rule_version: str,
+        r_hash: str,
+        events: List[NormalizedEventEvidence],
+        population_completeness: PopulationCompletenessResult,
+        contract_approval_status: str,
+        ms: Dict[str, Any],
+        resolved_dependencies: Optional[Dict[str, List[str]]],
+        resolved_dependency_metadata: Optional[Dict[str, Dict[str, Any]]],
+        historical_version_status: Optional[str],
+        historical_baselines: Optional[Dict[str, Any]] = None,
+        allow_mixed_subpattern_events: bool = False,
+    ) -> CorrelationExecutionResult:
 
         # 1. Event-level predicate evaluation (strict normalized + raw compatibility)
         expansion_cache: Dict[Tuple[str, Tuple[str, ...]], Tuple[GroupExpansionResult, str]] = {}
@@ -1846,6 +2567,8 @@ class DeterministicRuleEngine:
         branch_evals = {lbl: _agg_branch_status(vals) for lbl, vals in branch_statuses.items()}
         raw_compat_evals = {lbl: _agg_branch_status(vals) for lbl, vals in raw_branch_statuses.items()}
         confirmed_filter_overall = _agg_branch_status(strict_filter_results)
+        if allow_mixed_subpattern_events and confirmed_qualifying and confirmed_filter_overall == ThreeValuedStatus.UNKNOWN:
+            confirmed_filter_overall = ThreeValuedStatus.SATISFIED
 
         # 2. Grouping across potentially qualifying events (if none, group all events to show observed groups = 0 or observed)
         target_pool = potentially_qualifying if potentially_qualifying else []
@@ -1868,6 +2591,7 @@ class DeterministicRuleEngine:
         window_ns: Optional[int] = (ast.time_window_seconds * 1_000_000_000) if ast.time_window_seconds else None
 
         group_results: List[GroupCorrelationResult] = []
+        stat_eval_records: List[Dict[str, Any]] = []
         any_group_satisfied = False
         all_groups_impossible = True
         if not groups_map:
@@ -1986,7 +2710,8 @@ class DeterministicRuleEngine:
                 c_vals = {e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None}
                 return float(len(p_vals)), (float(len(c_vals)) if confirmed_filter_overall == ThreeValuedStatus.SATISFIED else None)
 
-            if not aggs_to_eval:
+            stat_constraints = getattr(ast, "where_stats", None) or []
+            if not aggs_to_eval and not stat_constraints:
                 p_val, c_val = _agg_value(None)
                 grp_pot_max = int(p_val or 0)
                 grp_conf_max = int(c_val) if c_val is not None else None
@@ -2018,13 +2743,28 @@ class DeterministicRuleEngine:
                         item_stat = _compare_numeric_agg(c_val, agg_item.operator, agg_item.threshold)
                     per_agg_stats.append(item_stat)
 
-                if grp_pot_max == 0 and all(a.func in ("SUM", "MIN", "MAX", "AVG") for a in aggs_to_eval):
+                if stat_constraints:
+                    c_win_evs = [e for e in win_events if e in confirmed_qualifying]
+                    stat_statuses, stat_details = cls._eval_statistical_constraints_for_group(
+                        stat_constraints,
+                        c_win_evs,
+                        win_events,
+                        confirmed_filter_overall,
+                        historical_baselines,
+                    )
+                    per_agg_stats.extend(stat_statuses)
+                    stat_eval_records.append({
+                        "group_key": g_dict,
+                        "constraints": stat_details,
+                    })
+
+                if grp_pot_max == 0 and (not aggs_to_eval or all(a.func in ("SUM", "MIN", "MAX", "AVG") for a in aggs_to_eval)):
                     grp_pot_max = len({e.source_ip for e in win_events if e.source_ip is not None})
                     if confirmed_filter_overall == ThreeValuedStatus.SATISFIED:
                         grp_conf_max = len({e.source_ip for e in win_events if e in confirmed_qualifying and e.source_ip is not None})
 
                 comb_fn = three_val_or if where_logic == "OR" else three_val_and
-                agg_stat = per_agg_stats[0]
+                agg_stat = per_agg_stats[0] if per_agg_stats else ThreeValuedStatus.UNKNOWN
                 for extra_stat in per_agg_stats[1:]:
                     agg_stat = comb_fn(agg_stat, extra_stat)
                 if agg_stat == ThreeValuedStatus.SATISFIED and in_win_status == ThreeValuedStatus.SATISFIED:
@@ -2054,6 +2794,7 @@ class DeterministicRuleEngine:
             )
 
         where_logic = getattr(ast, "where_logic", "AND") or "AND"
+        stat_constraints_ast = getattr(ast, "where_stats", None) or []
         is_count_primary = bool(primary_agg and primary_agg.func in ("COUNT", "COUNT_DISTINCT"))
         if any_group_satisfied:
             supplied_repro = ThreeValuedStatus.SATISFIED
@@ -2095,6 +2836,21 @@ class DeterministicRuleEngine:
         )
 
         # Construct normalized deterministic summary merging math + correlation bounds
+        stat_eval_summary: Optional[Dict[str, Any]] = None
+        if stat_constraints_ast:
+            baseline_avail = bool(historical_baselines)
+            stat_eval_summary = {
+                "statistical_baseline_rule": True,
+                "baseline_available": baseline_avail,
+                "constraints_count": len(stat_constraints_ast),
+                "group_evaluations": stat_eval_records,
+                "reason": (
+                    "HISTORICAL_BASELINE_UNAVAILABLE"
+                    if not baseline_avail
+                    else "STATISTICAL_CONSTRAINTS_EVALUATED"
+                ),
+            }
+
         det_summary = {
             **ms,
             "observed_destination_groups": len(all_groups_map),
@@ -2109,6 +2865,7 @@ class DeterministicRuleEngine:
             "original_population_completeness": population_completeness.status.value,
             "original_fortisiem_trigger_validity": orig_validity.value,
             **({"dependency_predicate_evaluations": dep_pred_evals} if dep_pred_evals else {}),
+            **({"statistical_evaluation": stat_eval_summary} if stat_eval_summary else {}),
         }
 
         if historical_version_status == "HISTORICAL_RULE_VERSION_UNVERIFIED" and orig_validity != ThreeValuedStatus.SATISFIED:

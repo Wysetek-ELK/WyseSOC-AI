@@ -77,6 +77,11 @@ export function Ais32IntelligencePanel({
   const [newValue, setNewValue] = useState("");
   const [newPattern, setNewPattern] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newEvidence, setNewEvidence] = useState("");
+  const [newValidUntil, setNewValidUntil] = useState("");
+  const [newAllowedRules, setNewAllowedRules] = useState("");
+  const [orgTenantFilter, setOrgTenantFilter] = useState("ALL");
+  const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
   const [savingOrg, setSavingOrg] = useState(false);
   const [discoveringOrg, setDiscoveringOrg] = useState(false);
 
@@ -170,17 +175,29 @@ export function Ais32IntelligencePanel({
     if (!newValue.trim()) return;
     setSavingOrg(true);
     try {
+      const rulesScope = newAllowedRules
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const metaPayload: Record<string, any> = {};
+      if (newEvidence.trim()) metaPayload.supporting_evidence = newEvidence.trim();
+      if (rulesScope.length > 0) metaPayload.allowed_rules = rulesScope;
       await ais32Api.createOrgContext({
         customer: newCustomer.trim() || "DEFAULT",
         context_type: newType,
         context_value: newValue.trim(),
         match_pattern: newPattern.trim() || newValue.trim(),
         description: newDesc.trim(),
+        valid_until: newValidUntil.trim() ? new Date(newValidUntil).toISOString() : null,
+        metadata_json: metaPayload,
         auto_approve: isAdmin,
       });
       setNewValue("");
       setNewPattern("");
       setNewDesc("");
+      setNewEvidence("");
+      setNewValidUntil("");
+      setNewAllowedRules("");
       const oRes = await ais32Api.listOrgContext();
       setOrgItems(oRes.items || []);
     } catch (err: any) {
@@ -190,7 +207,7 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const handleDecideOrg = async (id: string, action: "APPROVE" | "REJECT" | "REVOKE") => {
+  const handleDecideOrg = async (id: string, action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN") => {
     try {
       await ais32Api.decideOrgContext(id, { action });
       const oRes = await ais32Api.listOrgContext();
@@ -954,7 +971,7 @@ export function Ais32IntelligencePanel({
                   type="text"
                   value={newCustomer}
                   onChange={(e) => setNewCustomer(e.target.value)}
-                  placeholder="Tenant / Customer"
+                  placeholder="Tenant (Demo-SOC / GDC_NOC)"
                   className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 />
                 <select
@@ -970,7 +987,7 @@ export function Ais32IntelligencePanel({
                   type="text"
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
-                  placeholder="Context Value (e.g. Qualys)"
+                  placeholder="Context Value (e.g. Corp DNS Resolver)"
                   className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
                 />
                 <input
@@ -987,8 +1004,64 @@ export function Ais32IntelligencePanel({
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
+                <input
+                  type="text"
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                  placeholder="Purpose / Ownership description..."
+                  className="md:col-span-4 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                />
+                <input
+                  type="text"
+                  value={newEvidence}
+                  onChange={(e) => setNewEvidence(e.target.value)}
+                  placeholder="Supporting evidence / ticket ref (e.g. CMDB-102 / CHG-441)..."
+                  className="md:col-span-4 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                />
+                <input
+                  type="text"
+                  value={newAllowedRules}
+                  onChange={(e) => setNewAllowedRules(e.target.value)}
+                  placeholder="Scope rules (comma-sep, optional)"
+                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                />
+                <input
+                  type="date"
+                  value={newValidUntil}
+                  onChange={(e) => setNewValidUntil(e.target.value)}
+                  title="Valid Until (optional)"
+                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                />
               </form>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+              <select
+                value={orgTenantFilter}
+                onChange={(e) => setOrgTenantFilter(e.target.value)}
+                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+              >
+                <option value="ALL">All Tenants ({orgItems.length})</option>
+                {Array.from(new Set(orgItems.map((i) => i.customer))).sort().map((cust) => (
+                  <option key={cust} value={cust}>{cust}</option>
+                ))}
+              </select>
+              <select
+                value={orgStatusFilter}
+                onChange={(e) => setOrgStatusFilter(e.target.value)}
+                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING">PENDING</option>
+                <option value="APPROVED">APPROVED</option>
+                <option value="UNKNOWN">UNKNOWN</option>
+                <option value="REJECTED">REJECTED</option>
+                <option value="REVOKED">REVOKED</option>
+              </select>
+              <span className="text-[11px] font-mono text-slate-400">
+                Approved: {orgItems.filter((i) => i.approval_status === "APPROVED").length} • Pending: {orgItems.filter((i) => i.approval_status === "PENDING").length} • Unknown: {orgItems.filter((i) => i.approval_status === "UNKNOWN").length}
+              </span>
+            </div>
 
             <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-slate-800">
               <table className="w-full text-left text-[11px] border-collapse">
@@ -996,20 +1069,22 @@ export function Ais32IntelligencePanel({
                   <tr>
                     <th className="p-2.5 whitespace-nowrap">Tenant</th>
                     <th className="p-2.5 whitespace-nowrap">Type</th>
-                    <th className="p-2.5">Value / Pattern</th>
-                    <th className="p-2.5 whitespace-nowrap">Status</th>
+                    <th className="p-2.5">Value / Pattern / Provenance</th>
+                    <th className="p-2.5 whitespace-nowrap">Status &amp; Approver</th>
                     <th className="p-2.5 whitespace-nowrap">Admin Decision</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                  {orgItems.length === 0 ? (
+                  {orgItems.filter((item) => (orgTenantFilter === "ALL" || item.customer === orgTenantFilter) && (orgStatusFilter === "ALL" || item.approval_status === orgStatusFilter)).length === 0 ? (
                     <tr>
                       <td colSpan={5} className="p-4 text-center text-slate-500">
-                        No organizational context records registered (missing context defaults to UNKNOWN).
+                        No organizational context records match current filters (missing context defaults to UNKNOWN).
                       </td>
                     </tr>
                   ) : (
-                    orgItems.map((item) => (
+                    orgItems
+                      .filter((item) => (orgTenantFilter === "ALL" || item.customer === orgTenantFilter) && (orgStatusFilter === "ALL" || item.approval_status === orgStatusFilter))
+                      .map((item) => (
                       <tr key={item.id} className="align-top">
                         <td className="p-2.5 font-mono whitespace-nowrap">{item.customer}</td>
                         <td className="p-2.5 font-mono text-cyan-300 whitespace-nowrap">{item.context_type}</td>
@@ -1018,17 +1093,37 @@ export function Ais32IntelligencePanel({
                           <span className="block font-mono text-[10px] text-slate-500 break-all">{item.match_pattern}</span>
                           <span className="block text-[10px] text-slate-400">
                             Source: <code className="text-slate-300">{item.source_system}</code> • Verif: <code className="text-slate-300">{item.verification_status}</code>
+                            {item.valid_until ? ` • Valid until: ${String(item.valid_until).slice(0, 10)}` : ""}
                           </span>
+                          {item.metadata_json?.supporting_evidence && (
+                            <span className="block text-[10px] text-cyan-300/90 mt-0.5">
+                              Evidence: {String(item.metadata_json.supporting_evidence)}
+                            </span>
+                          )}
+                          {Array.isArray(item.metadata_json?.allowed_rules) && item.metadata_json.allowed_rules.length > 0 && (
+                            <span className="block text-[10px] text-indigo-300/90 font-mono">
+                              Scope Rules: {item.metadata_json.allowed_rules.join(", ")}
+                            </span>
+                          )}
                           {item.description && (
                             <span className="block text-[10px] text-slate-500 mt-0.5">{item.description}</span>
                           )}
                         </td>
                         <td className="p-2.5 font-mono whitespace-nowrap">
                           <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] ${
-                            item.approval_status === "APPROVED" ? "bg-emerald-950 text-emerald-300" : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
+                            item.approval_status === "APPROVED"
+                              ? "bg-emerald-950 text-emerald-300"
+                              : item.approval_status === "UNKNOWN"
+                              ? "bg-slate-800 text-slate-300"
+                              : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
                           }`}>
                             {item.approval_status}
                           </span>
+                          {item.approved_by && (
+                            <span className="block text-[9px] text-slate-400 mt-0.5">
+                              By: {item.approved_by}{item.approved_at ? ` (${String(item.approved_at).slice(0, 10)})` : ""}
+                            </span>
+                          )}
                         </td>
                         <td className="p-2.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -1041,7 +1136,16 @@ export function Ais32IntelligencePanel({
                                 >
                                   Approve
                                 </button>
-                                {item.approval_status === "PENDING" && (
+                                {item.approval_status !== "UNKNOWN" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDecideOrg(item.id, "UNKNOWN")}
+                                    className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-100 text-[10px]"
+                                  >
+                                    Unknown
+                                  </button>
+                                )}
+                                {item.approval_status !== "REJECTED" && (
                                   <button
                                     type="button"
                                     onClick={() => handleDecideOrg(item.id, "REJECT")}

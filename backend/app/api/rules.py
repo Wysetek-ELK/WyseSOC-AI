@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
@@ -1981,3 +1982,191 @@ async def import_rule_definition(
     if not result or not result.get("success"):
         raise HTTPException(status_code=400, detail="Failed to import authoritative rule definition.")
     return result
+
+
+class RuleVersionEffectiveVerifyRequest(BaseModel):
+    verified_effective_timestamp: str = Field(..., description="UTC ISO-8601 timestamp when rule was verified active on SIEM")
+    verification_source: str = Field(..., min_length=3, max_length=128, description="Source proving historical effective date (e.g. FORTISIEM_SIEM_AUDIT)")
+    evidence_note: str = Field(..., min_length=5, max_length=1000, description="Supporting justification/provenance note")
+
+
+class BulkRuleVersionEffectiveVerifyRequest(BaseModel):
+    rule_identifiers: List[str] = Field(..., min_length=1, max_length=200)
+    verified_effective_timestamp: str = Field(..., description="UTC ISO-8601 timestamp verified active on SIEM")
+    verification_source: str = Field(..., min_length=3, max_length=128)
+    evidence_note: str = Field(..., min_length=5, max_length=1000)
+
+
+def _parse_utc_naive(raw_ts: str):
+    from datetime import datetime, timezone
+    val = str(raw_ts or "").strip()
+    if not val:
+        raise HTTPException(status_code=400, detail="verified_effective_timestamp is required.")
+    try:
+        iso_v = val[:-1] + "+00:00" if val.endswith("Z") else val
+        dt = datetime.fromisoformat(iso_v)
+        return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid ISO-8601 timestamp '{val}': {exc}") from exc
+
+
+async def _create_verified_effective_version(
+    db: AsyncSession,
+    rule: Rule,
+    prior: "RuleVersion",
+    eff_ts,
+    verification_source: str,
+    evidence_note: str,
+    username: str,
+):
+    from sqlalchemy import func
+    from app.models.rule_versioning import RuleVersion
+    from app.services.rule_mapping_service import RuleMappingService
+    from app.utils.datetime_utils import utc_now
+
+    max_v = (
+        await db.execute(
+            select(func.max(RuleVersion.version_number)).where(RuleVersion.rule_db_id == rule.id)
+        )
+    ).scalar() or 0
+    next_num = int(max_v) + 1
+    existing_vers = (
+        await db.execute(select(RuleVersion).where(RuleVersion.rule_db_id == rule.id))
+    ).scalars().all()
+    for ev in existing_vers:
+        ev.is_active = False
+
+    src_clean = re.sub(r"[^A-Za-z0-9_.:-]", "_", verification_source.strip())[:48]
+    prov = f"{prior.source_provenance}|EFFECTIVE_VERIFIED:{username}:{src_clean}"[:128]
+    new_rv = RuleVersion(
+        rule_db_id=rule.id,
+        import_batch_id=prior.import_batch_id,
+        version_number=next_num,
+        original_xml=prior.original_xml,
+        raw_artifact_sha256=prior.raw_artifact_sha256,
+        canonical_definition_sha256=prior.canonical_definition_sha256,
+        parsed_representation_json=dict(prior.parsed_representation_json or {}),
+        executable_ast_json=dict(prior.executable_ast_json or {}),
+        description=prior.description,
+        correlation_window_seconds=prior.correlation_window_seconds,
+        mandatory_event_filters_json=list(prior.mandatory_event_filters_json or []),
+        aggregation_conditions_json=list(prior.aggregation_conditions_json or []),
+        grouping_attributes_json=list(prior.grouping_attributes_json or []),
+        correlation_operators_json=list(prior.correlation_operators_json or []),
+        global_constraints=prior.global_constraints,
+        clear_conditions_json=list(prior.clear_conditions_json or []),
+        mitre_mappings_json=dict(prior.mitre_mappings_json or {}),
+        severity=prior.severity,
+        source_provenance=prov,
+        import_timestamp=utc_now(),
+        verified_effective_timestamp=eff_ts,
+        imported_by=username,
+        parser_version=prior.parser_version,
+        parse_status=prior.parse_status,
+        dependency_status=prior.dependency_status,
+        execution_eligibility=prior.execution_eligibility,
+        is_active=True,
+    )
+    db.add(new_rv)
+    await db.flush()
+    rule.current_version_id = new_rv.id
+    rule.current_version_number = next_num
+    rule.updated_at = utc_now()
+    meta = dict(rule.parsed_metadata or {})
+    meta["effective_verification"] = {
+        "verified_effective_timestamp": eff_ts.isoformat() + "Z",
+        "verification_source": verification_source,
+        "evidence_note": evidence_note,
+        "verified_by": username,
+        "version_number": next_num,
+    }
+    rule.parsed_metadata = meta
+    reconciled = await RuleMappingService(db).reconcile_incidents(
+        siem_instance_id=rule.siem_instance_id or "default",
+        organization_scope=rule.organization_scope,
+    )
+    return new_rv, reconciled
+
+
+@router.post("/versions/verify-effective")
+async def bulk_verify_rule_versions_effective(
+    payload: BulkRuleVersionEffectiveVerifyRequest,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: creates new immutable RuleVersions with verified_effective_timestamp and reconciles incident mappings."""
+    from app.models.rule_versioning import RuleVersion
+
+    eff_ts = _parse_utc_naive(payload.verified_effective_timestamp)
+    results = []
+    for ident in payload.rule_identifiers:
+        clean = str(ident).strip()
+        rule = (
+            await db.execute(
+                select(Rule).where(or_(Rule.id == clean, Rule.rule_id == clean, Rule.event_type == clean))
+            )
+        ).scalars().first()
+        if not rule or not rule.current_version_id:
+            results.append({"identifier": clean, "status": "SKIPPED_NO_VERSION"})
+            continue
+        prior = (
+            await db.execute(select(RuleVersion).where(RuleVersion.id == rule.current_version_id))
+        ).scalar_one_or_none()
+        if not prior:
+            results.append({"identifier": clean, "status": "SKIPPED_NO_VERSION"})
+            continue
+        new_rv, rec = await _create_verified_effective_version(
+            db, rule, prior, eff_ts, payload.verification_source, payload.evidence_note, current_user.username
+        )
+        results.append({
+            "identifier": clean,
+            "rule_id": rule.rule_id,
+            "status": "VERIFIED",
+            "new_version_id": new_rv.id,
+            "new_version_number": new_rv.version_number,
+            "verified_effective_timestamp": eff_ts.isoformat() + "Z",
+            "reconciled": rec,
+        })
+    await db.commit()
+    return {"verified_count": sum(1 for r in results if r["status"] == "VERIFIED"), "results": results}
+
+
+@router.post("/{identifier}/versions/{version_id}/verify-effective")
+async def verify_rule_version_effective(
+    identifier: str,
+    version_id: str,
+    payload: RuleVersionEffectiveVerifyRequest,
+    current_user: User = Depends(_require_rule_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Administrator-only: creates a new immutable RuleVersion with verified_effective_timestamp and reconciles incident mappings."""
+    from app.models.rule_versioning import RuleVersion
+
+    eff_ts = _parse_utc_naive(payload.verified_effective_timestamp)
+    rule = (
+        await db.execute(
+            select(Rule).where(or_(Rule.id == identifier, Rule.rule_id == identifier, Rule.event_type == identifier))
+        )
+    ).scalars().first()
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"SIEM Rule '{identifier}' not found")
+    prior = (
+        await db.execute(
+            select(RuleVersion).where(RuleVersion.id == version_id, RuleVersion.rule_db_id == rule.id)
+        )
+    ).scalar_one_or_none()
+    if not prior:
+        raise HTTPException(status_code=404, detail=f"RuleVersion '{version_id}' not found for rule '{identifier}'")
+
+    new_rv, rec = await _create_verified_effective_version(
+        db, rule, prior, eff_ts, payload.verification_source, payload.evidence_note, current_user.username
+    )
+    await db.commit()
+    return {
+        "rule_id": rule.rule_id,
+        "prior_version_id": prior.id,
+        "new_version_id": new_rv.id,
+        "new_version_number": new_rv.version_number,
+        "verified_effective_timestamp": eff_ts.isoformat() + "Z",
+        "reconciled": rec,
+    }

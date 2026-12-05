@@ -15,7 +15,7 @@ import logging
 import re
 import uuid
 import xml.etree.ElementTree as StdET
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import desc, func, or_, select
@@ -488,13 +488,43 @@ def parse_rule_element(
         dep_status = "RESOLVED" if input_dependencies else "NONE_REQUIRED"
         exec_eligibility = "ELIGIBLE"
 
-    # Optional customer/org scope if ever present in XML
+    # Optional customer/org scope & SIEM rule metadata timestamps if present in XML
     xml_org_scope = (
         elem.findtext("customer")
         or elem.attrib.get("customer")
         or elem.attrib.get("organization")
         or ""
     ).strip()
+    xml_effective_timestamp: Optional[datetime] = None
+    for raw_ts_val in (
+        elem.attrib.get("effectiveFrom"),
+        elem.attrib.get("creationTime"),
+        elem.attrib.get("lastModified"),
+        elem.findtext("EffectiveFrom"),
+        elem.findtext("CreationTime"),
+        elem.findtext("creationTime"),
+        elem.findtext("LastModified"),
+        elem.findtext("lastModified"),
+    ):
+        cand_ts_str = str(raw_ts_val or "").strip()
+        if not cand_ts_str:
+            continue
+        try:
+            if cand_ts_str.isdigit():
+                epoch_v = int(cand_ts_str)
+                sec_v = epoch_v / 1000.0 if epoch_v > 10_000_000_000 else float(epoch_v)
+                xml_effective_timestamp = datetime.fromtimestamp(sec_v, tz=timezone.utc).replace(tzinfo=None)
+                break
+            iso_v = cand_ts_str[:-1] + "+00:00" if cand_ts_str.endswith("Z") else cand_ts_str
+            parsed_dt = datetime.fromisoformat(iso_v)
+            xml_effective_timestamp = (
+                parsed_dt.astimezone(timezone.utc).replace(tzinfo=None)
+                if parsed_dt.tzinfo
+                else parsed_dt
+            )
+            break
+        except Exception:
+            continue
 
     canonical_obj = {
         "event_type": event_type,
@@ -561,6 +591,7 @@ def parse_rule_element(
         "dependency_status": dep_status,
         "execution_eligibility": exec_eligibility,
         "xml_org_scope": xml_org_scope,
+        "xml_effective_timestamp": xml_effective_timestamp,
         "metadata": {
             "source": "AUTHORITATIVE_XML_IMPORT",
             "definition_status": "VERIFIED" if pattern_logic else "INCOMPLETE",
@@ -1251,7 +1282,7 @@ class FortiSIEMXmlImportService:
                     severity=parsed["severity"],
                     source_provenance="AUTHORITATIVE_XML_IMPORT",
                     import_timestamp=now,
-                    verified_effective_timestamp=None,  # Import time != SIEM effective time
+                    verified_effective_timestamp=parsed.get("xml_effective_timestamp"),
                     imported_by=username,
                     parser_version=PARSER_VERSION,
                     parse_status=parsed["parse_status"],

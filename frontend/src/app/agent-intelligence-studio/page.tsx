@@ -74,6 +74,7 @@ import { AiTestWorkbench } from "@/components/compact/AiTestWorkbench";
 import { AccuracyLearningSummary } from "@/components/compact/AccuracyLearningSummary";
 import { Ais32IntelligencePanel } from "@/components/compact/Ais32IntelligencePanel";
 import { ManageVersionHistory } from "@/components/compact/ManageVersionHistory";
+import { GroundTruthCertificationPanel } from "@/components/review/GroundTruthCertificationPanel";
 import { deriveOperationalStatus, deriveSiemRuleStatus } from "@/lib/diagnostics";
 import { copyToClipboard as copyTextToClipboard } from "@/lib/clipboard";
 
@@ -84,7 +85,7 @@ function AgentIntelligenceStudioContent() {
 
   // Compact 3-Tab Architecture State
   const [primaryTab, setPrimaryTab] = useState<"incidents" | "ai_evaluation" | "accuracy" | "settings" | "overview" | "test_ai" | "learning" | "advanced">("incidents");
-  const [reviewSubView, setReviewSubView] = useState<"incidents" | "overview">("incidents");
+  const [reviewSubView, setReviewSubView] = useState<"incidents" | "overview" | "gt3_certification">("incidents");
   const [advancedSection, setAdvancedSection] = useState<"overview" | "editor" | "intelligence" | "contract" | "quality" | "simulation" | "drift" | "history" | "manage_versions" | "xml" | "diagnostics" | "prompt_inspector" | "governance">("editor");
   const [compactUi, setCompactUi] = useState(true);
   const [learningProfile, setLearningProfile] = useState<any | null>(null);
@@ -2679,36 +2680,70 @@ function AgentIntelligenceStudioContent() {
       {/* COMPACT MODE: TAB 1 (REVIEW INCIDENTS) */}
       {!ruleError && !versionError && compactUi && (primaryTab === "incidents" || primaryTab === "overview") && (
         <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
+            <div className="text-[11px] text-slate-300 font-medium">
+              Human Review &amp; Ground Truth Certification Workspace
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setReviewSubView("incidents")}
+                className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
+                  reviewSubView !== "gt3_certification"
+                    ? "bg-cyan-950 text-cyan-200 border-cyan-700"
+                    : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                }`}
+              >
+                Operational Rule Review
+              </button>
+              <button
+                type="button"
+                onClick={() => setReviewSubView("gt3_certification")}
+                className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
+                  reviewSubView === "gt3_certification"
+                    ? "bg-emerald-950 text-emerald-200 border-emerald-700"
+                    : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                }`}
+              >
+                Blind GT-3 Cohort Certification
+              </button>
+            </div>
+          </div>
+
           <Ais32IntelligencePanel
             variant="overview"
             isAdmin={isAdmin}
             isViewer={isViewer}
             selectedRuleId={selectedRuleId}
           />
-          <ReviewIncidentsWorkbench
-            ruleId={selectedRuleId}
-            ruleName={rulePrompt?.rule_name || selectedRule?.name}
-            learningProfile={learningProfile}
-            isAdmin={isAdmin}
-            isViewer={isViewer}
-            selectedVersionId={selectedVersionId}
-            onNavigateToTest={() => handleNavigateTab("ai_evaluation")}
-            onReviewSubmitted={() => {
-              if (selectedRuleId) {
-                fetchLearningProfile(selectedRuleId);
-                if (selectedVersionId) {
-                  fetchQualityPreview(selectedRuleId, selectedVersionId);
+          {reviewSubView === "gt3_certification" ? (
+            <GroundTruthCertificationPanel />
+          ) : (
+            <ReviewIncidentsWorkbench
+              ruleId={selectedRuleId}
+              ruleName={rulePrompt?.rule_name || selectedRule?.name}
+              learningProfile={learningProfile}
+              isAdmin={isAdmin}
+              isViewer={isViewer}
+              selectedVersionId={selectedVersionId}
+              onNavigateToTest={() => handleNavigateTab("ai_evaluation")}
+              onReviewSubmitted={() => {
+                if (selectedRuleId) {
+                  fetchLearningProfile(selectedRuleId);
+                  if (selectedVersionId) {
+                    fetchQualityPreview(selectedRuleId, selectedVersionId);
+                  }
                 }
-              }
-            }}
-            onOpenActualPrompt={(incId) => {
-              setPromptInspectorIncidentId(incId || null);
-              setPromptInspectorRuleId(selectedRuleId);
-              setPromptInspectorVersionId(selectedVersionId);
-              setPromptInspectorInitialMode("capture");
-              setPromptInspectorOpen(true);
-            }}
-          />
+              }}
+              onOpenActualPrompt={(incId) => {
+                setPromptInspectorIncidentId(incId || null);
+                setPromptInspectorRuleId(selectedRuleId);
+                setPromptInspectorVersionId(selectedVersionId);
+                setPromptInspectorInitialMode("capture");
+                setPromptInspectorOpen(true);
+              }}
+            />
+          )}
         </div>
       )}
 
