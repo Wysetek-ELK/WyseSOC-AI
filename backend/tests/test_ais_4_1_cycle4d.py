@@ -901,3 +901,108 @@ async def test_c4d_prompt_retains_event_severity_and_suppresses_payload_wrapper(
     user_txt = c4d_prompt["user_content"]
     assert "PHL_INFO" in user_txt
     assert "PAYLOAD-telemetry_event_severity_category" not in user_txt
+
+
+def test_c4d_sufficiency_fact_dist_extraction_and_config_disabling_wording():
+    # 1. Verify FACT-DIST-FW-ACTIONS / BYTES-RECV / SERVICES dict parsing for browsing FP
+    inc_browse, _ = _make_incident(
+        fid="8562",
+        rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN",
+        rule_name="Heavy TCP Host Scan",
+        events_data=[
+            {
+                "event_type": "FortiGate-traffic",
+                "attributes": {
+                    "srcIpAddr": "172.25.27.98",
+                    "destIpAddr": "151.101.1.1",
+                    "destIpPort": 443,
+                    "service": "Browsing",
+                    "action": "close",
+                    "sentBytes64": 500,
+                    "recvBytes64": 50000,
+                },
+            }
+        ],
+    )
+    _, dyn_scan = _norm_contract("PH_RULE_HEAVY_TCP_HOST_SCAN", "NETWORK_RECONNAISSANCE")
+    norm_scan = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_browse, events=inc_browse.events)
+    pkg_scan = IntelligencePackageBuilder.build_package(
+        incident_id="8562",
+        incident_metadata={"incident_id": "8562"},
+        raw_events=[{"eventId": "ev-1", "eventType": "FortiGate-traffic", "attribute": inc_browse.events[0].attributes}],
+        rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN",
+        rule_name="Heavy TCP Host Scan",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_scan,
+        include_multi_event_summary=True,
+    )
+    suff = EvidenceSufficiencyEngine.assess_pre_llm_sufficiency(
+        archetype="NETWORK_RECONNAISSANCE",
+        rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN",
+        norm_result=norm_scan,
+        intel_package=pkg_scan,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False, "matched_records": []},
+        contract=dyn_scan,
+    )
+    assert suff.signals["is_browsing_fp"] is True
+    assert suff.authorization_relevant is False
+    assert suff.authorization_state == "NOT_APPLICABLE"
+    assert suff.sufficiency_state == PreLLMEvidenceSufficiencyState.SUFFICIENT
+
+    # 2. Verify 'disabling' grammatical inflection in CONFIGURATION_MONITORING security control check
+    inc_cfg, _ = _make_incident(
+        fid="11990",
+        rule_id="PH_RULE_FGT_Config_Change",
+        rule_name="FortiGate Config Change",
+        events_data=[
+            {
+                "event_type": "FortiGate-event-system",
+                "attributes": {
+                    "user": "rohitp",
+                    "hostName": "GDC-MSSP-FW2",
+                    "cfgpath": "system.external-resource",
+                    "cfgattr": "status[enable->disable]",
+                    "action": "Edit",
+                },
+            }
+        ],
+    )
+    leg_cfg, dyn_cfg = _norm_contract("PH_RULE_FGT_Config_Change", "CONFIGURATION_MONITORING")
+    norm_cfg = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_cfg, events=inc_cfg.events)
+    pf_cfg = EvidencePreflightValidator.validate_preflight("11990", leg_cfg, norm_cfg, allow_simulation=True)
+    gr_cfg = ModelClaimExtractor.extract_and_ground_claims(
+        "11990",
+        {
+            "supporting_claims": [
+                {
+                    "field": "config.change_attribute",
+                    "asserted_value": "status[enable->disable]",
+                    "claim_text": "Security external resource status changed from enable to disable.",
+                    "evidence_ids": [norm_cfg.evidence_by_field["config.change_attribute"][0].evidence_id],
+                }
+            ]
+        },
+        norm_cfg,
+        candidate_grounding=True,
+    )
+    v_cfg = ModularVerdictValidator.validate(
+        incident_id="11990",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=pf_cfg,
+        claim_grounding=gr_cfg,
+        normalization_result=norm_cfg,
+        legacy_contract=leg_cfg,
+        dynamic_contract=dyn_cfg,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False},
+        model_output={
+            "activity_characterization": "SUSPICIOUS",
+            "detection_validity": "CONFIRMED",
+            "operational_impact": "POSSIBLE",
+            "authorization_status": "UNKNOWN",
+            "reason": "Configuration change detected on FortiGate device disabling 'Test' external resource without approval.",
+        },
+        candidate_profile="AIS41-C4D-CANDIDATE",
+    )
+    assert v_cfg.final_verdict == "TRUE_POSITIVE", repr(v_cfg)

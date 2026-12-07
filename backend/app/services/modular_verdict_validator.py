@@ -554,7 +554,8 @@ class ModularVerdictValidator:
                         for c in grounded_claims
                     )
                     if has_ctrl_disable_evidence and cites_config_change and any(
-                        tok in model_reason.lower() for tok in ("disable", "enable->disable", "external-resource", "tamper", "control")
+                        tok in model_reason.lower()
+                        for tok in ("disabl", "enable->disable", "external-resource", "external resource", "tamper", "control")
                     ):
                         has_affirmative_tampering = True
                 if au_raw != "VERIFIED_UNAUTHORIZED" and ac_raw != "MALICIOUS" and not has_affirmative_tampering:

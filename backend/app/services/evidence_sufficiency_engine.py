@@ -416,32 +416,54 @@ class EvidenceSufficiencyEngine:
                 dst_ports.add(int(m.group(1)))
 
         services = {s.lower() for s in _vals("network.service")}
+        svc_fact = facts_by_id.get("FACT-DIST-SERVICES") or facts_by_type.get("service_distribution")
+        if isinstance(svc_fact, dict):
+            services.update(str(k).strip().lower() for k in svc_fact.keys() if k)
+
         actions = {a.lower() for a in _vals("security.action")}
-        dist_act_str = str(facts_by_type.get("FIREWALL_ACTION_DISTRIBUTION") or "").lower()
+        dist_act_raw = facts_by_id.get("FACT-DIST-FW-ACTIONS") or facts_by_type.get("firewall_action_distribution") or facts_by_type.get("FIREWALL_ACTION_DISTRIBUTION")
         action_counts: Dict[str, int] = {}
-        for m in re.finditer(r"([a-z0-9_\-]+):(\d+)", dist_act_str):
-            action_counts[m.group(1)] = int(m.group(2))
+        if isinstance(dist_act_raw, dict):
+            for ak, av in dist_act_raw.items():
+                cnt = _parse_int(av)
+                if ak and cnt is not None:
+                    ak_l = str(ak).strip().lower()
+                    action_counts[ak_l] = cnt
+                    actions.add(ak_l)
+        else:
+            for m in re.finditer(r"([a-z0-9_\-]+)\s*:\s*(\d+)", str(dist_act_raw or "").lower()):
+                action_counts[m.group(1)] = int(m.group(2))
+                actions.add(m.group(1))
 
         bytes_out_vals = [x for x in (_parse_int(v) for v in _vals("network.bytes_out")) if x is not None]
         bytes_in_vals = [x for x in (_parse_int(v) for v in _vals("network.bytes_in")) if x is not None]
-        total_out = _parse_int(facts_by_type.get("BYTES_SENT_TOTAL"))
+        total_out = _parse_int(
+            facts_by_id.get("FACT-DIST-BYTES-SENT")
+            or facts_by_type.get("network.bytes_out_total")
+            or facts_by_type.get("BYTES_SENT_TOTAL")
+        )
         if total_out is None:
             total_out = sum(bytes_out_vals)
-        total_in = _parse_int(facts_by_type.get("BYTES_RECEIVED_TOTAL"))
+        total_in = _parse_int(
+            facts_by_id.get("FACT-DIST-BYTES-RECV")
+            or facts_by_type.get("network.bytes_in_total")
+            or facts_by_type.get("BYTES_RECEIVED_TOTAL")
+        )
         if total_in is None:
             total_in = sum(bytes_in_vals)
 
         event_types = {e.lower() for e in _vals("security.event_type")}
         sev_cats = {s.lower() for s in _vals("telemetry.event_severity_category")}
         eps_vals = _vals("telemetry.events_per_sec")
-        eps_str = str(facts_by_type.get("EVENTS_PER_SEC_METRICS") or "")
+        eps_str = str(facts_by_id.get("FACT-DIST-EPS") or facts_by_type.get("events_per_sec_metrics") or facts_by_type.get("EVENTS_PER_SEC_METRICS") or "")
         cfg_paths = " ".join(_vals("config.object_path") + _vals("telemetry.objectpath")).lower()
         cfg_attrs = " ".join(_vals("config.change_attribute") + _vals("telemetry.cfgattr")).lower()
         cfg_objs = " ".join(_vals("config.object_name") + _vals("telemetry.cfgobj")).lower()
         log_descs = " ".join(_vals("security.log_description")).lower()
         log_details = " ".join(_vals("telemetry.log_detail")).lower()
         ti_vals = _vals("threat_intel.indicator") + _vals("threat_intel.threat_name")
-        ip_dir = str(facts_by_type.get("IP_DIRECTIONALITY") or "").upper()
+        ip_dir_val = facts_by_id.get("FACT-DIST-TRAFFIC-SCOPE") or facts_by_type.get("traffic_scope_distribution") or facts_by_type.get("IP_DIRECTIONALITY") or ""
+        ip_dir = str(ip_dir_val).upper()
 
         # Archetype-specific mandatory evidence and material authorization determination
         mandatory_map: Dict[str, List[str]] = {
@@ -488,7 +510,7 @@ class EvidenceSufficiencyEngine:
         has_active_eps = bool(eps_vals) or ("avg=" in eps_str.lower() and "avg=0.0" not in eps_str.lower())
         is_browsing_fp = (
             canon_arch == "NETWORK_RECONNAISSANCE"
-            and "browsing" in services
+            and any("browsing" in s for s in services)
             and bool(dst_ports)
             and dst_ports.issubset({80, 443, 53})
             and non_timeout_deny == 0
