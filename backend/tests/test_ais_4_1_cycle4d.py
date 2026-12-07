@@ -856,3 +856,48 @@ async def test_ais32_per_incident_session_expunge_lifecycle():
         assert len(db.identity_map) == 0
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_c4d_prompt_retains_event_severity_and_suppresses_payload_wrapper():
+    inc, rule = _make_incident(
+        fid="21614",
+        rule_id="PH_RULE_ANOMALY_DECREASING_EPS",
+        rule_name="Decreasing EPS Anomaly",
+        events_data=[
+            {
+                "event_type": "PH_DEV_MON_PERF_EPS",
+                "attributes": {
+                    "eventSeverity": "PHL_INFO",
+                    "eventsPerSec": 16.07,
+                    "hostName": "collector-01",
+                    "hostIpAddr": "172.26.26.41",
+                    "reportingVendor": "Fortinet",
+                    "reportingModel": "FortiSIEM",
+                    "reportingCity": "Dallas",
+                    "reportingState": "TX",
+                    "reportingCountry": "US",
+                    "relayingIp": "172.26.26.31",
+                    "incidentRptIp": "172.26.26.41",
+                    "fileName": "syslog.log",
+                    **{f"extraField{i}": f"val-{i}" for i in range(16)},
+                },
+            }
+        ],
+    )
+    inc.raw_payload = {"eventSeverityCat": "MEDIUM"}
+    _, dyn = _norm_contract("PH_RULE_ANOMALY_DECREASING_EPS", "OPERATIONAL_MONITORING")
+    c4d_prompt = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=dyn,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False, "matched_records": []},
+        fortisiem_incident_id="21614",
+        historical_version_status="HISTORICAL_RULE_VERSION_UNVERIFIED",
+        candidate_profile="AIS41-C4D-CANDIDATE",
+    )
+    assert not c4d_prompt["overflow_error"]
+    user_txt = c4d_prompt["user_content"]
+    assert "PHL_INFO" in user_txt
+    assert "PAYLOAD-telemetry_event_severity_category" not in user_txt

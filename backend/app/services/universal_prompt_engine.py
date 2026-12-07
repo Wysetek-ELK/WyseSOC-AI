@@ -66,7 +66,7 @@ _ARCHETYPE_GUIDANCE_C4D: Dict[str, str] = {
     "OPERATIONAL_MONITORING": (
         "ARCHETYPE RULE (OPERATIONAL_MONITORING): Operational health alert (NOT a cyberattack). "
         "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) ONLY for persistent collector/agent crashes or unrecovered outages. "
-        "Informational (`PHL_INFO`) log-delay notices (`PH_DEV_MON_LOG_*`) without crash/outage errors, OR EPS variance alerts with active non-zero `events_per_sec` (`avg > 0`) and continuous ingestion, are `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`), even without historical baselines. Describe EPS changes as 'EPS decreased from X to Y' (never say 'dropped' or 'blocked'). Cite `EV-...-telemetry_event_severity_category` (never numeric `telemetry_event_severity`) or `FACT-DIST-SEVERITIES` for `PHL_INFO`, and `FACT-DIST-EPS` for EPS metrics."
+        "Informational (`PHL_INFO`) log-delay notices (`PH_DEV_MON_LOG_*`) without crash/outage errors, OR EPS variance alerts with active non-zero `events_per_sec` (`avg > 0`) and continuous ingestion, are `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`), even without historical baselines. Describe EPS changes as 'EPS decreased from X to Y' (never say 'dropped' or 'blocked'). Cite `FACT-DIST-SEVERITIES` or exact `EV-...-telemetry_event_severity` / `EV-...-telemetry_event_severity_category` matching its literal value (e.g. `PHL_INFO` vs `MEDIUM`/`LOW`), and `FACT-DIST-EPS` for EPS metrics."
     ),
     "WEB_FILTER_POLICY": (
         "ARCHETYPE RULE (WEB_FILTER_POLICY): Blocked outbound web-filter requests (`action=blocked`, `bytes_received_total=0`) to ordinary categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Games, Streaming) without threat-intel or bypass are `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`)."
@@ -1136,7 +1136,7 @@ class UniversalPromptEngine:
                     ).strip()
                     for f in ordered_facts
                 ]
-            elif use_prompt_c3:
+            if use_prompt_c3:
                 crit_fields |= {
                     "telemetry.event_severity",
                     "telemetry.events_per_sec",
@@ -1286,7 +1286,7 @@ class UniversalPromptEngine:
                     "telemetry.transport", "endpoint.device_id", "endpoint.hardware_vendor",
                 )
                 has_ev_sev_cat = any(
-                    str(r.get("source_field") or "").lower() == "telemetry.event_severity_category"
+                    str(r.get("source_field") or "").lower() in {"telemetry.event_severity_category", "telemetry.event_severity"}
                     and "-PAYLOAD-" not in str(r.get("evidence_id") or "")
                     for r in work_payload["canonical_evidence"]
                 )
