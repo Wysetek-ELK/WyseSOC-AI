@@ -257,6 +257,7 @@ class OrganizationalContextService:
             created_by=created_by,
         )
         db.add(rec)
+        await db.flush()
         db.add(
             AuditLog(
                 username=created_by,
@@ -334,7 +335,15 @@ class OrganizationalContextService:
                 action=f"ORG_CONTEXT_{act}",
                 resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
-                details={"customer": rec.customer, "context_type": rec.context_type, "reason": reason, "approval_status": rec.approval_status, "verification_status": rec.verification_status},
+                details={
+                    "customer": rec.customer,
+                    "context_type": rec.context_type,
+                    "context_value": rec.context_value,
+                    "record_version": rec.record_version,
+                    "reason": reason,
+                    "approval_status": rec.approval_status,
+                    "verification_status": rec.verification_status,
+                },
             )
         )
         await db.commit()
@@ -412,7 +421,14 @@ class OrganizationalContextService:
                 action="ORG_CONTEXT_UPDATED",
                 resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
-                details={"customer": rec.customer, "context_type": rec.context_type, "record_version": rec.record_version},
+                details={
+                    "customer": rec.customer,
+                    "context_type": rec.context_type,
+                    "context_value": rec.context_value,
+                    "record_version": rec.record_version,
+                    "approval_status": rec.approval_status,
+                    "verification_status": rec.verification_status,
+                },
             )
         )
         await db.commit()
@@ -440,6 +456,44 @@ class OrganizationalContextService:
                 OrganizationalContextRecord.verification_status == "VERIFIED",
             )
         return list((await db.execute(stmt)).scalars().all())
+
+    @classmethod
+    async def list_available_tenants(
+        cls,
+        db: AsyncSession,
+        *,
+        user_customer: Optional[str] = None,
+        is_admin: bool = False,
+    ) -> List[str]:
+        """Returns distinct tenant identifiers visible to the current user without cross-tenant leakage."""
+        if not is_admin and user_customer and user_customer != "DEFAULT":
+            return [user_customer]
+
+        from app.models.incident import Incident
+        from app.models.rule import Rule
+
+        tenants: set[str] = set()
+        ctx_customers = (
+            await db.execute(select(OrganizationalContextRecord.customer).distinct())
+        ).scalars().all()
+        for c in ctx_customers:
+            if c and str(c).strip():
+                tenants.add(str(c).strip())
+
+        inc_customers = (await db.execute(select(Incident.customer).distinct())).scalars().all()
+        for c in inc_customers:
+            if c and str(c).strip():
+                tenants.add(str(c).strip())
+
+        rule_scopes = (await db.execute(select(Rule.organization_scope).distinct())).scalars().all()
+        for s in rule_scopes:
+            val = str(s or "").strip()
+            if val and val.upper() != "GLOBAL":
+                tenants.add(val)
+
+        if not tenants:
+            tenants.add("DEFAULT")
+        return sorted(tenants)
 
     @classmethod
     async def resolve_relevant_context(

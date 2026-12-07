@@ -9,7 +9,7 @@
 - **Application URL:** `http://172.26.41.240:3000` (or configured reverse-proxy ingress `/` once Server 1 deployment completes via UPLA Gate 2).
 - **Navigation Paths:**
   1. **Organizational Context Verification:**
-     Left Sidebar -> **Agent Intelligence Studio** (`/agent-intelligence-studio`) -> **Benchmark & Readiness** tab -> click **Org Context** button (opens the Organizational Intelligence Verification modal; filter by `Tenant` = `Demo-SOC` / `GDC_NOC` and `Status` = `PENDING`).
+     Left Sidebar -> **Agent Intelligence Studio** (`/agent-intelligence-studio`) -> **Organizational Intelligence** tab (`/agent-intelligence-studio?tab=organizational_intelligence`, accessible directly without selecting any rule) -> select `Tenant` (`Demo-SOC` / `GDC_NOC`) and filter `Status` = `PENDING` (with record editing, approval controls, and Audit History).
   2. **Blind GT-3 Incident Certification:**
      Left Sidebar -> **Agent Intelligence Studio** (`/agent-intelligence-studio`) -> **Review Incidents** tab -> select **Blind GT-3 Cohort Certification** toggle *(or directly navigate to `/human-review-queue`)*.
   3. **User Account Management (Second Independent Reviewer):**
@@ -36,7 +36,7 @@ If only one human reviewer account currently exists:
 
 ### A. 27 Existing `PENDING / PROPOSED` Records (Currently `0/27` Verified)
 
-Review each record in the **Org Context** modal under **Agent Intelligence Studio** and click **Approve** (if confirmed with CMDB/network documentation), **Unknown** (if ownership/mask remains unconfirmed — remains `UNKNOWN` safely without assuming benignity), or **Reject** (if inaccurate):
+Review each record in the **Organizational Intelligence** tab under **Agent Intelligence Studio** and click **Approve** (if confirmed with CMDB/network documentation), **Unknown** (if ownership/mask remains unconfirmed — remains `UNKNOWN` safely without assuming benignity), **Edit** (to refine patterns/evidence/validity), or **Reject** (if inaccurate):
 
 | Tenant | Type | Count | Proposed Patterns (`PENDING`) | Associated DEV20 Incidents | Required Human Evidence |
 |---|---|---:|---|---|---|
@@ -47,7 +47,7 @@ Review each record in the **Org Context** modal under **Agent Intelligence Studi
 
 ### B. Missing Authorization / Policy Context Records Needed for Decisive Verdicts
 
-Use **+ Add Verified Organizational Record** inside the Org Context modal (scoped strictly to the correct tenant `Demo-SOC` or `GDC_NOC`) to add authoritative records for these unresolved activities (or mark unknown if unconfirmed):
+Use **Add Context Record** inside the **Organizational Intelligence** tab (scoped strictly to the selected tenant `Demo-SOC` or `GDC_NOC`) to add authoritative records for these unresolved activities (or mark unknown if unconfirmed):
 
 | Incident(s) | Tenant | Suggested Context Type | Entity / Question to Verify |
 |---|---|---|---|
@@ -89,9 +89,9 @@ To unblock automated `PUBLISHED` binary Mode C decisions (`HISTORICAL_RULE_VERSI
 ## 6. Exact Manual Steps & Completion Indicators
 
 1. **Create Reviewer 2** (Section 2) and log in as Reviewer 2.
-2. **Verify Org Intelligence** in Studio -> `Org Context`: decide all 27 pending records (`Approve` / `Unknown` / `Reject`) and add verified tenant-scoped records for Section 3B where known.
+2. **Verify Org Intelligence** in **Agent Intelligence Studio -> Organizational Intelligence** tab: decide all 27 pending records (`Approve` / `Unknown` / `Reject`) and add verified tenant-scoped records for Section 3B where known.
 3. **Complete Blind GT-3 Certification** for all 20 DEV20 items (starting with `8531`, `18092`, `10548`, `12058`, `155`) in `Blind GT-3 Cohort Certification` -> select classification (`TRUE_POSITIVE` / `FALSE_POSITIVE` / `INSUFFICIENT_EVIDENCE`), cite evidence IDs & justification, click **Submit Certification**. Adjudicate any `Disputed` (`CONFLICT_PENDING_ADJUDICATION`) items via an Admin/Supervisor reviewer.
 4. **Expected Completion Indicators:**
-   - **Org Context Modal:** `PENDING` count = `0` for `Demo-SOC` and `GDC_NOC` (`27/27` reviewed cleanly).
+   - **Organizational Intelligence Tab:** `PENDING` count = `0` for `Demo-SOC` and `GDC_NOC` (`27/27` reviewed cleanly).
    - **Blind GT-3 Cohort Summary:** `Certified` (`GT3_CERTIFIED`) + resolved `Insufficient Evidence` = `20/20` (`Pending Review = 0`, `Disputed = 0`).
 5. **Confirm Readiness:** Reply in chat to confirm human actions are complete and authorize execution of the Cycle 4c live DEV20 benchmark on Server 2 (`concurrency=1`).

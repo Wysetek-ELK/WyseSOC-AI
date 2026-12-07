@@ -42,11 +42,13 @@ import {
   FlaskConical,
   Trash2,
   Archive,
+  Building2,
 } from "lucide-react";
 import { ActualPromptInspectorModal } from "@/components/prompt-inspector/ActualPromptInspectorModal";
 import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
 import {
   api,
+  ais32Api,
   formatApiErrorMessage,
   User,
   RuleItem,
@@ -81,6 +83,8 @@ import { copyToClipboard as copyTextToClipboard } from "@/lib/clipboard";
 function AgentIntelligenceStudioContent() {
   // Navigation / View mode
   const [viewMode, setViewMode] = useState<"table" | "studio">("table");
+  const [landingTab, setLandingTab] = useState<"rules" | "organizational_intelligence">("rules");
+  const [orgRegistrySummary, setOrgRegistrySummary] = useState<{ total: number; approved: number; pending: number } | null>(null);
   const [studioTab, setStudioTab] = useState<"editor" | "intelligence" | "contract" | "quality" | "simulation" | "drift" | "learning" | "history">("editor");
 
   // Compact 3-Tab Architecture State
@@ -361,6 +365,17 @@ function AgentIntelligenceStudioContent() {
     async function init() {
       api.getMe().then(setCurrentUser).catch(() => null);
       api.getLlmStatus().then((s) => setLlmOnline(Boolean(s?.is_healthy))).catch(() => setLlmOnline(false));
+      ais32Api
+        .listOrgContext()
+        .then((res) => {
+          const items = res.items || [];
+          setOrgRegistrySummary({
+            total: items.length,
+            approved: items.filter((i) => i.approval_status === "APPROVED").length,
+            pending: items.filter((i) => i.approval_status === "PENDING").length,
+          });
+        })
+        .catch(() => null);
 
       if (typeof window !== "undefined") {
         const saved = localStorage.getItem("VERDICTUM_COMPACT_UI_ENABLED");
@@ -380,6 +395,13 @@ function AgentIntelligenceStudioContent() {
           const matched = (fetchedRules || []).find((r: RuleItem) => r.id === ruleParam || r.rule_id === ruleParam);
           setSelectedRuleId(matched ? matched.id : ruleParam);
           setViewMode("studio");
+        } else if (
+          tabParam === "organizational_intelligence" ||
+          tabParam === "org_intelligence" ||
+          tabParam === "org_context"
+        ) {
+          setViewMode("table");
+          setLandingTab("organizational_intelligence");
         }
 
         if (tabParam) {
@@ -840,6 +862,7 @@ function AgentIntelligenceStudioContent() {
 
   const handleBackToTable = () => {
     setViewMode("table");
+    setLandingTab("rules");
     setSelectedRuleId("");
     setSelectedVersionId("");
     setRuleError(null);
@@ -851,9 +874,42 @@ function AgentIntelligenceStudioContent() {
       url.searchParams.delete("ruleId");
       url.searchParams.delete("version_id");
       url.searchParams.delete("versionId");
+      url.searchParams.delete("tab");
       window.history.pushState({}, "", url.toString());
     }
     loadSummaries();
+  };
+
+  const handleSelectLandingTab = (tab: "rules" | "organizational_intelligence") => {
+    setLandingTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (tab === "organizational_intelligence") {
+        url.searchParams.set("tab", "organizational_intelligence");
+      } else {
+        url.searchParams.delete("tab");
+      }
+      window.history.pushState({}, "", url.toString());
+    }
+  };
+
+  const handleOpenOrgRegistry = () => {
+    setViewMode("table");
+    setLandingTab("organizational_intelligence");
+    setSelectedRuleId("");
+    setSelectedVersionId("");
+    setRuleError(null);
+    setVersionError(null);
+    clearForm();
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("rule_id");
+      url.searchParams.delete("ruleId");
+      url.searchParams.delete("version_id");
+      url.searchParams.delete("versionId");
+      url.searchParams.set("tab", "organizational_intelligence");
+      window.history.pushState({}, "", url.toString());
+    }
   };
 
   const handleSwitchRuleInStudio = (ruleId: string) => {
@@ -1341,6 +1397,65 @@ function AgentIntelligenceStudioContent() {
           </div>
         </div>
 
+        {/* Main Landing Page Navigation Tabs (Accessible without selecting any rule) */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90"
+          data-testid="studio-landing-tabs"
+        >
+          <div className="flex items-center gap-1 text-xs">
+            <button
+              type="button"
+              data-testid="landing-tab-rules"
+              onClick={() => handleSelectLandingTab("rules")}
+              className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
+                landingTab === "rules"
+                  ? "border-cyan-400 text-cyan-300 bg-slate-900/60"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30"
+              }`}
+            >
+              <Table className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Detection Rules Directory</span>
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300">
+                {totalRulesCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="landing-tab-org-intelligence"
+              onClick={() => handleSelectLandingTab("organizational_intelligence")}
+              className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
+                landingTab === "organizational_intelligence"
+                  ? "border-indigo-400 text-indigo-200 bg-slate-900/60"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Organizational Intelligence</span>
+              {orgRegistrySummary && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-indigo-950/80 border border-indigo-800/60 text-indigo-200">
+                  {orgRegistrySummary.approved} appr
+                  {orgRegistrySummary.pending > 0 ? ` • ${orgRegistrySummary.pending} pend` : ""}
+                </span>
+              )}
+            </button>
+          </div>
+          <span className="text-[10px] text-slate-500 hidden sm:inline pr-1">
+            {landingTab === "organizational_intelligence"
+              ? "Tenant-level organizational intelligence (applies across rules per tenant)"
+              : "Rule-level policies, quality gates & contracts"}
+          </span>
+        </div>
+
+        {landingTab === "organizational_intelligence" ? (
+          <Ais32IntelligencePanel
+            variant="org_registry"
+            isAdmin={isAdmin}
+            isViewer={isViewer}
+            userCustomer={currentUser?.customer}
+            onOrgSummaryChange={setOrgRegistrySummary}
+          />
+        ) : (
+          <>
         {/* Top Metrics Cards (6 Compact KPI Cards) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-900/60 shadow-sm">
@@ -1805,6 +1920,8 @@ function AgentIntelligenceStudioContent() {
               </div>
             </div>
           </div>
+        )}
+          </>
         )}
         {/* Actual LLM Prompt Inspector Modal (Table View) */}
         <ActualPromptInspectorModal
@@ -2714,7 +2831,10 @@ function AgentIntelligenceStudioContent() {
             variant="overview"
             isAdmin={isAdmin}
             isViewer={isViewer}
+            userCustomer={currentUser?.customer}
             selectedRuleId={selectedRuleId}
+            selectedRuleCustomer={selectedRule?.customer || selectedRule?.organization_scope}
+            onOpenOrgRegistry={handleOpenOrgRegistry}
           />
           {reviewSubView === "gt3_certification" ? (
             <GroundTruthCertificationPanel />
@@ -2788,7 +2908,10 @@ function AgentIntelligenceStudioContent() {
             variant="accuracy"
             isAdmin={isAdmin}
             isViewer={isViewer}
+            userCustomer={currentUser?.customer}
             selectedRuleId={selectedRuleId}
+            selectedRuleCustomer={selectedRule?.customer || selectedRule?.organization_scope}
+            onOpenOrgRegistry={handleOpenOrgRegistry}
           />
           <AccuracyLearningSummary
             ruleId={selectedRuleId}

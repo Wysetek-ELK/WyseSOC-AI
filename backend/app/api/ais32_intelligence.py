@@ -433,8 +433,14 @@ async def list_org_context(
     rows = await OrganizationalContextService.list_records(
         db, customer=eff_customer, context_type=context_type, only_approved=only_approved
     )
+    available_tenants = await OrganizationalContextService.list_available_tenants(
+        db,
+        user_customer=user_cust,
+        is_admin=(current_user.role == "Administrator"),
+    )
     return {
         "total": len(rows),
+        "available_tenants": available_tenants,
         "items": [
             {
                 "id": r.id,
@@ -488,7 +494,7 @@ async def discover_org_context_proposals(
         except Exception:
             pass
     try:
-        return await OrganizationalContextService.discover_proposed_context_for_cohort(
+        res = await OrganizationalContextService.discover_proposed_context_for_cohort(
             db,
             cohort_key=cohort_key,
             cmdb_devices=cmdb_devices,
@@ -496,6 +502,8 @@ async def discover_org_context_proposals(
             created_by=current_user.username,
             persist=persist,
         )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
@@ -526,6 +534,7 @@ async def create_org_context(
             created_by=current_user.username,
             auto_approve=req.auto_approve,
         )
+        CacheService.invalidate_rule_intelligence_caches()
         return {"id": rec.id, "approval_status": rec.approval_status, "customer": rec.customer}
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -548,6 +557,7 @@ async def decide_org_context(
             is_admin=(current_user.role == "Administrator"),
             reason=req.reason,
         )
+        CacheService.invalidate_rule_intelligence_caches()
         return {
             "id": rec.id,
             "approval_status": rec.approval_status,
@@ -584,6 +594,7 @@ async def update_org_context(
             metadata_json=req.metadata_json,
             clear_validity=req.clear_validity,
         )
+        CacheService.invalidate_rule_intelligence_caches()
         return {
             "id": rec.id,
             "approval_status": rec.approval_status,
@@ -602,13 +613,15 @@ async def bulk_import_org_context(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst),
 ):
-    return await OrganizationalContextService.import_context_records_bulk(
+    res = await OrganizationalContextService.import_context_records_bulk(
         db,
         records=req.records,
         actor_username=current_user.username,
         actor_customer=getattr(current_user, "customer", None),
         is_admin=(current_user.role == "Administrator"),
     )
+    CacheService.invalidate_rule_intelligence_caches()
+    return res
 
 
 @router.post("/cohorts/ais33-pilot/ensure")

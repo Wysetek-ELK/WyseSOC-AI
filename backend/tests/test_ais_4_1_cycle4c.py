@@ -734,4 +734,24 @@ async def test_human_review_statuses_and_org_context_unknown_and_edit():
         )
         assert edited.approval_status == "PENDING"
         assert edited.verification_status == "PROPOSED"
+
+        # Tenant discovery & audit log filtering
+        from sqlalchemy import select
+        from app.models.audit import AuditLog
+
+        admin_tenants = await OrganizationalContextService.list_available_tenants(db, user_customer="DEFAULT", is_admin=True)
+        assert "Demo-SOC" in admin_tenants
+        scoped_tenants = await OrganizationalContextService.list_available_tenants(db, user_customer="GDC_NOC", is_admin=False)
+        assert scoped_tenants == ["GDC_NOC"]
+
+        audit_rows = (
+            await db.execute(
+                select(AuditLog).where(
+                    AuditLog.resource_type == "ORGANIZATIONAL_CONTEXT",
+                    AuditLog.resource_id == rec.id,
+                )
+            )
+        ).scalars().all()
+        actions = {a.action for a in audit_rows}
+        assert {"ORG_CONTEXT_CREATED", "ORG_CONTEXT_UNKNOWN", "ORG_CONTEXT_APPROVE", "ORG_CONTEXT_UPDATED"}.issubset(actions)
     await engine.dispose()

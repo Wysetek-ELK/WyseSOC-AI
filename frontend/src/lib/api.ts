@@ -2525,11 +2525,21 @@ export const api = {
     return res.json();
   },
 
-  async getAuditLogs(params: { page?: number; page_size?: number; action?: string } = {}) {
+  async getAuditLogs(params: {
+    page?: number;
+    page_size?: number;
+    action?: string;
+    resource_type?: string;
+    resource_id?: string;
+    username?: string;
+  } = {}) {
     const q = new URLSearchParams();
     if (params.page) q.set("page", params.page.toString());
     if (params.page_size) q.set("page_size", params.page_size.toString());
     if (params.action) q.set("action", params.action);
+    if (params.resource_type) q.set("resource_type", params.resource_type);
+    if (params.resource_id) q.set("resource_id", params.resource_id);
+    if (params.username) q.set("username", params.username);
 
     const res = await fetchWithAuth(`${API_BASE}/audit?${q.toString()}`);
     if (!res.ok) throw new Error("Failed to fetch audit logs");
@@ -5082,7 +5092,7 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
-  async listOrgContext(customer?: string): Promise<{ total: number; items: Ais32OrgContextItem[] }> {
+  async listOrgContext(customer?: string): Promise<{ total: number; available_tenants?: string[]; items: Ais32OrgContextItem[] }> {
     const qs = customer ? `?customer=${encodeURIComponent(customer)}` : "";
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context${qs}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

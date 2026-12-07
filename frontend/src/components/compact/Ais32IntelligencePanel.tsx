@@ -5,35 +5,44 @@ import Link from "next/link";
 import {
   Activity,
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Cpu,
   Database,
+  Edit3,
   ExternalLink,
   FileText,
+  History,
   Lock,
   Plus,
   RefreshCw,
   Scale,
+  Search,
   Shield,
   ShieldCheck,
   X,
 } from "lucide-react";
-import { ais32Api, Ais32ContractSummary, Ais32OrgContextItem } from "@/lib/api";
+import { api, ais32Api, Ais32ContractSummary, Ais32OrgContextItem } from "@/lib/api";
 
 interface Ais32IntelligencePanelProps {
-  variant: "overview" | "accuracy";
+  variant: "overview" | "accuracy" | "org_registry";
   isAdmin: boolean;
   isViewer?: boolean;
+  userCustomer?: string | null;
   selectedRuleId?: string | null;
+  selectedRuleCustomer?: string | null;
+  onOpenOrgRegistry?: () => void;
+  onOrgSummaryChange?: (summary: { total: number; approved: number; pending: number }) => void;
 }
 
 export function Ais32IntelligencePanel({
   variant,
   isAdmin,
   isViewer = false,
+  userCustomer,
   selectedRuleId,
+  selectedRuleCustomer,
+  onOpenOrgRegistry,
+  onOrgSummaryChange,
 }: Ais32IntelligencePanelProps) {
   const [overview, setOverview] = useState<Record<string, any> | null>(null);
   const [contracts, setContracts] = useState<Ais32ContractSummary[]>([]);
@@ -60,7 +69,9 @@ export function Ais32IntelligencePanel({
   const [runKeyInput, setRunKeyInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [expandedRuleTable, setExpandedRuleTable] = useState(true);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
+  const [expandedRuleTable, setExpandedRuleTable] = useState(!selectedRuleId);
 
   // Contract Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -70,25 +81,108 @@ export function Ais32IntelligencePanel({
   const [approvingContract, setApprovingContract] = useState(false);
   const [contractReviewNote, setContractReviewNote] = useState("");
 
-  // Org Context Modal state
-  const [orgModalOpen, setOrgModalOpen] = useState(false);
-  const [newCustomer, setNewCustomer] = useState("DEFAULT");
+  // Centralized Org Intelligence Registry state
+  const isTenantLocked = Boolean(!isAdmin && userCustomer && userCustomer !== "DEFAULT");
+  const [availableTenants, setAvailableTenants] = useState<string[]>([]);
+  const [orgTenantFilter, setOrgTenantFilter] = useState(isTenantLocked && userCustomer ? userCustomer : "ALL");
+  const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
+  const [orgTypeFilter, setOrgTypeFilter] = useState("ALL");
+  const [orgSearch, setOrgSearch] = useState("");
+  const [orgSubView, setOrgSubView] = useState<"records" | "audit">("records");
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newCustomer, setNewCustomer] = useState(isTenantLocked && userCustomer ? userCustomer : "DEFAULT");
+  const [customCustomer, setCustomCustomer] = useState("");
   const [newType, setNewType] = useState("AUTHORIZED_SCANNER");
   const [newValue, setNewValue] = useState("");
   const [newPattern, setNewPattern] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newEvidence, setNewEvidence] = useState("");
+  const [newValidFrom, setNewValidFrom] = useState("");
   const [newValidUntil, setNewValidUntil] = useState("");
   const [newAllowedRules, setNewAllowedRules] = useState("");
-  const [orgTenantFilter, setOrgTenantFilter] = useState("ALL");
-  const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
   const [savingOrg, setSavingOrg] = useState(false);
   const [discoveringOrg, setDiscoveringOrg] = useState(false);
+  const [decisionReasonById, setDecisionReasonById] = useState<Record<string, string>>({});
+
+  // Record editing state (PATCH /api/ais32/org-context/{id})
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+  const [editPattern, setEditPattern] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editSource, setEditSource] = useState("");
+  const [editEvidence, setEditEvidence] = useState("");
+  const [editAllowedRules, setEditAllowedRules] = useState("");
+  const [editValidUntil, setEditValidUntil] = useState("");
+  const [editClearValidity, setEditClearValidity] = useState(false);
+  const [updatingOrg, setUpdatingOrg] = useState(false);
+
+  // Audit history state (GET /api/audit?resource_type=ORGANIZATIONAL_CONTEXT)
+  const [auditLogs, setAuditLogs] = useState<Array<Record<string, any>>>([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [auditRecordFilterId, setAuditRecordFilterId] = useState<string | null>(null);
+
+  const syncOrgState = useCallback(
+    (oRes: { available_tenants?: string[]; items?: Ais32OrgContextItem[] }) => {
+      const items = oRes.items || [];
+      setOrgItems(items);
+      const derived = new Set<string>(oRes.available_tenants || []);
+      items.forEach((it) => {
+        if (it.customer) derived.add(it.customer);
+      });
+      if (userCustomer && userCustomer !== "DEFAULT") derived.add(userCustomer);
+      const sortedTenants = isTenantLocked && userCustomer
+        ? [userCustomer]
+        : Array.from(derived).filter(Boolean).sort();
+      setAvailableTenants(sortedTenants);
+      if (onOrgSummaryChange) {
+        onOrgSummaryChange({
+          total: items.length,
+          approved: items.filter((i) => i.approval_status === "APPROVED").length,
+          pending: items.filter((i) => i.approval_status === "PENDING").length,
+        });
+      }
+    },
+    [isTenantLocked, userCustomer, onOrgSummaryChange]
+  );
+
+  const loadAuditHistory = useCallback(
+    async (recordId?: string | null) => {
+      if (!isAdmin) return;
+      setLoadingAudit(true);
+      try {
+        const res = await api.getAuditLogs({
+          resource_type: "ORGANIZATIONAL_CONTEXT",
+          resource_id: recordId || undefined,
+          page: 1,
+          page_size: 100,
+        });
+        setAuditLogs(res.items || []);
+      } catch {
+        setAuditLogs([]);
+      } finally {
+        setLoadingAudit(false);
+      }
+    },
+    [isAdmin]
+  );
 
   const loadAll = useCallback(async () => {
+    setNowMs(Date.now());
     setLoading(true);
     setErrorMsg(null);
     try {
+      if (variant === "org_registry") {
+        const [tRes, oRes] = await Promise.all([
+          ais32Api.getOrgContextTypes(),
+          ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined),
+        ]);
+        setOrgTypes(tRes.supported_types || []);
+        syncOrgState(oRes);
+        if (isAdmin) {
+          await loadAuditHistory(auditRecordFilterId);
+        }
+        return;
+      }
+
       const ov = await ais32Api.getOverview();
       setOverview(ov);
       setAis33Plan(ov?.ais33_readiness || null);
@@ -97,11 +191,11 @@ export function Ais32IntelligencePanel({
         const [cRes, tRes, oRes] = await Promise.all([
           ais32Api.listContracts(),
           ais32Api.getOrgContextTypes(),
-          ais32Api.listOrgContext(),
+          ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined),
         ]);
         setContracts(cRes.items || []);
         setOrgTypes(tRes.supported_types || []);
-        setOrgItems(oRes.items || []);
+        syncOrgState(oRes);
       } else {
         const latest = ov?.latest_run_summary;
         if (latest?.run_key) {
@@ -123,7 +217,7 @@ export function Ais32IntelligencePanel({
     } finally {
       setLoading(false);
     }
-  }, [variant]);
+  }, [variant, isAdmin, isTenantLocked, userCustomer, syncOrgState, loadAuditHistory, auditRecordFilterId]);
 
   useEffect(() => {
     loadAll();
@@ -170,11 +264,24 @@ export function Ais32IntelligencePanel({
     }
   };
 
+  const refreshOrgList = async () => {
+    const oRes = await ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined);
+    syncOrgState(oRes);
+    if (isAdmin) {
+      await loadAuditHistory(auditRecordFilterId);
+    }
+  };
+
   const handleCreateOrgContext = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newValue.trim()) return;
     setSavingOrg(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
     try {
+      const resolvedCustomer = isTenantLocked && userCustomer
+        ? userCustomer
+        : (newCustomer === "__CUSTOM__" ? customCustomer.trim() : newCustomer.trim()) || "DEFAULT";
       const rulesScope = newAllowedRules
         .split(",")
         .map((s) => s.trim())
@@ -183,11 +290,12 @@ export function Ais32IntelligencePanel({
       if (newEvidence.trim()) metaPayload.supporting_evidence = newEvidence.trim();
       if (rulesScope.length > 0) metaPayload.allowed_rules = rulesScope;
       await ais32Api.createOrgContext({
-        customer: newCustomer.trim() || "DEFAULT",
+        customer: resolvedCustomer,
         context_type: newType,
         context_value: newValue.trim(),
         match_pattern: newPattern.trim() || newValue.trim(),
         description: newDesc.trim(),
+        valid_from: newValidFrom.trim() ? new Date(newValidFrom).toISOString() : null,
         valid_until: newValidUntil.trim() ? new Date(newValidUntil).toISOString() : null,
         metadata_json: metaPayload,
         auto_approve: isAdmin,
@@ -196,10 +304,12 @@ export function Ais32IntelligencePanel({
       setNewPattern("");
       setNewDesc("");
       setNewEvidence("");
+      setNewValidFrom("");
       setNewValidUntil("");
       setNewAllowedRules("");
-      const oRes = await ais32Api.listOrgContext();
-      setOrgItems(oRes.items || []);
+      setCustomCustomer("");
+      setStatusMsg(`Added ${newType} context record for tenant '${resolvedCustomer}'.`);
+      await refreshOrgList();
     } catch (err: any) {
       setErrorMsg(err?.message || "Failed to create organizational context");
     } finally {
@@ -208,27 +318,90 @@ export function Ais32IntelligencePanel({
   };
 
   const handleDecideOrg = async (id: string, action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN") => {
+    setErrorMsg(null);
+    setStatusMsg(null);
     try {
-      await ais32Api.decideOrgContext(id, { action });
-      const oRes = await ais32Api.listOrgContext();
-      setOrgItems(oRes.items || []);
+      const reason = (decisionReasonById[id] || "").trim();
+      await ais32Api.decideOrgContext(id, { action, reason });
+      setDecisionReasonById((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setStatusMsg(`Updated record decision to ${action}.`);
+      await refreshOrgList();
     } catch (err: any) {
       setErrorMsg(err?.message || "Decision update failed");
+    }
+  };
+
+  const startEditOrg = (item: Ais32OrgContextItem) => {
+    setEditingRecordId(item.id);
+    setEditPattern(item.match_pattern || "");
+    setEditDesc(item.description || "");
+    setEditSource(item.source_system || "MANUAL_ADMIN");
+    setEditEvidence(String(item.metadata_json?.supporting_evidence || ""));
+    setEditAllowedRules(
+      Array.isArray(item.metadata_json?.allowed_rules) ? item.metadata_json.allowed_rules.join(", ") : ""
+    );
+    setEditValidUntil(item.valid_until ? String(item.valid_until).slice(0, 10) : "");
+    setEditClearValidity(false);
+  };
+
+  const handleUpdateOrgContext = async (e: React.FormEvent, recordId: string) => {
+    e.preventDefault();
+    setUpdatingOrg(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const rulesScope = editAllowedRules
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await ais32Api.updateOrgContext(recordId, {
+        match_pattern: editPattern.trim() || undefined,
+        description: editDesc.trim(),
+        source_system: editSource.trim() || undefined,
+        valid_until: !editClearValidity && editValidUntil.trim() ? new Date(editValidUntil).toISOString() : undefined,
+        clear_validity: editClearValidity,
+        metadata_json: {
+          supporting_evidence: editEvidence.trim(),
+          allowed_rules: rulesScope,
+        },
+      });
+      setEditingRecordId(null);
+      setStatusMsg(
+        `Updated record v${res.record_version ?? ""} (status: ${res.approval_status || "UPDATED"}).`
+      );
+      await refreshOrgList();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to update organizational context");
+    } finally {
+      setUpdatingOrg(false);
     }
   };
 
   const handleDiscoverOrgProposals = async () => {
     setDiscoveringOrg(true);
     setErrorMsg(null);
+    setStatusMsg(null);
     try {
-      await ais32Api.discoverOrgContextProposals("AIS_4_1_DEV20");
-      const oRes = await ais32Api.listOrgContext();
-      setOrgItems(oRes.items || []);
+      const res = await ais32Api.discoverOrgContextProposals("AIS_4_1_DEV20");
+      setStatusMsg(
+        `Discovery finished: ${res.persisted_new_count ?? 0} new proposed record(s), ${res.skipped_duplicates ?? 0} already tracked.`
+      );
+      await refreshOrgList();
     } catch (err: any) {
       setErrorMsg(err?.message || "Auto-discovery of proposed context failed");
     } finally {
       setDiscoveringOrg(false);
     }
+  };
+
+  const handleInspectRecordAudit = async (recordId: string) => {
+    setAuditRecordFilterId(recordId);
+    setOrgSubView("audit");
+    await loadAuditHistory(recordId);
   };
 
   const handleThresholdDecision = async (decision: "APPROVE" | "REVOKE") => {
@@ -318,7 +491,7 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  if (loading && !overview) {
+  if (loading && !overview && variant !== "org_registry") {
     return (
       <div className="p-3 rounded-xl border border-slate-800 bg-slate-900/50 text-xs text-slate-400 flex items-center gap-2">
         <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
@@ -327,12 +500,88 @@ export function Ais32IntelligencePanel({
     );
   }
 
+  // Compute rule-relevant organizational context when inside an individual rule workspace
+  const activeRuleContract = selectedRuleId
+    ? contracts.find((c) => c.fortisiem_rule_id === selectedRuleId || c.rule_db_id === selectedRuleId) || null
+    : null;
+  const ruleRelevantTypes = activeRuleContract?.approved_organizational_context_types || [];
+  const normalizedRuleCustomer =
+    selectedRuleCustomer && selectedRuleCustomer !== "GLOBAL" && selectedRuleCustomer !== "DEFAULT"
+      ? selectedRuleCustomer
+      : null;
+  const ruleRelevantOrgItems = selectedRuleId
+    ? orgItems.filter((item) => {
+        if (normalizedRuleCustomer && item.customer !== normalizedRuleCustomer) {
+          return false;
+        }
+        const scopedRules: string[] = Array.isArray(item.metadata_json?.allowed_rules)
+          ? item.metadata_json.allowed_rules.map((r: unknown) => String(r).trim().toLowerCase())
+          : [];
+        const matchesExplicitRule =
+          scopedRules.length > 0 &&
+          (scopedRules.includes(String(selectedRuleId).toLowerCase()) ||
+            (activeRuleContract?.fortisiem_rule_id
+              ? scopedRules.includes(activeRuleContract.fortisiem_rule_id.toLowerCase())
+              : false));
+        if (scopedRules.length > 0 && !matchesExplicitRule) {
+          return false;
+        }
+        if (matchesExplicitRule) return true;
+        return ruleRelevantTypes.includes(item.context_type);
+      })
+    : [];
+
+  const isExpiredOrgItem = (item: Ais32OrgContextItem) => {
+    if (item.verification_status === "EXPIRED") return true;
+    if (!item.valid_until || !nowMs) return false;
+    return new Date(item.valid_until).getTime() < nowMs;
+  };
+
+  // Filtered items & metrics for the centralized Organizational Intelligence Registry
+  const tenantScopedItems = orgItems.filter((item) =>
+    orgTenantFilter === "ALL" ? true : item.customer === orgTenantFilter
+  );
+  const filteredOrgItems = tenantScopedItems.filter((item) => {
+    if (orgStatusFilter !== "ALL" && item.approval_status !== orgStatusFilter) return false;
+    if (orgTypeFilter !== "ALL" && item.context_type !== orgTypeFilter) return false;
+    if (orgSearch.trim()) {
+      const q = orgSearch.trim().toLowerCase();
+      const hay = [
+        item.customer,
+        item.context_type,
+        item.context_value,
+        item.match_pattern,
+        item.description,
+        item.source_system,
+        String(item.metadata_json?.supporting_evidence || ""),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredAuditLogs = auditLogs.filter((log) => {
+    if (auditRecordFilterId) return true;
+    if (orgTenantFilter === "ALL") return true;
+    return String(log.details?.customer || "") === orgTenantFilter;
+  });
+
   return (
     <div className="space-y-3" data-testid={`ais32-panel-${variant}`}>
       {errorMsg && (
         <div className="p-2.5 rounded-lg border border-rose-800/70 bg-rose-950/30 text-xs text-rose-300 flex items-center justify-between">
           <span>{errorMsg}</span>
           <button type="button" onClick={() => setErrorMsg(null)} className="text-rose-200 hover:text-white">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {statusMsg && (
+        <div className="p-2.5 rounded-lg border border-emerald-800/70 bg-emerald-950/30 text-xs text-emerald-300 flex items-center justify-between">
+          <span>{statusMsg}</span>
+          <button type="button" onClick={() => setStatusMsg(null)} className="text-emerald-200 hover:text-white">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -353,14 +602,21 @@ export function Ais32IntelligencePanel({
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOrgModalOpen(true)}
+                <Link
+                  href="/agent-intelligence-studio?tab=organizational_intelligence"
+                  onClick={(e) => {
+                    if (onOpenOrgRegistry) {
+                      e.preventDefault();
+                      onOpenOrgRegistry();
+                    }
+                  }}
                   className="px-2.5 py-1 rounded-md border border-indigo-700/70 bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-200 text-[11px] font-semibold flex items-center gap-1"
+                  title="Open centralized tenant-level Organizational Intelligence Registry"
                 >
                   <Building2 className="w-3.5 h-3.5" />
-                  Org Context ({orgItems.filter((i) => i.approval_status === "APPROVED").length} approved)
-                </button>
+                  Centralized Org Registry
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
                 <button
                   type="button"
                   onClick={loadAll}
@@ -516,13 +772,18 @@ export function Ais32IntelligencePanel({
                         Scanners, allowlists &amp; exceptions required before pilot
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setOrgModalOpen(true)}
+                    <Link
+                      href="/agent-intelligence-studio?tab=organizational_intelligence"
+                      onClick={(e) => {
+                        if (onOpenOrgRegistry) {
+                          e.preventDefault();
+                          onOpenOrgRegistry();
+                        }
+                      }}
                       className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200 font-semibold text-left"
                     >
-                      Manage Org Knowledge <ExternalLink className="w-3 h-3" />
-                    </button>
+                      Open Centralized Org Registry <ExternalLink className="w-3 h-3" />
+                    </Link>
                   </div>
 
                   <div className="p-2 rounded-lg bg-slate-900/40 border border-slate-800/80 flex flex-col justify-between gap-1">
@@ -559,6 +820,95 @@ export function Ais32IntelligencePanel({
                     </span>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Rule-Relevant Organizational Context (Read-Only Scope + Link to Centralized Registry) */}
+            {selectedRuleId && (
+              <div
+                className="border-t border-slate-800/80 pt-2.5 space-y-2"
+                data-testid="rule-relevant-org-context"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+                    <span className="font-semibold text-slate-200">
+                      Rule-Relevant Organizational Context
+                    </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400">
+                      {ruleRelevantOrgItems.filter((i) => i.approval_status === "APPROVED" && !isExpiredOrgItem(i)).length} approved / {ruleRelevantOrgItems.length} relevant
+                    </span>
+                    {ruleRelevantTypes.map((t) => (
+                      <span
+                        key={t}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-950/60 border border-indigo-800/60 text-indigo-300"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  <Link
+                    href="/agent-intelligence-studio?tab=organizational_intelligence"
+                    onClick={(e) => {
+                      if (onOpenOrgRegistry) {
+                        e.preventDefault();
+                        onOpenOrgRegistry();
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-300 hover:text-indigo-200"
+                  >
+                    Manage in Centralized Organizational Intelligence Registry
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                {ruleRelevantOrgItems.length === 0 ? (
+                  <div className="p-2.5 rounded-lg border border-slate-800/80 bg-slate-900/40 text-[11px] text-slate-400">
+                    No tenant-isolated organizational context records match this rule&apos;s applicable categories ({ruleRelevantTypes.join(", ") || "none"}) — missing context defaults to <code className="text-amber-300">UNKNOWN</code>.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto max-h-48 overflow-y-auto rounded-lg border border-slate-800">
+                    <table className="w-full text-left text-[11px] border-collapse">
+                      <thead className="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                        <tr>
+                          <th className="p-2">Tenant</th>
+                          <th className="p-2">Type</th>
+                          <th className="p-2">Value / Pattern</th>
+                          <th className="p-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70 text-slate-300">
+                        {ruleRelevantOrgItems.map((item) => (
+                          <tr key={item.id} className="hover:bg-slate-900/40">
+                            <td className="p-2 font-mono whitespace-nowrap">{item.customer}</td>
+                            <td className="p-2 font-mono text-cyan-300 whitespace-nowrap">{item.context_type}</td>
+                            <td className="p-2">
+                              <span className="font-medium text-slate-200">{item.context_value}</span>
+                              <span className="block text-[10px] font-mono text-slate-500">{item.match_pattern}</span>
+                            </td>
+                            <td className="p-2 font-mono whitespace-nowrap">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                  isExpiredOrgItem(item)
+                                    ? "bg-rose-950 text-rose-300"
+                                    : item.approval_status === "APPROVED"
+                                    ? "bg-emerald-950 text-emerald-300"
+                                    : item.approval_status === "UNKNOWN"
+                                    ? "bg-slate-800 text-slate-300"
+                                    : item.approval_status === "REJECTED" || item.approval_status === "REVOKED"
+                                    ? "bg-rose-950 text-rose-300"
+                                    : "bg-amber-950 text-amber-300"
+                                }`}
+                              >
+                                {isExpiredOrgItem(item) ? "EXPIRED" : item.approval_status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
 
@@ -933,247 +1283,584 @@ export function Ais32IntelligencePanel({
         </div>
       )}
 
-      {/* Tenant-Scoped Organizational Context Manager Modal */}
-      {orgModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-6xl bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col gap-4 max-h-[90vh]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Database className="w-4 h-4 text-indigo-400 shrink-0" />
-                  Verified Organizational Context Registry (Tenant-Isolated)
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Only Administrator-approved, non-expired records enter prompts. Internal IP != authorized; absent context = UNKNOWN.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {isAdmin && !isViewer && (
-                  <button
-                    type="button"
-                    disabled={discoveringOrg}
-                    onClick={handleDiscoverOrgProposals}
-                    className="px-2.5 py-1 rounded bg-cyan-800 hover:bg-cyan-700 disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${discoveringOrg ? "animate-spin" : ""}`} />
-                    {discoveringOrg ? "Discovering..." : "Discover Proposed Context"}
-                  </button>
-                )}
-                <button type="button" onClick={() => setOrgModalOpen(false)} className="text-slate-400 hover:text-white p-1">
-                  <X className="w-4 h-4" />
+      {/* Centralized Tenant-Level Organizational Intelligence Registry (Landing Page Tab) */}
+      {variant === "org_registry" && (
+        <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/90 space-y-3" data-testid="org-intelligence-registry">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <Database className="w-4 h-4 text-indigo-400 shrink-0" />
+                Verified Organizational Context Registry (Tenant-Isolated)
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Tenant-level intelligence independent of specific SIEM rules. Only Administrator-approved, non-expired records enter prompts. Internal IP != authorized; absent context = UNKNOWN.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isViewer && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {showAddForm ? "Hide Add Form" : "Add Context Record"}
                 </button>
+              )}
+              {isAdmin && !isViewer && (
+                <button
+                  type="button"
+                  disabled={discoveringOrg}
+                  onClick={handleDiscoverOrgProposals}
+                  className="px-2.5 py-1.5 rounded-lg bg-cyan-800 hover:bg-cyan-700 disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${discoveringOrg ? "animate-spin" : ""}`} />
+                  {discoveringOrg ? "Discovering..." : "Discover Proposed Context"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={loadAll}
+                className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300"
+                title="Refresh registry and audit history"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          </div>
+
+          {/* Tenant Selection + Verification KPIs + Records/Audit Sub-view Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-800/80 bg-slate-900/50 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+                Tenant:
+              </label>
+              <select
+                aria-label="Tenant Selector"
+                value={orgTenantFilter}
+                disabled={isTenantLocked}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOrgTenantFilter(val);
+                  if (val !== "ALL") setNewCustomer(val);
+                }}
+                className="px-2.5 py-1 rounded bg-slate-950 border border-indigo-700/60 text-slate-100 font-mono text-xs disabled:opacity-70"
+              >
+                {!isTenantLocked && (
+                  <option value="ALL">All Tenants ({orgItems.length})</option>
+                )}
+                {(availableTenants.length > 0 ? availableTenants : ["DEFAULT"]).map((cust) => (
+                  <option key={cust} value={cust}>
+                    {cust} ({orgItems.filter((i) => i.customer === cust).length})
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/70 text-emerald-300">
+                  Approved: {tenantScopedItems.filter((i) => i.approval_status === "APPROVED" && !isExpiredOrgItem(i)).length}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-800/70 text-amber-300">
+                  Pending: {tenantScopedItems.filter((i) => i.approval_status === "PENDING").length}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">
+                  Unknown: {tenantScopedItems.filter((i) => i.approval_status === "UNKNOWN").length}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-rose-950/70 border border-rose-800/70 text-rose-300">
+                  Rejected/Revoked/Exp: {tenantScopedItems.filter((i) => i.approval_status === "REJECTED" || i.approval_status === "REVOKED" || isExpiredOrgItem(i)).length}
+                </span>
               </div>
             </div>
 
-            {!isViewer && (
-              <form onSubmit={handleCreateOrgContext} className="grid grid-cols-1 md:grid-cols-12 gap-2 p-3 rounded-lg bg-slate-900/70 border border-slate-800 text-xs shrink-0">
-                <input
-                  type="text"
-                  value={newCustomer}
-                  onChange={(e) => setNewCustomer(e.target.value)}
-                  placeholder="Tenant (Demo-SOC / GDC_NOC)"
-                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <select
-                  value={newType}
-                  onChange={(e) => setNewType(e.target.value)}
-                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setOrgSubView("records")}
+                className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                  orgSubView === "records"
+                    ? "bg-indigo-950/80 text-indigo-200 border-indigo-700"
+                    : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200"
+                }`}
+              >
+                Context Records ({filteredOrgItems.length})
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrgSubView("audit");
+                    loadAuditHistory(auditRecordFilterId);
+                  }}
+                  className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors flex items-center gap-1 ${
+                    orgSubView === "audit"
+                      ? "bg-cyan-950/80 text-cyan-200 border-cyan-700"
+                      : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200"
+                  }`}
                 >
-                  {(orgTypes.length > 0 ? orgTypes : ["AUTHORIZED_SCANNER"]).map((t) => (
+                  <History className="w-3 h-3" />
+                  Audit History ({filteredAuditLogs.length})
+                </button>
+              )}
+            </div>
+          </div>
+
+          {!isViewer && showAddForm && (
+            <form onSubmit={handleCreateOrgContext} className="grid grid-cols-1 md:grid-cols-12 gap-2 p-3 rounded-lg bg-slate-900/70 border border-indigo-900/60 text-xs">
+              <div className="md:col-span-2 flex flex-col gap-1">
+                <select
+                  aria-label="New Record Tenant"
+                  value={isTenantLocked && userCustomer ? userCustomer : newCustomer}
+                  disabled={isTenantLocked}
+                  onChange={(e) => setNewCustomer(e.target.value)}
+                  className="w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                >
+                  {(availableTenants.length > 0 ? availableTenants : ["DEFAULT"]).map((cust) => (
+                    <option key={cust} value={cust}>{cust}</option>
+                  ))}
+                  {!isTenantLocked && <option value="__CUSTOM__">+ Custom Tenant...</option>}
+                </select>
+                {!isTenantLocked && newCustomer === "__CUSTOM__" && (
+                  <input
+                    type="text"
+                    value={customCustomer}
+                    onChange={(e) => setCustomCustomer(e.target.value)}
+                    placeholder="Tenant name..."
+                    className="w-full min-w-0 px-2 py-1 rounded bg-slate-950 border border-indigo-700 text-slate-200"
+                  />
+                )}
+              </div>
+              <select
+                aria-label="New Record Context Type"
+                value={newType}
+                onChange={(e) => setNewType(e.target.value)}
+                className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              >
+                {(orgTypes.length > 0 ? orgTypes : ["AUTHORIZED_SCANNER"]).map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={newValue}
+                onChange={(e) => setNewValue(e.target.value)}
+                placeholder="Context Value (e.g. Corp DNS Resolver)"
+                required
+                className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <input
+                type="text"
+                value={newPattern}
+                onChange={(e) => setNewPattern(e.target.value)}
+                placeholder="IP/CIDR/Domain/Host Pattern"
+                className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <button
+                type="submit"
+                disabled={savingOrg}
+                className="md:col-span-1 w-full px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" /> Save
+              </button>
+              <input
+                type="text"
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="Purpose / Ownership description..."
+                className="md:col-span-4 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <input
+                type="text"
+                value={newEvidence}
+                onChange={(e) => setNewEvidence(e.target.value)}
+                placeholder="Supporting evidence / ticket ref (e.g. CMDB-102 / CHG-441)..."
+                className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <input
+                type="text"
+                value={newAllowedRules}
+                onChange={(e) => setNewAllowedRules(e.target.value)}
+                placeholder="Scope rules (comma-sep, optional)"
+                className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <input
+                type="date"
+                value={newValidFrom}
+                onChange={(e) => setNewValidFrom(e.target.value)}
+                title="Valid From (optional)"
+                className="md:col-span-1 w-full min-w-0 px-1.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <input
+                type="date"
+                value={newValidUntil}
+                onChange={(e) => setNewValidUntil(e.target.value)}
+                title="Valid Until (optional)"
+                className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+            </form>
+          )}
+
+          {orgSubView === "records" ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={orgSearch}
+                    onChange={(e) => setOrgSearch(e.target.value)}
+                    placeholder="Search value, IP/CIDR pattern, description, or evidence..."
+                    className="w-full pl-8 pr-3 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200 placeholder-slate-500"
+                  />
+                </div>
+                <select
+                  aria-label="Context Type Filter"
+                  value={orgTypeFilter}
+                  onChange={(e) => setOrgTypeFilter(e.target.value)}
+                  className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                >
+                  <option value="ALL">All Types</option>
+                  {(orgTypes.length > 0 ? orgTypes : Array.from(new Set(orgItems.map((i) => i.context_type)))).map((t) => (
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
-                <input
-                  type="text"
-                  value={newValue}
-                  onChange={(e) => setNewValue(e.target.value)}
-                  placeholder="Context Value (e.g. Corp DNS Resolver)"
-                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <input
-                  type="text"
-                  value={newPattern}
-                  onChange={(e) => setNewPattern(e.target.value)}
-                  placeholder="IP/CIDR/Domain/Host Pattern"
-                  className="md:col-span-3 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <button
-                  type="submit"
-                  disabled={savingOrg}
-                  className="md:col-span-1 w-full px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-1 whitespace-nowrap"
+                <select
+                  aria-label="Verification Status Filter"
+                  value={orgStatusFilter}
+                  onChange={(e) => setOrgStatusFilter(e.target.value)}
+                  className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add
-                </button>
-                <input
-                  type="text"
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Purpose / Ownership description..."
-                  className="md:col-span-4 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <input
-                  type="text"
-                  value={newEvidence}
-                  onChange={(e) => setNewEvidence(e.target.value)}
-                  placeholder="Supporting evidence / ticket ref (e.g. CMDB-102 / CHG-441)..."
-                  className="md:col-span-4 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <input
-                  type="text"
-                  value={newAllowedRules}
-                  onChange={(e) => setNewAllowedRules(e.target.value)}
-                  placeholder="Scope rules (comma-sep, optional)"
-                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-                <input
-                  type="date"
-                  value={newValidUntil}
-                  onChange={(e) => setNewValidUntil(e.target.value)}
-                  title="Valid Until (optional)"
-                  className="md:col-span-2 w-full min-w-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
-                />
-              </form>
-            )}
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING">PENDING</option>
+                  <option value="APPROVED">APPROVED</option>
+                  <option value="UNKNOWN">UNKNOWN</option>
+                  <option value="REJECTED">REJECTED</option>
+                  <option value="REVOKED">REVOKED</option>
+                </select>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
-              <select
-                value={orgTenantFilter}
-                onChange={(e) => setOrgTenantFilter(e.target.value)}
-                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
-              >
-                <option value="ALL">All Tenants ({orgItems.length})</option>
-                {Array.from(new Set(orgItems.map((i) => i.customer))).sort().map((cust) => (
-                  <option key={cust} value={cust}>{cust}</option>
-                ))}
-              </select>
-              <select
-                value={orgStatusFilter}
-                onChange={(e) => setOrgStatusFilter(e.target.value)}
-                className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="PENDING">PENDING</option>
-                <option value="APPROVED">APPROVED</option>
-                <option value="UNKNOWN">UNKNOWN</option>
-                <option value="REJECTED">REJECTED</option>
-                <option value="REVOKED">REVOKED</option>
-              </select>
-              <span className="text-[11px] font-mono text-slate-400">
-                Approved: {orgItems.filter((i) => i.approval_status === "APPROVED").length} • Pending: {orgItems.filter((i) => i.approval_status === "PENDING").length} • Unknown: {orgItems.filter((i) => i.approval_status === "UNKNOWN").length}
-              </span>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-slate-800">
-              <table className="w-full text-left text-[11px] border-collapse">
-                <thead className="sticky top-0 z-10 bg-slate-900 text-slate-400 border-b border-slate-800">
-                  <tr>
-                    <th className="p-2.5 whitespace-nowrap">Tenant</th>
-                    <th className="p-2.5 whitespace-nowrap">Type</th>
-                    <th className="p-2.5">Value / Pattern / Provenance</th>
-                    <th className="p-2.5 whitespace-nowrap">Status &amp; Approver</th>
-                    <th className="p-2.5 whitespace-nowrap">Admin Decision</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                  {orgItems.filter((item) => (orgTenantFilter === "ALL" || item.customer === orgTenantFilter) && (orgStatusFilter === "ALL" || item.approval_status === orgStatusFilter)).length === 0 ? (
+              <div className="overflow-auto max-h-[60vh] rounded-lg border border-slate-800">
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead className="sticky top-0 z-10 bg-slate-900 text-slate-400 border-b border-slate-800">
                     <tr>
-                      <td colSpan={5} className="p-4 text-center text-slate-500">
-                        No organizational context records match current filters (missing context defaults to UNKNOWN).
-                      </td>
+                      <th className="p-2.5 whitespace-nowrap">Tenant</th>
+                      <th className="p-2.5 whitespace-nowrap">Type</th>
+                      <th className="p-2.5">Value / Pattern / Provenance</th>
+                      <th className="p-2.5 whitespace-nowrap">Verification &amp; Approval</th>
+                      <th className="p-2.5 whitespace-nowrap">Controls</th>
                     </tr>
-                  ) : (
-                    orgItems
-                      .filter((item) => (orgTenantFilter === "ALL" || item.customer === orgTenantFilter) && (orgStatusFilter === "ALL" || item.approval_status === orgStatusFilter))
-                      .map((item) => (
-                      <tr key={item.id} className="align-top">
-                        <td className="p-2.5 font-mono whitespace-nowrap">{item.customer}</td>
-                        <td className="p-2.5 font-mono text-cyan-300 whitespace-nowrap">{item.context_type}</td>
-                        <td className="p-2.5 min-w-[260px] break-words">
-                          <span className="font-semibold">{item.context_value}</span>
-                          <span className="block font-mono text-[10px] text-slate-500 break-all">{item.match_pattern}</span>
-                          <span className="block text-[10px] text-slate-400">
-                            Source: <code className="text-slate-300">{item.source_system}</code> • Verif: <code className="text-slate-300">{item.verification_status}</code>
-                            {item.valid_until ? ` • Valid until: ${String(item.valid_until).slice(0, 10)}` : ""}
-                          </span>
-                          {item.metadata_json?.supporting_evidence && (
-                            <span className="block text-[10px] text-cyan-300/90 mt-0.5">
-                              Evidence: {String(item.metadata_json.supporting_evidence)}
-                            </span>
-                          )}
-                          {Array.isArray(item.metadata_json?.allowed_rules) && item.metadata_json.allowed_rules.length > 0 && (
-                            <span className="block text-[10px] text-indigo-300/90 font-mono">
-                              Scope Rules: {item.metadata_json.allowed_rules.join(", ")}
-                            </span>
-                          )}
-                          {item.description && (
-                            <span className="block text-[10px] text-slate-500 mt-0.5">{item.description}</span>
-                          )}
-                        </td>
-                        <td className="p-2.5 font-mono whitespace-nowrap">
-                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] ${
-                            item.approval_status === "APPROVED"
-                              ? "bg-emerald-950 text-emerald-300"
-                              : item.approval_status === "UNKNOWN"
-                              ? "bg-slate-800 text-slate-300"
-                              : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
-                          }`}>
-                            {item.approval_status}
-                          </span>
-                          {item.approved_by && (
-                            <span className="block text-[9px] text-slate-400 mt-0.5">
-                              By: {item.approved_by}{item.approved_at ? ` (${String(item.approved_at).slice(0, 10)})` : ""}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-2.5 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            {isAdmin && item.approval_status !== "APPROVED" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDecideOrg(item.id, "APPROVE")}
-                                  className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px]"
-                                >
-                                  Approve
-                                </button>
-                                {item.approval_status !== "UNKNOWN" && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDecideOrg(item.id, "UNKNOWN")}
-                                    className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-100 text-[10px]"
-                                  >
-                                    Unknown
-                                  </button>
-                                )}
-                                {item.approval_status !== "REJECTED" && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDecideOrg(item.id, "REJECT")}
-                                    className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
-                                  >
-                                    Reject
-                                  </button>
-                                )}
-                              </>
-                            )}
-                            {isAdmin && item.approval_status === "APPROVED" && (
-                              <button
-                                type="button"
-                                onClick={() => handleDecideOrg(item.id, "REVOKE")}
-                                className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
-                              >
-                                Revoke
-                              </button>
-                            )}
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-slate-300">
+                    {filteredOrgItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-slate-500">
+                          No organizational context records match current filters (missing context defaults to UNKNOWN).
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      filteredOrgItems.map((item) => {
+                        const expired = isExpiredOrgItem(item);
+                        const isEditingRow = editingRecordId === item.id;
+                        return (
+                          <React.Fragment key={item.id}>
+                            <tr className="align-top hover:bg-slate-900/40">
+                              <td className="p-2.5 font-mono whitespace-nowrap">{item.customer}</td>
+                              <td className="p-2.5 font-mono text-cyan-300 whitespace-nowrap">{item.context_type}</td>
+                              <td className="p-2.5 min-w-[260px] break-words">
+                                <span className="font-semibold text-slate-100">{item.context_value}</span>
+                                <span className="block font-mono text-[10px] text-slate-500 break-all">{item.match_pattern}</span>
+                                <span className="block text-[10px] text-slate-400">
+                                  Source: <code className="text-slate-300">{item.source_system}</code> • v{item.record_version}
+                                  {item.valid_from ? ` • From: ${String(item.valid_from).slice(0, 10)}` : ""}
+                                  {item.valid_until ? ` • Until: ${String(item.valid_until).slice(0, 10)}` : ""}
+                                </span>
+                                {item.metadata_json?.supporting_evidence && (
+                                  <span className="block text-[10px] text-cyan-300/90 mt-0.5">
+                                    Evidence: {String(item.metadata_json.supporting_evidence)}
+                                  </span>
+                                )}
+                                {Array.isArray(item.metadata_json?.allowed_rules) && item.metadata_json.allowed_rules.length > 0 && (
+                                  <span className="block text-[10px] text-indigo-300/90 font-mono">
+                                    Scope Rules: {item.metadata_json.allowed_rules.join(", ")}
+                                  </span>
+                                )}
+                                {item.description && (
+                                  <span className="block text-[10px] text-slate-500 mt-0.5">{item.description}</span>
+                                )}
+                              </td>
+                              <td className="p-2.5 font-mono whitespace-nowrap">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] ${
+                                    item.approval_status === "APPROVED"
+                                      ? "bg-emerald-950 text-emerald-300"
+                                      : item.approval_status === "UNKNOWN"
+                                      ? "bg-slate-800 text-slate-300"
+                                      : (item.approval_status === "REJECTED" || item.approval_status === "REVOKED" ? "bg-rose-950 text-rose-300" : "bg-amber-950 text-amber-300")
+                                  }`}>
+                                    {item.approval_status}
+                                  </span>
+                                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-slate-300">
+                                    {expired ? "EXPIRED" : item.verification_status}
+                                  </span>
+                                </div>
+                                {item.approved_by && (
+                                  <span className="block text-[9px] text-slate-400 mt-0.5">
+                                    By: {item.approved_by}{item.approved_at ? ` (${String(item.approved_at).slice(0, 10)})` : ""}
+                                  </span>
+                                )}
+                                {item.metadata_json?.verification_reason && (
+                                  <span className="block text-[9px] text-slate-500 max-w-[180px] truncate" title={String(item.metadata_json.verification_reason)}>
+                                    Note: {String(item.metadata_json.verification_reason)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-2.5 whitespace-nowrap">
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {isAdmin && !isViewer && item.approval_status !== "APPROVED" && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDecideOrg(item.id, "APPROVE")}
+                                          className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold"
+                                        >
+                                          Approve
+                                        </button>
+                                        {item.approval_status !== "UNKNOWN" && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDecideOrg(item.id, "UNKNOWN")}
+                                            className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-100 text-[10px]"
+                                          >
+                                            Unknown
+                                          </button>
+                                        )}
+                                        {item.approval_status !== "REJECTED" && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDecideOrg(item.id, "REJECT")}
+                                            className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                          >
+                                            Reject
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                    {isAdmin && !isViewer && item.approval_status === "APPROVED" && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDecideOrg(item.id, "REVOKE")}
+                                        className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                      >
+                                        Revoke
+                                      </button>
+                                    )}
+                                    {isAdmin && !isViewer && (
+                                      <button
+                                        type="button"
+                                        onClick={() => (isEditingRow ? setEditingRecordId(null) : startEditOrg(item))}
+                                        className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[10px] inline-flex items-center gap-1"
+                                      >
+                                        <Edit3 className="w-2.5 h-2.5" />
+                                        {isEditingRow ? "Cancel" : "Edit"}
+                                      </button>
+                                    )}
+                                    {isAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleInspectRecordAudit(item.id)}
+                                        className="px-2 py-0.5 rounded border border-cyan-800/70 bg-cyan-950/50 hover:bg-cyan-900/70 text-cyan-200 text-[10px] inline-flex items-center gap-1"
+                                        title="Inspect audit history for this record"
+                                      >
+                                        <History className="w-2.5 h-2.5" />
+                                        Audit
+                                      </button>
+                                    )}
+                                  </div>
+                                  {isAdmin && !isViewer && (
+                                    <input
+                                      type="text"
+                                      value={decisionReasonById[item.id] || ""}
+                                      onChange={(e) =>
+                                        setDecisionReasonById((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                      }
+                                      placeholder="Optional decision reason..."
+                                      className="w-full px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-300 placeholder-slate-600"
+                                    />
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                            {isEditingRow && (
+                              <tr className="bg-slate-900/80">
+                                <td colSpan={5} className="p-3 border-t border-indigo-900/50">
+                                  <form onSubmit={(e) => handleUpdateOrgContext(e, item.id)} className="grid grid-cols-1 md:grid-cols-12 gap-2 text-[11px]">
+                                    <div className="md:col-span-12 flex items-center justify-between text-[10px] text-amber-300">
+                                      <span>
+                                        Editing <strong>{item.context_value}</strong> ({item.customer}). Note: editing an APPROVED record reverts its status to PENDING / PROPOSED for re-verification.
+                                      </span>
+                                    </div>
+                                    <input
+                                      type="text"
+                                      value={editPattern}
+                                      onChange={(e) => setEditPattern(e.target.value)}
+                                      placeholder="Match Pattern"
+                                      className="md:col-span-3 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={editSource}
+                                      onChange={(e) => setEditSource(e.target.value)}
+                                      placeholder="Source System"
+                                      className="md:col-span-3 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={editEvidence}
+                                      onChange={(e) => setEditEvidence(e.target.value)}
+                                      placeholder="Supporting evidence / ticket ref"
+                                      className="md:col-span-3 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={editAllowedRules}
+                                      onChange={(e) => setEditAllowedRules(e.target.value)}
+                                      placeholder="Scope rules (comma-sep)"
+                                      className="md:col-span-3 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={editDesc}
+                                      onChange={(e) => setEditDesc(e.target.value)}
+                                      placeholder="Description / ownership notes"
+                                      className="md:col-span-6 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                                    />
+                                    <input
+                                      type="date"
+                                      value={editValidUntil}
+                                      disabled={editClearValidity}
+                                      onChange={(e) => setEditValidUntil(e.target.value)}
+                                      className="md:col-span-2 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 disabled:opacity-40"
+                                    />
+                                    <label className="md:col-span-2 flex items-center gap-1.5 text-[10px] text-slate-300">
+                                      <input
+                                        type="checkbox"
+                                        checked={editClearValidity}
+                                        onChange={(e) => setEditClearValidity(e.target.checked)}
+                                      />
+                                      Clear validity window
+                                    </label>
+                                    <div className="md:col-span-2 flex items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingRecordId(null)}
+                                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="submit"
+                                        disabled={updatingOrg}
+                                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold disabled:opacity-50"
+                                      >
+                                        {updatingOrg ? "Saving..." : "Save Changes"}
+                                      </button>
+                                    </div>
+                                  </form>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2" data-testid="org-context-audit-history">
+              {auditRecordFilterId && (
+                <div className="flex items-center justify-between p-2 rounded-lg bg-cyan-950/30 border border-cyan-800/60 text-[11px] text-cyan-200">
+                  <span>Showing audit history for record ID: <code className="font-mono">{auditRecordFilterId}</code></span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuditRecordFilterId(null);
+                      loadAuditHistory(null);
+                    }}
+                    className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 text-[10px]"
+                  >
+                    Show All Organizational Audit Events
+                  </button>
+                </div>
+              )}
+              <div className="overflow-auto max-h-[60vh] rounded-lg border border-slate-800">
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead className="sticky top-0 z-10 bg-slate-900 text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="p-2.5 whitespace-nowrap">Timestamp</th>
+                      <th className="p-2.5 whitespace-nowrap">Actor</th>
+                      <th className="p-2.5 whitespace-nowrap">Action</th>
+                      <th className="p-2.5 whitespace-nowrap">Tenant</th>
+                      <th className="p-2.5">Record / Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-slate-300">
+                    {loadingAudit ? (
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-slate-400">
+                          <RefreshCw className="w-4 h-4 animate-spin inline mr-1.5 text-cyan-400" />
+                          Loading organizational intelligence audit history...
+                        </td>
+                      </tr>
+                    ) : filteredAuditLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-slate-500">
+                          No organizational context audit events recorded for current filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAuditLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-900/40 align-top">
+                          <td className="p-2.5 font-mono text-[10px] whitespace-nowrap text-slate-400">
+                            {String(log.created_at || "").replace("T", " ").slice(0, 19)}
+                          </td>
+                          <td className="p-2.5 font-mono text-slate-200 whitespace-nowrap">
+                            {log.username || "system"}
+                          </td>
+                          <td className="p-2.5 font-mono whitespace-nowrap">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 text-[10px]">
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="p-2.5 font-mono whitespace-nowrap">
+                            {log.details?.customer || "—"}
+                          </td>
+                          <td className="p-2.5 text-[10px] text-slate-300">
+                            <span className="font-mono text-indigo-300">
+                              {log.details?.context_type || "ORG_CONTEXT"}
+                            </span>
+                            {log.details?.context_value ? ` • ${log.details.context_value}` : ""}
+                            {log.details?.approval_status ? ` • Status: ${log.details.approval_status}` : ""}
+                            {log.details?.record_version ? ` • v${log.details.record_version}` : ""}
+                            {log.details?.reason ? (
+                              <span className="block text-slate-400 mt-0.5">Reason: {log.details.reason}</span>
+                            ) : null}
+                            {log.resource_id && (
+                              <span className="block font-mono text-[9px] text-slate-500 mt-0.5">
+                                Record ID: {log.resource_id}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

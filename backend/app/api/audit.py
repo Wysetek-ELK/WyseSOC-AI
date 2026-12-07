@@ -18,6 +18,7 @@ async def list_audit_logs(
     page_size: int = Query(50, ge=1, le=100),
     action: Optional[str] = Query(None),
     resource_type: Optional[str] = Query(None),
+    resource_id: Optional[str] = Query(None),
     username: Optional[str] = Query(None),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
@@ -28,6 +29,8 @@ async def list_audit_logs(
         query = query.where(AuditLog.action == action)
     if resource_type:
         query = query.where(AuditLog.resource_type == resource_type)
+    if resource_id:
+        query = query.where(AuditLog.resource_id == resource_id)
     if username:
         query = query.where(AuditLog.username.ilike(f"%{username}%"))
 
@@ -37,6 +40,8 @@ async def list_audit_logs(
         count_query = count_query.where(AuditLog.action == action)
     if resource_type:
         count_query = count_query.where(AuditLog.resource_type == resource_type)
+    if resource_id:
+        count_query = count_query.where(AuditLog.resource_id == resource_id)
     if username:
         count_query = count_query.where(AuditLog.username.ilike(f"%{username}%"))
 
