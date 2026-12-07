@@ -81,7 +81,7 @@ _ARCHETYPE_GUIDANCE_C4D: Dict[str, str] = {
         "(b) single/unanswered bogon/RFC5737 test-net timeout (`action=timeout`, `bytes_received_total=0`, zero threat-intel, no session) -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`)."
     ),
     "NETWORK_RECONNAISSANCE": (
-        "ARCHETYPE RULE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` if `verified_organizational_context` explicitly authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`), OR if telemetry proves ordinary permitted web/DNS browsing (`service=Browsing`, destination ports strictly in `{80,443,53}`, substantial `bytes_received_total > bytes_sent_total`, `0` firewall `deny`/`drop`/`block` flows). Many destination IPs (CDN/SaaS web browsing), <=15% minor TCP `timeout`/`server-rst` teardowns, and the 100-event sample cap do NOT indicate scanning when ports are strictly `{80,443,53}` with `service=Browsing` and `0` denies -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "ARCHETYPE RULE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` if `verified_organizational_context` explicitly authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`), OR if telemetry proves ordinary permitted web/DNS browsing (`service=Browsing`, destination ports strictly in `{80,443,53}`, substantial `bytes_received_total > bytes_sent_total`, `0` firewall `deny`/`drop`/`block` flows). Ordinary HTTP/HTTPS connection lifecycle states (`accept`/`close`/`client-rst` and <=15% `timeout`/`server-rst` teardowns) across many CDN/web destination IPs and the 100-event sample cap are normal browser traffic, NOT `SUSPICIOUS` scanning -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
         "Multi-port restricted-service scanning (`21,22,23,135,445...`, all timeouts/denies, `0` received bytes) WITHOUT verified scanner authorization or threat-intel MUST be `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "DNS_SECURITY": (
@@ -525,30 +525,31 @@ class UniversalPromptEngine:
         mandatory_set = {f.lower() for f in contract.mandatory_evidence_fields}
         optional_set = {f.lower() for f in contract.optional_evidence_fields}
 
-        def _priority_key(rec: Dict[str, Any]) -> Tuple[int, str]:
+        def _priority_key(rec: Dict[str, Any]) -> Tuple[int, int, str]:
             sf = str(rec.get("source_field") or rec.get("field") or "").lower()
             eid = str(rec.get("evidence_id") or "")
+            is_top_summary = 1 if ("-TOP-" in eid or "-PAYLOAD-" in eid) else 0
             if sf in mandatory_set:
-                return (0, eid)
+                return (0, is_top_summary, eid)
             if sf.startswith((
                 "telemetry.reporting", "telemetry.profile", "telemetry.incident",
                 "telemetry.post-nat", "telemetry.relaying", "telemetry.virtual", "telemetry.transport",
                 "endpoint.device_id", "endpoint.hardware_vendor",
             )):
-                return (4, eid)
+                return (4, is_top_summary, eid)
             if sf.startswith((
                 "scan.", "network.", "auth.", "dns.", "config.", "security.action", "security.event_type",
                 "security.policy_name", "security.log_description", "user.", "endpoint.", "webcategory",
                 "telemetry.event_severity", "telemetry.events_per_sec", "telemetry.log_detail",
             )):
                 if sf == "network.source_port":
-                    return (2, eid)
-                return (1, eid)
+                    return (2, is_top_summary, eid)
+                return (1, is_top_summary, eid)
             if sf in optional_set:
-                return (2, eid)
+                return (2, is_top_summary, eid)
             if sf in ("security.raw_log", "security.raw_message"):
-                return (4, eid)
-            return (3, eid)
+                return (4, is_top_summary, eid)
+            return (3, is_top_summary, eid)
 
         ordered = sorted(records, key=_priority_key)
         critical = [r for r in ordered if str(r.get("source_field") or "").lower() in mandatory_set]
@@ -812,6 +813,8 @@ class UniversalPromptEngine:
             pop_note = intel_pkg.population_completeness.status.value
             if pop_note == "UNKNOWN" and (threshold_deficit is None or threshold_deficit <= 0):
                 pop_label = f"UNKNOWN_PAGINATION (supplied={intel_pkg.population_completeness.supplied_raw_event_count}; no threshold deficit detected — evaluate supplied telemetry directly)"
+            elif use_prompt_c4d and pre_llm_suff is not None and pre_llm_suff.supports_definitive_verdict and threshold_deficit is not None and threshold_deficit > 0:
+                pop_label = f"{pop_note} (supplied={intel_pkg.population_completeness.supplied_raw_event_count}; non-blocking sample/count gap — evaluate observed telemetry pattern directly)"
             elif threshold_deficit is not None and threshold_deficit > 0:
                 pop_label = f"{pop_note} (supplied={intel_pkg.population_completeness.supplied_raw_event_count}; THRESHOLD_DEFICIT={threshold_deficit} — cannot confirm threshold satisfaction)"
             else:

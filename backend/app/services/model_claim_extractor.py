@@ -400,12 +400,13 @@ class ModelClaimExtractor:
             {"config_change_attribute", "cfgattr", "config_value"},
             {"config_interface", "ui"},
             {"event_severity", "telemetry_event_severity", "security_severity", "telemetry_event_severity_category"},
+            {"events_per_sec_metrics", "telemetry_events_per_sec", "events_per_sec"},
             {"bytes_sent_total", "network_bytes_out_total", "network_bytes_out"},
             {"bytes_received_total", "network_bytes_in_total", "network_bytes_in"},
             {"destination_country", "destination_country_distribution", "network_destination_country", "network_destination_country_distribution"},
             {"source_country", "source_country_distribution", "network_source_country", "network_source_country_distribution"},
-            {"destination_ip", "destination_ip_distribution", "network_destination_ip", "network_destination_ip_distribution"},
-            {"destination_port", "destination_port_distribution", "network_destination_port", "network_destination_port_distribution"},
+            {"destination_ip", "destination_ip_distribution", "network_destination_ip", "network_destination_ip_distribution", "distinct_destination_ip_count"},
+            {"destination_port", "destination_port_distribution", "network_destination_port", "network_destination_port_distribution", "distinct_destination_port_count"},
         )
         return any(nr in g and nc in g for g in alias_groups)
 

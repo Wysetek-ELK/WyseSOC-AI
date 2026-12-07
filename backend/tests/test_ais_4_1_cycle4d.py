@@ -690,7 +690,7 @@ def test_validator_c4d_recovery_and_fail_closed_invariants():
         {
             "supporting_claims": [
                 {"field": "telemetry.event_severity_category", "asserted_value": "PHL_INFO", "claim_text": "Informational event severity category.", "evidence_ids": [norm_sev.evidence_by_field["telemetry.event_severity_category"][0].evidence_id]},
-                {"field": "telemetry.events_per_sec", "asserted_value": "16.07", "claim_text": "Active EPS average 16.07.", "evidence_ids": [norm_sev.evidence_by_field["telemetry.events_per_sec"][0].evidence_id]},
+                {"field": "telemetry.events_per_sec", "asserted_value": "16.07", "claim_text": "Active EPS average 16.07.", "evidence_ids": ["FACT-DIST-EPS"]},
             ]
         },
         norm_sev,
