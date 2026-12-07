@@ -460,6 +460,17 @@ class ModularVerdictValidator:
         available_fields = {r.source_field for r in normalization_result.records if r.observed_value not in (None, "", "null")}
         grounded_claims = [c for c in claim_grounding.claims if c.is_grounded]
         has_org_auth = bool(org_context and org_context.get("authorizes_activity") is True)
+        has_org_prohibition = bool(
+            org_context
+            and any(
+                isinstance(m, dict)
+                and (
+                    str(m.get("context_type") or "").upper() in ("PROHIBITED_SOFTWARE", "THREAT_CONTEXT")
+                    or bool((m.get("metadata_json") or {}).get("prohibited"))
+                )
+                for m in (org_context.get("matched_records") or [])
+            )
+        )
         authoritative_auth_fields = {
             "authorization.ticket_id", "authorization.change_ticket", "authorization.change_request",
             "itsm.ticket_id", "change_management.ticket", "policy.approved_baseline",
@@ -548,7 +559,7 @@ class ModularVerdictValidator:
                     any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
                     for c in grounded_claims
                 )
-                if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim:
+                if (au_raw != "VERIFIED_UNAUTHORIZED" or (use_c4c and not has_org_prohibition)) and not has_ti_claim:
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "INSUFFICIENT_EVIDENCE"
                     reason_codes.append("AUTHORIZATION_UNVERIFIED")
@@ -568,6 +579,7 @@ class ModularVerdictValidator:
                 ports_fact = facts_map.get("FACT-DIST-DEST-PORTS")
                 fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
                 br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
+                scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                 only_web_dns_ports = (
                     isinstance(ports_fact, dict)
                     and bool(ports_fact)
@@ -577,6 +589,14 @@ class ModularVerdictValidator:
                     isinstance(fw_fact, dict)
                     and bool(fw_fact)
                     and not any(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout", "server-rst") for k in fw_fact.keys())
+                )
+                strictly_int_unanswered_scan = (
+                    isinstance(scope_fact, dict)
+                    and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
+                    and (br_fact is None or br_fact == 0)
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
                 )
                 if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim and only_web_dns_ports and no_fw_deny and (isinstance(br_fact, (int, float)) and br_fact > 0):
                     final_verdict = "REQUIRES_ATTENTION"
@@ -588,6 +608,17 @@ class ModularVerdictValidator:
                     action_directive = (
                         "Permitted bidirectional web/DNS traffic (ports 80/443/53) without denied probing, "
                         "threat intelligence, or verified unauthorized scanner status cannot substantiate TRUE_POSITIVE."
+                    )
+                elif use_c4c and not has_org_prohibition and not has_org_auth and not has_ti_claim and strictly_int_unanswered_scan:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                    failed_check = "SCAN_AUTHORIZATION_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Internal-to-internal unanswered port scan without verified scanner prohibition or threat intelligence "
+                        "cannot substantiate TRUE_POSITIVE; requires scanner authorization verification."
                     )
             elif use_c3 and canon_arch == "FIREWALL_SECURITY":
                 scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
@@ -668,6 +699,8 @@ class ModularVerdictValidator:
                             "intermittent", "normal collector", "does not generate", "no device logs",
                             "off-peak", "early-morning", "non-working", "returned to normal",
                             "continuous", "phl_info", "delay alert", "delay notice", "transient",
+                            "informational", "no outage", "no confirmed outage", "no confirmed failure",
+                            "active ingestion", "non-zero", "fluctuation",
                         )
                     )
                     has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
@@ -745,7 +778,8 @@ class ModularVerdictValidator:
                                     for kw in (
                                         "misfire", "mismatch", "not a logon", "not a user logon",
                                         "wrong event", "not a failure", "tunnel down", "tunnel teardown",
-                                        "tunnel status", "does not apply to tunnel",
+                                        "tunnel status", "does not apply to tunnel", "ipsec",
+                                        "tunnel-up", "tunnel-down", "not a user authentication",
                                     )
                                 )
                             elif canon_arch == "FIREWALL_SECURITY":

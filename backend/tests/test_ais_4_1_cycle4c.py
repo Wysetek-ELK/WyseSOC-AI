@@ -755,3 +755,194 @@ async def test_human_review_statuses_and_org_context_unknown_and_edit():
         actions = {a.action for a in audit_rows}
         assert {"ORG_CONTEXT_CREATED", "ORG_CONTEXT_UNKNOWN", "ORG_CONTEXT_APPROVE", "ORG_CONTEXT_UPDATED"}.issubset(actions)
     await engine.dispose()
+
+
+def test_validator_c4c_blocks_hallucinated_unauth_and_accepts_phl_info_and_ipsec_fp():
+    from app.services.evidence_normalization_service import EvidenceNormalizationService
+    from types import SimpleNamespace
+
+    class _Obj(SimpleNamespace):
+        def __getattr__(self, _):
+            return None
+
+    # 1. DATA_TRANSFER bogon/timeout with empty org context & hallucinated VERIFIED_UNAUTHORIZED -> REQUIRES_ATTENTION
+    legacy_dt, dyn_dt = _norm_contract("PH_RULE_BOGON_TRAFFIC", "DATA_TRANSFER")
+    inc_dt = _Obj(
+        id="dt-1",
+        incident_id="8531",
+        event_type="PH_RULE_BOGON_TRAFFIC",
+        title="Bogon traffic",
+        source_ip="172.26.27.50",
+        destination_ip="192.0.2.50",
+        reporting_ip="172.26.31.254",
+        raw_payload={},
+        events=[
+            _Obj(
+                event_id="ev-bogon",
+                event_type="FortiGate-traffic-end-forward-timeout",
+                event_receive_time=1795400000000,
+                raw_log="",
+                attributes={"srcIpAddr": "172.26.27.50", "destIpAddr": "192.0.2.50", "destIpPort": 8000, "recvBytes64": 0, "action": "timeout"},
+            )
+        ],
+    )
+    norm_dt = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_dt, events=inc_dt.events)
+    pkg_dt = IntelligencePackageBuilder.build_package(
+        incident_id="8531",
+        incident_metadata={"incident_id": "8531"},
+        raw_events=[{"eventId": "ev-bogon", "eventType": "FortiGate-traffic-end-forward-timeout", "attribute": inc_dt.events[0].attributes}],
+        rule_id="PH_RULE_BOGON_TRAFFIC",
+        rule_name="Bogon Traffic",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_dt,
+        include_multi_event_summary=True,
+    )
+    pf_dt = EvidencePreflightValidator.validate_preflight("8531", legacy_dt, norm_dt, allow_simulation=True)
+    gr_dt = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="8531",
+        raw_verdict_output={
+            "supporting_claims": [
+                {"evidence_ids": ["EV-8531-ev-bogon-network_destination_ip"], "field": "network.destination_ip", "asserted_value": "192.0.2.50", "claim_text": "Traffic to bogon IP 192.0.2.50"}
+            ]
+        },
+        normalization_result=norm_dt,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+    )
+    v_dt = ModularVerdictValidator.validate(
+        incident_id="8531",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=95.0,
+        preflight=pf_dt,
+        claim_grounding=gr_dt,
+        normalization_result=norm_dt,
+        legacy_contract=legacy_dt,
+        dynamic_contract=dyn_dt,
+        org_context={"context_status": "VERIFIED_MATCH", "authorizes_activity": False, "matched_records": [{"context_type": "ASSET_INVENTORY", "grants_authorization": False}]},
+        model_output={"authorization_status": "VERIFIED_UNAUTHORIZED", "reason": "Traffic to bogon IP with no org authorization."},
+        candidate_profile="AIS41-C4C-CANDIDATE",
+        deterministic_facts=pkg_dt.verified_technical_facts,
+    )
+    assert v_dt.final_verdict == "REQUIRES_ATTENTION"
+    assert v_dt.failed_check == "DATA_TRANSFER_AUTHORIZATION_CHECK"
+
+    # 2. NETWORK_RECONNAISSANCE unverified internal timeout port scan -> REQUIRES_ATTENTION
+    legacy_nr, dyn_nr = _norm_contract("PH_RULE_HEAVY_TCP_PORT_SCAN", "NETWORK_RECONNAISSANCE")
+    ev_nr = [
+        _Obj(
+            event_id=f"ev-scan-{p}",
+            event_type="FortiGate-traffic-end-forward-timeout",
+            event_receive_time=1795400000000 + p,
+            raw_log="",
+            attributes={"srcIpAddr": "172.27.29.50", "destIpAddr": "172.20.22.92", "destIpPort": p, "recvBytes64": 0, "action": "timeout"},
+        )
+        for p in (22, 80, 135)
+    ]
+    inc_nr = _Obj(
+        id="nr-1", incident_id="12331", event_type="PH_RULE_HEAVY_TCP_PORT_SCAN",
+        title="Port scan", source_ip="172.27.29.50", destination_ip="172.20.22.92",
+        reporting_ip="172.26.31.254", raw_payload={}, events=ev_nr,
+    )
+    norm_nr = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_nr, events=ev_nr)
+    pkg_nr = IntelligencePackageBuilder.build_package(
+        incident_id="12331",
+        incident_metadata={"incident_id": "12331"},
+        raw_events=[{"eventId": e.event_id, "eventType": e.event_type, "attribute": e.attributes} for e in ev_nr],
+        rule_id="PH_RULE_HEAVY_TCP_PORT_SCAN",
+        rule_name="Heavy TCP Port Scan",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_nr,
+        include_multi_event_summary=True,
+    )
+    pf_nr = EvidencePreflightValidator.validate_preflight("12331", legacy_nr, norm_nr, allow_simulation=True)
+    gr_nr = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="12331",
+        raw_verdict_output={
+            "supporting_claims": [
+                {"evidence_ids": ["FACT-DIST-FW-ACTIONS"], "field": "firewall_action_distribution", "asserted_value": "timeout:3", "claim_text": "All scan attempts timed out"}
+            ]
+        },
+        normalization_result=norm_nr,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+        deterministic_facts=pkg_nr.verified_technical_facts,
+    )
+    v_nr = ModularVerdictValidator.validate(
+        incident_id="12331",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=95.0,
+        preflight=pf_nr,
+        claim_grounding=gr_nr,
+        normalization_result=norm_nr,
+        legacy_contract=legacy_nr,
+        dynamic_contract=dyn_nr,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False, "matched_records": []},
+        model_output={"authorization_status": "VERIFIED_UNAUTHORIZED", "reason": "Internal port scan with timeout actions and no scanner authorization."},
+        candidate_profile="AIS41-C4C-CANDIDATE",
+        deterministic_facts=pkg_nr.verified_technical_facts,
+    )
+    assert v_nr.final_verdict == "REQUIRES_ATTENTION"
+    assert v_nr.failed_check == "SCAN_AUTHORIZATION_CHECK"
+
+    # 3. OPERATIONAL_MONITORING PHL_INFO decreasing EPS FP accepted cleanly
+    legacy_op, dyn_op = _norm_contract("PH_RULE_ANOMALY_DECREASING_EPS", "OPERATIONAL_MONITORING")
+    inc_op = _Obj(
+        id="op-1", incident_id="21614", event_type="PH_RULE_ANOMALY_DECREASING_EPS",
+        title="Decreasing EPS", reporting_ip="45.64.199.219", raw_payload={},
+        events=[
+            _Obj(
+                event_id="ev-eps", event_type="PH_SYSTEM_IP_EVENTS_PER_SEC",
+                event_receive_time=1796000000000, raw_log="",
+                attributes={"eventSeverityCat": "PHL_INFO", "eventsPerSec": 16.07},
+                raw_attributes={"eventSeverityCat": "PHL_INFO", "eventsPerSec": 16.07},
+            )
+        ],
+    )
+    norm_op = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_op, events=inc_op.events)
+    pkg_op = IntelligencePackageBuilder.build_package(
+        incident_id="21614",
+        incident_metadata={"incident_id": "21614"},
+        raw_events=[{"eventId": "ev-eps", "eventType": "PH_SYSTEM_IP_EVENTS_PER_SEC", "attribute": inc_op.events[0].attributes}],
+        rule_id="PH_RULE_ANOMALY_DECREASING_EPS",
+        rule_name="Decreasing EPS",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_op,
+        include_multi_event_summary=True,
+    )
+    pf_op = EvidencePreflightValidator.validate_preflight("21614", legacy_op, norm_op, allow_simulation=True)
+    gr_op = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="21614",
+        raw_verdict_output={
+            "supporting_claims": [
+                {"evidence_ids": ["FACT-DIST-EPS"], "field": "events_per_sec_metrics", "asserted_value": "16.07", "claim_text": "Active non-zero EPS ingestion"}
+            ]
+        },
+        normalization_result=norm_op,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+        deterministic_facts=pkg_op.verified_technical_facts,
+    )
+    v_op = ModularVerdictValidator.validate(
+        incident_id="21614",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=pf_op,
+        claim_grounding=gr_op,
+        normalization_result=norm_op,
+        legacy_contract=legacy_op,
+        dynamic_contract=dyn_op,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False},
+        model_output={
+            "activity_characterization": "BENIGN_AUTHORIZED",
+            "detection_validity": "NOT_CONFIRMED",
+            "operational_impact": "NOT_DETECTED",
+            "reason": "Informational PHL_INFO EPS fluctuation with active ingestion and no confirmed outage.",
+        },
+        candidate_profile="AIS41-C4C-CANDIDATE",
+        deterministic_facts=pkg_op.verified_technical_facts,
+    )
+    assert v_op.final_verdict == "FALSE_POSITIVE", repr(v_op)
+    assert v_op.validation_status == "VALIDATED"
