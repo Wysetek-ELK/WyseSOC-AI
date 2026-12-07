@@ -180,6 +180,15 @@ def test_archetype_classification_precedence_dns_bogon_exfil():
     res_exfil = DetectionArchetypeRegistry.classify_rule(RuleIntelligenceAnalyzer.analyze_rule(exfil_rule), exfil_rule)
     assert res_exfil.canonical_archetype == "DATA_TRANSFER"
 
+    # Even if an old cached RuleIntelligenceSnapshot stored primary_behavior=NETWORK_EXFILTRATION,
+    # explicit DNS/Bogon rules still resolve to DNS_SECURITY / FIREWALL_SECURITY cleanly.
+    stale_sem = RuleIntelligenceAnalyzer.analyze_rule(dns_rule)
+    stale_sem.primary_behavior = "NETWORK_EXFILTRATION"
+    assert DetectionArchetypeRegistry.classify_rule(stale_sem, dns_rule).canonical_archetype == "DNS_SECURITY"
+    stale_bogon = RuleIntelligenceAnalyzer.analyze_rule(bogon_rule)
+    stale_bogon.primary_behavior = "NETWORK_EXFILTRATION"
+    assert DetectionArchetypeRegistry.classify_rule(stale_bogon, bogon_rule).canonical_archetype == "FIREWALL_SECURITY"
+
 
 def test_config_and_operational_field_normalization_and_grounding():
     inc, rule = _make_incident(

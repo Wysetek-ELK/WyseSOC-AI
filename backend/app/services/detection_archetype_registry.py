@@ -1014,7 +1014,13 @@ class DetectionArchetypeRegistry:
             "PH_RULE_LARGE_OUTBOUND_XFER" in combo
             or "LARGE OUTBOUND" in combo
             or "EXFILTRATION" in category
-            or "EXFILTRATION" in primary_behavior
+            or (
+                "EXFILTRATION" in primary_behavior
+                and "DNS" not in combo
+                and "BOGON" not in combo
+                and "TRAFFIC_DENIED" not in combo
+                and "EXCESS_DENY" not in combo
+            )
             or ("OUTBOUND" in name and "XFER" in combo)
             or ("TRANSFER" in name and "OUTBOUND" in combo)
             or "DATA_TRANSFER" in combo
