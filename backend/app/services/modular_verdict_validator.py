@@ -886,10 +886,18 @@ class ModularVerdictValidator:
                                     ports_fact_dns is None
                                     or (isinstance(ports_fact_dns, dict) and "53" in {str(p).strip() for p in ports_fact_dns.keys()})
                                 )
-                                has_dns_ti = any(
-                                    any(tok in f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()}" for tok in ("threat_intel", "ioc.", "reputation.", "dga", "tunnel"))
-                                    for c in grounded_claims
-                                )
+                                has_dns_ti = False
+                                for c in grounded_claims:
+                                    c_blob = f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()}"
+                                    for tok in ("threat_intel", "ioc.", "reputation.", "dga", "tunnel"):
+                                        if tok in c_blob and not re.search(
+                                            rf"\b(?:no|not|without|zero|none|absent)\s+(?:\w+\s+){{0,3}}{re.escape(tok.rstrip('.'))}",
+                                            c_blob,
+                                        ):
+                                            has_dns_ti = True
+                                            break
+                                    if has_dns_ti:
+                                        break
                                 cites_public_dns = any(
                                     str(c.field or "").lower() in ("destination_ip_distribution", "network.destination_ip", "destination_port_distribution", "network.destination_port", "bytes_sent_total", "bytes_received_total")
                                     for c in grounded_claims

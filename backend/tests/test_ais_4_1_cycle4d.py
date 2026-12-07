@@ -615,6 +615,92 @@ def test_validator_c4d_recovery_and_fail_closed_invariants():
     assert v_cfg_gen.final_verdict == "REQUIRES_ATTENTION"
     assert v_cfg_gen.failed_check == "CHANGE_AUTHORIZATION_CHECK"
 
+    # 4. DNS_SECURITY public resolver FP with negated tunneling phrase ("no tunneling indicators")
+    inc_dns, _ = _make_incident(
+        fid="12440",
+        rule_id="PH_RULE_ANOMALY_DNS_DEST",
+        rule_name="Anomaly: DNS Destination",
+        events_data=[
+            {"event_type": "PH_DEV_MON_NET_FLOW", "attributes": {"srcIpAddr": "172.25.25.45", "destIpAddr": "8.8.8.8", "destIpPort": 53, "sentBytes64": 120, "recvBytes64": 380}}
+        ],
+    )
+    leg_dns, dyn_dns = _norm_contract("PH_RULE_ANOMALY_DNS_DEST", "DNS_SECURITY")
+    norm_dns = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_dns, events=inc_dns.events)
+    pkg_dns = IntelligencePackageBuilder.build_package(
+        incident_id="12440",
+        incident_metadata={"incident_id": "12440"},
+        raw_events=[{"eventId": "ev-0", "eventType": "PH_DEV_MON_NET_FLOW", "attribute": inc_dns.events[0].attributes}],
+        rule_id="PH_RULE_ANOMALY_DNS_DEST",
+        rule_name="Anomaly DNS Dest",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_dns,
+        include_multi_event_summary=True,
+    )
+    pf_dns = EvidencePreflightValidator.validate_preflight("12440", leg_dns, norm_dns, allow_simulation=True)
+    gr_dns = ModelClaimExtractor.extract_and_ground_claims(
+        "12440",
+        {
+            "supporting_claims": [
+                {"field": "network.destination_ip", "asserted_value": "8.8.8.8", "claim_text": "DNS traffic targets public resolver 8.8.8.8.", "evidence_ids": [norm_dns.evidence_by_field["network.destination_ip"][0].evidence_id]},
+                {"field": "network.destination_port", "asserted_value": "53", "claim_text": "Standard port 53 with no tunneling indicators.", "evidence_ids": [norm_dns.evidence_by_field["network.destination_port"][0].evidence_id]},
+            ]
+        },
+        norm_dns,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+        deterministic_facts=pkg_dns.verified_technical_facts,
+    )
+    v_dns_fp = ModularVerdictValidator.validate(
+        incident_id="12440",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=pf_dns,
+        claim_grounding=gr_dns,
+        normalization_result=norm_dns,
+        legacy_contract=leg_dns,
+        dynamic_contract=dyn_dns,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False},
+        model_output={"activity_characterization": "BENIGN_AUTHORIZED", "authorization_status": "NOT_APPLICABLE", "reason": "Public DNS 8.8.8.8 with no tunneling."},
+        candidate_profile="AIS41-C4D-CANDIDATE",
+        deterministic_facts=pkg_dns.verified_technical_facts,
+    )
+    assert v_dns_fp.final_verdict == "FALSE_POSITIVE", repr(v_dns_fp)
+
+    # 5. Claim grounding accepts telemetry.event_severity_category=PHL_INFO & FACT-DIST-EPS cleanly
+    ev_sev = [
+        {"event_type": "PH_SYSTEM_IP_EVENTS_PER_SEC", "attributes": {"eventSeverity": "1", "eventSeverityCat": "PHL_INFO", "eventsPerSec": 16.07}}
+    ]
+    inc_sev, _ = _make_incident(fid="21614", rule_id="PH_RULE_ANOMALY_DECREASING_EPS", rule_name="Decreasing EPS", events_data=ev_sev)
+    _, dyn_sev = _norm_contract("PH_RULE_ANOMALY_DECREASING_EPS", "OPERATIONAL_MONITORING")
+    norm_sev = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_sev, events=inc_sev.events)
+    pkg_sev = IntelligencePackageBuilder.build_package(
+        incident_id="21614",
+        incident_metadata={"incident_id": "21614"},
+        raw_events=[{"eventId": "ev-0", "eventType": "PH_SYSTEM_IP_EVENTS_PER_SEC", "attribute": ev_sev[0]["attributes"]}],
+        rule_id="PH_RULE_ANOMALY_DECREASING_EPS",
+        rule_name="Decreasing EPS",
+        rule_version="1",
+        rule_text="",
+        dynamic_contract=dyn_sev,
+        include_multi_event_summary=True,
+    )
+    gr_sev = ModelClaimExtractor.extract_and_ground_claims(
+        "21614",
+        {
+            "supporting_claims": [
+                {"field": "telemetry.event_severity_category", "asserted_value": "PHL_INFO", "claim_text": "Informational event severity category.", "evidence_ids": [norm_sev.evidence_by_field["telemetry.event_severity_category"][0].evidence_id]},
+                {"field": "telemetry.events_per_sec", "asserted_value": "16.07", "claim_text": "Active EPS average 16.07.", "evidence_ids": [norm_sev.evidence_by_field["telemetry.events_per_sec"][0].evidence_id]},
+            ]
+        },
+        norm_sev,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+        deterministic_facts=pkg_sev.verified_technical_facts,
+    )
+    assert gr_sev.grounded_claims == 2, repr(gr_sev)
+    assert gr_sev.unsupported_claims == 0
+
 
 @pytest.mark.asyncio
 async def test_runtime_stability_pooled_clients_and_task_pruning():
