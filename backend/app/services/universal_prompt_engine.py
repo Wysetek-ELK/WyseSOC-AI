@@ -1285,9 +1285,19 @@ class UniversalPromptEngine:
                     "telemetry.post-nat", "telemetry.relaying", "telemetry.virtual",
                     "telemetry.transport", "endpoint.device_id", "endpoint.hardware_vendor",
                 )
+                has_ev_sev_cat = any(
+                    str(r.get("source_field") or "").lower() == "telemetry.event_severity_category"
+                    and "-PAYLOAD-" not in str(r.get("evidence_id") or "")
+                    for r in work_payload["canonical_evidence"]
+                )
                 high_sig = [
                     r for r in work_payload["canonical_evidence"]
                     if not str(r.get("source_field") or "").lower().startswith(low_sig_prefixes)
+                    and not (
+                        has_ev_sev_cat
+                        and str(r.get("source_field") or "").lower() == "telemetry.event_severity_category"
+                        and "-PAYLOAD-" in str(r.get("evidence_id") or "")
+                    )
                 ]
                 if len(high_sig) >= 4:
                     work_payload["canonical_evidence"] = high_sig

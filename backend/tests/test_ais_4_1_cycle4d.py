@@ -701,6 +701,26 @@ def test_validator_c4d_recovery_and_fail_closed_invariants():
     assert gr_sev.grounded_claims == 2, repr(gr_sev)
     assert gr_sev.unsupported_claims == 0
 
+    # 6. ReasoningIntegrityEngine must NOT treat "no denied flows" as contradicting denied_flows=0
+    from app.services.reasoning_integrity_engine import ReasoningIntegrityEngine
+    inc_8562, _ = _make_incident(
+        fid="8562",
+        rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        rule_name="Heavy TCP Host Scan",
+        events_data=[
+            {"event_type": "FortiGate-traffic-forward-close", "attributes": {"srcIpAddr": "172.25.27.98", "destIpAddr": "1.1.1.1", "destIpPort": 443, "service": "Browsing", "action": "close", "recvBytes64": 50000}}
+        ],
+    )
+    norm_8562 = EvidenceNormalizationService.normalize_incident_evidence(incident=inc_8562, events=inc_8562.events)
+    ri_res = ReasoningIntegrityEngine.evaluate_reasoning_integrity(
+        incident_id="8562",
+        proposed_verdict="FALSE_POSITIVE",
+        model_reason="All traffic uses permitted ports (443, 53) with substantial bytes received and no denied flows, indicating ordinary browsing.",
+        supporting_claims=[],
+        normalization_result=norm_8562,
+    )
+    assert ri_res.is_valid is True, repr(ri_res)
+
 
 @pytest.mark.asyncio
 async def test_runtime_stability_pooled_clients_and_task_pruning():
