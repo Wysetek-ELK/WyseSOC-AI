@@ -1,10 +1,81 @@
 {
-  "status": "PENDING_HUMAN_VERIFICATION",
-  "cohort": "AIS_4_1_DEV20",
-  "model": "Qwen/Qwen3-14B-AWQ",
-  "max_model_len": 8192,
+  "cohort_key": "AIS_4_1_DEV20",
+  "gt_label_tier": "GT2_SINGLE_REVIEW_PROVISIONAL",
+  "gt3_certified_count": 0,
+  "server1_commit_sha": "fe04af06913b3ae2943073c5f83264dd8cdcc411",
+  "server2_model": "Qwen/Qwen3-14B-AWQ",
+  "server2_max_model_len": 8192,
   "concurrency": 1,
-  "stage_a_pilot": "NOT_EXECUTED_PRE_CHECKPOINT",
-  "stage_b_dev20_eval": "NOT_EXECUTED_PRE_CHECKPOINT",
-  "stage_c_repeatability": "NOT_EXECUTED_PRE_CHECKPOINT"
+  "runs": {
+    "pilot7": {
+      "run_key": "AIS41-C4C-PILOT7-20261207",
+      "candidate_profile": "AIS41-C4C-CANDIDATE",
+      "n": 7,
+      "raw_llm": {"sel_acc_pct": 100.0, "cov_pct": 33.33, "tp": 1, "tn": 1, "fp": 0, "fn": 0, "abst": 4},
+      "validated_app": {"sel_acc_pct": 100.0, "cov_pct": 33.33, "tp": 1, "tn": 1, "fp": 0, "fn": 0, "abst": 4},
+      "governed_mode_c": {"sel_acc_pct": null, "cov_pct": 0.0, "tp": 0, "tn": 0, "fp": 0, "fn": 0, "abst": 6},
+      "grounding_avg": 1.0,
+      "json_valid_pct": 100.0,
+      "first_try_valid_pct": 100.0,
+      "context_overflow": 0,
+      "total_tokens": 53212,
+      "mean_latency_s": 112.84
+    },
+    "dev20_pre_calibration": {
+      "run_key": "AIS41-C4C-DEV20-20261207",
+      "candidate_profile": "AIS41-C4C-CANDIDATE",
+      "server1_sha": "2a1706a43a5c11f007a44a3646c6f38d2f6b9945",
+      "n": 20,
+      "raw_llm": {"sel_acc_pct": 60.0, "cov_pct": 27.78, "tp": 1, "tn": 2, "fp": 2, "fn": 0, "abst": 13},
+      "validated_app": {"sel_acc_pct": 60.0, "cov_pct": 27.78, "tp": 1, "tn": 2, "fp": 2, "fn": 0, "abst": 13},
+      "governed_mode_c": {"sel_acc_pct": null, "cov_pct": 0.0, "tp": 0, "tn": 0, "fp": 0, "fn": 0, "abst": 18},
+      "grounding_avg": 0.975,
+      "json_valid_pct": 100.0,
+      "first_try_valid_pct": 100.0,
+      "context_overflow": 0,
+      "total_tokens": 159093,
+      "mean_latency_s": 113.71
+    },
+    "retest9_post_calibration": {
+      "run_key": "AIS41-C4C-RETEST9-20261207",
+      "candidate_profile": "AIS41-C4C-CANDIDATE",
+      "server1_sha": "fe04af06913b3ae2943073c5f83264dd8cdcc411",
+      "n": 9,
+      "raw_llm": {"sel_acc_pct": 50.0, "cov_pct": 22.22, "tp": 1, "tn": 0, "fp": 1, "fn": 0, "abst": 7},
+      "validated_app": {"sel_acc_pct": 100.0, "cov_pct": 11.11, "tp": 1, "tn": 0, "fp": 0, "fn": 0, "abst": 8},
+      "governed_mode_c": {"sel_acc_pct": null, "cov_pct": 0.0, "tp": 0, "tn": 0, "fp": 0, "fn": 0, "abst": 9},
+      "grounding_avg": 1.0,
+      "json_valid_pct": 100.0,
+      "first_try_valid_pct": 100.0,
+      "context_overflow": 0,
+      "total_tokens": 77106,
+      "mean_latency_s": 117.61
+    },
+    "combined_calibrated_dev20": {
+      "composition": "11 unchanged from AIS41-C4C-DEV20-20261207 + 9 retested from AIS41-C4C-RETEST9-20261207",
+      "n": 20,
+      "binary_gt_n": 18,
+      "raw_llm": {"sel_acc_pct": 80.0, "cov_pct": 27.78, "yield_pct": 22.22, "tp": 2, "tn": 2, "fp": 1, "fn": 0, "abst": 13, "inconclusive_abst": 2},
+      "validated_app": {"sel_acc_pct": 100.0, "cov_pct": 22.22, "yield_pct": 22.22, "tp": 2, "tn": 2, "fp": 0, "fn": 0, "abst": 14, "inconclusive_abst": 2, "tp_recall_pct": 66.67, "fp_recall_pct": 13.33},
+      "governed_mode_c": {"sel_acc_pct": null, "cov_pct": 0.0, "yield_pct": 0.0, "tp": 0, "tn": 0, "fp": 0, "fn": 0, "abst": 18, "inconclusive_abst": 2},
+      "grounding_avg": 0.975,
+      "unsupported_claims_in_accepted_verdicts": 0,
+      "json_valid_pct": 100.0,
+      "first_try_valid_pct": 100.0,
+      "context_overflow": 0,
+      "prompt_tokens": 149806,
+      "completion_tokens": 11085,
+      "total_tokens": 160891,
+      "max_single_request_prompt_tokens": 7492,
+      "mean_latency_s": 110.07
+    },
+    "repeatability_5x3": {
+      "run_keys": ["AIS41-C4C-REPEAT-R1-20261207", "AIS41-C4C-REPEAT-R2-20261207", "AIS41-C4C-REPEAT-R3-20261207"],
+      "incidents": ["5594", "18988", "6562", "155", "10548"],
+      "runs_per_incident": 3,
+      "total_inferences": 15,
+      "verdict_repeatability_pct": 100.0,
+      "tokens_per_round": {"prompt_tokens": 35701, "completion_tokens": 2844, "total_tokens": 38545}
+    }
+  }
 }

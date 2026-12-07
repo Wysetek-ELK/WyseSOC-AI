@@ -1,15 +1,26 @@
 {
-  "status": "PENDING_HUMAN_VERIFICATION",
+  "status": "DEVELOPMENTAL_CHECKPOINT_COMPLETE_WITH_OPEN_BLOCKERS",
+  "provisional_gt_tier": "GT2_SINGLE_REVIEW",
+  "holdout_accessed": false,
+  "server2_modified": false,
   "gates": {
-    "cycle_4b_reconciliation": "VERIFIED",
-    "human_certification_ui_and_api": "IMPLEMENTED_AND_UNIT_TESTED",
-    "org_context_ui_and_api": "IMPLEMENTED_AND_UNIT_TESTED",
-    "fortisiem_telemetry_eventquery_fix": "IMPLEMENTED_AND_UNIT_TESTED",
-    "statistical_and_cross_subpattern_engine": "IMPLEMENTED_AND_UNIT_TESTED",
-    "verdict_calibration_and_governance_fixes": "IMPLEMENTED_AND_UNIT_TESTED",
-    "server1_deployment": "PENDING_UPLA_GATES",
-    "human_org_context_verification": "PENDING_HUMAN_ACTION",
-    "human_gt3_certification": "PENDING_HUMAN_ACTION",
-    "live_dev20_acceptance_benchmark": "BLOCKED_ON_HUMAN_CHECKPOINT"
+    "db_org_context_27_of_27_verified": "PASS",
+    "db_gt2_20_of_20_verified": "PASS",
+    "tenant_isolated_non_auth_guard_verified": "PASS",
+    "fortisiem_telemetry_18988_8562_12942_readonly": "PASS_EMPTY_UPSTREAM_NO_FABRICATION",
+    "historical_rule_version_effective_timestamps": "BLOCKED_0_OF_20_UNVERIFIED",
+    "deterministic_statistical_and_cross_subpattern": "PASS",
+    "focused_regression_pilot_7": "PASS (100% sel_acc, 100% grounding)",
+    "validated_selective_accuracy_ge_90": "PASS_PROVISIONAL_GT2 (100.0% 4/4)",
+    "binary_decision_coverage_ge_70": "FAIL (22.22% 4/18 Validated; 27.78% 5/18 Raw)",
+    "tp_recall_ge_80": "FAIL (66.67% 2/3)",
+    "fp_recall_ge_80": "FAIL (13.33% 2/15)",
+    "evidence_grounding_ge_95": "PASS (97.5% combined; 100% Retest9)",
+    "json_validity_100": "PASS (100.0% 51/51)",
+    "verdict_repeatability_100": "PASS (100.0% 5/5 x 3 runs)",
+    "context_overflow_0": "PASS (0/51, max_single=7492/8192)",
+    "unsupported_claims_in_accepted_verdicts_0": "PASS (0)",
+    "mode_c_automated_binary_publication": "BLOCKED_FAIL_CLOSED (0/18 due to HISTORICAL_RULE_VERSION_UNVERIFIED)",
+    "gt3_dual_certification_20_of_20": "BLOCKED_DEFERRED_FOR_FINAL_ACCEPTANCE"
   }
 }

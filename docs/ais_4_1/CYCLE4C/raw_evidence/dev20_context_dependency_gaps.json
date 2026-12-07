@@ -1,0 +1,1811 @@
+{
+  "cohort_key": "AIS_4_1_DEV20",
+  "customers": [
+    "Demo-SOC",
+    "GDC_NOC"
+  ],
+  "fortisiem_supervisor_available": true,
+  "fortisiem_supervisor_status": {
+    "supervisor_available": true,
+    "configured": true,
+    "host": "https://172.26.26.31",
+    "username": "super/test",
+    "is_password_set": true,
+    "verify_ssl": false,
+    "latency_ms": 26,
+    "status_code": 404,
+    "endpoint": "https://172.26.26.31/phoenix/rest/incident/incidentDetail",
+    "blocking_reason": null,
+    "db_dependency_rows_observed": 250,
+    "resolved_cohort_dependencies": 20
+  },
+  "dependencies": {
+    "required_count": 20,
+    "resolved_count": 20,
+    "unresolved_count": 0,
+    "resolved": [
+      {
+        "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+        "incident_ids": [
+          "109",
+          "12058"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_EMPTY",
+        "members_count": 0,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+        "incident_ids": [
+          "12331",
+          "12942",
+          "155",
+          "18092",
+          "4317",
+          "8562"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 5,
+        "app_packages_count": 17,
+        "organization_scope": "Demo-SOC, GDC_NOC, GLOBAL",
+        "organization_scopes": [
+          "Demo-SOC",
+          "GDC_NOC",
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+        "incident_ids": [
+          "155",
+          "18092"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 0,
+        "app_packages_count": 4,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "13445",
+          "18092",
+          "8531"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_EMPTY",
+        "members_count": 3,
+        "app_packages_count": 0,
+        "organization_scope": "Demo-SOC, GDC_NOC, GLOBAL",
+        "organization_scopes": [
+          "Demo-SOC",
+          "GDC_NOC",
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+        "incident_ids": [
+          "12331",
+          "12942",
+          "155",
+          "18092",
+          "4317",
+          "8562"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 5,
+        "app_packages_count": 0,
+        "organization_scope": "Demo-SOC, GDC_NOC, GLOBAL",
+        "organization_scopes": [
+          "Demo-SOC",
+          "GDC_NOC",
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+        "incident_ids": [
+          "18092"
+        ],
+        "dependency_type": "DEVICE_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_EMPTY",
+        "members_count": 0,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "12942",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 12,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+        "incident_ids": [
+          "11990"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 20359,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+        "incident_ids": [
+          "13445",
+          "155",
+          "18092",
+          "18988"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 393,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 203,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 4,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12440",
+          "12942",
+          "155",
+          "18092",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 245,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 124,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+        "incident_ids": [
+          "109"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 41,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+        "incident_ids": [
+          "109"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 73,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+        "incident_ids": [
+          "22284",
+          "5530",
+          "6562"
+        ],
+        "dependency_type": "EVENT_GROUP",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 64,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+        "incident_ids": [
+          "8531"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 6,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+        "incident_ids": [
+          "10548",
+          "12058",
+          "12331",
+          "12942",
+          "13445",
+          "155",
+          "18092",
+          "18988",
+          "5594",
+          "8531",
+          "8562"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 10,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+        "incident_ids": [
+          "5594"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_EMPTY",
+        "members_count": 0,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      },
+      {
+        "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+        "incident_ids": [
+          "155"
+        ],
+        "dependency_type": "REFERENCE_LIST",
+        "resolution_status": "RESOLVED",
+        "verification_status": "VERIFIED_COMPLETE",
+        "members_count": 1445,
+        "app_packages_count": 0,
+        "organization_scope": "GLOBAL",
+        "organization_scopes": [
+          "GLOBAL"
+        ]
+      }
+    ],
+    "missing": [],
+    "authenticity_audit": {
+      "cohort_key": "AIS_4_1_DEV20",
+      "total_required": 20,
+      "resolved_any_origin_count": 20,
+      "authoritative_group_count": 20,
+      "cmdb_inferred_count": 0,
+      "unresolved_count": 0,
+      "verifications": [
+        {
+          "dependency_identifier": "Group@PH_COUNTRY_GROUP_MYHOME",
+          "incident_ids": [
+            "109",
+            "12058"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 0,
+          "members_sample": [],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "109",
+              "attribute": "srcGeoCountry",
+              "canonical_attribute": "source_country",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "destGeoCountry",
+              "canonical_attribute": "destination_country",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_VERIFIED_EMPTY"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_APP_ACCELOPS",
+          "incident_ids": [
+            "12331",
+            "12942",
+            "155",
+            "18092",
+            "4317",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "Demo-SOC",
+            "GDC_NOC",
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 5,
+          "members_sample": [
+            "172.26.26.31",
+            "172.26.26.41",
+            "172.26.26.42",
+            "172.26.26.50",
+            "172.26.41.41"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219",
+            "OnpremDemoCollector"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "4317",
+              "attribute": "hostIpAddr",
+              "canonical_attribute": "host_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12942",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_APP_DNS_SERVER",
+          "incident_ids": [
+            "155",
+            "18092"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 0,
+          "members_sample": [],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "155",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": true,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_DEVICE_FIREWALL",
+          "incident_ids": [
+            "10548",
+            "12058",
+            "13445",
+            "18092",
+            "8531"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "Demo-SOC",
+            "GDC_NOC",
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 3,
+          "members_sample": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "8531",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "13445",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": true,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_DEVICE_FSM",
+          "incident_ids": [
+            "12331",
+            "12942",
+            "155",
+            "18092",
+            "4317",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "Demo-SOC",
+            "GDC_NOC",
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 5,
+          "members_sample": [
+            "172.26.26.31",
+            "172.26.26.41",
+            "172.26.26.42",
+            "172.26.26.50",
+            "172.26.41.41"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219",
+            "OnpremDemoCollector"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "4317",
+              "attribute": "hostIpAddr",
+              "canonical_attribute": "host_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12942",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_DEVICE_ROUTER_SWITCH",
+          "incident_ids": [
+            "18092"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 0,
+          "members_sample": [],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "18092",
+              "attribute": "reptDevIpAddr",
+              "canonical_attribute": "reporting_ip",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": true,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_VERIFIED_EMPTY"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_BiNetflowTraffic",
+          "incident_ids": [
+            "10548",
+            "12058",
+            "12331",
+            "12440",
+            "12942",
+            "155",
+            "18092",
+            "5594",
+            "8531",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 12,
+          "members_sample": [
+            "ASA-Built-Conn",
+            "ASA-Teardown-Conn",
+            "ASA-Unknown-Flow",
+            "FortiGate-NetFlow",
+            "FortiProxy-NetFlow",
+            "IOS-NETFLOW-BI",
+            "IPFIX-FLOW",
+            "PAN-OS-Flow-Alert",
+            "PAN-OS-Flow-Created",
+            "PAN-OS-Flow-Deleted"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8531",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5594",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12440",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12942",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_ConfigChange",
+          "incident_ids": [
+            "11990"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 20359,
+          "members_sample": [
+            "AO-WUA-Registry-Added",
+            "AO-WUA-Registry-Modified",
+            "AO-WUA-Registry-Removed",
+            "APC-apcDeviceClearUserConfigs",
+            "APC-apcDeviceConfigChange",
+            "APC-apcRegisteredUserConfigChange",
+            "APC-aruDeviceConfigChange",
+            "APC-atsConfigChange",
+            "APC-configChangeOutlet",
+            "APC-configChangeSNMP"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "11990",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_DenyNetTraffic",
+          "incident_ids": [
+            "13445",
+            "155",
+            "18092",
+            "18988"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 393,
+          "members_sample": [
+            "ASA-106001",
+            "ASA-106002",
+            "ASA-106006",
+            "ASA-106007",
+            "ASA-106010",
+            "ASA-106012",
+            "ASA-106013",
+            "ASA-106014",
+            "ASA-106018",
+            "ASA-106023"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "13445",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18988",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_DenyWebTraffic",
+          "incident_ids": [
+            "22284",
+            "5530",
+            "6562"
+          ],
+          "cohort_customers": [
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 203,
+          "members_sample": [
+            "AO-WUA-IIS-Web-Client-Error",
+            "AO-WUA-IIS-Web-Server-Error",
+            "ASA-304002",
+            "AWS-CloudWatch-ContainerInsights-Web-Client-Access-Denied",
+            "AWS-CloudWatch-ContainerInsights-Web-Client-Error",
+            "AWS-CloudWatch-ContainerInsights-Web-Server-Error",
+            "AWS-WAF-BLOCK",
+            "AWS-WAF-CAPTCHA",
+            "Apache-Web-Client-Error",
+            "Apache-Web-Server-Error"
+          ],
+          "cohort_reporting_devices_observed": [
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "22284",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5530",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "6562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_NetflowTraffic",
+          "incident_ids": [
+            "10548",
+            "12058",
+            "12331",
+            "12440",
+            "155",
+            "18092",
+            "5594",
+            "8531",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 4,
+          "members_sample": [
+            "Cisco-WLC-AVC-NETFLOW",
+            "IOS-AVC-NETFLOW",
+            "IOS-NETFLOW",
+            "SFLOW"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8531",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5594",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12440",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_PermitNetTraffic",
+          "incident_ids": [
+            "10548",
+            "12058",
+            "12331",
+            "12440",
+            "12942",
+            "155",
+            "18092",
+            "5594",
+            "8531",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 245,
+          "members_sample": [
+            "ASA-106100-permit",
+            "ASA-302013",
+            "ASA-302014",
+            "ASA-302015",
+            "ASA-302016",
+            "ASA-302020",
+            "ASA-302021",
+            "ASA-302303",
+            "ASA-302304",
+            "ASA-710002"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8531",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5594",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12440",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12942",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_PermitWebTraffic",
+          "incident_ids": [
+            "22284",
+            "5530",
+            "6562"
+          ],
+          "cohort_customers": [
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 124,
+          "members_sample": [
+            "AO-WUA-IIS-Web-Request-Success",
+            "ASA-304001",
+            "AWS-CloudWatch-ContainerInsights-Web-Request-Success",
+            "AWS-ELB-Access-HTTP",
+            "AWS-ELB-Access-HTTPS",
+            "AWS-WAF-ALLOW",
+            "Apache-Web-Request-Success",
+            "Armis-Activity-HTTP-Request",
+            "Astaro-Web-Filter-Pass",
+            "Aventail-System-EWACL-Success"
+          ],
+          "cohort_reporting_devices_observed": [
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "22284",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5530",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "6562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogoff",
+          "incident_ids": [
+            "109"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 41,
+          "members_sample": [
+            "ASA-113019",
+            "ASA-602304",
+            "ASA-722023",
+            "Cisco-FTD-109210",
+            "Cisco-FTD-602304",
+            "Cisco-FTD-722012-SVC-Logout",
+            "Cisco-FTD-722037",
+            "Cisco-VPN3K-AUTH/28",
+            "FWSM-113019",
+            "FWSM-602304"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.27.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "109",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_VPNLogonSuccess",
+          "incident_ids": [
+            "109"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 73,
+          "members_sample": [
+            "ASA-713049-Client-VPN-Logon-success",
+            "ASA-713049-SiteToSite-VPN-Logon-success",
+            "ASA-722022",
+            "Aventail-System-VPNLoginSuccess",
+            "Cisco-FTD-109201",
+            "Cisco-FTD-721016",
+            "Cisco-VPN3K-IKE/25",
+            "Cyxtera-AppGate-SDP-authentication_succeeded",
+            "Cyxtera-AppGate-SDP-otp_authentication_succeeded",
+            "Cyxtera-AppGate-SDP-password_authentication_succeeded"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.27.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "109",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_EVENT_WebsiteCategoryViolation",
+          "incident_ids": [
+            "22284",
+            "5530",
+            "6562"
+          ],
+          "cohort_customers": [
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 64,
+          "members_sample": [
+            "Astaro-Web-Filter-Block",
+            "Astaro-Web-Filter-Deny",
+            "ESET-FilteredWebsites-Event",
+            "FortiGate-casb-access-blocked",
+            "FortiGate-dns-ftgd-cat-block",
+            "FortiGate-event-dns-ftgd-cat-block",
+            "FortiGate-web-ftgd-cat-blk",
+            "FortiGate-web-unknown-ce-block",
+            "FortiGate-web-url-filter-block",
+            "FortiGate-web-videofilter-category-block"
+          ],
+          "cohort_reporting_devices_observed": [
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "22284",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5530",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "6562",
+              "attribute": "eventType",
+              "canonical_attribute": "normalized_event_type",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_NETWORK_BOGON_NET",
+          "incident_ids": [
+            "8531"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 6,
+          "members_sample": [
+            "0.0.0.0/8",
+            "192.0.0.0/24",
+            "192.0.2.0/24",
+            "198.51.100.0/24",
+            "203.0.113.0/24",
+            "240.0.0.0/8"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "8531",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_NETWORK_ENTERPRISE_INTERNAL_NET",
+          "incident_ids": [
+            "10548",
+            "12058",
+            "12331",
+            "12942",
+            "13445",
+            "155",
+            "18092",
+            "18988",
+            "5594",
+            "8531",
+            "8562"
+          ],
+          "cohort_customers": [
+            "Demo-SOC",
+            "GDC_NOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 10,
+          "members_sample": [
+            "10.0.0.0/8",
+            "127.0.0.1",
+            "169.254.1.0-169.254.255.255",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+            "224.0.0.0/4",
+            "::1",
+            "fc00::/7",
+            "fe80::/10",
+            "ff00::/8"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254",
+            "172.27.31.254",
+            "45.64.199.219"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "8531",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5594",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "5594",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12331",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "13445",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18988",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "8562",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12942",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "18092",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "10548",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "NOT_IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "IN"
+            },
+            {
+              "incident_id": "12058",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_NETWORK_GUEST",
+          "incident_ids": [
+            "5594"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 0,
+          "members_sample": [],
+          "cohort_reporting_devices_observed": [
+            "172.26.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "5594",
+              "attribute": "srcIpAddr",
+              "canonical_attribute": "source_ip",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_VERIFIED_EMPTY"
+        },
+        {
+          "dependency_identifier": "Group@PH_SYS_NETWORK_PUBLIC_DNS",
+          "incident_ids": [
+            "155"
+          ],
+          "cohort_customers": [
+            "Demo-SOC"
+          ],
+          "resolved": true,
+          "authoritative_group_membership": true,
+          "membership_origins": [
+            "AUTHORITATIVE_GROUP_EXPORT"
+          ],
+          "tenant_scopes_present": [
+            "GLOBAL"
+          ],
+          "tenant_coverage_gap": [],
+          "members_count": 1445,
+          "members_sample": [
+            "1.0.0.1",
+            "1.1.1.1",
+            "1.1.141.209",
+            "1.34.154.4",
+            "1.34.161.95",
+            "1.34.94.248",
+            "101.100.147.13",
+            "101.101.101.101",
+            "101.102.103.104",
+            "101.110.50.106"
+          ],
+          "cohort_reporting_devices_observed": [
+            "172.27.31.254"
+          ],
+          "predicate_usages": [
+            {
+              "incident_id": "155",
+              "attribute": "destIpAddr",
+              "canonical_attribute": "destination_ip",
+              "operator": "NOT_IN"
+            }
+          ],
+          "positive_reporting_device_match_required": false,
+          "missing_cohort_reporting_devices": [],
+          "completeness_status": "AUTHORITATIVE_COMPLETE"
+        }
+      ]
+    },
+    "manual_export_requirements": []
+  },
+  "organizational_context": {
+    "total_records_in_db": 27,
+    "pending_proposed_records": 0,
+    "approved_verified_records": 27,
+    "recommended_categories": [
+      {
+        "context_type": "INTERNAL_IP_RANGE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "NETWORK_ZONE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "AUTHORIZED_SCANNER",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "ASSET_INVENTORY",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "APPROVED_CONFIG_CHANGE",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "MAINTENANCE_WINDOW",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "CUSTOMER_EXCEPTION",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      },
+      {
+        "context_type": "SECURITY_POLICY",
+        "customers": [
+          "Demo-SOC",
+          "GDC_NOC"
+        ]
+      }
+    ]
+  }
+}

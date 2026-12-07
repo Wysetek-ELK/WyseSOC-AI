@@ -1,0 +1,202 @@
+{
+  "cohort_key": "AIS_4_1_DEV20",
+  "candidate_profile": "AIS41-C4C-CANDIDATE",
+  "incidents_tested": [
+    "5594",
+    "18988",
+    "6562",
+    "155",
+    "10548"
+  ],
+  "runs_per_incident": 3,
+  "total_inferences": 15,
+  "repeatable_incidents_count": 5,
+  "verdict_repeatability_pct": 100.0,
+  "results": [
+    {
+      "fortisiem_incident_id": "5594",
+      "repeatable_across_3_runs": true,
+      "prompt_tokens_identical": true,
+      "runs": [
+        {
+          "run_key": "AIS41-C4C-REPEAT-R1-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7162,
+          "completion_tokens": 492,
+          "canonical_request_sha256": "7ad949bac4944de9f877357c375d26e2d5089727eae290c393ba0efca708ca53",
+          "inference_request_id": "chatcmpl-aaf9e09de3801475"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R2-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7162,
+          "completion_tokens": 492,
+          "canonical_request_sha256": "7ad949bac4944de9f877357c375d26e2d5089727eae290c393ba0efca708ca53",
+          "inference_request_id": "chatcmpl-a1c338e89c1a3d6d"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R3-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7162,
+          "completion_tokens": 492,
+          "canonical_request_sha256": "7ad949bac4944de9f877357c375d26e2d5089727eae290c393ba0efca708ca53",
+          "inference_request_id": "chatcmpl-bb3a749fa3a8e827"
+        }
+      ]
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "repeatable_across_3_runs": true,
+      "prompt_tokens_identical": true,
+      "runs": [
+        {
+          "run_key": "AIS41-C4C-REPEAT-R1-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7353,
+          "completion_tokens": 728,
+          "canonical_request_sha256": "c6f134aa2e5def687cb9e0578f4f603da10d67547bba48b35d8a0f3da173534a",
+          "inference_request_id": "chatcmpl-859ae6b6199175f3"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R2-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7353,
+          "completion_tokens": 728,
+          "canonical_request_sha256": "c6f134aa2e5def687cb9e0578f4f603da10d67547bba48b35d8a0f3da173534a",
+          "inference_request_id": "chatcmpl-801502c241d68dd3"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R3-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "TRUE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7353,
+          "completion_tokens": 728,
+          "canonical_request_sha256": "c6f134aa2e5def687cb9e0578f4f603da10d67547bba48b35d8a0f3da173534a",
+          "inference_request_id": "chatcmpl-a9002ecad8b441b4"
+        }
+      ]
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "repeatable_across_3_runs": true,
+      "prompt_tokens_identical": true,
+      "runs": [
+        {
+          "run_key": "AIS41-C4C-REPEAT-R1-20261207",
+          "raw": "FALSE_POSITIVE",
+          "val": "FALSE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 6985,
+          "completion_tokens": 481,
+          "canonical_request_sha256": "d5dc8aa3593207ec7f6049a3898cbb5d913f71293649c5394a11cff251242478",
+          "inference_request_id": "chatcmpl-aa6d7d414b4ef112"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R2-20261207",
+          "raw": "FALSE_POSITIVE",
+          "val": "FALSE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 6985,
+          "completion_tokens": 481,
+          "canonical_request_sha256": "d5dc8aa3593207ec7f6049a3898cbb5d913f71293649c5394a11cff251242478",
+          "inference_request_id": "chatcmpl-9c6b8fa3082d6283"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R3-20261207",
+          "raw": "FALSE_POSITIVE",
+          "val": "FALSE_POSITIVE",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 6985,
+          "completion_tokens": 481,
+          "canonical_request_sha256": "d5dc8aa3593207ec7f6049a3898cbb5d913f71293649c5394a11cff251242478",
+          "inference_request_id": "chatcmpl-a13c7180ad5a500a"
+        }
+      ]
+    },
+    {
+      "fortisiem_incident_id": "155",
+      "repeatable_across_3_runs": true,
+      "prompt_tokens_identical": true,
+      "runs": [
+        {
+          "run_key": "AIS41-C4C-REPEAT-R1-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7193,
+          "completion_tokens": 542,
+          "canonical_request_sha256": "053a96cf01afede390f0c249aebce8e7e21ffa4e7147a2ea8617b91b88f4e577",
+          "inference_request_id": "chatcmpl-84433c1f3edf934f"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R2-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7193,
+          "completion_tokens": 542,
+          "canonical_request_sha256": "053a96cf01afede390f0c249aebce8e7e21ffa4e7147a2ea8617b91b88f4e577",
+          "inference_request_id": "chatcmpl-98b7c1a531c32f64"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R3-20261207",
+          "raw": "TRUE_POSITIVE",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "REPLACE/ANALYST_REVIEW",
+          "prompt_tokens": 7193,
+          "completion_tokens": 542,
+          "canonical_request_sha256": "053a96cf01afede390f0c249aebce8e7e21ffa4e7147a2ea8617b91b88f4e577",
+          "inference_request_id": "chatcmpl-9a4dc68a1460fdb6"
+        }
+      ]
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "repeatable_across_3_runs": true,
+      "prompt_tokens_identical": true,
+      "runs": [
+        {
+          "run_key": "AIS41-C4C-REPEAT-R1-20261207",
+          "raw": "REQUIRES_ATTENTION",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "ACCEPT/ANALYST_REVIEW",
+          "prompt_tokens": 7008,
+          "completion_tokens": 601,
+          "canonical_request_sha256": "d344c5b90ef976f4f8906fe6156a8395d24021a7fa189f90474f0744cb816c76",
+          "inference_request_id": "chatcmpl-95b206976d7ce22c"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R2-20261207",
+          "raw": "REQUIRES_ATTENTION",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "ACCEPT/ANALYST_REVIEW",
+          "prompt_tokens": 7008,
+          "completion_tokens": 601,
+          "canonical_request_sha256": "d344c5b90ef976f4f8906fe6156a8395d24021a7fa189f90474f0744cb816c76",
+          "inference_request_id": "chatcmpl-9a475694de9735c9"
+        },
+        {
+          "run_key": "AIS41-C4C-REPEAT-R3-20261207",
+          "raw": "REQUIRES_ATTENTION",
+          "val": "REQUIRES_ATTENTION",
+          "gov": "ACCEPT/ANALYST_REVIEW",
+          "prompt_tokens": 7008,
+          "completion_tokens": 601,
+          "canonical_request_sha256": "d344c5b90ef976f4f8906fe6156a8395d24021a7fa189f90474f0744cb816c76",
+          "inference_request_id": "chatcmpl-84555d724c7144db"
+        }
+      ]
+    }
+  ]
+}

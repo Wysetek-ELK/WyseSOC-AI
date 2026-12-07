@@ -1,7 +1,17 @@
 {
-  "status": "PENDING_HUMAN_VERIFICATION",
-  "cohort": "AIS_4_1_DEV20",
-  "gt3_certified_count": 0,
+  "cohort_key": "AIS_4_1_DEV20",
+  "is_frozen": true,
   "total_incidents": 20,
-  "pending_action": "See docs/AIS_4_1/CYCLE4C/02_HUMAN_ACTION_REQUIRED.md"
+  "gt2_single_review_count": 20,
+  "gt3_certified_count": 0,
+  "open_discrepancies_count": 4,
+  "provisional_gt2_benchmark_ready": true,
+  "gt3_preserved_for_final_acceptance": true,
+  "org_context_approved_count": 27,
+  "org_context_pending_count": 0,
+  "org_context_breakdown": {
+    "Demo-SOC": {"ASSET_INVENTORY": 12, "INTERNAL_IP_RANGE": 3},
+    "GDC_NOC": {"ASSET_INVENTORY": 8, "INTERNAL_IP_RANGE": 4}
+  },
+  "historical_rule_versions_verified_effective_count": 0
 }

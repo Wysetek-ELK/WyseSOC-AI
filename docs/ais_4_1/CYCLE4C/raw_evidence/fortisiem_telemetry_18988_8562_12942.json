@@ -1,0 +1,77 @@
+{
+  "18988": {
+    "incident_id": "18988",
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "siem_reachable": true,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 0,
+    "event_query_fallback_attempted": true,
+    "event_query_fallback_count": 0,
+    "completeness_ratio": null,
+    "completeness_status": "EMPTY_UPSTREAM",
+    "completeness_reason": "Triggering events cache and bounded eventQuery over the historical incident correlation window both returned 0 events (upstream retention window likely expired).",
+    "pagination_meta": {
+      "endpoint_used": null,
+      "pages_fetched": 0,
+      "retrieved_raw_count": 0,
+      "unique_event_count": 0,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    },
+    "snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "events_returned_len": 0
+  },
+  "8562": {
+    "incident_id": "8562",
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "siem_reachable": true,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 0,
+    "event_query_fallback_attempted": true,
+    "event_query_fallback_count": 0,
+    "completeness_ratio": null,
+    "completeness_status": "EMPTY_UPSTREAM",
+    "completeness_reason": "Triggering events cache and bounded eventQuery over the historical incident correlation window both returned 0 events (upstream retention window likely expired).",
+    "pagination_meta": {
+      "endpoint_used": null,
+      "pages_fetched": 0,
+      "retrieved_raw_count": 0,
+      "unique_event_count": 0,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    },
+    "snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "events_returned_len": 0
+  },
+  "12942": {
+    "incident_id": "12942",
+    "frozen_db_event_count": 100,
+    "frozen_db_mutated": false,
+    "siem_reachable": true,
+    "acquisition_method": "PAGINATED_TRIGGERING_EVENTS",
+    "source_reported_count": null,
+    "retrieved_event_count": 0,
+    "event_query_fallback_attempted": true,
+    "event_query_fallback_count": 0,
+    "completeness_ratio": null,
+    "completeness_status": "EMPTY_UPSTREAM",
+    "completeness_reason": "Triggering events cache and bounded eventQuery over the historical incident correlation window both returned 0 events (upstream retention window likely expired).",
+    "pagination_meta": {
+      "endpoint_used": null,
+      "pages_fetched": 0,
+      "retrieved_raw_count": 0,
+      "unique_event_count": 0,
+      "duplicate_dropped_count": 0,
+      "source_reported_total": null,
+      "truncated_at_max": false
+    },
+    "snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "events_returned_len": 0
+  }
+}
