@@ -17,9 +17,13 @@ When mandatory evidence is missing or contradictory:
 """
 
 import logging
+import re
 from datetime import datetime
+from enum import Enum
 from app.utils.datetime_utils import utc_now
 from typing import Dict, Any, List, Optional, Set, Tuple
+
+from pydantic import BaseModel, Field
 
 from app.schemas.verdict_intelligence import (
     EvidenceStatus,
@@ -31,6 +35,34 @@ from app.schemas.rule_intelligence import ArchetypeId
 from app.services.detection_archetype_registry import DetectionArchetypeRegistry
 
 logger = logging.getLogger("ai_verdict.evidence_sufficiency")
+
+_PUBLIC_RECURSIVE_DNS_IPS = frozenset({
+    "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112", "208.67.222.222", "208.67.220.220",
+})
+
+
+class PreLLMEvidenceSufficiencyState(str, Enum):
+    SUFFICIENT = "SUFFICIENT"
+    PARTIALLY_SUFFICIENT = "PARTIALLY_SUFFICIENT"
+    INSUFFICIENT = "INSUFFICIENT"
+    CONTRADICTORY = "CONTRADICTORY"
+
+
+class PreLLMEvidenceSufficiencyResult(BaseModel):
+    sufficiency_state: PreLLMEvidenceSufficiencyState
+    archetype: str
+    available_evidence: List[str] = Field(default_factory=list)
+    mandatory_evidence: List[str] = Field(default_factory=list)
+    missing_material_evidence: List[str] = Field(default_factory=list)
+    missing_non_material_evidence: List[str] = Field(default_factory=list)
+    contradictory_evidence: List[str] = Field(default_factory=list)
+    applicable_organizational_context: List[str] = Field(default_factory=list)
+    authorization_relevant: bool = False
+    authorization_state: str = "NOT_APPLICABLE"  # VERIFIED_AUTHORIZED | VERIFIED_UNAUTHORIZED | UNKNOWN | NOT_APPLICABLE
+    supports_definitive_verdict: bool = True
+    uncertainty_prevents_classification: bool = False
+    evidence_gap_summary: str = ""
+    signals: Dict[str, Any] = Field(default_factory=dict)
 
 
 class EvidenceSufficiencyEngine:
@@ -318,6 +350,333 @@ class EvidenceSufficiencyEngine:
             contradictions_detected=contradictions,
             notes=notes,
             evaluated_at=utc_now(),
+        )
+
+    @classmethod
+    def assess_pre_llm_sufficiency(
+        cls,
+        *,
+        archetype: str,
+        rule_id: str = "",
+        rule_name: str = "",
+        norm_result: Any = None,
+        intel_package: Any = None,
+        org_context: Optional[Dict[str, Any]] = None,
+        contract: Optional[Any] = None,
+    ) -> PreLLMEvidenceSufficiencyResult:
+        """
+        Pre-LLM evidence sufficiency assessment separating material blockers from
+        non-material gaps (e.g., unverified historical rule metadata, 100-event cap when
+        flow behavior is decisive, or irrelevant organizational authorization).
+        """
+        from app.services.organizational_context_service import OrganizationalContextService
+
+        canon_arch = str(archetype or "GENERIC_UNKNOWN").upper().strip()
+        rid_l = f"{rule_id} {rule_name}".lower()
+        by_field: Dict[str, List[Any]] = dict(getattr(norm_result, "evidence_by_field", None) or {})
+        available_evidence = sorted(by_field.keys())
+
+        def _vals(field_name: str) -> List[str]:
+            out: List[str] = []
+            for rec in (by_field.get(field_name) or []):
+                v = getattr(rec, "observed_value", None)
+                if v is not None and str(v).strip() != "":
+                    out.append(str(v).strip())
+            return out
+
+        def _parse_int(val: Any) -> Optional[int]:
+            try:
+                return int(float(str(val).strip()))
+            except Exception:
+                return None
+
+        facts_list = list(getattr(intel_package, "verified_technical_facts", None) or [])
+        facts_by_type = {getattr(f, "fact_type", ""): getattr(f, "fact_value", None) for f in facts_list}
+        facts_by_id = {getattr(f, "fact_id", ""): getattr(f, "fact_value", None) for f in facts_list}
+        raw_unknowns = [str(u) for u in (getattr(intel_package, "material_unknowns", None) or [])]
+
+        src_ips = set(_vals("network.source_ip"))
+        dst_ips = set(_vals("network.destination_ip"))
+        dist_ip_map = facts_by_id.get("FACT-DIST-DEST-IP-TOP") or facts_by_type.get("DESTINATION_IP_DISTRIBUTION")
+        if isinstance(dist_ip_map, dict):
+            dst_ips.update(str(ip).strip() for ip in dist_ip_map.keys() if ip)
+        dst_ports: Set[int] = set()
+        for pv in _vals("network.destination_port"):
+            p_int = _parse_int(pv)
+            if p_int is not None:
+                dst_ports.add(p_int)
+        dist_ports_val = facts_by_id.get("FACT-DIST-DEST-PORTS") or facts_by_type.get("DESTINATION_PORT_DISTRIBUTION") or ""
+        if isinstance(dist_ports_val, dict):
+            for pk in dist_ports_val.keys():
+                p_int = _parse_int(pk)
+                if p_int is not None:
+                    dst_ports.add(p_int)
+        else:
+            for m in re.finditer(r"(\d+):\d+", str(dist_ports_val)):
+                dst_ports.add(int(m.group(1)))
+
+        services = {s.lower() for s in _vals("network.service")}
+        actions = {a.lower() for a in _vals("security.action")}
+        dist_act_str = str(facts_by_type.get("FIREWALL_ACTION_DISTRIBUTION") or "").lower()
+        action_counts: Dict[str, int] = {}
+        for m in re.finditer(r"([a-z0-9_\-]+):(\d+)", dist_act_str):
+            action_counts[m.group(1)] = int(m.group(2))
+
+        bytes_out_vals = [x for x in (_parse_int(v) for v in _vals("network.bytes_out")) if x is not None]
+        bytes_in_vals = [x for x in (_parse_int(v) for v in _vals("network.bytes_in")) if x is not None]
+        total_out = _parse_int(facts_by_type.get("BYTES_SENT_TOTAL"))
+        if total_out is None:
+            total_out = sum(bytes_out_vals)
+        total_in = _parse_int(facts_by_type.get("BYTES_RECEIVED_TOTAL"))
+        if total_in is None:
+            total_in = sum(bytes_in_vals)
+
+        event_types = {e.lower() for e in _vals("security.event_type")}
+        sev_cats = {s.lower() for s in _vals("telemetry.event_severity_category")}
+        eps_vals = _vals("telemetry.events_per_sec")
+        eps_str = str(facts_by_type.get("EVENTS_PER_SEC_METRICS") or "")
+        cfg_paths = " ".join(_vals("config.object_path") + _vals("telemetry.objectpath")).lower()
+        cfg_attrs = " ".join(_vals("config.change_attribute") + _vals("telemetry.cfgattr")).lower()
+        cfg_objs = " ".join(_vals("config.object_name") + _vals("telemetry.cfgobj")).lower()
+        log_descs = " ".join(_vals("security.log_description")).lower()
+        log_details = " ".join(_vals("telemetry.log_detail")).lower()
+        ti_vals = _vals("threat_intel.indicator") + _vals("threat_intel.threat_name")
+        ip_dir = str(facts_by_type.get("IP_DIRECTIONALITY") or "").upper()
+
+        # Archetype-specific mandatory evidence and material authorization determination
+        mandatory_map: Dict[str, List[str]] = {
+            "OPERATIONAL_MONITORING": ["security.event_type", "endpoint.hostname|endpoint.ip"],
+            "WEB_FILTER_POLICY": ["network.source_ip", "webCategory|http.url", "security.action"],
+            "AUTHENTICATION_SECURITY": ["security.event_type", "network.source_ip|user.name"],
+            "FIREWALL_SECURITY": ["network.source_ip", "network.destination_ip", "security.action"],
+            "NETWORK_RECONNAISSANCE": ["network.source_ip", "network.destination_port", "network.destination_ip"],
+            "DNS_SECURITY": ["network.source_ip", "network.destination_ip", "network.destination_port"],
+            "DATA_TRANSFER": ["network.source_ip", "network.destination_ip", "network.bytes_out"],
+            "CONFIGURATION_MONITORING": ["user.name|endpoint.hostname", "config.object_path|config.object_name|security.event_type"],
+            "ENDPOINT_SECURITY": ["endpoint.hostname|endpoint.ip", "process.name|file.name|security.event_type"],
+            "IPS_IDS": ["network.source_ip", "network.destination_ip", "security.event_type"],
+            "THREAT_INTELLIGENCE": ["network.source_ip|network.destination_ip", "security.event_type"],
+            "GENERIC_UNKNOWN": ["security.event_type"],
+        }
+        mandatory_spec = mandatory_map.get(canon_arch, ["security.event_type"])
+        mandatory_evidence: List[str] = []
+        missing_material: List[str] = []
+        missing_non_material: List[str] = []
+        contradictory: List[str] = []
+
+        for req_group in mandatory_spec:
+            opts = req_group.split("|")
+            present = any(bool(by_field.get(o)) for o in opts)
+            mandatory_evidence.append(req_group)
+            if not present:
+                missing_material.append(f"MISSING_CORE_FIELD:{req_group}")
+
+        # Helper booleans for generic telemetry self-sufficiency
+        has_deny_action = bool(actions & {"deny", "denied", "drop", "dropped", "block", "blocked"}) or any(
+            k in ("deny", "denied", "drop", "dropped", "block", "blocked") and v > 0
+            for k, v in action_counts.items()
+        )
+        timeout_cnt = sum(v for k, v in action_counts.items() if "timeout" in k)
+        total_act_cnt = sum(action_counts.values())
+        non_timeout_deny = sum(v for k, v in action_counts.items() if k in ("deny", "denied", "drop", "dropped", "block", "blocked"))
+
+        is_info_op = (
+            canon_arch == "OPERATIONAL_MONITORING"
+            and (bool(sev_cats & {"phl_info"}) or any("phl_info" in s for s in _vals("telemetry.event_severity")))
+            and not any(err in log_details for err in ("crash", "stopped", "down", "offline", "fatal"))
+        )
+        has_active_eps = bool(eps_vals) or ("avg=" in eps_str.lower() and "avg=0.0" not in eps_str.lower())
+        is_browsing_fp = (
+            canon_arch == "NETWORK_RECONNAISSANCE"
+            and "browsing" in services
+            and bool(dst_ports)
+            and dst_ports.issubset({80, 443, 53})
+            and non_timeout_deny == 0
+            and total_in > max(total_out, 1024)
+            and (total_act_cnt == 0 or (timeout_cnt / max(1, total_act_cnt)) <= 0.15)
+        )
+        is_public_dns_only = (
+            canon_arch == "DNS_SECURITY"
+            and 53 in dst_ports
+            and bool(dst_ips)
+            and dst_ips.issubset(_PUBLIC_RECURSIVE_DNS_IPS)
+            and not ti_vals
+        )
+        is_internal_denied_fw = (
+            canon_arch == "FIREWALL_SECURITY"
+            and "INTERNAL_TO_INTERNAL" in ip_dir
+            and has_deny_action
+            and total_out == 0
+            and total_in == 0
+        )
+        is_bogon_unanswered = (
+            canon_arch == "FIREWALL_SECURITY"
+            and "bogon" in rid_l
+            and total_in == 0
+            and (not has_deny_action or "timeout" in actions)
+            and not ti_vals
+            and total_out <= 1024
+        )
+        is_tunnel_vpn_mismatch = (
+            canon_arch == "AUTHENTICATION_SECURITY"
+            and "outside_country" in rid_l
+            and any("ipsec-tunnel" in et for et in event_types)
+            and "ipsec connection status" in log_descs
+        )
+        has_security_ctrl_disable = (
+            canon_arch == "CONFIGURATION_MONITORING"
+            and (
+                ("enable->disable" in cfg_attrs or "disable" in cfg_attrs or "delete" in " ".join(_vals("security.action")).lower())
+                and any(tok in f"{cfg_paths} {cfg_objs}" for tok in ("external-resource", "firewall.policy", "system.admin", "log", "antivirus", "ips"))
+            )
+        )
+
+        # Determine whether organizational activity authorization is genuinely material to the decision
+        if canon_arch in ("WEB_FILTER_POLICY",):
+            auth_material = False
+        elif canon_arch == "OPERATIONAL_MONITORING":
+            auth_material = not (is_info_op or has_active_eps)
+        elif canon_arch == "AUTHENTICATION_SECURITY":
+            auth_material = not is_tunnel_vpn_mismatch
+        elif canon_arch == "FIREWALL_SECURITY":
+            auth_material = not (is_internal_denied_fw or is_bogon_unanswered)
+        elif canon_arch == "NETWORK_RECONNAISSANCE":
+            auth_material = not is_browsing_fp
+        elif canon_arch == "DNS_SECURITY":
+            auth_material = not is_public_dns_only
+        elif canon_arch == "CONFIGURATION_MONITORING":
+            # Missing approval is always relevant context, though direct control disablement telemetry is self-evident
+            auth_material = True
+        elif canon_arch == "DATA_TRANSFER":
+            auth_material = True
+        else:
+            auth_material = bool(getattr(contract, "requires_organizational_context", False))
+
+        auth_state = OrganizationalContextService.classify_authorization_state(
+            org_context,
+            authorization_material=auth_material,
+        )
+
+        # Applicable org context types (keep concise, omit generic noise when auth is NOT_APPLICABLE)
+        ctx = org_context or {}
+        if auth_material:
+            applicable_org = [
+                f"{r.get('context_type')}:{r.get('context_value')} (grants_auth={r.get('grants_authorization')})"
+                for r in (ctx.get("matched_records") or [])
+                if isinstance(r, dict)
+            ]
+        else:
+            applicable_org = []
+
+        # Reclassify upstream unknowns into material vs non-material gaps
+        for unk in raw_unknowns:
+            unk_u = unk.upper()
+            if "HISTORICAL_RULE_VERSION_UNVERIFIED" in unk_u or "RULE_PROVENANCE" in unk_u:
+                missing_non_material.append(f"{unk} (publication-only governance check)")
+            elif "STATISTICAL_BASELINE" in unk_u or "BASELINE_UNAVAILABLE" in unk_u or "RULE_CANNOT_BE_REPRODUCED" in unk_u:
+                if is_info_op or has_active_eps or is_internal_denied_fw or is_public_dns_only or is_bogon_unanswered:
+                    missing_non_material.append(f"{unk} (telemetry facts independently sufficient)")
+                else:
+                    missing_non_material.append(f"{unk} (historical baseline unavailable; rely on observed flow behavior)")
+            elif any(tok in unk_u for tok in ("SAMPLE_CAPPED", "POPULATION_INCOMPLETE", "100_EVENT", "PARTIAL_SAMPLE", "EVENT_CAP")):
+                if is_browsing_fp or is_internal_denied_fw or canon_arch == "ENDPOINT_SECURITY":
+                    missing_non_material.append(f"{unk} (observed event sample pattern unambiguous)")
+                else:
+                    missing_non_material.append(unk)
+            elif "ORG_CONTEXT" in unk_u or "AUTHORIZATION" in unk_u:
+                if auth_material and auth_state == "UNKNOWN":
+                    missing_material.append(unk)
+                else:
+                    missing_non_material.append(f"{unk} (authorization non-blocking for this incident)")
+            else:
+                missing_non_material.append(unk)
+
+        # Auth-gated missing material context checks
+        if auth_material and auth_state == "UNKNOWN":
+            if canon_arch == "DNS_SECURITY":
+                missing_material.append("AUTHORIZATION_GAP: Missing AUTHORIZED_DNS_SERVER verification for non-public/multi-target DNS destination queries.")
+            elif canon_arch == "NETWORK_RECONNAISSANCE":
+                missing_material.append("AUTHORIZATION_GAP: Missing AUTHORIZED_SCANNER / SECURITY_ASSESSMENT_SYSTEM record for non-browsing multi-port probing.")
+            elif canon_arch == "DATA_TRANSFER":
+                missing_material.append("AUTHORIZATION_GAP: Missing AUTHORIZED_DATA_TRANSFER / APPROVED_EXTERNAL_DESTINATION verification or external threat intel.")
+            elif canon_arch == "CONFIGURATION_MONITORING" and not has_security_ctrl_disable:
+                missing_material.append("AUTHORIZATION_GAP: Missing APPROVED_CONFIG_CHANGE / MAINTENANCE_WINDOW verification for non-control modification.")
+
+        # Internal telemetry contradictions (from evaluate_incident_sufficiency logic)
+        if len(bytes_out_vals) > 1:
+            max_b, min_b = max(bytes_out_vals), min(bytes_out_vals)
+            if max_b > 100_000_000 and min_b < 100_000 and (max_b / max(1, min_b)) > 1000:
+                contradictory.append(f"Divergent outbound byte counts across events (min={min_b}, max={max_b}).")
+
+        # Determine final Pre-LLM Sufficiency State
+        if contradictory:
+            state = PreLLMEvidenceSufficiencyState.CONTRADICTORY
+            supports_def = False
+            uncert_blocks = True
+            gap_summary = f"Contradictory telemetry detected: {'; '.join(contradictory)}"
+        elif any(m.startswith("MISSING_CORE_FIELD:") for m in missing_material):
+            state = PreLLMEvidenceSufficiencyState.INSUFFICIENT
+            supports_def = False
+            uncert_blocks = True
+            gap_summary = f"Missing mandatory core telemetry: {', '.join(missing_material)}"
+        elif missing_material and not has_security_ctrl_disable:
+            if canon_arch == "DATA_TRANSFER" and not ti_vals and auth_state == "UNKNOWN":
+                state = PreLLMEvidenceSufficiencyState.INSUFFICIENT
+                supports_def = False
+                uncert_blocks = True
+                gap_summary = f"Cannot distinguish authorized external data transfer from exfiltration without approval or threat intel ({'; '.join(missing_material)})."
+            elif canon_arch in ("DNS_SECURITY", "NETWORK_RECONNAISSANCE") and auth_state == "UNKNOWN":
+                state = PreLLMEvidenceSufficiencyState.INSUFFICIENT
+                supports_def = False
+                uncert_blocks = True
+                gap_summary = "; ".join(missing_material)
+            else:
+                state = PreLLMEvidenceSufficiencyState.PARTIALLY_SUFFICIENT
+                supports_def = True
+                uncert_blocks = False
+                gap_summary = f"Core telemetry supports provisional assessment; contextual gap: {'; '.join(missing_material)}"
+        elif missing_non_material:
+            state = PreLLMEvidenceSufficiencyState.SUFFICIENT
+            supports_def = True
+            uncert_blocks = False
+            gap_summary = (
+                "Mandatory telemetry is sufficient for analytical evaluation; non-material gaps "
+                f"({len(missing_non_material)}) do not prevent classification."
+            )
+        else:
+            state = PreLLMEvidenceSufficiencyState.SUFFICIENT
+            supports_def = True
+            uncert_blocks = False
+            gap_summary = "All mandatory telemetry and applicable context checks satisfied."
+
+        return PreLLMEvidenceSufficiencyResult(
+            sufficiency_state=state,
+            archetype=canon_arch,
+            available_evidence=available_evidence,
+            mandatory_evidence=mandatory_evidence,
+            missing_material_evidence=missing_material,
+            missing_non_material_evidence=missing_non_material,
+            contradictory_evidence=contradictory,
+            applicable_organizational_context=applicable_org,
+            authorization_relevant=auth_material,
+            authorization_state=auth_state,
+            supports_definitive_verdict=supports_def,
+            uncertainty_prevents_classification=uncert_blocks,
+            evidence_gap_summary=gap_summary,
+            signals={
+                "is_info_op": is_info_op,
+                "has_active_eps": has_active_eps,
+                "is_browsing_fp": is_browsing_fp,
+                "is_public_dns_only": is_public_dns_only,
+                "is_internal_denied_fw": is_internal_denied_fw,
+                "is_bogon_unanswered": is_bogon_unanswered,
+                "is_tunnel_vpn_mismatch": is_tunnel_vpn_mismatch,
+                "has_security_ctrl_disable": has_security_ctrl_disable,
+                "total_out_bytes": total_out,
+                "total_in_bytes": total_in,
+                "dst_ports": sorted(dst_ports),
+                "dst_ips_count": len(dst_ips),
+            },
         )
 
     @classmethod

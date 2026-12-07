@@ -477,7 +477,7 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
-        if candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
+        if candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
             return AIS41_C4_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
             return AIS41_C3_SEMANTIC_OVERRIDES[canon]
@@ -534,7 +534,8 @@ class VerdictSemanticsEngine:
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        is_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-")))
+        is_c4 = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-")))
+        is_c4d = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
         is_c2_or_c3 = is_c2 or is_c3 or is_c4
 
         # Consistency checks between internal dimensions and proposed verdict
@@ -571,6 +572,9 @@ class VerdictSemanticsEngine:
                 if au == AuthorizationStatus.VERIFIED_AUTHORIZED:
                     derived = "FALSE_POSITIVE"
                     rationale_parts.append("Confirmed operational alert inside verified maintenance/exception -> FALSE_POSITIVE")
+                elif is_c4d and oi == OperationalImpact.NOT_DETECTED:
+                    derived = "FALSE_POSITIVE"
+                    rationale_parts.append("Informational operational telemetry without service outage impact -> FALSE_POSITIVE")
                 else:
                     derived = "TRUE_POSITIVE"
                     rationale_parts.append("Confirmed operational health outage/delay -> TRUE_POSITIVE (PROVISIONAL)")

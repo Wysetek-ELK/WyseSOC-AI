@@ -468,8 +468,25 @@ class AIS27BenchmarkRunner:
         }
 
     _VLLM_DISPATCH_LOCKS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+    _VLLM_HTTP_CLIENTS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = weakref.WeakKeyDictionary()
     _ACTIVE_DISPATCH_COUNT: int = 0
     _MAX_OBSERVED_CONCURRENT_DISPATCHES: int = 0
+
+    @classmethod
+    def _get_pooled_async_client(cls, timeout: Any = None) -> httpx.AsyncClient:
+        """
+        Returns a loop-scoped bounded httpx.AsyncClient so sequential Server 2 calls reuse
+        one keep-alive connection pool instead of leaking sockets/TLS buffers per request.
+        """
+        loop = asyncio.get_running_loop()
+        client = cls._VLLM_HTTP_CLIENTS.get(loop)
+        if client is None or client.is_closed:
+            client = httpx.AsyncClient(
+                limits=httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=30.0),
+                timeout=timeout or httpx.Timeout(connect=15.0, read=180.0, write=30.0, pool=15.0),
+            )
+            cls._VLLM_HTTP_CLIENTS[loop] = client
+        return client
 
     @classmethod
     def _get_vllm_dispatch_lock(cls) -> asyncio.Lock:
@@ -520,15 +537,16 @@ class AIS27BenchmarkRunner:
                 if cls._ACTIVE_DISPATCH_COUNT > cls._MAX_OBSERVED_CONCURRENT_DISPATCHES:
                     cls._MAX_OBSERVED_CONCURRENT_DISPATCHES = cls._ACTIVE_DISPATCH_COUNT
                 try:
-                    async with httpx.AsyncClient(timeout=req_timeout) as client:
-                        res = await client.post(
-                            f"{base_url}/chat/completions",
-                            headers={
-                                "Authorization": f"Bearer {api_key}",
-                                "Content-Type": "application/json",
-                            },
-                            content=http_body_str.encode("utf-8"),
-                        )
+                    client = cls._get_pooled_async_client(timeout=req_timeout)
+                    res = await client.post(
+                        f"{base_url}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        content=http_body_str.encode("utf-8"),
+                        timeout=req_timeout,
+                    )
                 finally:
                     cls._ACTIVE_DISPATCH_COUNT = max(0, cls._ACTIVE_DISPATCH_COUNT - 1)
             resp_ts = utc_now().isoformat()

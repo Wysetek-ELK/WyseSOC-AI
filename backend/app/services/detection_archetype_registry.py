@@ -1018,7 +1018,6 @@ class DetectionArchetypeRegistry:
             or ("OUTBOUND" in name and "XFER" in combo)
             or ("TRANSFER" in name and "OUTBOUND" in combo)
             or "DATA_TRANSFER" in combo
-            or any("sentbytes" in f for f in observed)
         ):
             primary = ArchetypeId.NETWORK_EXFILTRATION
             matched_features.append(f"Exfiltration indicator: category='{category}' or outbound name/bytes")
@@ -1191,6 +1190,12 @@ class DetectionArchetypeRegistry:
             primary = ArchetypeId.MALWARE_EXECUTION
             confidence = 0.90
             matched_features.append("Endpoint process execution or malware signature match")
+
+        # 14b. Outbound byte telemetry fallback when no more specific DNS/Firewall/Auth/Scan archetype matched
+        elif any("sentbytes" in f for f in observed):
+            primary = ArchetypeId.NETWORK_EXFILTRATION
+            confidence = 0.80
+            matched_features.append("Observed sentBytes telemetry fallback")
 
         # 15. Check for Generic Anomaly / Custom Sensor
         elif "CUSTOM-SENSOR" in combo or "GENERIC ANOMALY" in combo or "GENERIC" in combo:

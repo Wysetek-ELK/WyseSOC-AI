@@ -635,13 +635,29 @@ class OrganizationalContextService:
             ).encode("utf-8")
         ).hexdigest()
 
+        matched_auth = [r for r in matched if bool(r.get("grants_authorization"))]
+        matched_prohibitive = [
+            r for r in matched if str(r.get("context_type") or "").upper() in ("PROHIBITED_SOFTWARE", "THREAT_CONTEXT")
+        ]
+        matched_enrichment = [
+            r for r in matched if not bool(r.get("grants_authorization")) and str(r.get("context_type") or "").upper() not in ("PROHIBITED_SOFTWARE", "THREAT_CONTEXT")
+        ]
+        auth_state = (
+            "VERIFIED_AUTHORIZED"
+            if authorizes_activity
+            else ("VERIFIED_UNAUTHORIZED" if matched_prohibitive else "UNKNOWN")
+        )
+
         if not matched:
             return {
                 "tenant": tenant,
                 "context_status": "UNKNOWN",
+                "authorization_state": "UNKNOWN",
                 "context_version_hash": ctx_version_hash,
                 "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
                 "matched_records": [],
+                "authorization_records": [],
+                "supporting_asset_records": [],
                 "authorizes_activity": False,
                 "summary": f"No verified organizational context matched for tenant '{tenant}'; authorization context is UNKNOWN.",
             }
@@ -649,12 +665,43 @@ class OrganizationalContextService:
         return {
             "tenant": tenant,
             "context_status": "VERIFIED_MATCH",
+            "authorization_state": auth_state,
             "context_version_hash": ctx_version_hash,
             "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
             "matched_records": matched,
+            "authorization_records": matched_auth,
+            "supporting_asset_records": matched_enrichment,
             "authorizes_activity": authorizes_activity,
-            "summary": f"Matched {len(matched)} verified organizational context record(s) for tenant '{tenant}'.",
+            "summary": f"Matched {len(matched)} verified organizational context record(s) for tenant '{tenant}' (authorization_state={auth_state}).",
         }
+
+    @staticmethod
+    def classify_authorization_state(
+        org_context: Optional[Dict[str, Any]],
+        *,
+        authorization_material: bool = True,
+    ) -> str:
+        """
+        Separates organizational authorization into clean non-biasing states:
+        VERIFIED_AUTHORIZED | VERIFIED_UNAUTHORIZED | UNKNOWN | NOT_APPLICABLE.
+        Asset inventory / internal IP matches without authorization grants never imply VERIFIED_UNAUTHORIZED.
+        """
+        if not authorization_material:
+            return "NOT_APPLICABLE"
+        ctx = org_context or {}
+        if ctx.get("authorizes_activity"):
+            return "VERIFIED_AUTHORIZED"
+        explicit_state = str(ctx.get("authorization_state") or "").upper().strip()
+        if explicit_state in ("VERIFIED_AUTHORIZED", "VERIFIED_UNAUTHORIZED"):
+            return explicit_state
+        matched = ctx.get("matched_records") or []
+        if any(
+            isinstance(r, dict)
+            and str(r.get("context_type") or "").upper() in ("PROHIBITED_SOFTWARE", "THREAT_CONTEXT")
+            for r in matched
+        ):
+            return "VERIFIED_UNAUTHORIZED"
+        return "UNKNOWN"
 
     @classmethod
     async def import_context_records_bulk(

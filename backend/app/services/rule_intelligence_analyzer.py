@@ -557,7 +557,6 @@ class RuleIntelligenceAnalyzer:
             or ("outbound" in combo and "transfer" in combo)
             or ("large" in combo and "outbound" in combo)
             or "exfiltration" in tactics
-            or any("sentbytes" in f.lower() for f in observed_fields)
         ):
             return ArchetypeId.NETWORK_EXFILTRATION.value
 
@@ -601,6 +600,9 @@ class RuleIntelligenceAnalyzer:
 
         if "cloud" in combo or "s3" in combo or "iam" in combo or "azure" in combo or "gcp" in combo:
             return ArchetypeId.CLOUD_DATA_ACCESS.value
+
+        if any("sentbytes" in f.lower() for f in observed_fields):
+            return ArchetypeId.NETWORK_EXFILTRATION.value
 
         if "defense evasion" in tactics or "evasion" in combo or "tamper" in combo:
             return ArchetypeId.ENDPOINT_DEFENSE_EVASION.value

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import hashlib
 import json
 import math
@@ -556,31 +557,48 @@ class AIS32BenchmarkService:
             if rt.get("models_http_status") != 200 or "Qwen/Qwen3-14B-AWQ" not in avail:
                 raise RuntimeError(f"Server 2 target model Qwen/Qwen3-14B-AWQ unavailable: {avail}")
 
-        items = (
+        # Load only lightweight cohort item metadata upfront so 20-incident event payloads do
+        # not stay resident across the entire sequential benchmark session (fixes Server 1 RSS growth).
+        raw_items = (
             await db.execute(
-                select(BenchmarkCohortItem)
-                .where(BenchmarkCohortItem.cohort_id == cohort.id)
-                .options(
-                    selectinload(BenchmarkCohortItem.incident).selectinload(Incident.events),
-                    selectinload(BenchmarkCohortItem.incident).selectinload(Incident.rule),
+                select(
+                    BenchmarkCohortItem.fortisiem_incident_id,
+                    BenchmarkCohortItem.incident_db_id,
+                    BenchmarkCohortItem.rule_id,
+                    BenchmarkCohortItem.customer,
                 )
+                .where(BenchmarkCohortItem.cohort_id == cohort.id)
                 .order_by(BenchmarkCohortItem.priority_rank.asc(), BenchmarkCohortItem.fortisiem_incident_id.asc())
             )
-        ).scalars().all()
+        ).all()
+        items_meta = [
+            {
+                "fid": str(row.fortisiem_incident_id),
+                "inc_db_id": row.incident_db_id,
+                "rule_id": row.rule_id,
+                "customer": row.customer,
+            }
+            for row in raw_items
+            if row.incident_db_id is not None
+        ]
         if target_fids:
             fid_set = {str(x).strip() for x in target_fids}
-            items = [it for it in items if it.fortisiem_incident_id in fid_set]
+            items_meta = [it for it in items_meta if it["fid"] in fid_set]
         if max_incidents and max_incidents > 0:
-            items = items[:max_incidents]
+            items_meta = items_meta[:max_incidents]
 
         existing_rows = (
             await db.execute(
-                select(IntelligenceExecutionRecord).where(
+                select(
+                    IntelligenceExecutionRecord.run_id,
+                    IntelligenceExecutionRecord.fortisiem_incident_id,
+                    IntelligenceExecutionRecord.execution_status,
+                ).where(
                     IntelligenceExecutionRecord.run_key == actual_run_key,
                     IntelligenceExecutionRecord.mode == mode_u,
                 )
             )
-        ).scalars().all()
+        ).all()
         run_id = existing_rows[0].run_id if existing_rows else str(uuid.uuid4())
         done_fids = {r.fortisiem_incident_id for r in existing_rows if r.execution_status == "COMPLETED"}
 
@@ -588,31 +606,41 @@ class AIS32BenchmarkService:
         api_key = str(getattr(settings, "LOCAL_LLM_API_KEY", "EMPTY") or "EMPTY")
         executed_now = 0
 
-        for it in items:
-            if it.fortisiem_incident_id in done_fids or not it.incident:
+        for it_meta in items_meta:
+            fid = it_meta["fid"]
+            if fid in done_fids:
                 continue
             already_completed = (
                 await db.execute(
                     select(IntelligenceExecutionRecord.id).where(
                         IntelligenceExecutionRecord.run_key == actual_run_key,
                         IntelligenceExecutionRecord.mode == mode_u,
-                        IntelligenceExecutionRecord.fortisiem_incident_id == it.fortisiem_incident_id,
+                        IntelligenceExecutionRecord.fortisiem_incident_id == fid,
                         IntelligenceExecutionRecord.execution_status == "COMPLETED",
                     )
                 )
             ).scalar_one_or_none()
             if already_completed is not None:
-                done_fids.add(it.fortisiem_incident_id)
+                done_fids.add(fid)
                 continue
-            inc = it.incident
+            inc = (
+                await db.execute(
+                    select(Incident)
+                    .where(Incident.id == it_meta["inc_db_id"])
+                    .options(selectinload(Incident.events), selectinload(Incident.rule))
+                )
+            ).scalar_one_or_none()
+            if not inc:
+                continue
             rule = inc.rule
-            if not rule:
+            if not rule and it_meta["rule_id"]:
                 rule = (
                     await db.execute(
-                        select(Rule).where(or_(Rule.event_type == it.rule_id, Rule.rule_id == it.rule_id))
+                        select(Rule).where(or_(Rule.event_type == it_meta["rule_id"], Rule.rule_id == it_meta["rule_id"]))
                     )
                 ).scalars().first()
             if not rule:
+                db.expunge_all()
                 continue
 
             dyn_contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
@@ -620,7 +648,7 @@ class AIS32BenchmarkService:
                 dyn_contract, force_approved_for_eval=True
             )
             norm_tmp, _, _ = UniversalPromptEngine.prepare_canonical_incident(
-                incident=inc, rule=rule, fortisiem_incident_id=it.fortisiem_incident_id
+                incident=inc, rule=rule, fortisiem_incident_id=fid
             )
             inc_ts = None
             fs_ep = getattr(inc, "first_seen_epoch", None)
@@ -630,7 +658,7 @@ class AIS32BenchmarkService:
             org_ctx = (
                 await OrganizationalContextService.resolve_relevant_context(
                     db,
-                    customer=inc.customer or it.customer or "DEFAULT",
+                    customer=inc.customer or it_meta["customer"] or "DEFAULT",
                     allowed_context_types=dyn_contract.approved_organizational_context_types,
                     observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
                     incident_timestamp=inc_ts,
@@ -650,7 +678,7 @@ class AIS32BenchmarkService:
                 rule=rule,
                 contract=dyn_contract,
                 org_context=org_ctx,
-                fortisiem_incident_id=it.fortisiem_incident_id,
+                fortisiem_incident_id=fid,
                 max_context_tokens=eff_max_context,
                 max_completion_tokens=eff_max_completion,
                 target_input_budget=eff_target_input,
@@ -668,7 +696,7 @@ class AIS32BenchmarkService:
                     run_key=actual_run_key,
                     cohort_key=cohort_key,
                     mode=mode_u,
-                    fortisiem_incident_id=it.fortisiem_incident_id,
+                    fortisiem_incident_id=fid,
                     incident_db_id=inc.id,
                     rule_id=dyn_contract.fortisiem_rule_id,
                     archetype=dyn_contract.rule_archetype,
@@ -702,10 +730,13 @@ class AIS32BenchmarkService:
                 )
                 db.add(rec)
                 await db.commit()
+                db.expunge_all()
+                del rec, inc, rule, composed, norm_tmp
+                gc.collect()
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-"))))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-"))))
             is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
@@ -879,7 +910,7 @@ class AIS32BenchmarkService:
                 if struct_chk["schema_valid"]:
                     parsed_now = struct_chk.get("parsed") or {}
                     grounding = ModelClaimExtractor.extract_and_ground_claims(
-                        incident_id=it.fortisiem_incident_id,
+                        incident_id=fid,
                         raw_verdict_output=parsed_now,
                         normalization_result=composed["norm_result"],
                         candidate_grounding=use_val_c1,
@@ -921,7 +952,7 @@ class AIS32BenchmarkService:
                     run_key=actual_run_key,
                     cohort_key=cohort_key,
                     mode=mode_u,
-                    fortisiem_incident_id=it.fortisiem_incident_id,
+                    fortisiem_incident_id=fid,
                     incident_db_id=inc.id,
                     rule_id=dyn_contract.fortisiem_rule_id,
                     archetype=dyn_contract.rule_archetype,
@@ -976,19 +1007,22 @@ class AIS32BenchmarkService:
                 )
                 db.add(rec)
                 await db.commit()
+                db.expunge_all()
+                del rec, inc, rule, composed, norm_tmp
+                gc.collect()
                 continue
 
             parsed_obj = struct_chk.get("parsed") or {}
             raw_verdict = struct_chk.get("norm_verdict") or "REQUIRES_ATTENTION"
             preflight = EvidencePreflightValidator.validate_preflight(
-                incident_id=it.fortisiem_incident_id,
+                incident_id=fid,
                 contract=legacy_contract,
                 normalization_result=composed["norm_result"],
                 allow_simulation=True,
             )
             if grounding is None:
                 grounding = ModelClaimExtractor.extract_and_ground_claims(
-                    incident_id=it.fortisiem_incident_id,
+                    incident_id=fid,
                     raw_verdict_output=parsed_obj,
                     normalization_result=composed["norm_result"],
                     candidate_grounding=use_val_c1,
@@ -996,7 +1030,7 @@ class AIS32BenchmarkService:
                     resolve_canonical_fields=(use_c3 and not is_stage_c_legacy),
                 )
             val_res = ModularVerdictValidator.validate(
-                incident_id=it.fortisiem_incident_id,
+                incident_id=fid,
                 proposed_verdict=raw_verdict,
                 raw_model_confidence=float(parsed_obj.get("confidence") or 0.0),
                 preflight=preflight,
@@ -1048,7 +1082,7 @@ class AIS32BenchmarkService:
                         "proposed_verdict": raw_verdict,
                         "verdict_justification": parsed_obj.get("reason") or parsed_obj.get("verdict_justification") or "",
                     },
-                    evaluation_id=f"{run_id}-{mode_u}-{it.fortisiem_incident_id}",
+                    evaluation_id=f"{run_id}-{mode_u}-{fid}",
                     model_identifier=model_name,
                     prompt_version=composed["prompt_version"],
                     enforce_approved_contract=False,
@@ -1085,7 +1119,7 @@ class AIS32BenchmarkService:
                     }
                 db.add(
                     GovernanceDecisionRecord(
-                        incident_id=it.fortisiem_incident_id,
+                        incident_id=fid,
                         evaluation_id=gov_audit.evaluation_id,
                         raw_llm_verdict=gov_audit.raw_llm_verdict,
                         raw_llm_response_reference=gov_audit.raw_llm_response_reference,
@@ -1122,7 +1156,7 @@ class AIS32BenchmarkService:
                 run_key=actual_run_key,
                 cohort_key=cohort_key,
                 mode=mode_u,
-                fortisiem_incident_id=it.fortisiem_incident_id,
+                fortisiem_incident_id=fid,
                 incident_db_id=inc.id,
                 rule_id=dyn_contract.fortisiem_rule_id,
                 archetype=dyn_contract.rule_archetype,
@@ -1196,20 +1230,29 @@ class AIS32BenchmarkService:
             )
             db.add(rec)
             await db.commit()
+            # Release per-incident ORM objects and large prompt/event payloads immediately
+            # so long sequential DEV20 runs maintain bounded Server 1 memory.
+            db.expunge_all()
+            del inc, rule, dyn_contract, legacy_contract, norm_tmp, composed
+            del parsed_obj, raw_env, val_res, trust_res, reconciled, intel_pkg, rec
+            gc.collect()
 
         all_run_rows = (
             await db.execute(
-                select(IntelligenceExecutionRecord).where(
+                select(
+                    IntelligenceExecutionRecord.execution_status,
+                    IntelligenceExecutionRecord.fortisiem_incident_id,
+                ).where(
                     IntelligenceExecutionRecord.run_key == actual_run_key,
                     IntelligenceExecutionRecord.mode == mode_u,
                 )
             )
-        ).scalars().all()
+        ).all()
         completed_cnt = sum(1 for r in all_run_rows if r.execution_status == "COMPLETED")
         overflow_cnt = sum(1 for r in all_run_rows if r.execution_status == "CONTEXT_OVERFLOW")
         failed_cnt = sum(1 for r in all_run_rows if r.execution_status not in ("COMPLETED", "CONTEXT_OVERFLOW"))
-        total_targets = len([it for it in items if it.incident is not None])
-        remaining_cnt = max(0, total_targets - sum(1 for it in items if it.fortisiem_incident_id in {r.fortisiem_incident_id for r in all_run_rows if r.execution_status == "COMPLETED"}))
+        total_targets = len(items_meta)
+        remaining_cnt = max(0, total_targets - sum(1 for it_m in items_meta if it_m["fid"] in {r.fortisiem_incident_id for r in all_run_rows if r.execution_status == "COMPLETED"}))
 
         return {
             "run_id": run_id,

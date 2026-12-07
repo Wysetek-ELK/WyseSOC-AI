@@ -10,9 +10,11 @@ Accurately accounts for JSON syntax overhead, Base64 strings, hexadecimal digest
 command lines, and nested incident telemetry structures.
 """
 
+import asyncio
 import httpx
 import json
 import re
+import weakref
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 try:
@@ -33,6 +35,18 @@ class ModelTokenizerService:
 
     _encoder = None
     _encoder_initialized = False
+    _TOKENIZE_HTTP_CLIENTS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = weakref.WeakKeyDictionary()
+
+    @classmethod
+    def _get_tokenize_client(cls) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        client = cls._TOKENIZE_HTTP_CLIENTS.get(loop)
+        if client is None or client.is_closed:
+            client = httpx.AsyncClient(
+                limits=httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=30.0),
+            )
+            cls._TOKENIZE_HTTP_CLIENTS[loop] = client
+        return client
 
     # Special token & wire wrapper overhead in vLLM Qwen2.5 / Qwen3 chat template:
     # <|im_start|>system\n ... <|im_end|>\n
@@ -168,30 +182,32 @@ class ModelTokenizerService:
         if "qwen3" in str(model_name or "").lower() and not enable_thinking:
             formatted_messages += "<think>\n\n</think>\n\n"
         try:
-            async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                # 1. Exact OpenAI messages + chat_template_kwargs check
-                res = await client.post(
-                    tokenize_url,
-                    headers={"Authorization": f"Bearer {api_key or 'EMPTY'}"},
-                    json=messages_payload,
-                )
-                if res.status_code == 200:
-                    payload = res.json()
-                    remote_count = int(payload.get("count") or len(payload.get("tokens") or []))
-                    if remote_count > 0:
-                        return {
-                            "token_count": remote_count,
-                            "local_estimate": local_estimate,
-                            "drift_tokens": remote_count - local_estimate,
-                            "source": "vllm_tokenize_api",
-                            "tokenize_mode": "messages_chat_template",
-                        }
-                # 2. Rendered ChatML fallback if server expects prompt field only
-                res2 = await client.post(
-                    tokenize_url,
-                    headers={"Authorization": f"Bearer {api_key or 'EMPTY'}"},
-                    json={"model": model_name, "prompt": formatted_messages},
-                )
+            client = cls._get_tokenize_client()
+            # 1. Exact OpenAI messages + chat_template_kwargs check
+            res = await client.post(
+                tokenize_url,
+                headers={"Authorization": f"Bearer {api_key or 'EMPTY'}"},
+                json=messages_payload,
+                timeout=timeout_seconds,
+            )
+            if res.status_code == 200:
+                payload = res.json()
+                remote_count = int(payload.get("count") or len(payload.get("tokens") or []))
+                if remote_count > 0:
+                    return {
+                        "token_count": remote_count,
+                        "local_estimate": local_estimate,
+                        "drift_tokens": remote_count - local_estimate,
+                        "source": "vllm_tokenize_api",
+                        "tokenize_mode": "messages_chat_template",
+                    }
+            # 2. Rendered ChatML fallback if server expects prompt field only
+            res2 = await client.post(
+                tokenize_url,
+                headers={"Authorization": f"Bearer {api_key or 'EMPTY'}"},
+                json={"model": model_name, "prompt": formatted_messages},
+                timeout=timeout_seconds,
+            )
             if res2.status_code == 200:
                 payload = res2.json()
                 remote_count = int(payload.get("count") or len(payload.get("tokens") or []))

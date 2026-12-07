@@ -45,6 +45,21 @@ router = APIRouter(prefix="/ais32", tags=["AIS 3.2 Rule Intelligence"])
 _ACTIVE_RUN_TASKS: Dict[str, Dict[str, Any]] = {}
 
 
+def _prune_completed_run_tasks(max_completed: int = 16) -> None:
+    """Bounds in-memory background task metadata and releases finished Task coroutine frames."""
+    completed_keys = []
+    for k, meta in list(_ACTIVE_RUN_TASKS.items()):
+        t = meta.get("task")
+        if meta.get("done") or (t is not None and t.done()):
+            meta["done"] = True
+            meta["task"] = None
+            completed_keys.append((str(meta.get("started_at") or ""), k))
+    if len(completed_keys) > max_completed:
+        completed_keys.sort()
+        for _, old_k in completed_keys[:-max_completed]:
+            _ACTIVE_RUN_TASKS.pop(old_k, None)
+
+
 class ThresholdDecisionRequest(BaseModel):
     decision: str = Field(..., pattern="^(APPROVE|REVOKE)$")
     notes: str = ""
@@ -702,19 +717,20 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
+    _prune_completed_run_tasks()
     target_fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
     mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"
     eff_run_key = run_key or f"AIS32-{mode_u}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
     if background:
         task_key = f"{eff_run_key}:{mode_u}"
         existing = _ACTIVE_RUN_TASKS.get(task_key)
-        if existing and not existing["task"].done():
+        if existing and existing.get("task") is not None and not existing["task"].done():
             return {
                 "started": False,
                 "already_running": True,
@@ -725,7 +741,11 @@ async def execute_ais32_run(
                 "status": existing.get("queue_status", "RUNNING"),
             }
 
-        other_active = any(not m["task"].done() for k, m in _ACTIVE_RUN_TASKS.items() if k != task_key)
+        other_active = any(
+            m.get("task") is not None and not m["task"].done()
+            for k, m in _ACTIVE_RUN_TASKS.items()
+            if k != task_key
+        )
 
         async def _bg_worker() -> None:
             try:
@@ -747,6 +767,12 @@ async def execute_ais32_run(
             except Exception as bg_exc:
                 _ACTIVE_RUN_TASKS[task_key]["error"] = str(bg_exc)
                 _ACTIVE_RUN_TASKS[task_key]["queue_status"] = "FAILED"
+            finally:
+                meta_cur = _ACTIVE_RUN_TASKS.get(task_key)
+                if meta_cur is not None:
+                    meta_cur["done"] = True
+                    meta_cur["task"] = None
+                _prune_completed_run_tasks()
 
         task = asyncio.create_task(_bg_worker())
         _ACTIVE_RUN_TASKS[task_key] = {
@@ -797,6 +823,7 @@ async def get_ais32_run_status(
     is_bg = any(
         meta.get("run_key") == run_key
         and (mode is None or meta.get("mode") == ("MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"))
+        and meta.get("task") is not None
         and not meta["task"].done()
         for meta in _ACTIVE_RUN_TASKS.values()
     )

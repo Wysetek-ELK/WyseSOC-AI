@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c4c = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
+        use_c4d = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
+        use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
         use_c4 = use_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
@@ -542,6 +543,20 @@ class ModularVerdictValidator:
                         "backdoor", "unauthorized external", "malicious", "explicitly unauthorized",
                     )
                 )
+                if use_c4d and not has_affirmative_tampering:
+                    has_ctrl_disable_evidence = any(
+                        str(getattr(r, "source_field", "") or "").lower() in ("config.change_attribute", "telemetry.cfgattr", "config.object_path", "telemetry.objectpath")
+                        and any(tok in str(getattr(r, "observed_value", "") or "").lower() for tok in ("enable->disable", "disable", "external-resource", "firewall.policy", "system.admin"))
+                        for r in normalization_result.records
+                    )
+                    cites_config_change = any(
+                        str(getattr(c, "field", "") or "").lower() in ("config.change_attribute", "config.object_path", "config.object_name", "telemetry.cfgattr", "telemetry.objectpath", "security.raw_log", "security.action")
+                        for c in grounded_claims
+                    )
+                    if has_ctrl_disable_evidence and cites_config_change and any(
+                        tok in model_reason.lower() for tok in ("disable", "enable->disable", "external-resource", "tamper", "control")
+                    ):
+                        has_affirmative_tampering = True
                 if au_raw != "VERIFIED_UNAUTHORIZED" and ac_raw != "MALICIOUS" and not has_affirmative_tampering:
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "INSUFFICIENT_EVIDENCE"
@@ -693,6 +708,12 @@ class ModularVerdictValidator:
                         for r in normalization_result.records
                         for tok in ("ph_dev_mon_log_all_device_delay_high", "ph_dev_mon_log_device_delay_high", "collector")
                     )
+                    if use_c4d:
+                        is_collector_delay_rule = is_collector_delay_rule or any(
+                            tok in str(r.observed_value or "").lower()
+                            for r in normalization_result.records
+                            for tok in ("ph_dev_mon_log", "log_delay", "device_delay", "collector")
+                        )
                     explains_non_outage = any(
                         term in reason_l
                         for term in (
@@ -771,7 +792,10 @@ class ModularVerdictValidator:
                                 has_specific_benign_evidence = bool(has_web_cat and has_zero_recv)
                             elif canon_arch == "AUTHENTICATION_SECURITY":
                                 has_specific_benign_evidence = any(
-                                    str(c.field or "").lower() in ("security.event_type", "security.alert_title", "user.name", "network.source_country")
+                                    str(c.field or "").lower() in (
+                                        "security.event_type", "security.alert_title", "user.name",
+                                        "network.source_country", "security.log_description", "security.message",
+                                    )
                                     for c in grounded_claims
                                 ) and any(
                                     kw in reason_l
@@ -823,7 +847,54 @@ class ModularVerdictValidator:
                                     and not any(ak in str(c.asserted_value or "").lower() for ak in ("accept", "allow", "permit"))
                                     for c in grounded_claims
                                 )
-                                if has_internal_claim and (scope_fact is None or scope_is_strictly_internal) and has_zero_bytes_claim and bytes_are_zero and fw_is_denied:
+                                if (has_internal_claim and (scope_fact is None or scope_is_strictly_internal) and has_zero_bytes_claim and bytes_are_zero and fw_is_denied) or (
+                                    use_c4d and scope_is_strictly_internal and bytes_are_zero and fw_is_denied and (has_internal_claim or has_zero_bytes_claim)
+                                ):
+                                    has_specific_benign_evidence = True
+                                elif use_c4d and "bogon" in rule_id_l and not any(
+                                    any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                                    for c in grounded_claims
+                                ):
+                                    bogon_zero_recv = (br_fact is None or br_fact == 0)
+                                    bogon_blocked_or_timeout = (
+                                        isinstance(fw_fact, dict)
+                                        and bool(fw_fact)
+                                        and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout") for k in fw_fact.keys())
+                                    ) or any(
+                                        str(c.field or "").lower() in ("security.action", "firewall_action_distribution")
+                                        and any(dk in str(c.asserted_value or "").lower() for dk in ("timeout", "deny", "block", "drop"))
+                                        for c in grounded_claims
+                                    )
+                                    cites_bogon_telemetry = any(
+                                        str(c.field or "").lower() in ("network.destination_ip", "destination_ip_distribution", "security.action", "firewall_action_distribution", "bytes_received_total", "network.bytes_in")
+                                        for c in grounded_claims
+                                    )
+                                    if bogon_zero_recv and bogon_blocked_or_timeout and cites_bogon_telemetry and any(
+                                        kw in reason_l for kw in ("bogon", "5737", "test-net", "192.0.2.", "unroutable", "timeout", "no response", "zero bytes")
+                                    ):
+                                        has_specific_benign_evidence = True
+                            elif use_c4d and canon_arch == "DNS_SECURITY":
+                                dst_ips_fact = facts_map.get("FACT-DIST-DEST-IP-TOP")
+                                ports_fact_dns = facts_map.get("FACT-DIST-DEST-PORTS")
+                                public_dns_set = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112"}
+                                only_public_dns = (
+                                    isinstance(dst_ips_fact, dict)
+                                    and 1 <= len(dst_ips_fact) <= 2
+                                    and all(str(ip).strip() in public_dns_set for ip in dst_ips_fact.keys())
+                                )
+                                dns_port_ok = (
+                                    ports_fact_dns is None
+                                    or (isinstance(ports_fact_dns, dict) and "53" in {str(p).strip() for p in ports_fact_dns.keys()})
+                                )
+                                has_dns_ti = any(
+                                    any(tok in f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()}" for tok in ("threat_intel", "ioc.", "reputation.", "dga", "tunnel"))
+                                    for c in grounded_claims
+                                )
+                                cites_public_dns = any(
+                                    str(c.field or "").lower() in ("destination_ip_distribution", "network.destination_ip", "destination_port_distribution", "network.destination_port", "bytes_sent_total", "bytes_received_total")
+                                    for c in grounded_claims
+                                )
+                                if only_public_dns and dns_port_ok and not has_dns_ti and cites_public_dns:
                                     has_specific_benign_evidence = True
                             elif use_c4 and canon_arch == "NETWORK_RECONNAISSANCE":
                                 ports_fact = facts_map.get("FACT-DIST-DEST-PORTS")
@@ -840,6 +911,11 @@ class ModularVerdictValidator:
                                     and bool(fw_fact)
                                     and not any(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped") for k in fw_fact.keys())
                                 )
+                                if use_c4d and isinstance(fw_fact, dict) and fw_fact:
+                                    tot_fw = sum(int(v or 0) for v in fw_fact.values())
+                                    timeout_fw = sum(int(v or 0) for k, v in fw_fact.items() if "timeout" in str(k).lower())
+                                    deny_fw = sum(int(v or 0) for k, v in fw_fact.items() if str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped"))
+                                    no_deny = (deny_fw == 0) and (timeout_fw / max(1, tot_fw) <= 0.15)
                                 browsing_svc = (
                                     isinstance(svc_fact, dict)
                                     and bool(svc_fact)
