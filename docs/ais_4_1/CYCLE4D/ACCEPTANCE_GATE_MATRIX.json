@@ -1,0 +1,25 @@
+{
+  "status": "DEVELOPMENTAL_OPTIMIZATION_COMPLETE_WITH_OPEN_ACCEPTANCE_PREREQUISITES",
+  "provisional_gt_tier": "GT2_SINGLE_REVIEW",
+  "frozen_commit_sha": "5ce6845bc7556eb7eadbd1b6f002d46b17145cd1",
+  "holdout_accessed": false,
+  "server2_modified": false,
+  "gates": {
+    "db_org_context_27_of_27_preserved": "PASS",
+    "db_gt2_20_of_20_preserved": "PASS",
+    "validated_selective_accuracy_ge_90": "PASS_PROVISIONAL_GT2 (100.0% 14/14)",
+    "binary_decision_coverage_ge_70": "PASS (77.78% 14/18)",
+    "correct_binary_yield_ge_65": "PASS (70.0% 14/20 full cohort; 77.78% 14/18 binary GT)",
+    "tp_recall_ge_80": "PASS (100.0% 3/3)",
+    "fp_recall_ge_80": "GAP_CONSERVATIVE_ABSTENTION (73.33% 11/15; 0 false positives)",
+    "evidence_grounding_ge_95": "PASS (100.0% 20/20)",
+    "json_validity_100": "PASS (100.0% 20/20 Stage B; 100.0% 15/15 Stage C)",
+    "verdict_repeatability_100": "PASS (100.0% 5/5 x 3 runs)",
+    "context_overflow_0": "PASS (0/45 live inferences; max_single=6582/8192)",
+    "prompt_token_reduction_ge_20": "PASS (-25.34% vs Cycle 4c)",
+    "unsupported_claims_in_accepted_verdicts_0": "PASS (0)",
+    "server1_single_pass_completion": "PASS_WITH_OPS_NOTE (20/20 0 failures; transient OS peak 98.7% -> 70.9%)",
+    "mode_c_automated_binary_publication": "BLOCKED_FAIL_CLOSED_PRESERVED (0/18 due to HISTORICAL_RULE_VERSION_UNVERIFIED)",
+    "gt3_dual_certification_20_of_20": "OPEN_HUMAN_PREREQUISITE (0/20)"
+  }
+}
