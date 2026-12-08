@@ -165,7 +165,9 @@ class GroundTruthDetailResponse(BaseModel):
     can_unlock_my_review: bool = False
     unlock_blocked_reason: Optional[str] = None
     can_adjudicate: bool = False
+    adjudication_blocked_reason: Optional[str] = None
     conflict_reviews: List[ReviewerSubmissionSummary] = Field(default_factory=list)
+    adjudication_result: Optional[ReviewerSubmissionSummary] = None
     certified_result: Optional[Dict[str, Any]] = None
     revisions: List[Dict[str, Any]] = Field(default_factory=list)
 
@@ -201,6 +203,8 @@ class GroundTruthAdjudicateRequest(BaseModel):
     rationale: str = Field(..., min_length=15, max_length=10000)
     detection_correctness: DetectionCorrectnessType = "UNKNOWN"
     authorization_context: AuthorizationContextType = "UNKNOWN"
+    confidence_level: ConfidenceLevelType = "HIGH"
+    evidence_sufficiency_status: EvidenceSufficiencyType = "SUFFICIENT"
     evidence_references: List[str] = Field(default_factory=list)
 
 

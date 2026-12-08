@@ -29,6 +29,8 @@ test("AIS 3.1: GroundTruthCertificationPanel replaces hardcoded 20-cohort string
   assert.ok(content.includes("single_review_coverage_count"), "Should include conflicts in single-review coverage");
   assert.ok(content.includes("certified_accuracy_eligible_count"), "Should separate GT-3 certified accuracy eligibility from inference eligibility");
   assert.ok(content.includes('useState<"" | "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("")'), "Should not pre-select TRUE_POSITIVE as default verdict");
+  assert.ok(content.includes('data-testid="conflict-adjudication-panel"'), "Should render Conflict Adjudication panel for disputed items");
+  assert.ok(content.includes("Blind Adjudication Active"), "Should enforce blind adjudication indicator before locking");
 });
 
 test("AIS 3.1: Human Review Queue tab label removes outdated AIS 2.6e tag", () => {

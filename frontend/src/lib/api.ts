@@ -7,7 +7,7 @@ export interface User {
   username: string;
   email: string;
   full_name: string;
-  role: "Administrator" | "SOC Analyst" | "Read-Only Viewer";
+  role: "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
   customer?: string | null;
   is_active: boolean;
   created_at: string;
@@ -16,7 +16,7 @@ export interface User {
 export interface UserUpdatePayload {
   email?: string;
   full_name?: string;
-  role?: "Administrator" | "SOC Analyst" | "Read-Only Viewer";
+  role?: "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
   customer?: string | null;
   is_active?: boolean;
   password?: string;
@@ -4820,7 +4820,9 @@ export interface GroundTruthDetailResponse {
   can_unlock_my_review?: boolean;
   unlock_blocked_reason?: string | null;
   can_adjudicate: boolean;
+  adjudication_blocked_reason?: string | null;
   conflict_reviews: GroundTruthReviewerSubmission[];
+  adjudication_result?: GroundTruthReviewerSubmission | null;
   certified_result?: Record<string, any> | null;
   revisions: Array<Record<string, any>>;
 }
@@ -4931,8 +4933,10 @@ export const groundTruthApi = {
     payload: {
       final_verdict: "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE";
       rationale: string;
-      detection_correctness?: string;
-      authorization_context?: string;
+      detection_correctness?: "MATCHED" | "NOT_MATCHED" | "UNKNOWN";
+      authorization_context?: "AUTHORIZED" | "UNAUTHORIZED" | "UNKNOWN" | "NOT_APPLICABLE";
+      confidence_level?: "LOW" | "MEDIUM" | "HIGH";
+      evidence_sufficiency_status?: "SUFFICIENT" | "PARTIAL" | "INSUFFICIENT";
       evidence_references?: string[];
     }
   ) {

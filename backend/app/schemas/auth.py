@@ -36,7 +36,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     full_name: Optional[str] = ""
-    role: str = Field("SOC Analyst", pattern="^(Administrator|SOC Analyst|Read-Only Viewer)$")
+    role: str = Field("SOC Analyst", pattern="^(Administrator|SOC_Manager|SOC Analyst|Read-Only Viewer)$")
     customer: Optional[str] = None
 
 
@@ -61,7 +61,7 @@ class ChangePasswordRequest(BaseModel):
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
-    role: Optional[str] = Field(None, pattern="^(Administrator|SOC Analyst|Read-Only Viewer)$")
+    role: Optional[str] = Field(None, pattern="^(Administrator|SOC_Manager|SOC Analyst|Read-Only Viewer)$")
     customer: Optional[str] = Field(None, max_length=128)
     is_active: Optional[bool] = None
     password: Optional[str] = Field(None, min_length=8, max_length=128)

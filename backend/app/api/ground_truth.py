@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, require_admin, require_analyst
+from app.api.deps import get_current_active_user, require_adjudicator, require_admin, require_analyst
 from app.database import get_db
 from app.models.user import User
 from app.schemas.ground_truth import (
@@ -98,6 +98,8 @@ async def get_ground_truth_cohort_queue(
             my_pending_only=my_pending_only,
             search=search,
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
@@ -119,6 +121,8 @@ async def get_ground_truth_incident_detail(
             incident_identifier=incident_id,
             current_user=current_user,
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
@@ -139,6 +143,8 @@ async def attach_ground_truth_evidence(
             req=req,
             current_user=current_user,
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -412,7 +418,7 @@ async def adjudicate_ground_truth_conflict(
     incident_id: str,
     req: GroundTruthAdjudicateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_adjudicator),
 ):
     try:
         return await GroundTruthCertificationService.adjudicate_conflict(
@@ -433,7 +439,7 @@ async def reopen_ground_truth_review(
     cohort_key: str,
     req: GroundTruthReopenRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_adjudicator),
 ):
     try:
         return await GroundTruthCertificationService.reopen_and_revise_review(
@@ -456,7 +462,7 @@ async def get_post_certification_comparison(
     cohort_key: str,
     incident_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_adjudicator),
 ):
     try:
         return await GroundTruthCertificationService.get_post_certification_comparison(
@@ -481,6 +487,8 @@ async def get_ground_truth_audit(
         return await GroundTruthCertificationService.get_audit_readiness(
             db=db, cohort_key=cohort_key, current_user=current_user
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 

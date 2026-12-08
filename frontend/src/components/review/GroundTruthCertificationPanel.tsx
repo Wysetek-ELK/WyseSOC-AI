@@ -122,9 +122,17 @@ export function GroundTruthCertificationPanel() {
   const [unlocking, setUnlocking] = useState(false);
   const [drawerNotice, setDrawerNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Conflict Adjudication modal state
-  const [adjVerdict, setAdjVerdict] = useState<"TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("TRUE_POSITIVE");
+  // Conflict Adjudication state (blind until finalized; zero default verdict pre-selection)
+  const [adjVerdict, setAdjVerdict] = useState<"" | "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("");
+  const [adjDetectionCorrectness, setAdjDetectionCorrectness] = useState<"MATCHED" | "NOT_MATCHED" | "UNKNOWN">("MATCHED");
+  const [adjAuthContext, setAdjAuthContext] = useState<"AUTHORIZED" | "UNAUTHORIZED" | "UNKNOWN" | "NOT_APPLICABLE">("UNKNOWN");
+  const [adjConfidenceLevel, setAdjConfidenceLevel] = useState<"LOW" | "MEDIUM" | "HIGH">("HIGH");
+  const [adjEvidenceSufficiency, setAdjEvidenceSufficiency] = useState<"SUFFICIENT" | "PARTIAL" | "INSUFFICIENT">("SUFFICIENT");
   const [adjRationale, setAdjRationale] = useState("");
+  const [adjEvidenceRefsText, setAdjEvidenceRefsText] = useState("");
+  const [adjAttReviewed, setAdjAttReviewed] = useState(false);
+  const [adjAttNoAi, setAdjAttNoAi] = useState(false);
+  const [adjAttIndependent, setAdjAttIndependent] = useState(false);
   const [adjudicating, setAdjudicating] = useState(false);
 
   // Post-certification comparison reveal (only available once GT3_CERTIFIED)
@@ -197,6 +205,16 @@ export function GroundTruthCertificationPanel() {
         setAttNoAi(false);
         setAttIndependent(false);
       }
+      setAdjVerdict("");
+      setAdjDetectionCorrectness("MATCHED");
+      setAdjAuthContext("UNKNOWN");
+      setAdjConfidenceLevel("HIGH");
+      setAdjEvidenceSufficiency("SUFFICIENT");
+      setAdjRationale("");
+      setAdjEvidenceRefsText("");
+      setAdjAttReviewed(false);
+      setAdjAttNoAi(false);
+      setAdjAttIndependent(false);
     } catch (err: any) {
       setErrorMsg(err.message || "Unable to open certification investigation.");
     } finally {
@@ -323,18 +341,50 @@ export function GroundTruthCertificationPanel() {
   const handleAdjudicate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail) return;
+    if (!adjVerdict) {
+      setDrawerNotice({
+        type: "error",
+        text: "Please select a binding adjudication verdict (TRUE_POSITIVE, FALSE_POSITIVE, or INCONCLUSIVE).",
+      });
+      return;
+    }
+    if ((adjVerdict === "TRUE_POSITIVE" || adjVerdict === "FALSE_POSITIVE") && adjEvidenceSufficiency === "INSUFFICIENT") {
+      setDrawerNotice({
+        type: "error",
+        text: "Definitive TRUE_POSITIVE or FALSE_POSITIVE certification cannot be issued when Evidence Sufficiency is INSUFFICIENT; select INCONCLUSIVE instead.",
+      });
+      return;
+    }
+    if (!(adjAttReviewed && adjAttNoAi && adjAttIndependent)) {
+      setDrawerNotice({
+        type: "error",
+        text: "Confirm all three independent blind adjudication attestations before locking.",
+      });
+      return;
+    }
     setAdjudicating(true);
     setDrawerNotice(null);
     try {
+      const refs = adjEvidenceRefsText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const res = await groundTruthApi.adjudicateConflict(
         selectedCohortKey,
         detail.cohort_item.fortisiem_incident_id,
         {
           final_verdict: adjVerdict,
           rationale: adjRationale,
+          detection_correctness: adjDetectionCorrectness,
+          authorization_context: adjAuthContext,
+          confidence_level: adjConfidenceLevel,
+          evidence_sufficiency_status: adjEvidenceSufficiency,
+          evidence_references: refs,
         }
       );
+      setAdjVerdict("");
       setAdjRationale("");
+      setAdjEvidenceRefsText("");
       const refreshed = await groundTruthApi.getIncidentDetail(
         selectedCohortKey,
         detail.cohort_item.fortisiem_incident_id
@@ -343,7 +393,7 @@ export function GroundTruthCertificationPanel() {
       await loadQueue();
       setDrawerNotice({
         type: "success",
-        text: `Conflict adjudicated cleanly -> ${res.certification_status} (${res.certified_verdict}).`,
+        text: `Conflict adjudicated cleanly -> ${res.certification_status} (${res.certified_verdict}). Preserved both original reviews and excluded from AI learning.`,
       });
     } catch (err: any) {
       setDrawerNotice({ type: "error", text: err.message });
@@ -399,23 +449,33 @@ export function GroundTruthCertificationPanel() {
   const certifiedAccuracyEligible = progress
     ? (progress.certified_accuracy_eligible_count ?? (progress.gt3_certified + progress.certified_inconclusive))
     : 0;
-  const verdictRationaleMismatch = useMemo(() => {
-    const rLow = rationale.trim().toLowerCase();
-    if (!humanVerdict || rLow.length < 10) return null;
+  const detectVerdictMismatch = (verdict: string, notesText: string): string | null => {
+    const rLow = notesText.trim().toLowerCase();
+    if (!verdict || rLow.length < 10) return null;
     if (
-      humanVerdict === "TRUE_POSITIVE" &&
+      verdict === "TRUE_POSITIVE" &&
       /(?:determined to be a false positive|classified as false positive|is a false positive|nothing malicious|non-malicious|no further action is required)/i.test(rLow)
     ) {
       return "Warning: Selected verdict is TRUE_POSITIVE, but your rationale text indicates False Positive / benign / no further action required.";
     }
     if (
-      humanVerdict === "FALSE_POSITIVE" &&
+      verdict === "FALSE_POSITIVE" &&
       /(?:determined to be a true positive|classified as true positive|is a true positive|confirmed malicious attack)/i.test(rLow)
     ) {
       return "Warning: Selected verdict is FALSE_POSITIVE, but your rationale text indicates True Positive.";
     }
     return null;
-  }, [humanVerdict, rationale]);
+  };
+
+  const verdictRationaleMismatch = useMemo(
+    () => detectVerdictMismatch(humanVerdict, rationale),
+    [humanVerdict, rationale]
+  );
+
+  const adjVerdictRationaleMismatch = useMemo(
+    () => detectVerdictMismatch(adjVerdict, adjRationale),
+    [adjVerdict, adjRationale]
+  );
 
   return (
     <div className="space-y-3" data-testid="ground-truth-certification-tab">
@@ -1312,6 +1372,192 @@ export function GroundTruthCertificationPanel() {
                   )}
                 </div>
 
+                {/* 5A. Conflict Adjudication Panel (Independent 3rd-Reviewer SOC_Manager / Admin on CONFLICT_PENDING_ADJUDICATION) */}
+                {detail.cohort_item.certification_status === "CONFLICT_PENDING_ADJUDICATION" && (
+                  <form
+                    onSubmit={handleAdjudicate}
+                    data-testid="conflict-adjudication-panel"
+                    className="rounded-lg border border-rose-700/80 bg-rose-950/25 p-3.5 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-800/50 pb-2">
+                      <h3 className="text-xs font-bold text-rose-200 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-rose-400" />
+                        Conflict Adjudication (Independent 3rd-Reviewer GT-3 Resolution)
+                      </h3>
+                      <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/70 text-[10px] font-mono flex items-center gap-1">
+                        <EyeOff className="w-3 h-3" /> Blind Adjudication Active
+                      </span>
+                    </div>
+
+                    <div className="p-2 rounded border border-slate-700 bg-slate-950/80 text-[11px] text-slate-300">
+                      Dual-reviewer disagreement detected across 2 locked Round-1 reviews. To preserve strict blind independence, prior reviewer verdicts, rationales, AI assessments, and historical SIEM labels remain sealed until you lock your binding adjudication.
+                    </div>
+
+                    {detail.can_adjudicate && isAdmin ? (
+                      <>
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-200 block mb-1.5">
+                            1. Independent Adjudication Verdict
+                          </label>
+                          <div className="grid grid-cols-3 gap-2">
+                            {(["TRUE_POSITIVE", "FALSE_POSITIVE", "INCONCLUSIVE"] as const).map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() => setAdjVerdict(v)}
+                                data-testid={`adj-verdict-${v}`}
+                                className={`py-2 px-2 rounded border text-xs font-bold transition-colors ${
+                                  adjVerdict === v
+                                    ? "bg-rose-900/80 text-rose-100 border-rose-400"
+                                    : "bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800"
+                                }`}
+                              >
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <div>
+                            <label className="text-[10px] text-slate-400 block mb-1">Detection Matched Rule?</label>
+                            <select
+                              aria-label="Adjudication Detection Match Status"
+                              value={adjDetectionCorrectness}
+                              onChange={(e) => setAdjDetectionCorrectness(e.target.value as any)}
+                              className="w-full px-2 py-1 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200"
+                            >
+                              <option value="MATCHED">MATCHED</option>
+                              <option value="NOT_MATCHED">NOT_MATCHED</option>
+                              <option value="UNKNOWN">UNKNOWN</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 block mb-1">Authorization Context</label>
+                            <select
+                              aria-label="Adjudication Authorization Context"
+                              value={adjAuthContext}
+                              onChange={(e) => setAdjAuthContext(e.target.value as any)}
+                              className="w-full px-2 py-1 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200"
+                            >
+                              <option value="AUTHORIZED">AUTHORIZED (Approved)</option>
+                              <option value="UNAUTHORIZED">UNAUTHORIZED</option>
+                              <option value="UNKNOWN">UNKNOWN</option>
+                              <option value="NOT_APPLICABLE">NOT_APPLICABLE</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 block mb-1">Reviewer Confidence</label>
+                            <select
+                              aria-label="Adjudication Reviewer Confidence"
+                              value={adjConfidenceLevel}
+                              onChange={(e) => setAdjConfidenceLevel(e.target.value as any)}
+                              className="w-full px-2 py-1 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200"
+                            >
+                              <option value="HIGH">HIGH</option>
+                              <option value="MEDIUM">MEDIUM</option>
+                              <option value="LOW">LOW</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 block mb-1">Evidence Sufficiency</label>
+                            <select
+                              aria-label="Adjudication Evidence Sufficiency"
+                              value={adjEvidenceSufficiency}
+                              onChange={(e) => setAdjEvidenceSufficiency(e.target.value as any)}
+                              className="w-full px-2 py-1 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200"
+                            >
+                              <option value="SUFFICIENT">SUFFICIENT</option>
+                              <option value="PARTIAL">PARTIAL</option>
+                              <option value="INSUFFICIENT">INSUFFICIENT</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                            Evidence-Grounded Adjudication Rationale (min 15 chars)
+                          </label>
+                          <textarea
+                            rows={3}
+                            required
+                            value={adjRationale}
+                            onChange={(e) => setAdjRationale(e.target.value)}
+                            placeholder="Cite raw log evidence, detection criteria, authorization facts, and why evidence supports your final verdict..."
+                            className="w-full p-2 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200 placeholder-slate-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                            Supporting Evidence References (one reference per line)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={adjEvidenceRefsText}
+                            onChange={(e) => setAdjEvidenceRefsText(e.target.value)}
+                            placeholder="event_id: 123456&#10;destIpAddr: 8.8.8.8"
+                            className="w-full p-2 text-xs font-mono rounded border border-slate-800 bg-slate-950 text-slate-200 placeholder-slate-500"
+                          />
+                        </div>
+
+                        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/90 space-y-1.5 text-xs">
+                          <div className="font-semibold text-slate-200 text-[11px]">Mandatory Blind Adjudication Attestations</div>
+                          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={adjAttReviewed}
+                              onChange={(e) => setAdjAttReviewed(e.target.checked)}
+                              className="rounded border-slate-700 bg-slate-900"
+                            />
+                            <span>I independently reviewed the raw logs, triggered rule criteria, and verified context.</span>
+                          </label>
+                          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={adjAttNoAi}
+                              onChange={(e) => setAdjAttNoAi(e.target.checked)}
+                              className="rounded border-slate-700 bg-slate-900"
+                            />
+                            <span>I formed this adjudication without AI verdict influence or prior conflicting reviewer verdicts.</span>
+                          </label>
+                          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={adjAttIndependent}
+                              onChange={(e) => setAdjAttIndependent(e.target.checked)}
+                              className="rounded border-slate-700 bg-slate-900"
+                            />
+                            <span>My binding third-reviewer decision preserves both prior reviews in the immutable audit history.</span>
+                          </label>
+                        </div>
+
+                        {adjVerdictRationaleMismatch && (
+                          <div className="p-2 rounded border border-amber-700 bg-amber-950/50 text-[11px] text-amber-200 flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>{adjVerdictRationaleMismatch}</span>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={adjudicating || !adjVerdict || adjRationale.trim().length < 15}
+                          data-testid="submit-adjudication-btn"
+                          className="w-full py-2 px-3 rounded bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          {adjudicating ? "Finalizing Binding Adjudication..." : "Issue Binding GT-3 Adjudication"}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="p-2.5 rounded border border-amber-800/60 bg-amber-950/30 text-xs text-amber-200">
+                        {detail.adjudication_blocked_reason ||
+                          "Conflict adjudication requires an independent third SOC_Manager or Administrator who did not submit either conflicting review."}
+                      </div>
+                    )}
+                  </form>
+                )}
+
                 {/* 5. Independent Human Verdict & Certification Console */}
                 <div className="rounded-lg border border-cyan-900/50 bg-cyan-950/10 p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/40 pb-2">
@@ -1576,66 +1822,34 @@ export function GroundTruthCertificationPanel() {
                   )}
                 </div>
 
-                {/* 6. Conflict Adjudication Panel (Senior / Admin ONLY on CONFLICT_PENDING_ADJUDICATION) */}
-                {detail.cohort_item.certification_status === "CONFLICT_PENDING_ADJUDICATION" && isAdmin && (
-                  <form
-                    onSubmit={handleAdjudicate}
-                    className="rounded-lg border border-rose-800/70 bg-rose-950/20 p-3.5 space-y-2.5"
-                  >
-                    <h3 className="text-xs font-bold text-rose-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4" /> Dual-Reviewer Conflict Adjudication (Senior/Admin)
+                {/* 6. Post-Certification Round-1 Reviews & Adjudication Breakdown (Revealed ONLY after GT-3 completion) */}
+                {detail.certified_result && (detail.conflict_reviews.length > 0 || detail.adjudication_result) && (
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3.5 space-y-2.5">
+                    <h3 className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      Preserved Dual-Reviewer Submissions &amp; Binding Adjudication Record
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {detail.conflict_reviews.map((rev) => (
-                        <div key={rev.review_id} className="p-2 rounded border border-slate-800 bg-slate-950 text-xs">
+                        <div key={rev.review_id} className="p-2.5 rounded border border-slate-800 bg-slate-950 text-xs space-y-1">
                           <div className="font-mono text-[10px] text-slate-400">
-                            Reviewer: <strong className="text-slate-200">{rev.reviewer_id}</strong> • Confidence: {rev.confidence_level}
+                            Round 1 • Reviewer: <strong className="text-slate-200">{rev.reviewer_id}</strong> • Confidence: {rev.confidence_level || "N/A"}
                           </div>
-                          <div className="font-bold text-cyan-300 mt-0.5">{rev.analyst_verdict}</div>
-                          <div className="text-[11px] text-slate-300 mt-1">{rev.analyst_notes}</div>
+                          <div className="font-bold text-cyan-300">{rev.analyst_verdict}</div>
+                          <div className="text-[11px] text-slate-300">{rev.analyst_notes}</div>
                         </div>
                       ))}
                     </div>
-                    {detail.can_adjudicate ? (
-                      <>
-                        <div className="flex gap-2">
-                          {(["TRUE_POSITIVE", "FALSE_POSITIVE", "INCONCLUSIVE"] as const).map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              onClick={() => setAdjVerdict(v)}
-                              className={`flex-1 py-1.5 rounded border text-xs font-bold ${
-                                adjVerdict === v
-                                  ? "bg-rose-950 text-rose-200 border-rose-500"
-                                  : "bg-slate-900 text-slate-400 border-slate-800"
-                              }`}
-                            >
-                              {v}
-                            </button>
-                          ))}
+                    {detail.adjudication_result && (
+                      <div className="p-2.5 rounded border border-emerald-800/70 bg-emerald-950/20 text-xs space-y-1">
+                        <div className="font-mono text-[10px] text-emerald-300">
+                          Binding 3rd-Reviewer Adjudication • {detail.adjudication_result.reviewer_id} • Confidence: {detail.adjudication_result.confidence_level || "N/A"} • Sufficiency: {detail.adjudication_result.evidence_sufficiency_status || "N/A"}
                         </div>
-                        <textarea
-                          rows={2}
-                          required
-                          value={adjRationale}
-                          onChange={(e) => setAdjRationale(e.target.value)}
-                          placeholder="Senior binding adjudication rationale (min 15 chars)..."
-                          className="w-full p-2 text-xs rounded border border-slate-800 bg-slate-950 text-slate-200"
-                        />
-                        <button
-                          type="submit"
-                          disabled={adjudicating}
-                          className="w-full py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-xs font-bold text-white"
-                        >
-                          {adjudicating ? "Finalizing..." : "Issue Binding GT-3 Adjudication"}
-                        </button>
-                      </>
-                    ) : (
-                      <div className="text-[11px] text-amber-300">
-                        You participated as one of the conflicting reviewers; a third independent Senior Analyst or Administrator must adjudicate.
+                        <div className="font-bold text-emerald-200">{detail.adjudication_result.analyst_verdict}</div>
+                        <div className="text-[11px] text-slate-200">{detail.adjudication_result.analyst_notes}</div>
                       </div>
                     )}
-                  </form>
+                  </div>
                 )}
 
                 {/* 7. Certification Status, Provenance & Reviewer Audit History */}

@@ -22,7 +22,7 @@ import { api, User } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 
-type RoleOption = "Administrator" | "SOC Analyst" | "Read-Only Viewer";
+type RoleOption = "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
 
 export default function GovernanceAccessPage() {
   const { user: currentUser, refreshUser } = useApp();
@@ -295,6 +295,7 @@ export default function GovernanceAccessPage() {
       {/* Role Enforcement Matrix Summary */}
       <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-[11px] text-slate-300 flex flex-wrap gap-4">
         <span><strong className="text-rose-300">Administrator:</strong> Manage users, reset passwords, activate/pause/disable/rollback SOC Pilot, perform independent supervisor verification.</span>
+        <span><strong className="text-amber-300">SOC_Manager:</strong> Independent GT-3 conflict adjudication, review reopening, and analyst governance.</span>
         <span><strong className="text-cyan-300">SOC Analyst:</strong> Inspect investigations, submit analyst verdicts &amp; feedback, run controlled pilot batches.</span>
         <span><strong className="text-slate-400">Read-Only Viewer:</strong> Read-only access across dashboards and pilot metrics; all mutations blocked.</span>
       </div>
@@ -656,6 +657,7 @@ export default function GovernanceAccessPage() {
                   className="w-full rounded border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
                 >
                   <option value="SOC Analyst">SOC Analyst</option>
+                  <option value="SOC_Manager">SOC_Manager</option>
                   <option value="Administrator">Administrator</option>
                   <option value="Read-Only Viewer">Read-Only Viewer</option>
                 </select>
@@ -952,6 +954,7 @@ export default function GovernanceAccessPage() {
                   className="w-full rounded border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none disabled:opacity-60"
                 >
                   <option value="SOC Analyst">SOC Analyst</option>
+                  <option value="SOC_Manager">SOC_Manager</option>
                   <option value="Administrator">Administrator</option>
                   <option value="Read-Only Viewer">Read-Only Viewer</option>
                 </select>

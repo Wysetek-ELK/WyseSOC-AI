@@ -64,7 +64,23 @@ from app.services.blind_review_guard import (
 
 _DEV_COHORT_KEYS = {"AIS_3_2_DEVELOPMENT", AIS_4_1_DEV20_COHORT_ID}
 from app.services.evidence_normalization_service import EvidenceNormalizationService
+from app.services.tenant_scope import effective_tenant_scope
 from app.utils.datetime_utils import utc_now
+
+
+def _tenant_restricted_scope(current_user: Any) -> Optional[str]:
+    """Returns explicit tenant scope when user is bound to a non-default tenant."""
+    scope = effective_tenant_scope(current_user)
+    if not scope or scope.upper() == "DEFAULT":
+        return None
+    return scope
+
+
+def _cohort_item_accessible(current_user: Any, item_customer: Optional[str]) -> bool:
+    scope = _tenant_restricted_scope(current_user)
+    if not scope:
+        return True
+    return str(item_customer or "").strip() == scope
 
 logger = logging.getLogger("ai_verdict.ground_truth")
 
@@ -471,6 +487,7 @@ class GroundTruthCertificationService:
                 select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id)
             )
         ).scalars().all()
+        items = [it for it in items if _cohort_item_accessible(current_user, it.customer)]
 
         reviewer_key, user_id, _ = _user_identity(current_user)
         user_keys = {k for k in (reviewer_key, user_id) if k}
@@ -641,7 +658,7 @@ class GroundTruthCertificationService:
     async def _load_latest_benchmark_statuses(
         cls, db: AsyncSession, cohort_key: str
     ) -> Dict[str, str]:
-        """Loads per-incident benchmark execution statuses from AIS 3.1 runs or latest AIS 3.2/4.1 execution run."""
+        """Loads per-incident benchmark execution statuses across AIS 3.1 runs or latest per-incident AIS 3.2/4.1 runs."""
         statuses: Dict[str, str] = {}
         try:
             from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
@@ -663,34 +680,22 @@ class GroundTruthCertificationService:
                 ).scalars().all()
                 for br in b_res:
                     statuses[br.fortisiem_incident_id] = br.execution_status
-                if statuses:
-                    return statuses
 
-            latest_32_rk = (
+            b32_rows = (
                 await db.execute(
-                    select(IntelligenceExecutionRecord.run_key)
+                    select(IntelligenceExecutionRecord)
                     .where(IntelligenceExecutionRecord.cohort_key == cohort_key)
                     .order_by(desc(IntelligenceExecutionRecord.created_at))
-                    .limit(1)
                 )
-            ).scalar_one_or_none()
-            if latest_32_rk:
-                b32_rows = (
-                    await db.execute(
-                        select(IntelligenceExecutionRecord)
-                        .where(
-                            IntelligenceExecutionRecord.cohort_key == cohort_key,
-                            IntelligenceExecutionRecord.run_key == latest_32_rk,
-                        )
-                        .order_by(desc(IntelligenceExecutionRecord.created_at))
-                    )
-                ).scalars().all()
-                for br32 in b32_rows:
-                    fid_k = str(br32.fortisiem_incident_id or "")
-                    if not fid_k:
-                        continue
-                    if statuses.get(fid_k) != "COMPLETED":
-                        statuses[fid_k] = str(br32.execution_status or "FAILED")
+            ).scalars().all()
+            b32_latest_by_fid: Dict[str, str] = {}
+            for br32 in b32_rows:
+                fid_k = str(br32.fortisiem_incident_id or "")
+                if not fid_k or fid_k in b32_latest_by_fid:
+                    continue
+                b32_latest_by_fid[fid_k] = str(br32.execution_status or "FAILED")
+            if b32_latest_by_fid:
+                statuses.update(b32_latest_by_fid)
         except Exception:
             pass
         return statuses
@@ -733,6 +738,7 @@ class GroundTruthCertificationService:
             .order_by(BenchmarkCohortItem.priority_rank.asc(), BenchmarkCohortItem.fortisiem_incident_id.asc())
         )
         items = (await db.execute(stmt)).scalars().all()
+        items = [it for it in items if _cohort_item_accessible(current_user, it.customer)]
 
         reviewer_key, user_id, is_admin = _user_identity(current_user)
         user_keys = {k for k in (reviewer_key, user_id) if k}
@@ -892,6 +898,7 @@ class GroundTruthCertificationService:
         db: AsyncSession,
         cohort_key: str,
         incident_identifier: str,
+        current_user: Any = None,
     ) -> Tuple[BenchmarkCohort, BenchmarkCohortItem, Optional[Incident]]:
         cohort = await cls._get_cohort_or_404(db, cohort_key)
         item_res = await db.execute(
@@ -914,6 +921,10 @@ class GroundTruthCertificationService:
         if not item:
             raise ValueError(
                 f"Incident '{incident_identifier}' is not a member of frozen cohort '{cohort_key}'."
+            )
+        if current_user is not None and not _cohort_item_accessible(current_user, item.customer):
+            raise PermissionError(
+                f"Tenant isolation boundary violation: access denied for cohort incident '{item.fortisiem_incident_id}'."
             )
         return cohort, item, item.incident
 
@@ -1011,7 +1022,7 @@ class GroundTruthCertificationService:
         during active review.
         """
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         reviewer_key, user_id, is_admin = _user_identity(current_user)
         user_keys = {k for k in (reviewer_key, user_id) if k}
@@ -1119,9 +1130,28 @@ class GroundTruthCertificationService:
             inc_revs = rev_res.scalars().all()
 
         locked_revs = [r for r in inc_revs if r.is_locked and r.certification_round == 1]
-        my_rev = next((r for r in inc_revs if r.reviewer_id in user_keys), None)
+        adj_rev = next((r for r in inc_revs if r.is_locked and r.certification_round == 2), None)
+        my_rev = next((r for r in inc_revs if r.certification_round == 1 and r.reviewer_id in user_keys), None)
         locked_distinct_reviewers = {r.reviewer_id for r in locked_revs}
         other_locked = [r for r in locked_revs if r.reviewer_id not in user_keys]
+
+        is_cert_done = item.certification_status in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")
+        is_conflict = item.certification_status == "CONFLICT_PENDING_ADJUDICATION"
+
+        # Independent third-reviewer adjudication allowed ONLY for SOC_Manager / Admin / SuperAdmin
+        # who did NOT submit either of the conflicting Round-1 reviews.
+        can_adjudicate = bool(is_conflict and is_admin and not (user_keys & locked_distinct_reviewers))
+        adjudication_blocked_reason: Optional[str] = None
+        if is_conflict:
+            if not is_admin:
+                adjudication_blocked_reason = (
+                    "Independent conflict adjudication requires SOC_Manager or Administrator authority."
+                )
+            elif user_keys & locked_distinct_reviewers:
+                adjudication_blocked_reason = (
+                    "You participated as one of the conflicting reviewers; "
+                    "an independent third SOC Manager or Administrator must adjudicate."
+                )
 
         can_submit_lock = True
         lock_blocked_reason = None
@@ -1148,16 +1178,24 @@ class GroundTruthCertificationService:
                 can_unlock_my_review = True
         elif len(locked_distinct_reviewers) >= 2 and not (my_rev and my_rev.is_locked):
             can_submit_lock = False
-            lock_blocked_reason = "Dual-reviewer quorum already locked for this incident."
+            if is_conflict and can_adjudicate:
+                lock_blocked_reason = (
+                    "Dual-reviewer conflict pending independent third-reviewer adjudication — "
+                    "submit your independent assessment in the Conflict Adjudication panel."
+                )
+            elif is_conflict and adjudication_blocked_reason:
+                lock_blocked_reason = adjudication_blocked_reason
+            else:
+                lock_blocked_reason = "Dual-reviewer quorum already locked for this incident."
 
-        is_cert_done = item.certification_status in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")
-        is_conflict = item.certification_status == "CONFLICT_PENDING_ADJUDICATION"
-
-        # Adjudication allowed only for Admins / Senior Analysts NOT among the conflicting reviewers
-        can_adjudicate = bool(is_conflict and is_admin and not (user_keys & locked_distinct_reviewers))
+        # Blind adjudication: hide prior reviewer verdicts, rationales, and sibling revisions
+        # until certification / adjudication is finalized (`is_cert_done`).
         conflict_reviews: List[ReviewerSubmissionSummary] = []
-        if (is_conflict and is_admin) or is_cert_done:
+        adjudication_result: Optional[ReviewerSubmissionSummary] = None
+        if is_cert_done:
             conflict_reviews = [cls._review_to_summary(r) for r in locked_revs]
+            if adj_rev is not None:
+                adjudication_result = cls._review_to_summary(adj_rev)
 
         certified_result = None
         if is_cert_done:
@@ -1166,12 +1204,13 @@ class GroundTruthCertificationService:
                 "certified_verdict": item.certified_verdict,
                 "certified_at": item.updated_at.isoformat() if item.updated_at else None,
                 "distinct_reviewers": len(locked_distinct_reviewers),
+                "adjudicated_by": adj_rev.reviewer_id if adj_rev else None,
                 "post_certification_comparison_unlocked": True,
             }
 
         # Revision audit history (strict blind isolation: never leak sibling reviewer verdicts before GT-3 completion)
         visible_revs_for_history = (
-            inc_revs if (is_cert_done or (is_conflict and is_admin)) else ([my_rev] if my_rev else [])
+            inc_revs if is_cert_done else ([my_rev] if my_rev else [])
         )
         rev_ids = [r.id for r in visible_revs_for_history]
         revisions: List[Dict[str, Any]] = []
@@ -1486,7 +1525,8 @@ class GroundTruthCertificationService:
                 "ai_verdict_hidden": True,
                 "ai_confidence_hidden": True,
                 "historical_fortisiem_label_hidden": True,
-                "sibling_reviewer_verdict_hidden": not is_cert_done and not (is_conflict and is_admin),
+                "sibling_reviewer_verdict_hidden": not is_cert_done,
+                "prior_conflict_verdicts_hidden": not is_cert_done,
                 "excluded_from_learning_and_rag": True,
             },
             my_review=cls._review_to_summary(my_rev) if my_rev else None,
@@ -1497,7 +1537,9 @@ class GroundTruthCertificationService:
             can_unlock_my_review=can_unlock_my_review,
             unlock_blocked_reason=unlock_blocked_reason,
             can_adjudicate=can_adjudicate,
+            adjudication_blocked_reason=adjudication_blocked_reason,
             conflict_reviews=conflict_reviews,
+            adjudication_result=adjudication_result,
             certified_result=certified_result,
             revisions=revisions,
         )
@@ -1512,7 +1554,7 @@ class GroundTruthCertificationService:
         current_user: Any,
     ) -> Dict[str, Any]:
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         if not inc:
             raise ValueError("Incident telemetry record must be present before attaching evidence.")
@@ -1631,7 +1673,7 @@ class GroundTruthCertificationService:
         - ZERO writes to LearningRecord!
         """
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         if not inc:
             raise ValueError("Incident record is not available in database.")
@@ -1798,7 +1840,7 @@ class GroundTruthCertificationService:
           optionally target a specific `review_id`.
         """
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         if not inc:
             raise ValueError("Incident record is not available in database.")
@@ -1859,7 +1901,7 @@ class GroundTruthCertificationService:
         )
         db.add(revision)
 
-        # If unlocking out of an adjudicated state, clear stale adjudication rows so future re-adjudication won't conflict
+        # If unlocking out of an adjudicated state, clear stale adjudication rows and round-2 adjudication reviews
         if prev_cert_status in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
             rev_ids = [r.id for r in existing_revs]
             if rev_ids:
@@ -1872,6 +1914,17 @@ class GroundTruthCertificationService:
                 ).scalars().all()
                 for adj in stale_adjs:
                     await db.delete(adj)
+            stale_r2 = (
+                await db.execute(
+                    select(AnalystVerdictReview).where(
+                        AnalystVerdictReview.incident_id == inc.id,
+                        AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                        AnalystVerdictReview.certification_round == 2,
+                    )
+                )
+            ).scalars().all()
+            for r2 in stale_r2:
+                await db.delete(r2)
 
         # Revert target review to editable DRAFT
         target_rev.is_locked = False
@@ -1933,32 +1986,58 @@ class GroundTruthCertificationService:
         current_user: Any,
     ) -> Dict[str, Any]:
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         if not inc:
             raise ValueError("Incident record not found.")
 
         reviewer_key, user_id, is_admin = _user_identity(current_user)
         if not is_admin:
-            raise PermissionError("Only Senior Analysts / Administrators may adjudicate dual-reviewer conflicts.")
+            raise PermissionError("Only SOC Managers / Administrators may adjudicate dual-reviewer conflicts.")
+
+        if item.certification_status != "CONFLICT_PENDING_ADJUDICATION":
+            raise ValueError(
+                f"Conflict adjudication requires status CONFLICT_PENDING_ADJUDICATION (current: {item.certification_status})."
+            )
 
         revs = (
             await db.execute(
                 select(AnalystVerdictReview).where(
                     AnalystVerdictReview.incident_id == inc.id,
                     AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                    AnalystVerdictReview.certification_round == 1,
                     AnalystVerdictReview.is_locked.is_(True),
                 )
             )
         ).scalars().all()
-        if not revs:
-            raise ValueError("No locked reviews exist to adjudicate.")
-
         prior_reviewers = {r.reviewer_id for r in revs}
+        if len(prior_reviewers) < 2:
+            raise ValueError("Dual-reviewer quorum of two locked reviews is required before conflict adjudication.")
+
         if {reviewer_key, user_id} & prior_reviewers:
             raise PermissionError(
                 "INDEPENDENT_ADJUDICATION_REQUIRED: A reviewer cannot adjudicate their own conflicting review."
             )
+
+        if req.final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and req.evidence_sufficiency_status == "INSUFFICIENT":
+            raise ValueError(
+                "INSUFFICIENT_EVIDENCE_FOR_BINARY_CERTIFICATION: Definitive TRUE_POSITIVE or FALSE_POSITIVE "
+                "certification cannot be issued when evidence_sufficiency_status is INSUFFICIENT; use INCONCLUSIVE."
+            )
+
+        rationale_clean = req.rationale.strip()
+        if len(rationale_clean) < 15:
+            raise ValueError("Adjudication rationale must be at least 15 characters.")
+        ev_refs = [x.strip() for x in (req.evidence_references or []) if x and x.strip()]
+
+        inv_res = await db.execute(select(Investigation).where(Investigation.incident_id == inc.id))
+        inv = inv_res.scalars().first()
+        if not inv:
+            inv = Investigation(incident_id=inc.id, status="REVIEWED")
+            db.add(inv)
+            await db.flush()
+
+        new_cert_status = "CERTIFIED_INCONCLUSIVE" if req.final_verdict == "INCONCLUSIVE" else "GT3_CERTIFIED"
 
         primary_rev = revs[0]
         adjudication = AnalystReviewAdjudication(
@@ -1966,30 +2045,67 @@ class GroundTruthCertificationService:
             incident_id=inc.id,
             adjudicator_user_id=reviewer_key,
             final_verdict=req.final_verdict,
-            adjudication_rationale=req.rationale.strip(),
+            adjudication_rationale=rationale_clean,
             original_dispute_reason="Dual-reviewer disagreement during GT-3 benchmark certification",
         )
         db.add(adjudication)
 
-        new_cert_status = "CERTIFIED_INCONCLUSIVE" if req.final_verdict == "INCONCLUSIVE" else "GT3_CERTIFIED"
+        existing_r2 = (
+            await db.execute(
+                select(AnalystVerdictReview).where(
+                    AnalystVerdictReview.incident_id == inc.id,
+                    AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                    AnalystVerdictReview.certification_round == 2,
+                    AnalystVerdictReview.reviewer_id == reviewer_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_r2 is None:
+            adj_review = AnalystVerdictReview(
+                incident_id=inc.id,
+                investigation_id=inv.id,
+                rule_id=item.rule_id,
+                customer=item.customer,
+                reviewer_id=reviewer_key,
+                analyst_verdict=req.final_verdict,
+                analyst_notes=rationale_clean,
+                evidence_references=ev_refs,
+                blind_mode_active=True,
+                ground_truth_status=new_cert_status,
+                benchmark_cohort_id=cohort.cohort_key,
+                certification_round=2,
+                review_mode="BENCHMARK_CERTIFICATION",
+                detection_correctness=req.detection_correctness,
+                authorization_context=req.authorization_context,
+                confidence_level=req.confidence_level,
+                evidence_sufficiency_status=req.evidence_sufficiency_status,
+                evidence_snapshot_hash=item.canonical_evidence_sha256 or item.raw_evidence_sha256,
+                rule_snapshot_hash=item.rule_definition_sha256,
+                attestation_flags={
+                    "evidence_reviewed": True,
+                    "no_ai_or_historical_influence": True,
+                    "independent_judgment": True,
+                    "blind_adjudication": True,
+                },
+                is_locked=True,
+                is_draft=False,
+                exposure_risk_flag=item.exposure_risk_flag,
+                excluded_from_learning=True,
+            )
+            db.add(adj_review)
+
         item.certification_status = new_cert_status
         item.certified_verdict = req.final_verdict
+        item.certification_version = int(item.certification_version or 1) + 1
         item.updated_at = utc_now()
         db.add(item)
 
-        for r in revs:
-            r.ground_truth_status = new_cert_status
-            db.add(r)
-
-        inv_res = await db.execute(select(Investigation).where(Investigation.incident_id == inc.id))
-        inv = inv_res.scalars().first()
-        if inv:
-            inv.status = "REVIEWED"
-            inv.analyst_verdict = req.final_verdict
-            inv.verdict_reason = req.rationale.strip()
-            inv.is_disputed = False
-            inv.is_independently_verified = req.final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE")
-            db.add(inv)
+        inv.status = "REVIEWED"
+        inv.analyst_verdict = req.final_verdict
+        inv.verdict_reason = rationale_clean
+        inv.is_disputed = False
+        inv.is_independently_verified = req.final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+        db.add(inv)
 
         db.add(
             AuditLog(
@@ -2001,6 +2117,12 @@ class GroundTruthCertificationService:
                 details={
                     "cohort_key": cohort.cohort_key,
                     "final_verdict": req.final_verdict,
+                    "detection_correctness": req.detection_correctness,
+                    "authorization_context": req.authorization_context,
+                    "confidence_level": req.confidence_level,
+                    "evidence_sufficiency_status": req.evidence_sufficiency_status,
+                    "evidence_references": ev_refs,
+                    "prior_reviewers": sorted(prior_reviewers),
                     "certification_status": new_cert_status,
                     "excluded_from_learning": True,
                 },
@@ -2012,6 +2134,8 @@ class GroundTruthCertificationService:
             "adjudication_id": adjudication.id,
             "certification_status": new_cert_status,
             "certified_verdict": req.final_verdict,
+            "adjudicator_id": reviewer_key,
+            "prior_reviewers_preserved": len(revs),
             "excluded_from_learning": True,
         }
 
@@ -2130,7 +2254,7 @@ class GroundTruthCertificationService:
         """
         _, _, is_admin = _user_identity(current_user)
         cohort, item, inc = await cls._resolve_cohort_item_and_incident(
-            db, cohort_key, incident_identifier
+            db, cohort_key, incident_identifier, current_user=current_user
         )
         if item.certification_status not in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
             raise PermissionError(
