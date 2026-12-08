@@ -1,0 +1,116 @@
+{
+  "requires_human_action": true,
+  "blocking_items": [
+    {
+      "action_id": "MA-01",
+      "priority": "HIGH",
+      "category": "GROUND_TRUTH_CONFLICT_ADJUDICATION",
+      "owner": "Independent 3rd Reviewer / SOC_Manager (not admin or analyst_b)",
+      "incident_count": 10,
+      "incident_ids": [
+        "13445",
+        "11990",
+        "22284",
+        "5530",
+        "6562",
+        "12942",
+        "18092",
+        "10548",
+        "12058",
+        "21614"
+      ],
+      "ui_path": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict'",
+      "details": [
+        {
+          "fortisiem_incident_id": "13445",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+          "escalation_reason": "Reviewer 2 (analyst_b) notes state blocks reached only 70-100 denied requests and 'no further action is needed', contradicting TRUE_POSITIVE submission."
+        },
+        {
+          "fortisiem_incident_id": "11990",
+          "r1_admin": "TRUE_POSITIVE",
+          "r2_analyst_b": "INCONCLUSIVE",
+          "origin_type": "GENUINE_HUMAN_DISAGREEMENT",
+          "escalation_reason": "Reviewer 1 (admin) marked TRUE_POSITIVE citing user 'rohitp' disabling FortiGate external resource 'Test'; Reviewer 2 (analyst_b) marked INCONCLUSIVE citing user listed as 'N/A' and unverified identity."
+        },
+        {
+          "fortisiem_incident_id": "22284",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+          "escalation_reason": "Reviewer 2 (analyst_b) notes confirm 'non-malicious background or user activity, and no further action is required', contradicting TRUE_POSITIVE submission."
+        },
+        {
+          "fortisiem_incident_id": "5530",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "POLICY_VS_SECURITY_INTERPRETATION_DIFFERENCE",
+          "escalation_reason": "Reviewer 1 (admin) marked FALSE_POSITIVE (blocked non-malicious browsing); Reviewer 2 (analyst_b) wrote 'True Positive - Policy Violation' despite confirming 'No indicators of malware, phishing, command-and-control communication, or system compromise'."
+        },
+        {
+          "fortisiem_incident_id": "6562",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+          "escalation_reason": "Reviewer 2 (analyst_b) notes confirm Google target blocked by firewall with 'No malicious activity... no further action is required', contradicting TRUE_POSITIVE."
+        },
+        {
+          "fortisiem_incident_id": "12942",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "UI_CLERICAL_MISMATCH",
+          "escalation_reason": "Reviewer 2 (analyst_b) notes explicitly state 'this alert has been determined to be a False Positive, and the activity is considered expected business traffic', contradicting submitted TRUE_POSITIVE (UI previously pre-selected TRUE_POSITIVE default)."
+        },
+        {
+          "fortisiem_incident_id": "18092",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+          "escalation_reason": "Reviewer 2 (analyst_b) notes state user connecting to Google DNS 8.8.8.8 and 'no further action is required', contradicting TRUE_POSITIVE."
+        },
+        {
+          "fortisiem_incident_id": "10548",
+          "r1_admin": "INCONCLUSIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "RATIONALE_VERDICT_MISMATCH_AND_INSUFFICIENT_AUTH",
+          "escalation_reason": "Reviewer 1 (admin) marked INCONCLUSIVE requiring authorization for 57-min VPN SSH session; Reviewer 2 (analyst_b) wrote 'Destination ip found to be clean and it belong T-MOBILE nothing malicious' yet submitted TRUE_POSITIVE."
+        },
+        {
+          "fortisiem_incident_id": "12058",
+          "r1_admin": "INCONCLUSIVE",
+          "r2_analyst_b": "FALSE_POSITIVE",
+          "origin_type": "GENUINE_HUMAN_DISAGREEMENT",
+          "escalation_reason": "Reviewer 1 (admin) marked INCONCLUSIVE requiring transfer purpose verification for 69.9 MB outbound transfer to 13.107.139.11; Reviewer 2 (analyst_b) marked FALSE_POSITIVE solely because IP belongs to Microsoft."
+        },
+        {
+          "fortisiem_incident_id": "21614",
+          "r1_admin": "FALSE_POSITIVE",
+          "r2_analyst_b": "TRUE_POSITIVE",
+          "origin_type": "POLICY_VS_OPERATIONAL_RECOVERY_INTERPRETATION_DIFFERENCE",
+          "escalation_reason": "Reviewer 1 (admin) marked FALSE_POSITIVE (expected off-hours volume); Reviewer 2 (analyst_b) wrote 'As this alert is True Positive but as of now the events are comming as expected' (equating rule trigger with TP)."
+        }
+      ]
+    },
+    {
+      "action_id": "MA-02",
+      "priority": "MEDIUM",
+      "category": "BLIND_HOLDOUT_CERTIFICATION",
+      "owner": "Human SOC Reviewers",
+      "details": "Complete independent dual blind GT-3 reviews on AIS_3_0_INDEPENDENT_HOLDOUT_100 (currently 16/100 GT-3, 5 conflicts) and AIS_3_3_PILOT_COHORT (0/40 reviewed) prior to Cycle 5 generalization evaluation."
+    }
+  ],
+  "optional_operational_context_actions": [
+    {
+      "action_id": "MA-03",
+      "priority": "LOW",
+      "category": "ORGANIZATIONAL_CONTEXT_ENRICHMENT",
+      "incident_ids": [
+        "155",
+        "12331"
+      ],
+      "details": "If external DNS destinations in 155 or scan activity in 12331 are authorized infrastructure, register AUTHORIZED_DNS_SERVER / AUTHORIZED_SCANNER context in /organizational-context; otherwise abstention remains expected."
+    }
+  ]
+}

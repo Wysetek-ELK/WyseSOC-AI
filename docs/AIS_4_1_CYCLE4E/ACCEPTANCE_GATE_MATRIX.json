@@ -1,0 +1,108 @@
+{
+  "cycle": "AIS_4_1_CYCLE4E",
+  "overall_status": "OPTIMIZATION_VERIFIED_PENDING_HUMAN_GT3_ADJUDICATION",
+  "deployed_commit_sha": "564ea11595dcd1d2cdfee4ac8ec7e092705337fe",
+  "upla_execution_id": "upla-20261208-130211-09068c",
+  "gates": [
+    {
+      "gate": "G01",
+      "criteria": "All 10 conflicts individually investigated",
+      "status": "PASS",
+      "evidence": "All 10 conflicts audited per reviewer, rationale, independence, timestamp, and AI comparison in 01_GROUND_TRUTH_CONFLICT_INVESTIGATION.md and GROUND_TRUTH_RECONCILIATION.json."
+    },
+    {
+      "gate": "G02",
+      "criteria": "Genuine disagreements separated from software defects",
+      "status": "PASS",
+      "evidence": "UI default TRUE_POSITIVE defect + missing mismatch guard + metric bugs fixed in 564ea115; 2 genuine disagreements (11990, 12058) & 8 clerical/semantic conflicts escalated intact."
+    },
+    {
+      "gate": "G03",
+      "criteria": "Reviewer independence verified",
+      "status": "PASS",
+      "evidence": "20/20 R1='admin' (2026-12-02) vs R2='analyst_b' (2026-12-08); 0 duplicates; independent 3rd reviewer required for adjudication."
+    },
+    {
+      "gate": "G04",
+      "criteria": "Certification and UI metrics reconciled",
+      "status": "PASS",
+      "evidence": "Single-Review Coverage fixed (20/20), Inference vs Certified Accuracy Eligible separated (20 vs 10), IntelligenceExecutionRecord fallback implemented; verified live via GET /api/ground-truth/cohorts/AIS_4_1_DEV20/queue."
+    },
+    {
+      "gate": "G05",
+      "criteria": "No Ground Truth leakage",
+      "status": "PASS",
+      "evidence": "AIS 3.2 runtime path and prompt builders never read human GT tables; blind masking & learning exclusion verified active."
+    },
+    {
+      "gate": "G06",
+      "criteria": "Actual sequential GPU baseline executed",
+      "status": "PASS",
+      "evidence": "AIS41-C4E-BASELINE-20261208T123710Z executed 20/20 on Qwen/Qwen3-14B-AWQ in 1107.13s (0 errors, 0 retries, 0 overflows)."
+    },
+    {
+      "gate": "G07",
+      "criteria": "Every incorrect verdict receives root cause analysis",
+      "status": "PASS",
+      "evidence": "All 3 GT-3 abstentions (8562, 155, 12331) and conflict 12942 diagnosed in 04_VERDICT_ERROR_ROOT_CAUSE_ANALYSIS.md (0 incorrect binary verdicts)."
+    },
+    {
+      "gate": "G08",
+      "criteria": "Evidence-driven intelligence corrections implemented",
+      "status": "PASS",
+      "evidence": "Deterministic browsing telemetry signals & non-blocking count bounds implemented under AIS41-C4E-CANDIDATE without hardcoding."
+    },
+    {
+      "gate": "G09",
+      "criteria": "Optimized live benchmark executed",
+      "status": "PASS",
+      "evidence": "AIS41-C4E-OPTIMIZED-20261208T130551Z executed 20/20 sequentially on deployed Server 1 (564ea115) & Server 2 Qwen/Qwen3-14B-AWQ in 1131.39s (0 errors)."
+    },
+    {
+      "gate": "G10",
+      "criteria": "Baseline versus optimized accuracy empirically measured",
+      "status": "PASS",
+      "evidence": "GT-3 (N=10): Selective Accuracy 100.0% (8/8 vs 7/7 baseline), Coverage 80.0% (8/10 vs 7/10 baseline), Overall FP Recall 75.0% (6/8 vs 5/8), TP Recall 100.0% (2/2). Note: 10 conflicts remain excluded from certified accuracy pending human adjudication."
+    },
+    {
+      "gate": "G11",
+      "criteria": "Verdict repeatability validated",
+      "status": "PASS",
+      "evidence": "18/18 live sequential GPU inferences (6 incidents x 3 rounds, AIS41-C4E-REPEAT-R1..R3) achieved 100.0% identical verdict & confidence."
+    },
+    {
+      "gate": "G12",
+      "criteria": "No incident-specific hardcoding",
+      "status": "PASS",
+      "evidence": "Only general network/browsing telemetry thresholds and category guidance implemented; verified by unit tests & code inspection."
+    },
+    {
+      "gate": "G13",
+      "criteria": "Publication safety and tenant isolation preserved",
+      "status": "PASS",
+      "evidence": "155 & 12331 safely abstained; AIS 3.5 replay governance held unverified historical exports in ANALYST_REVIEW; tenant scopes Demo-SOC/GDC_NOC preserved."
+    },
+    {
+      "gate": "G14",
+      "criteria": "Independent blind cohort integrity preserved",
+      "status": "PASS",
+      "evidence": "AIS_3_0_INDEPENDENT_HOLDOUT_100 (confirmed_exposure=0, blind=true) & AIS_3_3_PILOT_COHORT (40/40 unreviewed, confirmed_exposure=0) audited post-run."
+    },
+    {
+      "gate": "G15",
+      "criteria": "Remaining manual tasks explicitly identified",
+      "status": "PASS",
+      "evidence": "10 pending conflict adjudications, 2 optional org-context records (155/12331), and holdout/pilot dual-review actions itemized in MANUAL_ACTIONS_REQUIRED.json."
+    }
+  ],
+  "summary_counts": {
+    "PASS": 15,
+    "PARTIAL": 0,
+    "FAIL": 0,
+    "BLOCKED": 0
+  },
+  "open_certification_prerequisites": [
+    "10 AIS_4_1_DEV20 conflicts require independent 3rd-reviewer / SOC_Manager adjudication before full 20/20 GT-3 DEV20 certification (currently 10/20 GT-3 certified).",
+    "AIS_3_0_INDEPENDENT_HOLDOUT_100 (16/100 GT-3, 5 conflicts) & AIS_3_3_PILOT_COHORT (0/40 reviewed) require dual blind human certification prior to production generalization sign-off."
+  ]
+}

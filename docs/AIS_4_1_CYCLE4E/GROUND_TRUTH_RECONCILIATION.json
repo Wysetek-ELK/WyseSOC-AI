@@ -1,0 +1,497 @@
+{
+  "cohort_key": "AIS_4_1_DEV20",
+  "live_queue_progress_reconciled": {
+    "cohort_key": "AIS_4_1_DEV20",
+    "total": 20,
+    "priority_total": 0,
+    "priority_certified": 0,
+    "priority_single_reviewed": 0,
+    "remaining_total": 20,
+    "remaining_certified": 10,
+    "gt0_unreviewed": 0,
+    "gt1_historical_only": 0,
+    "in_progress": 0,
+    "gt2_single_review": 0,
+    "conflict_pending_adjudication": 10,
+    "gt3_certified": 10,
+    "certified_inconclusive": 0,
+    "exposure_risk_count": 0,
+    "verified_no_exposure_count": 1,
+    "historical_masked_count": 19,
+    "confirmed_exposure_count": 0,
+    "exposure_uncertain_count": 0,
+    "benchmark_eligible_count": 20,
+    "inference_eligible_count": 20,
+    "certified_accuracy_eligible_count": 10,
+    "first_reviews_completed_count": 20,
+    "second_reviews_completed_count": 20,
+    "single_review_coverage_count": 20,
+    "gt3_certified_total_count": 10,
+    "benchmark_executed_count": 6,
+    "benchmark_completed_count": 6,
+    "quarantined_count": 0,
+    "my_locked_reviews": 20,
+    "my_draft_reviews": 0,
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "ready_for_priority_benchmark": false,
+    "ready_for_full_benchmark": false,
+    "provisional_gt2_benchmark_ready": false
+  },
+  "gt3_certified_count": 10,
+  "gt3_certified_incidents": [
+    {
+      "fortisiem_incident_id": "155",
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "certified_verdict": "TRUE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "109",
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "certified_verdict": "TRUE_POSITIVE",
+      "locked_reviewers_count": 2
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "certified_verdict": "FALSE_POSITIVE",
+      "locked_reviewers_count": 2
+    }
+  ],
+  "conflict_count": 10,
+  "conflicts": [
+    {
+      "fortisiem_incident_id": "13445",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 2 (analyst_b) notes state blocks reached only 70-100 denied requests and 'no further action is needed', contradicting TRUE_POSITIVE submission.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T05:14:23.837119",
+          "analyst_notes": "Multiple outbound TCP connection attempts were observed from internal hosts 172.25.27.71, 172.25.25.6, 172.25.27.101, and 172.25.24.12 towards destination IPs 10.30.151.150 and 192.168.0.101 on destination port 7680. All observed connection attempts were denied by the firewall. No successful communication or data transfer was recorded in the provided event. The repeated attempts may indicate an application or service retrying connections."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:38:34.881034",
+          "analyst_notes": "A check on the sudden increase in firewall blocks showed they only went up to 70\u2013100 denied requests. Because there is no huge spike in traffic, no further action is needed."
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 13445 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "GENUINE_HUMAN_DISAGREEMENT",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 1 (admin) marked TRUE_POSITIVE citing user 'rohitp' disabling FortiGate external resource 'Test'; Reviewer 2 (analyst_b) marked INCONCLUSIVE citing user listed as 'N/A' and unverified identity.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T05:16:16.873878",
+          "analyst_notes": "FortiGate logs confirm that user rohitp modified the external resource object Test on firewall GDC-MSSP-FW2 (172.26.31.254) through the GUI from IP 172.26.27.51. The object's status was changed from Enabled to Disabled on 24-Nov-2026 at 12:40:48 IST.\n\nConfirmation from the firewall team is required to validate whether this configuration change was authorized and planned."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:41:38.383834",
+          "analyst_notes": "A FortiGate configuration change was detected on firewall 172.26.31.254, where the status of the object 'Test' was switched from enable to disable. The user responsible for this change is listed as 'N/A' in the logs, and further checks could not identify the user."
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "TRUE_POSITIVE",
+        "optimized_validated_verdict": "TRUE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 11990 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Same Source and Destination",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 2 (analyst_b) notes confirm 'non-malicious background or user activity, and no further action is required', contradicting TRUE_POSITIVE submission.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T05:59:29.128213",
+          "analyst_notes": "FortiGate logs indicate that internal host 172.25.25.57 attempted to access prod-streaming-video-msn-com.akamaized.net over HTTPS (TCP/443). The request was blocked by the Web Filter under the Cybersecurity profile because the URL belongs to the denied category Streaming Media and Download (Category 25)."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:48:22.961093",
+          "analyst_notes": "A user attempted to access a site categorized as 'Streaming Media and Download'. The connection was successfully blocked by the firewall policy. The traffic is confirmed to be non-malicious background or user activity, and no further action is required."
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 22284 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "rule_name": "Website access policy violation: Same Source and Multiple Categories",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "POLICY_VS_SECURITY_INTERPRETATION_DIFFERENCE",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 1 (admin) marked FALSE_POSITIVE (blocked non-malicious browsing); Reviewer 2 (analyst_b) wrote 'True Positive - Policy Violation' despite confirming 'No indicators of malware, phishing, command-and-control communication, or system compromise'.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:03:10.039592",
+          "analyst_notes": "FortiGate logs indicate multiple outbound HTTPS access attempts from internal host 172.25.24.221 to websites belonging to different web-filter categories, including Advertising, Social Networking, Streaming Media, and Newsgroups and Forums.\n\nThe observed request to connect.facebook.net was blocked under the Cybersecurity web-filter profile (Policy ID: 5), categorized as Social Networking. All listed destinations were reported under denied categories, indicating repeated attempts to access restricted web content.\n\nNo response data was received for the sample event (rcvdbyte=0). The activity appears consistent with browser or application-generated requests to third-party domains"
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:50:42.159948",
+          "analyst_notes": "Investigation confirmed that the alert is a True Positive as the source IP 172.25.24.221 generated web-filter events across more than five restricted website categories within the correlation window. The categories observed included Games, Advertising, Business, and other non-malicious but policy-restricted categories. All access attempts were successfully blocked by the FortiGate web filtering policy. No indicators of malware, phishing, command-and-control communication, or system compromise were identified during the investigation. This activity is classified as a Policy Violation resulting from normal user browsing behavior rather than a security incident. Therefore, the incident can be closed as True Positive - Policy Violation"
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 5530 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Multiple Sources and Same Destination",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 2 (analyst_b) notes confirm Google target blocked by firewall with 'No malicious activity... no further action is required', contradicting TRUE_POSITIVE.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:07:01.215649",
+          "analyst_notes": "The observed connections are denied by the FortiGate firewall policy. No successful communication or website access occurred. Hence, the alert is classified as False Positive (FP) \u2013 Denied traffic blocked by firewall policy."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:53:16.715702",
+          "analyst_notes": "The target IP belongs to Google, and the traffic is being successfully blocked by the firewall. No malicious activity has been observed, so no further action is required."
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 6562 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "UI_CLERICAL_MISMATCH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 2 (analyst_b) notes explicitly state 'this alert has been determined to be a False Positive, and the activity is considered expected business traffic', contradicting submitted TRUE_POSITIVE (UI previously pre-selected TRUE_POSITIVE default).",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:14:46.556436",
+          "analyst_notes": "Multiple outbound TCP connections from 172.25.25.14 were observed towards legitimate infrastructure providers, including NetActuate, Akamai Connected Cloud (Linode), and Google LLC, over destination port 443 (HTTPS). The sessions ended with client-rst, indicating that the client reset the connections.\n\nThe activity appears consistent with legitimate HTTPS application or web-service communication rather than malicious host scanning."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:54:59.306710",
+          "analyst_notes": "Upon investigation, it was observed that the \"Heavy TCP Host Scan On Fixed Port\" rule was triggered due to multiple TCP connections on destination port 443 (HTTPS). Further analysis revealed that the destination IP addresses belong to legitimate services hosted by Microsoft, Google, and other trusted providers. The traffic consists of normal encrypted web communications over HTTPS and does not exhibit any indicators of port scanning or malicious activity. Based on the observed behavior and the legitimacy of the destination hosts, this alert has been determined to be a False Positive, and the activity is considered expected business traffic."
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "REQUIRES_ATTENTION",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 12942 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "rule_name": "Excessive End User DNS Queries",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "VERDICT_SEMANTIC_OR_CLERICAL_MISMATCH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 2 (analyst_b) notes state user connecting to Google DNS 8.8.8.8 and 'no further action is required', contradicting TRUE_POSITIVE.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:17:14.823289",
+          "analyst_notes": "Multiple DNS queries were observed originating from internal host 172.26.41.49 towards Google Public DNS (8.8.8.8) over destination port 53. Google DNS is a legitimate public DNS resolver used for domain name resolution.\n\nThe activity may be related to normal DNS resolution by applications or system services. Further validation of query frequency and the source process is recommended."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:56:04.818504",
+          "analyst_notes": "The user is trying to connect on google DNS Server which is 8.8.8.8 as no further action is required"
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 18092 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "rule_name": "Large Outbound Transfer",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "RATIONALE_VERDICT_MISMATCH_AND_INSUFFICIENT_AUTH",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 1 (admin) marked INCONCLUSIVE requiring authorization for 57-min VPN SSH session; Reviewer 2 (analyst_b) wrote 'Destination ip found to be clean and it belong T-MOBILE nothing malicious' yet submitted TRUE_POSITIVE.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:24:33.678343",
+          "analyst_notes": "FortiGate logs indicate an SSH connection from internal host 172.25.27.99 to destination 172.40.20.250 over TCP port 22 through the IPsec VPN tunnel. The session was accepted under policy vpn_59.152.58.211_local_0 and remained active for approximately 57 minutes.\n\nA total of 71,208 bytes sent and 236,749 bytes received were recorded. The activity represents SSH-based communication over the VPN. Confirmation is required to validate whether the connection and data transfer were authorized."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:57:20.285101",
+          "analyst_notes": "The Destination ip found to be clean and it belong T-MOBILE nothing malicious"
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "REQUIRES_ATTENTION",
+        "optimized_validated_verdict": "REQUIRES_ATTENTION",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 10548 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "rule_name": "Large Outbound Transfer To Outside My Country",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "GENUINE_HUMAN_DISAGREEMENT",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 1 (admin) marked INCONCLUSIVE requiring transfer purpose verification for 69.9 MB outbound transfer to 13.107.139.11; Reviewer 2 (analyst_b) marked FALSE_POSITIVE solely because IP belongs to Microsoft.",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:28:36.952034",
+          "analyst_notes": "FortiGate logs indicate an outbound HTTPS connection from internal host 172.26.27.50 to external IP 13.107.139.11, identified as Microsoft Corporation (US), over TCP port 443. The connection was allowed under the Full_Access firewall policy and remained active for approximately 49 minutes. A total of 69.9 MB was sent and 12.3 MB was received during the session. The destination belongs to Microsoft infrastructure, and the observed traffic used HTTPS. The activity may be associated with legitimate Microsoft services or applications; however, the purpose of the data transfer should be validated with the user or endpoint team."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T08:59:20.931107",
+          "analyst_notes": "The destination IP belong to Microsoft"
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "REQUIRES_ATTENTION",
+        "optimized_validated_verdict": "REQUIRES_ATTENTION",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 12058 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "rule_name": "Sudden Decrease in Reported Events From A Host",
+      "certification_status": "CONFLICT_PENDING_ADJUDICATION",
+      "origin_type": "POLICY_VS_OPERATIONAL_RECOVERY_INTERPRETATION_DIFFERENCE",
+      "escalate_human_adjudication": true,
+      "escalation_reason": "Reviewer 1 (admin) marked FALSE_POSITIVE (expected off-hours volume); Reviewer 2 (analyst_b) wrote 'As this alert is True Positive but as of now the events are comming as expected' (equating rule trigger with TP).",
+      "reviewer_independence_verified": true,
+      "duplicate_reviews_detected": false,
+      "reviews": [
+        {
+          "reviewer_id": "admin",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-02T06:36:13.730117",
+          "analyst_notes": "The reporting IP 45.64.199.219 belongs to the firewall. Log ingestion was validated for the period 07:00 AM to 01:00 PM on 30 November. Logs were continuously received, but the event count was comparatively low between 07:00 AM and 08:00 AM, which aligns with the early-morning non-working hours. After approximately 08:30 AM, the event volume increased and returned to its normal level."
+        },
+        {
+          "reviewer_id": "analyst_b",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "confidence_level": "HIGH",
+          "created_at": "2026-12-08T09:00:55.205347",
+          "analyst_notes": "As this alert is True Positive but as of now the events are comming as expected"
+        }
+      ],
+      "diagnostic_ai_observation_non_authoritative": {
+        "baseline_validated_verdict": "FALSE_POSITIVE",
+        "optimized_validated_verdict": "FALSE_POSITIVE",
+        "excluded_from_certified_accuracy": true
+      },
+      "ui_navigation": "/human-review-queue -> Cohort AIS_4_1_DEV20 -> Filter 'Conflict' -> Open incident 21614 -> Independent 3rd Reviewer / SOC_Manager Adjudication"
+    }
+  ]
+}
