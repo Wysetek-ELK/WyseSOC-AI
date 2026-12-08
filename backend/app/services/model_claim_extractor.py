@@ -107,6 +107,21 @@ def compare_evidence_values(field: str, asserted: Any, observed: Any) -> bool:
         )
         return ok_path
 
+    # 6c. Numeric + Unit Normalization (e.g., "0 bytes" == "0", "25 ports" == "25")
+    if any(tok in clean_field for tok in ("bytes", "byte", "count", "port", "eps", "size", "duration", "pkt", "packet")):
+        _num_unit_re = re.compile(
+            r"^\s*([+-]?\d+(?:\.\d+)?)\s*(?:bytes?|b|packets?|pkts?|events?|ports?|ips?|seconds?|sec|s)?\s*$",
+            re.IGNORECASE,
+        )
+        ma = _num_unit_re.match(raw_assert)
+        mo = _num_unit_re.match(raw_obs)
+        if ma and mo:
+            try:
+                if float(ma.group(1)) == float(mo.group(1)):
+                    return True
+            except ValueError:
+                pass
+
     # 7. Substring / Case-Insensitive String Match
     assert_lower = raw_assert.lower()
     obs_lower = raw_obs.lower()

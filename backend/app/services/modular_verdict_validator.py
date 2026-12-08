@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c4d = bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
+        use_c4f = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
+        use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
         use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
         use_c4 = use_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
@@ -543,7 +544,28 @@ class ModularVerdictValidator:
                         "backdoor", "unauthorized external", "malicious", "explicitly unauthorized",
                     )
                 )
-                if use_c4d and not has_affirmative_tampering:
+                if use_c4f and not has_affirmative_tampering:
+                    # Only core enforcement/security control disablement (firewall.policy, system.admin, antivirus, ips, log.)
+                    # qualifies as affirmative tampering without change-ticket context; routine object edits (e.g. external-resource) require review.
+                    has_core_ctrl_disable = any(
+                        str(getattr(r, "source_field", "") or "").lower() in ("config.change_attribute", "telemetry.cfgattr", "config.object_path", "telemetry.objectpath")
+                        and any(tok in str(getattr(r, "observed_value", "") or "").lower() for tok in ("firewall.policy", "system.admin", "antivirus", "ips.", "log."))
+                        for r in normalization_result.records
+                    ) and any(
+                        str(getattr(r, "source_field", "") or "").lower() in ("config.change_attribute", "telemetry.cfgattr")
+                        and any(tok in str(getattr(r, "observed_value", "") or "").lower() for tok in ("enable->disable", "disable"))
+                        for r in normalization_result.records
+                    )
+                    cites_config_change = any(
+                        str(getattr(c, "field", "") or "").lower() in ("config.change_attribute", "config.object_path", "config.object_name", "telemetry.cfgattr", "telemetry.objectpath", "security.raw_log", "security.action")
+                        for c in grounded_claims
+                    )
+                    if has_core_ctrl_disable and cites_config_change and any(
+                        tok in model_reason.lower()
+                        for tok in ("firewall.policy", "system.admin", "antivirus", "ips", "logging", "tamper")
+                    ):
+                        has_affirmative_tampering = True
+                elif use_c4d and not use_c4f and not has_affirmative_tampering:
                     has_ctrl_disable_evidence = any(
                         str(getattr(r, "source_field", "") or "").lower() in ("config.change_attribute", "telemetry.cfgattr", "config.object_path", "telemetry.objectpath")
                         and any(tok in str(getattr(r, "observed_value", "") or "").lower() for tok in ("enable->disable", "disable", "external-resource", "firewall.policy", "system.admin"))

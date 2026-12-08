@@ -125,6 +125,13 @@ class IntelligencePackageBuilder:
                 rv_obj = None
                 if rv_id:
                     rv_obj = (await db.execute(select(RuleVersion).where(RuleVersion.id == rv_id))).scalar_one_or_none()
+                if hist_ver_status is None and incident is not None and rv_obj is not None:
+                    from app.services.rule_mapping_service import _incident_timestamp_utc
+                    inc_ts_dyn = _incident_timestamp_utc(incident)
+                    if rv_obj.verified_effective_timestamp and inc_ts_dyn and inc_ts_dyn >= rv_obj.verified_effective_timestamp:
+                        hist_ver_status = "VERIFIED_EFFECTIVE"
+                    elif inc_ts_dyn and rv_obj.import_timestamp and inc_ts_dyn >= rv_obj.import_timestamp:
+                        hist_ver_status = "VERIFIED_EFFECTIVE"
                 rule_provenance = cls.build_rule_provenance_dict(rule, rv_obj)
                 dep_res = await load_tenant_dependency_resolution(
                     db,

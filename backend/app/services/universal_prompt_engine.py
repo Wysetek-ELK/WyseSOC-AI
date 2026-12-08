@@ -50,6 +50,7 @@ PROMPT_ENGINE_VERSION_C4 = "v4.1-c4-evidence"
 PROMPT_ENGINE_VERSION_C4C = "v4.1-c4c-calibrated"
 PROMPT_ENGINE_VERSION_C4D = "v4.1-c4d-sufficiency"
 PROMPT_ENGINE_VERSION_C4E = "v4.1-c4e-trustworthy"
+PROMPT_ENGINE_VERSION_C4F = "v4.1-c4f-trustworthy"
 
 _CORE_POLICY_AIS41_C4D = """# VERDICTUM AI — ISOLATED EVIDENCE & SUFFICIENCY SOC POLICY (v4.1-c4d)
 You are a senior SOC Analyst. Evaluate these analytical layers independently (do NOT conflate them):
@@ -115,6 +116,15 @@ _ARCHETYPE_GUIDANCE_C4E: Dict[str, str] = {
         "ARCHETYPE RULE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` if `verified_organizational_context` explicitly authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`), OR if Section 2 confirms a `Deterministic Browsing Telemetry Profile` (`service=Browsing`, ports strictly in `{80,443,53}`, `denied_flows=0`, `bytes_in > bytes_out`, `transient_teardown_pct <= 15%`). "
         "Normal encrypted HTTPS/DNS browser traffic across CDN/cloud providers is NOT host/port scanning -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) even under the 100-event sample cap or when distinct IP counts differ from the rule threshold, and leave `missing_decisive_evidence=[]`. "
         "Multi-port restricted-service scanning (`21,22,23,135,445...`, timeouts/denies, `0` received bytes) WITHOUT `AUTHORIZED_SCANNER` or threat intel MUST remain `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+}
+
+_ARCHETYPE_GUIDANCE_C4F: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_C4E,
+    "CONFIGURATION_MONITORING": (
+        "ARCHETYPE RULE (CONFIGURATION_MONITORING): Absence of a change ticket alone does NOT establish unauthorized intent. "
+        "Classify `TRUE_POSITIVE` (`SUSPICIOUS`, `detection_validity=CONFIRMED`) ONLY when telemetry affirmatively establishes malicious tampering or disabling of core enforcement controls (e.g., `firewall.policy`, `system.admin`, `antivirus`, `ips`, `log.`) or a rogue/unauthorized actor without `APPROVED_CONFIG_CHANGE`. "
+        "Informational (`level=information`) administrative GUI edits of non-enforcement/test objects (such as `system.external-resource` object edits) WITHOUT verified `APPROVED_CONFIG_CHANGE`/`MAINTENANCE_WINDOW` MUST be `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`); classify `FALSE_POSITIVE` ONLY with verified `APPROVED_CONFIG_CHANGE`/`MAINTENANCE_WINDOW`."
     ),
 }
 
@@ -593,13 +603,15 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_c4e = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4E-"))
+        is_c4f = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
+        is_c4e = is_c4f or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4E-"))
         is_c4d = is_c4e or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
         is_c4c = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
         is_c4_stage_c = candidate_profile == "AIS41-C4B-STAGEC"
         is_c4 = is_c4d or is_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         is_c3 = is_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        use_prompt_c4f = is_c4f
         use_prompt_c4e = is_c4e
         use_prompt_c4d = is_c4d
         use_prompt_c4c = is_c4c
@@ -681,7 +693,9 @@ class UniversalPromptEngine:
                 "rule_definition_completeness": rule_interp.get("rule_definition_completeness"),
             }
         else:
-            if use_prompt_c4e:
+            if use_prompt_c4f:
+                prompt_version_tag = f"AIS41_C4F_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4F}"
+            elif use_prompt_c4e:
                 prompt_version_tag = f"AIS41_C4E_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4E}"
             elif use_prompt_c4d:
                 prompt_version_tag = f"AIS41_C4D_SUFFICIENCY_{PROMPT_ENGINE_VERSION_C4D}"
@@ -859,7 +873,10 @@ class UniversalPromptEngine:
                     f"- CONFLICT_SUMMARY: {len(dedup_conflicts) - 6} additional input conflict(s) recorded in VerifiedIntelligencePackage."
                 )
 
-            if use_prompt_c4e:
+            if use_prompt_c4f:
+                arch_guide_c4f = _ARCHETYPE_GUIDANCE_C4F.get(eff_arch_label, _ARCHETYPE_GUIDANCE_C4F["FIREWALL_SECURITY"])
+                base_policy_text = f"{_CORE_POLICY_AIS41_C4D}\n\n{arch_guide_c4f}"
+            elif use_prompt_c4e:
                 arch_guide_c4d = _ARCHETYPE_GUIDANCE_C4E.get(eff_arch_label, _ARCHETYPE_GUIDANCE_C4E["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS41_C4D}\n\n{arch_guide_c4d}"
             elif use_prompt_c4d:

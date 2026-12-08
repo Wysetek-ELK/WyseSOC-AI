@@ -437,6 +437,7 @@ async def run_shared_verdict_pipeline(
     set_llm_online: Optional[Callable[[bool], None]] = None,
     provider_factory: Optional[Callable[..., Any]] = None,
     simulated_output_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+    candidate_profile: Optional[str] = None,
 ) -> VerdictPipelineResult:
     """
     Execute the complete AIS 2.1 policy compilation, evidence validation, inference,
@@ -707,6 +708,9 @@ async def run_shared_verdict_pipeline(
 
     # 3b. AIS 3.2a Verified Intelligence Package & Deterministic Correlation Execution
     intel_package = None
+    fsi_resolved_deps: Dict[str, List[str]] = {}
+    fsi_hist_ver_status: Optional[str] = None
+    fsi_rule_provenance: Dict[str, Any] = {}
     try:
         from app.services.deterministic_cache import DeterministicCacheService
         from app.services.deterministic_rule_engine import EVALUATOR_VERSION
@@ -1033,6 +1037,10 @@ async def run_shared_verdict_pipeline(
             verify_remote_tokenize=(chosen_provider_type == "OPENAI_COMPATIBLE" and provider_factory is None),
             prebuilt_intel_package=intel_package,
             rag_block=rag_result.formatted_rag_block or "",
+            resolved_dependencies=fsi_resolved_deps or None,
+            historical_version_status=fsi_hist_ver_status,
+            rule_provenance=fsi_rule_provenance or None,
+            candidate_profile=candidate_profile,
         )
         canonical_prompt_engine = "UniversalPromptEngine"
         canonical_request_sha256 = composed.get("canonical_request_sha256")
@@ -1312,10 +1320,18 @@ async def run_shared_verdict_pipeline(
             }
         )
     )
+    det_facts_pipe = (
+        list(intel_package.verified_technical_facts)
+        if (candidate_profile and intel_package is not None)
+        else None
+    )
     claim_grounding = ModelClaimExtractor.extract_and_ground_claims(
         incident_id=incident.incident_id,
         raw_verdict_output=raw_verdict_dict,
         normalization_result=norm_result,
+        candidate_grounding=bool(candidate_profile),
+        deterministic_facts=det_facts_pipe,
+        resolve_canonical_fields=bool(candidate_profile),
     )
 
     # Use ModularVerdictValidator uniformly whenever DynamicRuleContract is active (matches AIS32BenchmarkService)
@@ -1333,6 +1349,8 @@ async def run_shared_verdict_pipeline(
             org_context=org_context,
             model_output=raw_verdict_dict,
             allow_provisional_contracts=(is_simulation or actual_provider_type == "SIMULATED" or allow_mock or (active_v and active_v.status == "APPROVED") or (dynamic_contract.approval_state.value == "APPROVED")),
+            candidate_profile=candidate_profile,
+            deterministic_facts=det_facts_pipe,
         )
     else:
         val_res = IndependentVerdictValidator.validate_verdict(
@@ -1565,6 +1583,7 @@ async def run_shared_verdict_pipeline(
             validator_result=val_res,
             evidence_audit=(composed.get("evidence_audit") if composed else None),
             overflow_error=(composed.get("overflow_error") if composed else None),
+            candidate_profile=candidate_profile,
         )
         governance_audit_dict = gov_audit.model_dump(mode="json")
 

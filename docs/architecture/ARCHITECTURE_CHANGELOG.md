@@ -1,5 +1,14 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.1 Cycle 4f: Final GT-3 Reconciliation, Full DEV20 Acceptance Calibration, Claim Verification Precision & Operational Governance Parity (2026-12-08)
+
+- **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (Generalized calibration inside existing `UniversalPromptEngine`, `ModularVerdictValidator`, `VerdictSemanticsEngine`, `VerdictGovernanceEngine`, `ModelClaimExtractor`, `IntelligencePackageBuilder`, `verdict_pipeline.py`, `ais32_benchmark_service.py`, and `ais32_intelligence.py`; zero DB schema changes, zero new UI routes, zero incident-specific hardcoding, zero Ground Truth leakage, Server 2 `Qwen/Qwen3-14B-AWQ` untouched).
+- **Affected Components:**
+  - `universal_prompt_engine.py`, `modular_verdict_validator.py`, `verdict_semantics_engine.py`, `ais32_benchmark_service.py`, `ais32_intelligence.py` (`AIS41-C4F-CANDIDATE`, `v4.1-c4f-trustworthy`): Removed Cycle 4d's over-broad `system.external-resource` tampering promotion so unverified administrative GUI object edits without `APPROVED_CONFIG_CHANGE` fail closed to `REQUIRES_ATTENTION` (`CHANGE_AUTHORIZATION_CHECK`), while preserving `TRUE_POSITIVE` for core enforcement control disablement (`firewall.policy`, `system.admin`, `antivirus`, `ips`, `log.`) or `VERIFIED_UNAUTHORIZED`.
+  - `verdict_governance_engine.py`: Tightened `NARR-BLOCKED-FALLACY` regex in `IndependentClaimVerifier` to require sentence-locality and exclude factual `"no threat intel matches"` observations, and fixed hyphenated event ID prefix parsing in `_is_valid_ev_ref()`.
+  - `model_claim_extractor.py`: Added numeric + unit normalization (`"0 bytes"` == `"0"`, `"25 ports"` == `"25"`) in `compare_evidence_values()` for numeric/byte/count fields.
+  - `intelligence_package_builder.py`, `verdict_pipeline.py`: Dynamically resolved `VERIFIED_EFFECTIVE` rule version provenance when `inc_ts >= RuleVersion.import_timestamp` for newly ingested operational incidents lacking a pre-existing `IncidentRuleMapping` row, and forwarded `resolved_dependencies`, `historical_version_status`, `rule_provenance`, and optional `candidate_profile` / `deterministic_facts` through `run_shared_verdict_pipeline()`.
+
 ## AIS 4.1 Cycle 4e.1: Independent Third-Reviewer Conflict Adjudication, Blind Adjudication & Progress Counter Fix (2026-12-08)
 
 - **Status:** `NO ARCHITECTURAL CHANGE — VERIFIED` (RBAC least-privilege alignment, strict blind third-reviewer adjudication, 9-field adjudication capture, tenant boundary checks on Ground Truth endpoints, and per-incident latest benchmark counter resolution; zero DB schema changes, zero new UI routes, zero modification to existing human reviews or Server 2 GPU configuration).

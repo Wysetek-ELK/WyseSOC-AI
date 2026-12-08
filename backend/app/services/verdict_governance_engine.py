@@ -137,8 +137,7 @@ class IndependentClaimVerifier:
                     return True
                 if inc_id and eid.startswith(f"EV-{inc_id}-"):
                     rest = eid[len(f"EV-{inc_id}-"):]
-                    ev_part = rest.split("-", 1)[0]
-                    if ev_part in event_ev_ids:
+                    if any(rest == evid or rest.startswith(f"{evid}-") for evid in event_ev_ids):
                         return True
                 return False
 
@@ -254,8 +253,12 @@ class IndependentClaimVerifier:
                     "reason": "Sent-byte counter alone does not prove successful communication or exfiltration.",
                 })
 
-            # Check blocked-traffic-is-harmless fallacy
-            if all_blocked and re.search(r"(?:blocked|denied).*?(?:automatically\s+harmless|proves\s+(?:benign|false\s+positive)|no\s+threat)", narrative, re.IGNORECASE):
+            # Check blocked-traffic-is-harmless fallacy (only within the same sentence, excluding factual 'no threat intel' statements)
+            if all_blocked and re.search(
+                r"(?:blocked|denied)[^.]{0,160}?(?:automatically\s+harmless|proves\s+(?:it\s+is\s+)?(?:benign|harmless|false\s+positive|no\s+threat\b)|no\s+threat\b(?!\s*(?:intel|intelligence|-intel|indicator|indicators|match|matches|activity\s+detected)))",
+                narrative,
+                re.IGNORECASE,
+            ):
                 contradicted_claims.append({
                     "claim_id": "NARR-BLOCKED-FALLACY",
                     "claim_type": "NARRATIVE_ASSERTION",
