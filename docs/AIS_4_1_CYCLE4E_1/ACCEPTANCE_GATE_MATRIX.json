@@ -1,0 +1,74 @@
+{
+  "cycle": "AIS_4_1_CYCLE4E_1",
+  "status": "PASSED_DEPLOYED_AND_LIVE_UI_VERIFIED",
+  "deployed_commit_sha": "2c41bce48d67dc57ae7922bc316b7e0744589a55",
+  "upla_execution_id": "upla-20261208-141833-8d01fd",
+  "gates": [
+    {
+      "gate": "C4E1-G01",
+      "criteria": "Root cause of third-reviewer lock & counter regression diagnosed across full stack",
+      "status": "PASS",
+      "evidence": "01_ROOT_CAUSE_ANALYSIS.md"
+    },
+    {
+      "gate": "C4E1-G02",
+      "criteria": "analyst_c granted least-privilege SOC_Manager permissions",
+      "status": "PASS",
+      "evidence": "PATCH /api/users verified role=SOC_Manager; /api/users stays admin-only (403 for SOC_Manager)"
+    },
+    {
+      "gate": "C4E1-G03",
+      "criteria": "Conflict Adjudication panel visible and enabled for authorized independent 3rd reviewer",
+      "status": "PASS",
+      "evidence": "Verified live in Chrome on 172.26.41.240/human-review-queue as analyst_c across all 10 conflicts"
+    },
+    {
+      "gate": "C4E1-G04",
+      "criteria": "All 9 structured adjudication fields supported without default verdict bias",
+      "status": "PASS",
+      "evidence": "GroundTruthAdjudicateRequest + UI form verified (adjVerdict starts '')"
+    },
+    {
+      "gate": "C4E1-G05",
+      "criteria": "Reviewer independence & Round-1 review preservation enforced",
+      "status": "PASS",
+      "evidence": "Live admin R1 gets can_adjudicate=False; synthetic tests verify 403 self-adjudication & intact R1/R2 rows"
+    },
+    {
+      "gate": "C4E1-G06",
+      "criteria": "Blind adjudication strictly enforced before lock",
+      "status": "PASS",
+      "evidence": "conflict_reviews=[], prior_conflict_verdicts_hidden=True, /post-certification-comparison=403 pre-lock"
+    },
+    {
+      "gate": "C4E1-G07",
+      "criteria": "Governed certification finalization blocks unsupported binary verdicts & updates counters",
+      "status": "PASS",
+      "evidence": "400 on INSUFFICIENT+binary; immediate counter transition verified in pytest"
+    },
+    {
+      "gate": "C4E1-G08",
+      "criteria": "Tenant isolation & zero RAG/LearningRecord contamination verified",
+      "status": "PASS",
+      "evidence": "403 cross-tenant access & 0 LearningRecord writes verified in test_ais_4_1_cycle4e1_adjudication.py"
+    },
+    {
+      "gate": "C4E1-G09",
+      "criteria": "Benchmark Executed/Completed progress retains 20/20 after 6-incident repeatability run",
+      "status": "PASS",
+      "evidence": "Live DEV20 progress confirmed benchmark_executed_count=20, benchmark_completed_count=20"
+    },
+    {
+      "gate": "C4E1-G10",
+      "criteria": "No auto-submitted human adjudications, no unnecessary GPU repeat, Server 2 untouched",
+      "status": "PASS",
+      "evidence": "0 DEV20 conflicts modified; Server 2 Qwen/Qwen3-14B-AWQ verified online (HTTP 200)"
+    }
+  ],
+  "summary_counts": {
+    "PASS": 10,
+    "PARTIAL": 0,
+    "FAIL": 0,
+    "BLOCKED": 0
+  }
+}

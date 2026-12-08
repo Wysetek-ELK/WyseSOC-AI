@@ -1,0 +1,82 @@
+{
+  "cycle": "AIS_4_1_CYCLE4E_1",
+  "status": "PASSED_DEPLOYED_AND_LIVE_UI_VERIFIED",
+  "deployed_commit_sha": "2c41bce48d67dc57ae7922bc316b7e0744589a55",
+  "upla_execution_id": "upla-20261208-141833-8d01fd",
+  "analyst_c_role": "SOC_Manager",
+  "server2_runtime": {
+    "models_http_status": 200,
+    "models": [
+      "Qwen/Qwen3-14B-AWQ"
+    ]
+  },
+  "live_dev20_progress": {
+    "cohort_key": "AIS_4_1_DEV20",
+    "total": 20,
+    "priority_total": 0,
+    "priority_certified": 0,
+    "priority_single_reviewed": 0,
+    "remaining_total": 20,
+    "remaining_certified": 10,
+    "gt0_unreviewed": 0,
+    "gt1_historical_only": 0,
+    "in_progress": 0,
+    "gt2_single_review": 0,
+    "conflict_pending_adjudication": 10,
+    "gt3_certified": 10,
+    "certified_inconclusive": 0,
+    "exposure_risk_count": 0,
+    "verified_no_exposure_count": 1,
+    "historical_masked_count": 19,
+    "confirmed_exposure_count": 0,
+    "exposure_uncertain_count": 0,
+    "benchmark_eligible_count": 20,
+    "inference_eligible_count": 20,
+    "certified_accuracy_eligible_count": 10,
+    "first_reviews_completed_count": 20,
+    "second_reviews_completed_count": 20,
+    "single_review_coverage_count": 20,
+    "gt3_certified_total_count": 10,
+    "benchmark_executed_count": 20,
+    "benchmark_completed_count": 20,
+    "quarantined_count": 0,
+    "my_locked_reviews": 20,
+    "my_draft_reviews": 0,
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "ready_for_priority_benchmark": false,
+    "ready_for_full_benchmark": false,
+    "provisional_gt2_benchmark_ready": false
+  },
+  "live_conflict_ids": [
+    "13445",
+    "11990",
+    "22284",
+    "5530",
+    "6562",
+    "12942",
+    "18092",
+    "10548",
+    "12058",
+    "21614"
+  ],
+  "human_adjudications_auto_submitted": 0,
+  "synthetic_test_results": {
+    "backend_pytest": "15 passed in 25.73s",
+    "frontend_tests": "20/20 suites passed",
+    "frontend_build": "21/21 routes passed",
+    "architecture_docs_validator": "OK"
+  },
+  "live_browser_verification": {
+    "url": "http://172.26.41.240/human-review-queue",
+    "signed_in_user": "analyst_c (GLOBAL / SOC_MANAGER)",
+    "cohort_selected": "AIS_4_1_DEV20",
+    "conflicts_accessible_count": 10,
+    "inspected_incident_id": "12942",
+    "conflict_panel_visible_and_enabled": true,
+    "blind_adjudication_enforced_in_ui": true,
+    "state_mutated": false
+  },
+  "deliverables_dir": "docs/AIS_4_1_CYCLE4E_1",
+  "archive_path": "docs/AIS_4_1_CYCLE4E_1_FINAL.zip"
+}

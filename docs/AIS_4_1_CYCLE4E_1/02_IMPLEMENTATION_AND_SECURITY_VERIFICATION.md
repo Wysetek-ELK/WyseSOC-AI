@@ -1,0 +1,16 @@
+# 02 — Implementation & Security Verification (AIS 4.1 Cycle 4e.1)
+
+## Code & Configuration Changes Deployed (`2c41bce48d67dc57ae7922bc316b7e0744589a55`)
+1. **Least-Privilege RBAC (`backend/app/schemas/auth.py`, `backend/app/api/deps.py`, `backend/app/api/ground_truth.py`, `frontend/src/app/governance-access/page.tsx`):**
+   - Added `SOC_Manager` to `UserCreate` / `UserUpdate` role validation and `/governance-access` UI dropdowns.
+   - Added `require_adjudicator = require_role(["Administrator", "SuperAdmin", "SOC_Manager"])` for `/cohorts/{cohort_key}/incidents/{incident_id}/adjudicate`, `/reviews/reopen`, and `/post-certification-comparison`, while keeping `/api/users` administration restricted to `get_admin_user` (`Administrator`, `SuperAdmin`).
+   - Added `SOC_Manager` to `require_analyst` / `get_any_authenticated_user`, and updated `analyst_c` on Server 1 cleanly via `PATCH /api/users/ea270284-a10c-493e-91cd-fd7377066dd0` (`role: SOC_Manager`).
+2. **Blind Third-Reviewer Adjudication & Governed Finalization (`backend/app/schemas/ground_truth.py`, `backend/app/services/ground_truth_certification_service.py`):**
+   - **Blind Adjudication:** While `certification_status == "CONFLICT_PENDING_ADJUDICATION"` (`not is_cert_done`), `conflict_reviews = []`, `adjudication_result = None`, `visible_revs_for_history = [my_rev] if my_rev else []`, `prior_conflict_verdicts_hidden = True`, and `/post-certification-comparison` fails closed (`403`).
+   - **Reviewer Independence:** Rejects adjudication attempts (`403 INDEPENDENT_ADJUDICATION_REQUIRED`) if the caller matches either Round-1 locked reviewer.
+   - **Audit Preservation & 9-Field Submission:** Extended `GroundTruthAdjudicateRequest` and `GroundTruthDetailResponse` with `confidence_level` and `evidence_sufficiency_status`; `adjudicate_conflict()` preserves both Round-1 `AnalystVerdictReview` records untouched, persists the 3rd-reviewer assessment (`certification_round=2`) + `AnalystReviewAdjudication` + `AuditLog` (`BENCHMARK_GT_CONFLICT_ADJUDICATED`), sets `excluded_from_learning=True` (`0` `LearningRecord` rows), and rejects definitive binary certification when `evidence_sufficiency_status == "INSUFFICIENT"` (`400`). `INCONCLUSIVE` transitions to `CERTIFIED_INCONCLUSIVE`.
+3. **Tenant Isolation & Counter Integrity (`ground_truth_certification_service.py`):**
+   - Enforced `_cohort_item_accessible()` across `_resolve_cohort_item_and_incident`, `get_cohort_queue`, and `_build_progress_counters` for explicit non-default tenant users (`PermissionError -> 403`).
+   - Updated `_load_latest_benchmark_statuses()` to resolve latest `execution_status` per distinct `fortisiem_incident_id` across cohort `IntelligenceExecutionRecord` rows so partial repeatability runs preserve `20/20` executed/completed progress.
+4. **Frontend UI (`GroundTruthCertificationPanel.tsx`, `frontend/src/lib/api.ts`):**
+   - Positioned the prominent **Conflict Adjudication (Independent 3rd-Reviewer GT-3 Resolution)** panel above locked Round-1 controls with explicit **Blind Adjudication Active** banner, zero default verdict pre-selection (`""`), all 9 inputs, 3 blind attestations, mismatch warning, `INSUFFICIENT` binary guard, and immediate detail + queue counter reload after submission.
