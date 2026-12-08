@@ -736,7 +736,7 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-"))))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-"))))
             is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
@@ -1761,6 +1761,11 @@ class AIS32BenchmarkService:
                 gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(it.certified_verdict)
                 gt_tier_by_fid[it.fortisiem_incident_id] = cert_st
                 gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": _normalize_gt_label(it.certified_verdict), "is_ml_generated": False}
+            elif cert_st == "CONFLICT_PENDING_ADJUDICATION":
+                # Unresolved dual-reviewer conflicts MUST NOT fall back to a single review or enter accuracy metrics.
+                gt_by_fid[it.fortisiem_incident_id] = "UNREVIEWED"
+                gt_tier_by_fid[it.fortisiem_incident_id] = "CONFLICT_PENDING_ADJUDICATION"
+                gt_detail_by_fid[it.fortisiem_incident_id] = {"raw_label": None, "is_ml_generated": False, "conflict_excluded": True}
             elif it.incident_db_id and it.incident_db_id in locked_reviews:
                 gt_by_fid[it.fortisiem_incident_id] = _normalize_gt_label(locked_reviews[it.incident_db_id])
                 gt_tier_by_fid[it.fortisiem_incident_id] = "GT2_SINGLE_REVIEW"
@@ -1846,6 +1851,26 @@ class AIS32BenchmarkService:
         raw_m = cls.compute_full_metrics(joined, "raw_llm_verdict")
         val_m = cls.compute_full_metrics(joined, "validated_verdict")
         eff_m = cls.compute_full_metrics(joined, "effective_operational_verdict")
+        gt3_only_rows = [
+            j for j in joined
+            if j.get("gt_provenance_tier") in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE")
+        ]
+        conflict_excluded_ids = [
+            j["fortisiem_incident_id"] for j in joined
+            if j.get("gt_provenance_tier") == "CONFLICT_PENDING_ADJUDICATION"
+        ]
+        gt3_certified_metrics = (
+            {
+                "certified_sample_count": len(gt3_only_rows),
+                "conflict_excluded_count": len(conflict_excluded_ids),
+                "conflict_excluded_incident_ids": conflict_excluded_ids,
+                "raw_llm": cls.compute_full_metrics(gt3_only_rows, "raw_llm_verdict"),
+                "validated_app": cls.compute_full_metrics(gt3_only_rows, "validated_verdict"),
+                "effective_operational": cls.compute_full_metrics(gt3_only_rows, "effective_operational_verdict"),
+            }
+            if gt3_only_rows
+            else None
+        )
 
         bin_n = raw_m["binary_gt_incidents"]
         gt_tp = raw_m["human_tp_support"]
@@ -1871,6 +1896,8 @@ class AIS32BenchmarkService:
             "raw_llm_metrics": raw_m,
             "validated_app_metrics": val_m,
             "effective_operational_metrics": eff_m,
+            "certified_gt3_metrics": gt3_certified_metrics,
+            "conflict_excluded_count": len(conflict_excluded_ids),
             "baselines": baselines,
             "by_archetype": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_arch.items())},
             "by_rule": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_rule.items())},

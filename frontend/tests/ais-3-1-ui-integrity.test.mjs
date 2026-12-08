@@ -26,6 +26,9 @@ test("AIS 3.1: GroundTruthCertificationPanel replaces hardcoded 20-cohort string
   assert.ok(content.includes("Quarantined"), "Should display Quarantined counter");
   assert.ok(content.includes("CONFIRMED_EXPOSURE"), "Should render structured exposure states");
   assert.ok(content.includes("HISTORICAL_LABEL_EXISTS_BUT_MASKED"), "Should distinguish masked historical labels");
+  assert.ok(content.includes("single_review_coverage_count"), "Should include conflicts in single-review coverage");
+  assert.ok(content.includes("certified_accuracy_eligible_count"), "Should separate GT-3 certified accuracy eligibility from inference eligibility");
+  assert.ok(content.includes('useState<"" | "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("")'), "Should not pre-select TRUE_POSITIVE as default verdict");
 });
 
 test("AIS 3.1: Human Review Queue tab label removes outdated AIS 2.6e tag", () => {

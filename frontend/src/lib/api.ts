@@ -4690,6 +4690,12 @@ export interface CohortProgressCounters {
   confirmed_exposure_count?: number;
   exposure_uncertain_count?: number;
   benchmark_eligible_count?: number;
+  inference_eligible_count?: number;
+  certified_accuracy_eligible_count?: number;
+  first_reviews_completed_count?: number;
+  second_reviews_completed_count?: number;
+  single_review_coverage_count?: number;
+  gt3_certified_total_count?: number;
   benchmark_executed_count?: number;
   benchmark_completed_count?: number;
   quarantined_count?: number;

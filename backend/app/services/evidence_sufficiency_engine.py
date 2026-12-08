@@ -499,7 +499,10 @@ class EvidenceSufficiencyEngine:
             for k, v in action_counts.items()
         )
         timeout_cnt = sum(v for k, v in action_counts.items() if "timeout" in k)
+        server_rst_cnt = sum(v for k, v in action_counts.items() if "server-rst" in k or "server_rst" in k)
+        teardown_cnt = timeout_cnt + server_rst_cnt
         total_act_cnt = sum(action_counts.values())
+        teardown_pct = round((100.0 * teardown_cnt) / max(1, total_act_cnt), 2) if total_act_cnt > 0 else 0.0
         non_timeout_deny = sum(v for k, v in action_counts.items() if k in ("deny", "denied", "drop", "dropped", "block", "blocked"))
 
         is_info_op = (
@@ -515,7 +518,7 @@ class EvidenceSufficiencyEngine:
             and dst_ports.issubset({80, 443, 53})
             and non_timeout_deny == 0
             and total_in > max(total_out, 1024)
-            and (total_act_cnt == 0 or (timeout_cnt / max(1, total_act_cnt)) <= 0.15)
+            and (total_act_cnt == 0 or (teardown_cnt / max(1, total_act_cnt)) <= 0.15)
         )
         is_public_dns_only = (
             canon_arch == "DNS_SECURITY"
@@ -696,6 +699,11 @@ class EvidenceSufficiencyEngine:
                 "has_security_ctrl_disable": has_security_ctrl_disable,
                 "total_out_bytes": total_out,
                 "total_in_bytes": total_in,
+                "bytes_in_out_ratio": round(total_in / max(1, total_out), 2),
+                "denied_flow_count": non_timeout_deny,
+                "transient_teardown_count": teardown_cnt,
+                "transient_teardown_pct": teardown_pct,
+                "services": sorted(services),
                 "dst_ports": sorted(dst_ports),
                 "dst_ips_count": len(dst_ips),
             },

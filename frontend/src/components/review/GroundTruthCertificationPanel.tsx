@@ -55,8 +55,8 @@ function certBadgeStyle(status: string): string {
 export function GroundTruthCertificationPanel() {
   const { user } = useApp();
   const roleStr = String(user?.role || "");
-  const canMutate = roleStr === "Administrator" || roleStr === "SOC Analyst" || roleStr === "SuperAdmin";
-  const isAdmin = roleStr === "Administrator" || roleStr === "SuperAdmin";
+  const canMutate = roleStr === "Administrator" || roleStr === "SOC Analyst" || roleStr === "SuperAdmin" || roleStr === "SOC_Manager";
+  const isAdmin = roleStr === "Administrator" || roleStr === "SuperAdmin" || roleStr === "SOC_Manager";
 
   const [cohorts, setCohorts] = useState<CohortSummary[]>([]);
   const [selectedCohortKey, setSelectedCohortKey] = useState("AIS_3_0_INDEPENDENT_HOLDOUT_100");
@@ -106,7 +106,7 @@ export function GroundTruthCertificationPanel() {
   const [attachingEv, setAttachingEv] = useState(false);
 
   // Certification review form state
-  const [humanVerdict, setHumanVerdict] = useState<"TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("TRUE_POSITIVE");
+  const [humanVerdict, setHumanVerdict] = useState<"" | "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE">("");
   const [detectionCorrectness, setDetectionCorrectness] = useState<"MATCHED" | "NOT_MATCHED" | "UNKNOWN">("MATCHED");
   const [authContext, setAuthContext] = useState<"AUTHORIZED" | "UNAUTHORIZED" | "UNKNOWN" | "NOT_APPLICABLE">("UNKNOWN");
   const [confidenceLevel, setConfidenceLevel] = useState<"LOW" | "MEDIUM" | "HIGH">("HIGH");
@@ -186,7 +186,7 @@ export function GroundTruthCertificationPanel() {
         setAttNoAi(Boolean(d.my_review.attestation_flags?.no_ai_or_historical_influence));
         setAttIndependent(Boolean(d.my_review.attestation_flags?.independent_judgment));
       } else {
-        setHumanVerdict("TRUE_POSITIVE");
+        setHumanVerdict("");
         setDetectionCorrectness("MATCHED");
         setAuthContext("UNKNOWN");
         setConfidenceLevel("HIGH");
@@ -234,6 +234,10 @@ export function GroundTruthCertificationPanel() {
 
   const handleReviewSubmit = async (mode: "DRAFT" | "LOCK") => {
     if (!detail) return;
+    if (!humanVerdict) {
+      setDrawerNotice({ type: "error", text: "Please select an Independent Human Verdict (TRUE_POSITIVE, FALSE_POSITIVE, or INCONCLUSIVE) before saving." });
+      return;
+    }
     setSubmitting(true);
     setDrawerNotice(null);
     try {
@@ -378,15 +382,40 @@ export function GroundTruthCertificationPanel() {
   const priorityPct = progress && progress.priority_total > 0
     ? Math.round((progress.priority_certified / progress.priority_total) * 100)
     : 0;
+  const singleReviewedCount = progress
+    ? (progress.single_review_coverage_count ??
+      (progress.gt2_single_review + progress.gt3_certified + progress.certified_inconclusive + progress.conflict_pending_adjudication))
+    : 0;
   const fullPct = progress && progress.total > 0
     ? Math.round(((progress.gt3_certified + progress.certified_inconclusive) / progress.total) * 100)
     : 0;
   const gt2Pct = progress && progress.total > 0
-    ? Math.round(((progress.gt2_single_review + progress.gt3_certified + progress.certified_inconclusive) / progress.total) * 100)
+    ? Math.round((singleReviewedCount / progress.total) * 100)
     : 0;
   const independentSecondReviews = progress
-    ? progress.gt3_certified + progress.certified_inconclusive + progress.conflict_pending_adjudication
+    ? (progress.second_reviews_completed_count ??
+      (progress.gt3_certified + progress.certified_inconclusive + progress.conflict_pending_adjudication))
     : 0;
+  const certifiedAccuracyEligible = progress
+    ? (progress.certified_accuracy_eligible_count ?? (progress.gt3_certified + progress.certified_inconclusive))
+    : 0;
+  const verdictRationaleMismatch = useMemo(() => {
+    const rLow = rationale.trim().toLowerCase();
+    if (!humanVerdict || rLow.length < 10) return null;
+    if (
+      humanVerdict === "TRUE_POSITIVE" &&
+      /(?:determined to be a false positive|classified as false positive|is a false positive|nothing malicious|non-malicious|no further action is required)/i.test(rLow)
+    ) {
+      return "Warning: Selected verdict is TRUE_POSITIVE, but your rationale text indicates False Positive / benign / no further action required.";
+    }
+    if (
+      humanVerdict === "FALSE_POSITIVE" &&
+      /(?:determined to be a true positive|classified as true positive|is a true positive|confirmed malicious attack)/i.test(rLow)
+    ) {
+      return "Warning: Selected verdict is FALSE_POSITIVE, but your rationale text indicates True Positive.";
+    }
+    return null;
+  }, [humanVerdict, rationale]);
 
   return (
     <div className="space-y-3" data-testid="ground-truth-certification-tab">
@@ -503,7 +532,7 @@ export function GroundTruthCertificationPanel() {
                   <UserCheck className="w-3 h-3" /> Single-Review Coverage (GT-2+)
                 </span>
                 <span className="font-mono text-slate-200">
-                  {(progress?.gt2_single_review ?? 0) + (progress?.gt3_certified ?? 0) + (progress?.certified_inconclusive ?? 0)}/{totalCount} ({gt2Pct}%)
+                  {singleReviewedCount}/{totalCount} ({gt2Pct}%)
                 </span>
               </div>
               <div className="h-2 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
@@ -558,10 +587,16 @@ export function GroundTruthCertificationPanel() {
               {progress?.conflict_pending_adjudication ?? 0}
             </div>
           </div>
-          <div className="p-2 rounded-lg border border-cyan-900/40 bg-cyan-950/20">
+          <div
+            className="p-2 rounded-lg border border-cyan-900/40 bg-cyan-950/20"
+            title={`Inference Eligible: ${progress?.inference_eligible_count ?? progress?.benchmark_eligible_count ?? totalCount} | Certified Accuracy Eligible (GT-3 non-conflict): ${certifiedAccuracyEligible}`}
+          >
             <div className="text-[10px] text-cyan-400">Benchmark Eligible</div>
             <div className="text-base font-bold font-mono text-cyan-300">
-              {progress?.benchmark_eligible_count ?? totalCount}
+              {progress?.inference_eligible_count ?? progress?.benchmark_eligible_count ?? totalCount}
+              <span className="text-[10px] font-normal text-emerald-300/90 ml-1">
+                ({certifiedAccuracyEligible} GT-3)
+              </span>
             </div>
           </div>
           <div className="p-2 rounded-lg border border-slate-800 bg-slate-950">
@@ -809,7 +844,7 @@ export function GroundTruthCertificationPanel() {
                           {item.review_status_label || item.certification_status}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          {item.certification_status} • {item.locked_reviewers_count}/{activeCohort?.required_reviewers ?? 2}
+                          {item.certification_status} • {item.locked_reviewers_count}/{Math.max(activeCohort?.required_reviewers ?? 2, item.locked_reviewers_count >= 2 ? 2 : (activeCohort?.required_reviewers ?? 2))}
                           {item.certified_verdict ? ` • Final: ${item.certified_verdict}` : ""}
                         </span>
                       </div>
@@ -1512,21 +1547,28 @@ export function GroundTruthCertificationPanel() {
                     </label>
                   </div>
 
+                  {verdictRationaleMismatch && (
+                    <div className="p-2 rounded border border-amber-700 bg-amber-950/50 text-[11px] text-amber-200 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>{verdictRationaleMismatch}</span>
+                    </div>
+                  )}
+
                   {detail.can_submit_lock && canMutate && (
                     <div className="flex flex-col sm:flex-row gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={submitting}
+                        disabled={submitting || !humanVerdict}
                         onClick={() => handleReviewSubmit("DRAFT")}
-                        className="flex-1 py-2 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5"
                       >
                         <Save className="w-3.5 h-3.5" /> Save Draft
                       </button>
                       <button
                         type="button"
-                        disabled={submitting}
+                        disabled={submitting || !humanVerdict}
                         onClick={() => handleReviewSubmit("LOCK")}
-                        className="flex-1 py-2 px-3 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2 px-3 rounded bg-cyan-700 hover:bg-cyan-600 disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5"
                       >
                         <Lock className="w-3.5 h-3.5" /> {submitting ? "Submitting..." : "Submit & Lock Independent Review"}
                       </button>

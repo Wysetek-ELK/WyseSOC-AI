@@ -31,6 +31,12 @@ class CohortProgressCounters(BaseModel):
     confirmed_exposure_count: int = 0
     exposure_uncertain_count: int = 0
     benchmark_eligible_count: int = 0
+    inference_eligible_count: int = 0
+    certified_accuracy_eligible_count: int = 0
+    first_reviews_completed_count: int = 0
+    second_reviews_completed_count: int = 0
+    single_review_coverage_count: int = 0
+    gt3_certified_total_count: int = 0
     benchmark_executed_count: int = 0
     benchmark_completed_count: int = 0
     quarantined_count: int = 0

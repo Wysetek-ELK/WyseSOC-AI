@@ -521,26 +521,7 @@ class GroundTruthCertificationService:
                 ).where(BenchmarkCohort.cohort_key.notin_(tuple(_DEV_COHORT_KEYS)))
             other_cohort_ids = {row[0] for row in (await db.execute(stmt_other)).all()}
 
-        try:
-            from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
-            latest_run = (
-                await db.execute(
-                    select(AIS31BenchmarkRun)
-                    .where(AIS31BenchmarkRun.cohort_key == cohort.cohort_key)
-                    .order_by(desc(AIS31BenchmarkRun.started_at))
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if latest_run:
-                b_res = (
-                    await db.execute(
-                        select(AIS31BenchmarkResult).where(AIS31BenchmarkResult.run_id == latest_run.id)
-                    )
-                ).scalars().all()
-                for br in b_res:
-                    bench_status_by_fid[br.fortisiem_incident_id] = br.execution_status
-        except Exception:
-            pass
+        bench_status_by_fid = await cls._load_latest_benchmark_statuses(db, cohort.cohort_key)
 
         p = CohortProgressCounters(
             cohort_key=cohort.cohort_key,
@@ -549,15 +530,35 @@ class GroundTruthCertificationService:
         )
         for it in items:
             st = it.certification_status
+            inc_revs = rev_by_inc.get(it.incident_db_id or "", [])
+            locked_r1_reviewers = {r.reviewer_id for r in inc_revs if r.is_locked and r.certification_round == 1}
+            has_first_rev = len(locked_r1_reviewers) >= 1 or st in (
+                "GT2_SINGLE_REVIEW",
+                "PENDING_SECOND_REVIEW",
+                "CONFLICT_PENDING_ADJUDICATION",
+                "GT3_CERTIFIED",
+                "CERTIFIED_INCONCLUSIVE",
+            )
+            has_second_rev = len(locked_r1_reviewers) >= 2 or st in (
+                "CONFLICT_PENDING_ADJUDICATION",
+                "GT3_CERTIFIED",
+                "CERTIFIED_INCONCLUSIVE",
+            )
+            if has_first_rev:
+                p.first_reviews_completed_count += 1
+                p.single_review_coverage_count += 1
+            if has_second_rev:
+                p.second_reviews_completed_count += 1
+
             if it.is_priority:
                 p.priority_total += 1
-                if st == "GT3_CERTIFIED":
+                if st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
                     p.priority_certified += 1
-                if st in ("GT2_SINGLE_REVIEW", "GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
+                if has_first_rev:
                     p.priority_single_reviewed += 1
             else:
                 p.remaining_total += 1
-                if st == "GT3_CERTIFIED":
+                if st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
                     p.remaining_certified += 1
 
             if st == "GT0_UNREVIEWED":
@@ -598,6 +599,9 @@ class GroundTruthCertificationService:
 
             if it.eligibility_status == "ELIGIBLE" and exp_status != "CONFIRMED_EXPOSURE":
                 p.benchmark_eligible_count += 1
+                p.inference_eligible_count += 1
+                if st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE"):
+                    p.certified_accuracy_eligible_count += 1
 
             b_st = bench_status_by_fid.get(it.fortisiem_incident_id)
             if b_st:
@@ -605,7 +609,6 @@ class GroundTruthCertificationService:
                 if b_st == "COMPLETED":
                     p.benchmark_completed_count += 1
 
-            inc_revs = rev_by_inc.get(it.incident_db_id or "", [])
             for r in inc_revs:
                 if r.reviewer_id in user_keys:
                     if r.is_locked:
@@ -613,11 +616,13 @@ class GroundTruthCertificationService:
                     elif r.is_draft:
                         p.my_draft_reviews += 1
 
+        p.gt3_certified_total_count = p.gt3_certified + p.certified_inconclusive
         p.ready_for_priority_benchmark = (
             p.priority_total > 0 and p.priority_certified >= p.priority_total
         )
         p.ready_for_full_benchmark = (
             p.total > 0
+            and p.conflict_pending_adjudication == 0
             and (
                 (p.gt2_single_review + p.gt3_certified + p.certified_inconclusive) >= p.total
                 if int(getattr(cohort, "required_reviewers", 2) or 2) == 1
@@ -626,10 +631,69 @@ class GroundTruthCertificationService:
         )
         p.provisional_gt2_benchmark_ready = (
             p.total > 0
-            and (p.gt2_single_review + p.gt3_certified + p.certified_inconclusive) >= p.total
+            and p.conflict_pending_adjudication == 0
+            and p.single_review_coverage_count >= p.total
             and p.benchmark_eligible_count > 0
         )
         return p
+
+    @classmethod
+    async def _load_latest_benchmark_statuses(
+        cls, db: AsyncSession, cohort_key: str
+    ) -> Dict[str, str]:
+        """Loads per-incident benchmark execution statuses from AIS 3.1 runs or latest AIS 3.2/4.1 execution run."""
+        statuses: Dict[str, str] = {}
+        try:
+            from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
+            from app.models.ais32_intelligence import IntelligenceExecutionRecord
+
+            latest_run = (
+                await db.execute(
+                    select(AIS31BenchmarkRun)
+                    .where(AIS31BenchmarkRun.cohort_key == cohort_key)
+                    .order_by(desc(AIS31BenchmarkRun.started_at))
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if latest_run:
+                b_res = (
+                    await db.execute(
+                        select(AIS31BenchmarkResult).where(AIS31BenchmarkResult.run_id == latest_run.id)
+                    )
+                ).scalars().all()
+                for br in b_res:
+                    statuses[br.fortisiem_incident_id] = br.execution_status
+                if statuses:
+                    return statuses
+
+            latest_32_rk = (
+                await db.execute(
+                    select(IntelligenceExecutionRecord.run_key)
+                    .where(IntelligenceExecutionRecord.cohort_key == cohort_key)
+                    .order_by(desc(IntelligenceExecutionRecord.created_at))
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if latest_32_rk:
+                b32_rows = (
+                    await db.execute(
+                        select(IntelligenceExecutionRecord)
+                        .where(
+                            IntelligenceExecutionRecord.cohort_key == cohort_key,
+                            IntelligenceExecutionRecord.run_key == latest_32_rk,
+                        )
+                        .order_by(desc(IntelligenceExecutionRecord.created_at))
+                    )
+                ).scalars().all()
+                for br32 in b32_rows:
+                    fid_k = str(br32.fortisiem_incident_id or "")
+                    if not fid_k:
+                        continue
+                    if statuses.get(fid_k) != "COMPLETED":
+                        statuses[fid_k] = str(br32.execution_status or "FAILED")
+        except Exception:
+            pass
+        return statuses
 
     @classmethod
     async def get_cohort_queue(
@@ -707,26 +771,7 @@ class GroundTruthCertificationService:
                 ).where(BenchmarkCohort.cohort_key.notin_(tuple(_DEV_COHORT_KEYS)))
             other_cohort_ids = {row[0] for row in (await db.execute(stmt_other)).all()}
 
-        try:
-            from app.models.ais31_benchmark import AIS31BenchmarkResult, AIS31BenchmarkRun
-            latest_run = (
-                await db.execute(
-                    select(AIS31BenchmarkRun)
-                    .where(AIS31BenchmarkRun.cohort_key == cohort.cohort_key)
-                    .order_by(desc(AIS31BenchmarkRun.started_at))
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if latest_run:
-                b_res = (
-                    await db.execute(
-                        select(AIS31BenchmarkResult).where(AIS31BenchmarkResult.run_id == latest_run.id)
-                    )
-                ).scalars().all()
-                for br in b_res:
-                    bench_status_by_fid[br.fortisiem_incident_id] = br.execution_status
-        except Exception:
-            pass
+        bench_status_by_fid = await cls._load_latest_benchmark_statuses(db, cohort.cohort_key)
 
         meta_by_fid = {m["fortisiem_incident_id"]: m for m in (FROZEN_AIS_2_6E_ITEMS + AIS_4_1_DEV20_ITEMS)}
         out_items: List[GroundTruthQueueItem] = []

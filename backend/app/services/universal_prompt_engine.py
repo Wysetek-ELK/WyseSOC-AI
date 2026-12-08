@@ -49,6 +49,7 @@ PROMPT_ENGINE_VERSION_C3 = "v4.1-c3-neutral"
 PROMPT_ENGINE_VERSION_C4 = "v4.1-c4-evidence"
 PROMPT_ENGINE_VERSION_C4C = "v4.1-c4c-calibrated"
 PROMPT_ENGINE_VERSION_C4D = "v4.1-c4d-sufficiency"
+PROMPT_ENGINE_VERSION_C4E = "v4.1-c4e-trustworthy"
 
 _CORE_POLICY_AIS41_C4D = """# VERDICTUM AI — ISOLATED EVIDENCE & SUFFICIENCY SOC POLICY (v4.1-c4d)
 You are a senior SOC Analyst. Evaluate these analytical layers independently (do NOT conflate them):
@@ -105,6 +106,15 @@ _ARCHETYPE_GUIDANCE_C4D: Dict[str, str] = {
     ),
     "THREAT_INTELLIGENCE": (
         "ARCHETYPE RULE (THREAT_INTELLIGENCE): Verified active IOC/malicious indicator match without authorized test exclusion is `TRUE_POSITIVE`; expired/superseded indicator or verified authorized security tool is `FALSE_POSITIVE`."
+    ),
+}
+
+_ARCHETYPE_GUIDANCE_C4E: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_C4D,
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE RULE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` if `verified_organizational_context` explicitly authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`), OR if Section 2 confirms a `Deterministic Browsing Telemetry Profile` (`service=Browsing`, ports strictly in `{80,443,53}`, `denied_flows=0`, `bytes_in > bytes_out`, `transient_teardown_pct <= 15%`). "
+        "Normal encrypted HTTPS/DNS browser traffic across CDN/cloud providers is NOT host/port scanning -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) even under the 100-event sample cap or when distinct IP counts differ from the rule threshold, and leave `missing_decisive_evidence=[]`. "
+        "Multi-port restricted-service scanning (`21,22,23,135,445...`, timeouts/denies, `0` received bytes) WITHOUT `AUTHORIZED_SCANNER` or threat intel MUST remain `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
 }
 
@@ -583,12 +593,14 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_c4d = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
+        is_c4e = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4E-"))
+        is_c4d = is_c4e or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
         is_c4c = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
         is_c4_stage_c = candidate_profile == "AIS41-C4B-STAGEC"
         is_c4 = is_c4d or is_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         is_c3 = is_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        use_prompt_c4e = is_c4e
         use_prompt_c4d = is_c4d
         use_prompt_c4c = is_c4c
         use_prompt_c4 = is_c4 and not is_c4c and not is_c4d
@@ -669,7 +681,9 @@ class UniversalPromptEngine:
                 "rule_definition_completeness": rule_interp.get("rule_definition_completeness"),
             }
         else:
-            if use_prompt_c4d:
+            if use_prompt_c4e:
+                prompt_version_tag = f"AIS41_C4E_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4E}"
+            elif use_prompt_c4d:
                 prompt_version_tag = f"AIS41_C4D_SUFFICIENCY_{PROMPT_ENGINE_VERSION_C4D}"
             elif use_prompt_c4c:
                 prompt_version_tag = f"AIS41_C4C_HYBRID_{PROMPT_ENGINE_VERSION_C4C}"
@@ -845,7 +859,10 @@ class UniversalPromptEngine:
                     f"- CONFLICT_SUMMARY: {len(dedup_conflicts) - 6} additional input conflict(s) recorded in VerifiedIntelligencePackage."
                 )
 
-            if use_prompt_c4d:
+            if use_prompt_c4e:
+                arch_guide_c4d = _ARCHETYPE_GUIDANCE_C4E.get(eff_arch_label, _ARCHETYPE_GUIDANCE_C4E["FIREWALL_SECURITY"])
+                base_policy_text = f"{_CORE_POLICY_AIS41_C4D}\n\n{arch_guide_c4d}"
+            elif use_prompt_c4d:
                 arch_guide_c4d = _ARCHETYPE_GUIDANCE_C4D.get(eff_arch_label, _ARCHETYPE_GUIDANCE_C4D["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS41_C4D}\n\n{arch_guide_c4d}"
             else:
@@ -939,9 +956,33 @@ class UniversalPromptEngine:
                 )
             )
             if use_prompt_c4d and pre_llm_suff is not None:
+                browsing_profile_line: Optional[str] = None
+                if use_prompt_c4e and pre_llm_suff.signals.get("is_browsing_fp"):
+                    sig = pre_llm_suff.signals
+                    browsing_profile_line = (
+                        f"- Deterministic Browsing Telemetry Profile: VERIFIED (services={sig.get('services')}, "
+                        f"ports={sig.get('dst_ports')}, denied_flows={sig.get('denied_flow_count', 0)}, "
+                        f"bytes_in={sig.get('total_in_bytes')} > bytes_out={sig.get('total_out_bytes')}, "
+                        f"transient_teardown_pct={sig.get('transient_teardown_pct', 0.0)}% <= 15%). "
+                        "Org authorization and count/sample caps are NON-BLOCKING."
+                    )
+                bounds_note = ""
+                if (
+                    use_prompt_c4e
+                    and pre_llm_suff.supports_definitive_verdict
+                    and (
+                        pop_note == "UNKNOWN"
+                        or (
+                            corr_exec.qualifying_bounds.required_threshold is not None
+                            and corr_exec.qualifying_bounds.observed_distinct_source_count < corr_exec.qualifying_bounds.required_threshold
+                        )
+                    )
+                ):
+                    bounds_note = " (NON-BLOCKING: observed telemetry behavior in Sections 2-3 is decisive)"
                 suff_lines = [
                     "## SECTION 2: EVIDENCE SUFFICIENCY & ARCHETYPE",
                     f"Archetype: {eff_arch_label} | Objective: {semantic_mapping.detection_objective_type} | Sufficiency: {pre_llm_suff.sufficiency_state.value} (Supports Definitive: {pre_llm_suff.supports_definitive_verdict})",
+                    *([browsing_profile_line] if browsing_profile_line else []),
                     f"- Gap Summary: {pre_llm_suff.evidence_gap_summary}",
                     f"- Material Gaps: {', '.join(pre_llm_suff.missing_material_evidence) if pre_llm_suff.missing_material_evidence else 'None'}",
                     *(
@@ -954,7 +995,7 @@ class UniversalPromptEngine:
                     "## SECTION 4: RULE EXECUTION & POPULATION",
                     f"Rule: {contract.rule_name} ({contract.fortisiem_rule_id}) | Deterministic: {corr_exec.deterministic_status} | Support: {supp_label}",
                     f"- Trigger Reproduction: {corr_exec.supplied_event_rule_reproduction.value} | Population: {pop_label}",
-                    f"- Qualifying Bounds: distinct={corr_exec.qualifying_bounds.observed_distinct_source_count}, max_possible={corr_exec.qualifying_bounds.maximum_possible_qualifying_sources}, required={corr_exec.qualifying_bounds.required_threshold}",
+                    f"- Qualifying Bounds: distinct={corr_exec.qualifying_bounds.observed_distinct_source_count}, max_possible={corr_exec.qualifying_bounds.maximum_possible_qualifying_sources}, required={corr_exec.qualifying_bounds.required_threshold}{bounds_note}",
                     *([resolved_dep_line] if resolved_dep_line else []),
                     *([dep_pred_summary_line] if dep_pred_summary_line else []),
                     *([dep_line] if dep_line else []),
