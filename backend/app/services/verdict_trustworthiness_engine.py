@@ -247,6 +247,11 @@ class VerdictTrustworthinessEngine:
         validation_result: Any,
         trust_result: Any,
         allow_advisory_uncalibrated: bool = True,
+        intel_package: Optional[Any] = None,
+        org_context: Optional[Dict[str, Any]] = None,
+        contract: Optional[Any] = None,
+        unresolved_dependencies: bool = False,
+        fitted_params: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         AIS 3.2 Trust Layer Reconciliation:
@@ -314,6 +319,46 @@ class VerdictTrustworthinessEngine:
         raw_conf = float(getattr(validation_result, "raw_model_confidence", 0.0) or 0.0)
         suff_score = float(getattr(trust_result, "evidence_sufficiency_score", 0.0) or 0.0)
         gr_ratio = float(getattr(validation_result, "grounding_ratio", 0.0) or 0.0)
+        corr_status = "UNKNOWN"
+        if intel_package is not None and getattr(intel_package, "correlation_execution", None) is not None:
+            corr_status = str(
+                getattr(intel_package.correlation_execution.supplied_event_rule_reproduction, "value", None)
+                or intel_package.correlation_execution.supplied_event_rule_reproduction
+                or "UNKNOWN"
+            )
+        sem_eval = getattr(validation_result, "semantic_evaluation", None) or {}
+        auth_state_raw = str(
+            (org_context or {}).get("authorization_state")
+            or ("VERIFIED_AUTHORIZED" if (org_context or {}).get("authorizes_activity") else "UNKNOWN")
+        ).upper()
+        auth_mat = bool(
+            (org_context or {}).get("authorizes_activity")
+            or "AUTHORIZATION_MATERIALLY_UNRESOLVED" in set(reason_codes)
+            or any(
+                tok in str(getattr(contract, "rule_archetype", "") or "").upper()
+                for tok in ("SCAN", "POLICY", "CONFIG", "TRANSFER", "DNS")
+            )
+        )
+        auth_state_eff = auth_state_raw if auth_mat else "NOT_APPLICABLE"
+        is_ood = bool(
+            (contract is not None and str(getattr(contract, "rule_archetype", "") or "").upper() == "GENERIC_UNKNOWN")
+            or (
+                intel_package is not None
+                and "historical_rule_version_unverified" in (getattr(intel_package, "material_unknowns", None) or [])
+            )
+        )
+        has_unres_deps = bool(
+            unresolved_dependencies
+            or (
+                intel_package is not None
+                and getattr(intel_package, "correlation_execution", None) is not None
+                and bool(intel_package.correlation_execution.unresolved_dependencies)
+            )
+        )
+        sem_ok = not bool(
+            sem_eval.get("semantic_contradiction")
+            or (set(reason_codes) & {"SEMANTIC_DIMENSION_CONTRADICTION", "REASONING_CONTRADICTION", "VERDICT_EVIDENCE_CONFLICT"})
+        )
         cal_detail = EvidenceConfidenceCalibrator.calibrate_verdict_confidence(
             raw_model_confidence=raw_conf,
             proposed_verdict=raw_v,
@@ -321,7 +366,14 @@ class VerdictTrustworthinessEngine:
             evidence_sufficiency_score=suff_score,
             grounding_ratio=gr_ratio,
             validator_status=val_status,
+            correlation_status=corr_status,
+            authorization_material=auth_mat,
+            authorization_state=auth_state_eff,
             has_material_unsupported_claims=bool(getattr(validation_result, "unsupported_claims_count", 0) > 0),
+            semantic_consistent=sem_ok,
+            is_ood_rule=is_ood,
+            unresolved_dependencies=has_unres_deps,
+            fitted_params=fitted_params,
         )
 
         return {

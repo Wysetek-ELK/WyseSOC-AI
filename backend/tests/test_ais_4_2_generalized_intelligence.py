@@ -465,3 +465,45 @@ async def test_phase_e_and_g_ablation_prompts_and_calibration():
     assert suite["ece_pct"] is not None
     assert suite["brier_score"] is not None
     assert len(suite["risk_coverage_curve"]) == 6
+
+    # Verify ablation profile isolation (B-DET disables org context; C-ORG omits deterministic facts)
+    p_det = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=contract,
+        org_context={"context_status": "DISABLED_IN_ABLATION_B_DET", "matched_records": [], "authorizes_activity": False},
+        candidate_profile="AIS42-ABLATION-B-DET",
+    )
+    assert "DISABLED_IN_ABLATION_B_DET" in p_det["sys_prompt"]
+    assert "Deterministic Semantics:" in p_det["sys_prompt"]
+
+    p_org = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=contract,
+        org_context={"context_status": "VERIFIED_MATCH", "matched_records": [], "authorizes_activity": False},
+        candidate_profile="AIS42-ABLATION-C-ORG",
+    )
+    assert "DISABLED_IN_ABLATION_C_ORG" in p_org["sys_prompt"]
+    assert "VERIFIED TECHNICAL FACTS" not in p_org["sys_prompt"]
+
+    # Verify /api/ais32/runs/execute accepts AIS42 ablation and candidate profiles
+    import inspect
+    import re
+    from app.api.ais32_intelligence import execute_ais32_run
+    param = inspect.signature(execute_ais32_run).parameters["candidate_profile"]
+    regex_pat = next(
+        (getattr(m, "pattern", "") for m in getattr(param.default, "metadata", []) if getattr(m, "pattern", None)),
+        getattr(param.default, "pattern", ""),
+    )
+    compiled = re.compile(regex_pat)
+    for prof in (
+        "AIS42-ABLATION-A-RAW",
+        "AIS42-ABLATION-B-DET",
+        "AIS42-ABLATION-C-ORG",
+        "AIS42-ABLATION-D-HYBRID",
+        "AIS42-CANDIDATE",
+    ):
+        assert compiled.match(prof), f"{prof} rejected by /runs/execute candidate_profile regex"

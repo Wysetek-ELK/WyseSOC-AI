@@ -688,13 +688,17 @@ class AIS32BenchmarkService:
                     observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
                     incident_timestamp=inc_ts,
                 )
-                if mode_u == "MODE_B"
-                else {"context_status": "DISABLED_IN_MODE_A", "matched_records": [], "authorizes_activity": False}
+                if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-B-DET")
+                else {
+                    "context_status": "DISABLED_IN_ABLATION_B_DET" if candidate_profile == "AIS42-ABLATION-B-DET" else "DISABLED_IN_MODE_A",
+                    "matched_records": [],
+                    "authorizes_activity": False,
+                }
             )
 
             fsi_deps, fsi_hist_ver_status, fsi_rule_prov = (
                 await IntelligencePackageBuilder.load_fsi_rule_context(db, inc, rule)
-                if mode_u == "MODE_B"
+                if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-C-ORG")
                 else ({}, None, None)
             )
             composed = await UniversalPromptEngine.compose_prompt(
@@ -761,7 +765,8 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS42-") or str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-"))))
+            is_raw_ablation = candidate_profile == "AIS42-ABLATION-A-RAW"
+            use_c3 = bool(candidate_profile and not is_raw_ablation and (str(candidate_profile).startswith("AIS42") or str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-"))))
             is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
@@ -1084,6 +1089,13 @@ class AIS32BenchmarkService:
                 validation_result=val_res,
                 trust_result=trust_res,
                 allow_advisory_uncalibrated=True,
+                intel_package=composed.get("intelligence_package"),
+                org_context=org_ctx,
+                contract=dyn_contract,
+                unresolved_dependencies=bool(
+                    composed.get("intelligence_package")
+                    and composed["intelligence_package"].correlation_execution.unresolved_dependencies
+                ),
             )
 
             # AIS 3.2a Mode C: Independent Governance on exact Mode B response (0 extra GPU calls)
@@ -1915,6 +1927,18 @@ class AIS32BenchmarkService:
         from app.services.calibration_evaluation_service import CalibrationEvaluationService
 
         val_eff = cls.compute_validator_effectiveness(joined)
+        raw_cal_eval_items = [
+            {
+                "predicted_verdict": j.get("raw_llm_verdict"),
+                "ground_truth_verdict": j.get("human_gt_verdict"),
+                "confidence": (
+                    (j.get("parsed_output") or {}).get("confidence")
+                    if isinstance(j.get("parsed_output"), dict) and (j.get("parsed_output") or {}).get("confidence") is not None
+                    else (((j.get("validator_detail") or {}).get("trust_reconciliation") or {}).get("raw_model_confidence") or 0.0)
+                ),
+            }
+            for j in joined
+        ]
         cal_eval_items = [
             {
                 "predicted_verdict": j.get("validated_verdict"),
@@ -1922,12 +1946,26 @@ class AIS32BenchmarkService:
                 "confidence": (
                     (j.get("parsed_output") or {}).get("confidence")
                     if isinstance(j.get("parsed_output"), dict) and (j.get("parsed_output") or {}).get("confidence") is not None
-                    else ((j.get("validator_detail") or {}).get("normalized_confidence_percent") or 0.0)
+                    else (((j.get("validator_detail") or {}).get("trust_reconciliation") or {}).get("raw_model_confidence") or 0.0)
                 ),
             }
             for j in joined
         ]
+        calibrated_cal_eval_items = [
+            {
+                "predicted_verdict": j.get("validated_verdict"),
+                "ground_truth_verdict": j.get("human_gt_verdict"),
+                "confidence": (
+                    ((j.get("validator_detail") or {}).get("trust_reconciliation") or {}).get("calibrated_confidence_pct")
+                    if ((j.get("validator_detail") or {}).get("trust_reconciliation") or {}).get("calibrated_confidence_pct") is not None
+                    else 0.0
+                ),
+            }
+            for j in joined
+        ]
+        raw_cal_suite = CalibrationEvaluationService.evaluate_calibration_suite(raw_cal_eval_items)
         cal_suite = CalibrationEvaluationService.evaluate_calibration_suite(cal_eval_items)
+        calibrated_cal_suite = CalibrationEvaluationService.evaluate_calibration_suite(calibrated_cal_eval_items)
 
         return {
             "run_key": run_key,
@@ -1940,7 +1978,9 @@ class AIS32BenchmarkService:
             "effective_operational_metrics": eff_m,
             "certified_gt3_metrics": gt3_certified_metrics,
             "validator_effectiveness": val_eff,
+            "raw_calibration_suite": raw_cal_suite,
             "calibration_suite": cal_suite,
+            "calibrated_calibration_suite": calibrated_cal_suite,
             "conflict_excluded_count": len(conflict_excluded_ids),
             "baselines": baselines,
             "by_archetype": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_arch.items())},
