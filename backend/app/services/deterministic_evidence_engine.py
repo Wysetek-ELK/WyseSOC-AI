@@ -662,16 +662,45 @@ class DeterministicMathEngine:
             except ValueError:
                 return None
 
+        _SPECIAL_USE_NETS = (
+            ipaddress.ip_network("192.0.0.0/24"),
+            ipaddress.ip_network("192.0.2.0/24"),
+            ipaddress.ip_network("198.51.100.0/24"),
+            ipaddress.ip_network("203.0.113.0/24"),
+            ipaddress.ip_network("100.64.0.0/10"),
+            ipaddress.ip_network("169.254.0.0/16"),
+            ipaddress.ip_network("224.0.0.0/4"),
+            ipaddress.ip_network("240.0.0.0/4"),
+            ipaddress.ip_network("0.0.0.0/8"),
+        )
+        _RESTRICTED_SVC_PORTS = frozenset({21, 22, 23, 25, 110, 111, 135, 137, 139, 143, 445, 1433, 3306, 3389, 5900})
+
+        def _classify_ip_space(ip_s: Optional[str]) -> str:
+            if not ip_s:
+                return "UNKNOWN"
+            try:
+                addr = ipaddress.ip_address(str(ip_s).strip())
+                if any(addr in net for net in _SPECIAL_USE_NETS) or addr.is_loopback or addr.is_link_local or addr.is_multicast:
+                    return "BOGON_OR_SPECIAL_USE"
+                if addr.is_private:
+                    return "RFC1918_PRIVATE"
+                return "PUBLIC_ROUTABLE"
+            except ValueError:
+                return "UNKNOWN"
+
         ts_iso_pairs: List[Tuple[int, str]] = []
         sent_vals: List[int] = []
         recv_vals: List[int] = []
         eps_vals: List[Tuple[int, float]] = []
+        ip_spaces: Counter[str] = Counter()
 
         for ev in dedup_events:
             if ev.source_ip:
                 src_ips[ev.source_ip] += 1
+                ip_spaces[f"src:{_classify_ip_space(ev.source_ip)}"] += 1
             if ev.destination_ip:
                 dst_ips[ev.destination_ip] += 1
+                ip_spaces[f"dst:{_classify_ip_space(ev.destination_ip)}"] += 1
             src_priv = _is_rfc1918_or_private(ev.source_ip)
             dst_priv = _is_rfc1918_or_private(ev.destination_ip)
             if src_priv is not None and dst_priv is not None:
@@ -759,6 +788,40 @@ class DeterministicMathEngine:
             "observed_span_seconds": span_sec,
         }
 
+        act_keys_l = {str(k).strip().lower() for k in actions.keys() if k}
+        deny_tokens = {"deny", "denied", "block", "blocked", "drop", "dropped", "timeout"}
+        permit_tokens = {"accept", "allow", "allowed", "permit", "permitted", "pass"}
+        teardown_tokens = {"close", "client-rst", "server-rst", "timeout"}
+        if act_keys_l and act_keys_l.issubset(deny_tokens):
+            fw_semantics = "ALL_BLOCKED_OR_DENIED"
+        elif act_keys_l and act_keys_l.issubset(permit_tokens):
+            fw_semantics = "ALL_PERMITTED"
+        elif act_keys_l and (act_keys_l & deny_tokens) and (act_keys_l & permit_tokens):
+            fw_semantics = "MIXED_PERMIT_AND_DENY"
+        elif act_keys_l and act_keys_l.issubset(permit_tokens | teardown_tokens):
+            fw_semantics = "PERMITTED_OR_LIFECYCLE"
+        elif act_keys_l:
+            fw_semantics = "MIXED_OR_OTHER"
+        else:
+            fw_semantics = "UNKNOWN"
+
+        obs_ports_set = {int(p) for p in dst_ports.keys() if isinstance(p, int) or str(p).isdigit()}
+        if not obs_ports_set:
+            port_profile = "UNKNOWN"
+        elif obs_ports_set.issubset({80, 443, 53}):
+            port_profile = "WEB_DNS_ONLY"
+        elif obs_ports_set & _RESTRICTED_SVC_PORTS:
+            port_profile = "CONTAINS_RESTRICTED_SERVICE_PORTS"
+        elif len(obs_ports_set) == 1:
+            port_profile = "SINGLE_PORT"
+        else:
+            port_profile = "MULTI_PORT_NON_RESTRICTED"
+
+        bogon_dst_present = any(k == "dst:BOGON_OR_SPECIAL_USE" and v > 0 for k, v in ip_spaces.items())
+        total_sent = sum(sent_vals) if sent_vals else 0
+        total_recv = sum(recv_vals) if recv_vals else 0
+        bidirectional_confirmed = bool(total_sent > 0 and total_recv > 0 and fw_semantics != "ALL_BLOCKED_OR_DENIED")
+
         summary: Dict[str, Any] = {
             "total_observed_events": observed_count,
             "supplied_input_events": supplied_count,
@@ -775,6 +838,11 @@ class DeterministicMathEngine:
             "destination_port_distribution": _top_map(dst_ports, 10),
             "protocol_distribution": _top_map(protos, 8),
             "firewall_action_distribution": _top_map(actions, 8),
+            "firewall_action_semantics": fw_semantics,
+            "port_profile": port_profile,
+            "bogon_destination_present": bogon_dst_present,
+            "bidirectional_session_established": bidirectional_confirmed,
+            "ip_boundary_distribution": _top_map(ip_spaces, 8),
             "event_type_distribution": _top_map(ev_types, 8),
             "destination_hostname_distribution": _top_map(dst_hosts, 12),
             "website_category_distribution": _top_map(web_cats, 10),

@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_c4f = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
+        use_ais42 = bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
+        use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
         use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
         use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
         use_c4 = use_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
@@ -365,21 +366,41 @@ class ModularVerdictValidator:
             failure_classification = "EVIDENCE_INSUFFICIENCY"
             action_directive = f"Missing critical mandatory evidence: {', '.join(preflight.critical_missing_fields)}."
 
-        # 4. Claim Grounding & Evidence References
+        # 4. Claim Grounding & Evidence References (distinguish material vs non-material defects under AIS42)
         if (claim_grounding.has_hallucinations or claim_grounding.unsupported_claims > 0) and clean_prop in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
-            final_verdict = "REQUIRES_ATTENTION"
-            validation_status = "REJECTED"
+            material_unsup = []
+            non_material_unsup = []
             for c in claim_grounding.claims:
                 if not c.is_grounded:
-                    evidence_ref = ", ".join(c.evidence_ids) if getattr(c, "evidence_ids", None) else c.field
-                    if c.grounding_status not in reason_codes:
-                        reason_codes.append(c.grounding_status or "UNSUPPORTED_CLAIM")
-            if "UNSUPPORTED_CLAIM" not in reason_codes:
-                reason_codes.append("UNSUPPORTED_CLAIM")
-            failed_check = "CLAIM_GROUNDING"
-            failure_severity = "HIGH"
-            failure_classification = "UNSUPPORTED_CLAIM"
-            action_directive = "One or more factual claims could not be grounded in canonical evidence."
+                    c_field_l = str(getattr(c, "field", "") or "").lower()
+                    c_stat = str(getattr(c, "grounding_status", "") or "").upper()
+                    is_non_material = bool(
+                        use_ais42
+                        and claim_grounding.grounded_claims >= 1
+                        and not claim_grounding.has_hallucinations
+                        and c_stat not in ("UNSUPPORTED_PREDICATE", "INCOMPATIBLE_EVIDENCE_TYPE", "EVIDENCE_VALUE_MISMATCH")
+                        and any(tok in c_field_l for tok in ("rule.threshold", "rule_version", "historical"))
+                    )
+                    if is_non_material:
+                        non_material_unsup.append(c)
+                    else:
+                        material_unsup.append(c)
+            if material_unsup or claim_grounding.has_hallucinations:
+                final_verdict = "REQUIRES_ATTENTION"
+                validation_status = "REJECTED"
+                for c in (material_unsup or claim_grounding.claims):
+                    if not c.is_grounded:
+                        evidence_ref = ", ".join(c.evidence_ids) if getattr(c, "evidence_ids", None) else c.field
+                        if c.grounding_status not in reason_codes:
+                            reason_codes.append(c.grounding_status or "UNSUPPORTED_CLAIM")
+                if "UNSUPPORTED_CLAIM" not in reason_codes:
+                    reason_codes.append("UNSUPPORTED_CLAIM")
+                failed_check = "CLAIM_GROUNDING"
+                failure_severity = "HIGH"
+                failure_classification = "UNSUPPORTED_CLAIM"
+                action_directive = "One or more material factual claims could not be grounded in canonical evidence."
+            elif non_material_unsup:
+                reason_codes.append("NON_MATERIAL_EXPLANATION_DEFECT")
 
         # 5. Reasoning Integrity Cross-Validation
         reasoning_res = ReasoningIntegrityEngine.evaluate_reasoning_integrity(
@@ -436,6 +457,49 @@ class ModularVerdictValidator:
                 failure_severity = "HIGH"
                 failure_classification = "CONTRADICTION"
                 action_directive = c3_contra
+
+        # 5c. AIS 4.2 Narrative High-Risk Assertion Guard (prevents Gate 7 unsupported narrative claims)
+        if use_ais42 and final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and model_reason:
+            from app.services.verdict_governance_engine import _HIGH_RISK_CLAIM_PATTERNS
+
+            present_attr_keys = {str(r.source_field or "").lower() for r in normalization_result.records if r.observed_value not in (None, "")}
+            has_org_auth_42 = bool(org_context and org_context.get("authorizes_activity") is True)
+            has_ti_42 = any(
+                k.startswith(("threat_intel.", "ioc.", "reputation.", "mitre."))
+                or ("misp" in str(r.observed_value or "").lower())
+                for r in normalization_result.records
+                for k in (str(r.source_field or "").lower(),)
+            )
+            br_v42 = facts_map.get("FACT-DIST-BYTES-RECV")
+            fw_v42 = facts_map.get("FACT-DIST-FW-ACTIONS")
+            all_blk_42 = isinstance(fw_v42, dict) and bool(fw_v42) and all(
+                str(k).lower() in ("blocked", "block", "deny", "denied", "drop", "dropped") for k in fw_v42.keys()
+            )
+            any_recv_42 = isinstance(br_v42, (int, float)) and br_v42 > 0
+            for risk_name, pat, req_signals in _HIGH_RISK_CLAIM_PATTERNS:
+                if pat.search(model_reason):
+                    if risk_name == "organizational_authorization" and has_org_auth_42:
+                        continue
+                    if risk_name == "malicious_reputation" and has_ti_42:
+                        continue
+                    if risk_name == "successful_application_communication" and any_recv_42 and not all_blk_42:
+                        continue
+                    if any(rs in present_attr_keys for rs in req_signals):
+                        continue
+                    neg_ctx = re.search(
+                        rf"(?:no\s+evidence\s+of|not\s+established|cannot\s+confirm|unverified|no\s+confirmed|not\s+a)\s+[^.]*{pat.pattern}",
+                        model_reason,
+                        re.IGNORECASE,
+                    )
+                    if not neg_ctx:
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "REJECTED"
+                        reason_codes.append("UNSUPPORTED_CLAIM")
+                        failed_check = f"NARRATIVE_HIGH_RISK_{risk_name.upper()}"
+                        failure_severity = "HIGH"
+                        failure_classification = "UNSUPPORTED_CLAIM"
+                        action_directive = f"Narrative asserts unsupported '{risk_name}' without authoritative telemetry/TI corroboration."
+                        break
 
         # 6. Verdict Semantics Consistency Check
         sem_eval = VerdictSemanticsEngine.evaluate_semantics(
@@ -874,26 +938,32 @@ class ModularVerdictValidator:
                                     use_c4d and scope_is_strictly_internal and bytes_are_zero and fw_is_denied and (has_internal_claim or has_zero_bytes_claim)
                                 ):
                                     has_specific_benign_evidence = True
-                                elif use_c4d and "bogon" in rule_id_l and not any(
+                                elif use_c4d and ("bogon" in rule_id_l or (use_ais42 and "BOGON_OR_SPECIAL_USE" in str(facts_map))) and not any(
                                     any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                                    and not any(neg in str(c.claim_text or "").lower() for neg in ("no ", "not ", "without ", "zero "))
                                     for c in grounded_claims
                                 ):
                                     bogon_zero_recv = (br_fact is None or br_fact == 0)
                                     bogon_blocked_or_timeout = (
                                         isinstance(fw_fact, dict)
                                         and bool(fw_fact)
-                                        and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout") for k in fw_fact.keys())
+                                        and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout", "close", "client-rst", "server-rst") for k in fw_fact.keys())
                                     ) or any(
                                         str(c.field or "").lower() in ("security.action", "firewall_action_distribution")
-                                        and any(dk in str(c.asserted_value or "").lower() for dk in ("timeout", "deny", "block", "drop"))
+                                        and any(dk in str(c.asserted_value or "").lower() for dk in ("timeout", "deny", "block", "drop", "close"))
                                         for c in grounded_claims
-                                    )
+                                    ) or (use_ais42 and scope_is_strictly_internal)
                                     cites_bogon_telemetry = any(
-                                        str(c.field or "").lower() in ("network.destination_ip", "destination_ip_distribution", "security.action", "firewall_action_distribution", "bytes_received_total", "network.bytes_in")
+                                        str(c.field or "").lower() in (
+                                            "network.destination_ip", "destination_ip_distribution",
+                                            "security.action", "firewall_action_distribution",
+                                            "bytes_received_total", "network.bytes_in",
+                                            "traffic_scope_distribution", "network.traffic_scope",
+                                        )
                                         for c in grounded_claims
                                     )
                                     if bogon_zero_recv and bogon_blocked_or_timeout and cites_bogon_telemetry and any(
-                                        kw in reason_l for kw in ("bogon", "5737", "test-net", "192.0.2.", "unroutable", "timeout", "no response", "zero bytes")
+                                        kw in reason_l for kw in ("bogon", "5737", "test-net", "192.0.2.", "192.0.0.", "unroutable", "timeout", "no response", "zero bytes", "internal")
                                     ):
                                         has_specific_benign_evidence = True
                             elif use_c4d and canon_arch == "DNS_SECURITY":
@@ -1010,9 +1080,10 @@ class ModularVerdictValidator:
                             failure_classification = "EVIDENCE_INSUFFICIENCY"
                             action_directive = "FALSE_POSITIVE lacks verified organizational authorization or grounded benign evidence."
 
-        if final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and not reason_codes:
+        if final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and (not reason_codes or reason_codes == ["NON_MATERIAL_EXPLANATION_DEFECT"]):
             is_decisive = True
-            reason_codes.append("EVIDENCE_VALIDATED")
+            if "EVIDENCE_VALIDATED" not in reason_codes:
+                reason_codes.append("EVIDENCE_VALIDATED")
         elif clean_prop == "REQUIRES_ATTENTION":
             final_verdict = "REQUIRES_ATTENTION"
             is_decisive = False

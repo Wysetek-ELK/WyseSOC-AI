@@ -35,6 +35,7 @@ logger = logging.getLogger("ai_verdict.org_context")
 
 SUPPORTED_CONTEXT_TYPES = (
     "AUTHORIZED_SCANNER",
+    "AUTHORIZED_TESTING_WINDOW",
     "AUTHORIZED_DNS_SERVER",
     "SECURITY_ASSESSMENT_SYSTEM",
     "INTERNAL_IP_RANGE",
@@ -42,8 +43,12 @@ SUPPORTED_CONTEXT_TYPES = (
     "CRITICAL_ASSET",
     "SERVER_CLASSIFICATION",
     "SERVICE_ACCOUNT",
+    "AUTOMATED_PROCESS",
+    "BACKUP_MONITORING_SYSTEM",
     "APPROVED_ADMIN_TOOL",
     "APPROVED_SOFTWARE",
+    "APPROVED_SAAS_SERVICE",
+    "ISP_TELECOM_INFRASTRUCTURE",
     "CUSTOMER_EXCEPTION",
     "MAINTENANCE_WINDOW",
     "APPROVED_CONFIG_CHANGE",
@@ -65,16 +70,32 @@ ALL_SUPPORTED_CONTEXT_TYPES = SUPPORTED_CONTEXT_TYPES + EXTENDED_CONTEXT_TYPES
 
 _AUTH_ELIGIBLE_CONTEXT_TYPES = frozenset({
     "AUTHORIZED_SCANNER",
+    "AUTHORIZED_TESTING_WINDOW",
     "AUTHORIZED_DNS_SERVER",
     "SECURITY_ASSESSMENT_SYSTEM",
+    "BACKUP_MONITORING_SYSTEM",
     "APPROVED_ADMIN_TOOL",
     "APPROVED_SOFTWARE",
+    "APPROVED_SAAS_SERVICE",
     "TRUSTED_INTEGRATION",
     "CUSTOMER_EXCEPTION",
     "MAINTENANCE_WINDOW",
     "APPROVED_CONFIG_CHANGE",
     "APPROVED_EXTERNAL_DESTINATION",
     "AUTHORIZED_DATA_TRANSFER",
+})
+
+# Context types that represent infrastructure/ownership only (never authorize security activity on their own)
+_NON_AUTHORIZING_INFRA_TYPES = frozenset({
+    "INTERNAL_IP_RANGE",
+    "ASSET_INVENTORY",
+    "CRITICAL_ASSET",
+    "SERVER_CLASSIFICATION",
+    "NETWORK_ZONE",
+    "DEVICE_OWNERSHIP",
+    "ISP_TELECOM_INFRASTRUCTURE",
+    "IDENTITY_INFO",
+    "SECURITY_POLICY",
 })
 
 
@@ -115,27 +136,81 @@ def _scope_allows_incident(
     users: List[str],
     ips: List[str],
     ports: Optional[List[str]] = None,
+    target_ips: Optional[List[str]] = None,
     rule_id: str,
+    archetype: str = "",
+    activity_tokens: Optional[List[str]] = None,
+    incident_timestamp_utc: Optional[datetime] = None,
 ) -> Tuple[bool, Optional[str]]:
-    """Enforces optional host/user/rule/IP/port scope restrictions in metadata_json (never blanket whitelists)."""
+    """
+    Deterministic scope & schedule verification for organizational context records.
+    Enforces host, user, IP, target IP, port, rule, archetype, activity, and recurring schedule constraints.
+    Never treats missing scope targets as blanket whitelists when restrictions are declared.
+    """
     if not isinstance(meta, dict) or not meta:
         return True, None
-    allowed_hosts = [str(x).strip().lower() for x in (meta.get("allowed_hosts") or []) if str(x).strip()]
-    if allowed_hosts and not any(_match_host(h, ah) for h in hosts for ah in allowed_hosts):
-        return False, "Observed host outside allowed_hosts scope"
-    allowed_users = [str(x).strip().lower() for x in (meta.get("allowed_users") or []) if str(x).strip()]
-    if allowed_users and not any(u in allowed_users for u in users):
-        return False, "Observed user outside allowed_users scope"
+    excluded_rules = [str(x).strip().lower() for x in (meta.get("excluded_rules") or []) if str(x).strip()]
+    if excluded_rules and rule_id and rule_id in excluded_rules:
+        return False, f"Rule '{rule_id}' explicitly excluded from organizational context scope"
+
     allowed_rules = [str(x).strip().lower() for x in (meta.get("allowed_rules") or []) if str(x).strip()]
+    if not allowed_rules and meta.get("rule_id"):
+        allowed_rules = [str(meta.get("rule_id")).strip().lower()]
     if allowed_rules and rule_id not in allowed_rules:
         return False, f"Rule '{rule_id}' outside allowed_rules scope"
+
+    allowed_arch = [str(x).strip().upper() for x in (meta.get("applicable_archetypes") or []) if str(x).strip()]
+    if allowed_arch and archetype and archetype.upper().strip() not in allowed_arch:
+        return False, f"Archetype '{archetype}' outside applicable_archetypes scope"
+
+    allowed_hosts = [str(x).strip().lower() for x in (meta.get("allowed_hosts") or []) if str(x).strip()]
+    if allowed_hosts and (not hosts or not any(_match_host(h, ah) for h in hosts for ah in allowed_hosts)):
+        return False, "Observed host outside allowed_hosts scope"
+
+    allowed_users = [str(x).strip().lower() for x in (meta.get("allowed_users") or []) if str(x).strip()]
+    if allowed_users and (not users or not any(u in allowed_users for u in users)):
+        return False, "Observed user outside allowed_users scope"
+
     allowed_ips = [str(x).strip() for x in (meta.get("allowed_ips") or []) if str(x).strip()]
-    if allowed_ips and not any(_ip_matches_pattern(ip, aip) for ip in ips for aip in allowed_ips):
+    if allowed_ips and (not ips or not any(_ip_matches_pattern(ip, aip) for ip in ips for aip in allowed_ips)):
         return False, "Observed IP outside allowed_ips scope"
+
+    allowed_targets = [str(x).strip() for x in (meta.get("allowed_targets") or meta.get("allowed_target_ips") or []) if str(x).strip()]
+    obs_targets = [str(t).strip() for t in (target_ips or []) if str(t).strip()]
+    if allowed_targets:
+        if not obs_targets:
+            return False, "Target IP required for allowed_targets scope verification"
+        if not all(any(_ip_matches_pattern(tip, at) for at in allowed_targets) for tip in obs_targets):
+            return False, "Observed destination target outside allowed_targets scope"
+
     allowed_ports = [str(x).strip() for x in (meta.get("allowed_ports") or []) if str(x).strip()]
     obs_ports = [str(p).strip() for p in (ports or []) if str(p).strip()]
-    if allowed_ports and obs_ports and not any(p in allowed_ports for p in obs_ports):
-        return False, "Observed port outside allowed_ports scope"
+    if allowed_ports:
+        if not obs_ports:
+            return False, "Destination port required for allowed_ports scope verification"
+        # Every observed port must fall inside approved ports (a port-80 scanner probing port 445 is NOT authorized)
+        if not all(p in allowed_ports for p in obs_ports):
+            return False, "Observed port outside allowed_ports scope"
+
+    allowed_acts = [str(x).strip().lower() for x in (meta.get("allowed_activities") or []) if str(x).strip()]
+    obs_acts = [str(a).strip().lower() for a in (activity_tokens or []) if str(a).strip()]
+    if allowed_acts and (not obs_acts or not any(aa in oa or oa in aa for aa in allowed_acts for oa in obs_acts)):
+        return False, "Observed activity outside allowed_activities scope"
+
+    sched = meta.get("schedule_window")
+    if isinstance(sched, dict) and sched and incident_timestamp_utc is not None:
+        days = [int(d) for d in (sched.get("days_of_week") or []) if isinstance(d, (int, float)) or str(d).isdigit()]
+        if days and incident_timestamp_utc.weekday() not in days:
+            return False, "Incident occurred outside authorized days_of_week schedule"
+        start_hr = sched.get("start_hour_utc")
+        end_hr = sched.get("end_hour_utc")
+        if start_hr is not None and end_hr is not None:
+            hr = incident_timestamp_utc.hour
+            s_i, e_i = int(start_hr), int(end_hr)
+            in_hr = (s_i <= hr <= e_i) if s_i <= e_i else (hr >= s_i or hr <= e_i)
+            if not in_hr:
+                return False, "Incident occurred outside authorized UTC hour window"
+
     return True, None
 
 
@@ -522,7 +597,7 @@ class OrganizationalContextService:
                 "summary": "Organizational context store unavailable; context status is UNKNOWN.",
             }
 
-        # Strict tenant isolation: only query exact tenant
+        # Strict tenant isolation: only query exact tenant, verified & approved (never revoked/rejected/unverified)
         rows = (
             await db.execute(
                 select(OrganizationalContextRecord).where(
@@ -536,12 +611,15 @@ class OrganizationalContextService:
         # Filter by allowed types and temporal validity
         allowed_set = {t.upper().strip() for t in allowed_context_types}
         ips = [str(x).strip() for x in (observed_entities.get("ips") or []) if x]
+        target_ips = [str(x).strip() for x in (observed_entities.get("dst_ips") or observed_entities.get("target_ips") or []) if x]
         domains = [str(x).strip().lower() for x in (observed_entities.get("domains") or []) if x]
         hosts = [str(x).strip().lower() for x in (observed_entities.get("hosts") or []) if x]
         users = [str(x).strip().lower() for x in (observed_entities.get("users") or []) if x]
         processes = [str(x).strip().lower() for x in (observed_entities.get("processes") or []) if x]
         ports = [str(x).strip() for x in (observed_entities.get("ports") or []) if x]
+        activities = [str(x).strip().lower() for x in (observed_entities.get("activities") or []) if x]
         rule_id = str(observed_entities.get("rule_id") or "").strip().lower()
+        archetype = str(observed_entities.get("archetype") or "").strip().upper()
 
         matched: List[Dict[str, Any]] = []
         authorizes_activity = False
@@ -567,41 +645,82 @@ class OrganizationalContextService:
 
             pat = (rec.match_pattern or rec.context_value or "").strip()
             pat_l = pat.lower()
+            rec_meta = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+
+            # Enforce explicit entity or rule/scope binding (never allow unscoped wildcard authorization)
+            has_explicit_scope = bool(
+                rec_meta.get("allowed_rules")
+                or rec_meta.get("rule_id")
+                or rec_meta.get("allowed_hosts")
+                or rec_meta.get("allowed_ips")
+                or rec_meta.get("allowed_users")
+                or rec_meta.get("allowed_targets")
+                or rec_meta.get("allowed_activities")
+            )
 
             hit_reason = None
             if any(_ip_matches_pattern(ip, pat) for ip in ips):
                 hit_reason = f"IP match ({pat})"
-            elif any(_match_domain(d, pat) for d in domains if pat_l):
+            elif any(_match_domain(d, pat) for d in domains if pat_l and pat_l != "*"):
                 hit_reason = f"Domain match ({pat})"
-            elif any(_match_host(h, pat) for h in hosts if pat_l):
+            elif any(_match_host(h, pat) for h in hosts if pat_l and pat_l != "*"):
                 hit_reason = f"Host match ({pat})"
-            elif any(u == pat_l for u in users if pat_l):
+            elif any(u == pat_l for u in users if pat_l and pat_l != "*"):
                 hit_reason = f"Identity/service account match ({pat})"
-            elif any(_match_process_name(p, pat) for p in processes if pat_l):
+            elif any(_match_process_name(p, pat) for p in processes if pat_l and pat_l != "*"):
                 hit_reason = f"Software/tool match ({pat})"
-            elif rec.context_type in ("MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION", "APPROVED_CONFIG_CHANGE", "SECURITY_POLICY"):
-                meta_rule = str((rec.metadata_json or {}).get("rule_id") or "").strip().lower()
+            elif rec.context_type in (
+                "MAINTENANCE_WINDOW",
+                "AUTHORIZED_TESTING_WINDOW",
+                "CUSTOMER_EXCEPTION",
+                "APPROVED_CONFIG_CHANGE",
+                "SECURITY_POLICY",
+            ):
+                meta_rule = str(rec_meta.get("rule_id") or "").strip().lower()
                 if meta_rule and rule_id and meta_rule == rule_id:
                     hit_reason = f"Active {rec.context_type} for rule {rule_id}"
-                elif pat_l == "*" or (rule_id and pat_l == rule_id):
-                    hit_reason = f"Active {rec.context_type}"
+                elif rule_id and pat_l == rule_id:
+                    hit_reason = f"Active {rec.context_type} for rule {rule_id}"
+                elif pat_l == "*" and has_explicit_scope:
+                    hit_reason = f"Scoped {rec.context_type}"
 
             if hit_reason:
-                rec_meta = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
                 in_scope, scope_msg = _scope_allows_incident(
-                    rec_meta, hosts=hosts, users=users, ips=ips, ports=ports, rule_id=rule_id
+                    rec_meta,
+                    hosts=hosts,
+                    users=users,
+                    ips=ips,
+                    ports=ports,
+                    target_ips=target_ips,
+                    rule_id=rule_id,
+                    archetype=archetype,
+                    activity_tokens=activities,
+                    incident_timestamp_utc=now_cmp,
                 )
-                # INTERNAL_IP_RANGE, ASSET_INVENTORY, CRITICAL_ASSET, NETWORK_ZONE, PROHIBITED_SOFTWARE,
-                # THREAT_CONTEXT, and SECURITY_POLICY provide enrichment, NOT automatic benign authorization!
-                # Also, scoped records outside scope or requiring a change ticket do not blindly authorize.
+                # Infrastructure / ownership / ISP / policy / prohibitive entries NEVER grant activity authorization!
+                # SERVICE_ACCOUNT & AUTOMATED_PROCESS grant authorization ONLY if explicitly scoped to allowed_rules/allowed_activities.
                 requires_ticket = bool(rec_meta.get("requires_change_ticket"))
+                ctype_u = str(rec.context_type or "").upper()
+                service_acct_scoped = bool(
+                    ctype_u in ("SERVICE_ACCOUNT", "AUTOMATED_PROCESS")
+                    and (rec_meta.get("allowed_rules") or rec_meta.get("allowed_activities"))
+                    and bool(rec_meta.get("grants_authorization", True))
+                )
                 grants_auth = (
-                    rec.context_type in _AUTH_ELIGIBLE_CONTEXT_TYPES
+                    (ctype_u in _AUTH_ELIGIBLE_CONTEXT_TYPES or service_acct_scoped)
+                    and ctype_u not in _NON_AUTHORIZING_INFRA_TYPES
                     and in_scope
                     and not requires_ticket
                 )
                 if grants_auth:
                     authorizes_activity = True
+
+                # Organization-wide vs rule-specific applicability metadata (without entry duplication)
+                rule_scope_list = [str(x).strip() for x in (rec_meta.get("allowed_rules") or []) if str(x).strip()]
+                if not rule_scope_list and rec_meta.get("rule_id"):
+                    rule_scope_list = [str(rec_meta["rule_id"]).strip()]
+                applicability_scope = "RULE_SPECIFIC" if rule_scope_list else "TENANT_WIDE"
+
                 matched.append(
                     {
                         "id": rec.id,
@@ -609,13 +728,19 @@ class OrganizationalContextService:
                         "context_type": rec.context_type,
                         "context_value": rec.context_value,
                         "source_system": rec.source_system,
+                        "authoritative_evidence_source": rec_meta.get("authoritative_evidence_source") or rec.source_system,
+                        "approving_authority": rec_meta.get("approving_authority") or rec.approved_by,
                         "verification_status": rec.verification_status,
                         "approval_status": rec.approval_status,
+                        "revocation_status": "REVOKED" if rec.approval_status == "REVOKED" else "ACTIVE",
                         "record_version": rec.record_version,
+                        "applicability_scope": applicability_scope,
+                        "applicable_rules": rule_scope_list,
                         "in_scope": in_scope,
                         "scope_limitation": scope_msg or ("Requires verified change ticket" if requires_ticket else None),
                         "grants_authorization": grants_auth,
                         "match_reason": hit_reason,
+                        "effective_date": rec.valid_from.isoformat() if rec.valid_from else None,
                         "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
                     }
                 )
@@ -1065,4 +1190,83 @@ class OrganizationalContextService:
             "created_records": created_records,
             "missing_manual_context_required": missing_manual,
             "errors": errors,
+        }
+
+    @classmethod
+    async def get_record_audit_history(
+        cls,
+        db: AsyncSession,
+        *,
+        record_id: str,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        """Returns immutable AuditLog trail for an OrganizationalContextRecord."""
+        rows = (
+            await db.execute(
+                select(AuditLog)
+                .where(
+                    AuditLog.resource_type == "ORGANIZATIONAL_CONTEXT",
+                    AuditLog.resource_id == record_id,
+                )
+                .order_by(desc(AuditLog.created_at))
+                .limit(limit)
+            )
+        ).scalars().all()
+        return [
+            {
+                "id": r.id,
+                "timestamp": r.created_at.isoformat() if r.created_at else None,
+                "username": r.username,
+                "action": r.action,
+                "details": r.details or {},
+            }
+            for r in rows
+        ]
+
+    @classmethod
+    async def generate_manual_verification_checklist(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+        customer: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Generates a consolidated, tenant-isolated manual verification checklist for tenant owners
+        where authoritative organizational context is missing (never auto-approves or fabricates context).
+        """
+        discovery = await cls.discover_proposed_context_for_cohort(
+            db, cohort_key=cohort_key, persist=False
+        )
+        approved_rows = await cls.list_records(db, customer=customer, only_approved=True)
+        approved_by_cust_type: Dict[Tuple[str, str], List[str]] = {}
+        for r in approved_rows:
+            approved_by_cust_type.setdefault((r.customer, r.context_type), []).append(r.match_pattern or r.context_value)
+
+        checklist: List[Dict[str, Any]] = []
+        for item in discovery.get("missing_manual_context_required") or []:
+            ctype = str(item.get("context_type") or "")
+            for cust in (item.get("customers") or []):
+                if customer and cust != customer:
+                    continue
+                existing_patterns = approved_by_cust_type.get((cust, ctype), [])
+                checklist.append({
+                    "tenant": cust,
+                    "context_type": ctype,
+                    "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+                    "existing_approved_count": len(existing_patterns),
+                    "affected_incident_count": len(item.get("needed_for_incidents") or []),
+                    "sample_incidents": (item.get("needed_for_incidents") or [])[:10],
+                    "observed_entities_to_verify": (item.get("observed_candidates_requiring_human_confirmation") or [])[:15],
+                    "verification_questions": [
+                        f"Confirm whether the observed entities are explicitly authorized under tenant '{cust}' for '{ctype}'.",
+                        "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference.",
+                    ],
+                })
+
+        return {
+            "cohort_key": cohort_key,
+            "tenant_filter": customer,
+            "checklist_count": len(checklist),
+            "checklist": checklist,
         }

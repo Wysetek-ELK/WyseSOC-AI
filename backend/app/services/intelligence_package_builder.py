@@ -385,6 +385,73 @@ class IntelligencePackageBuilder:
             "prompt_injection_signals_detected": len(inj_signals),
         }
 
+        # 7-Stage Analytical Separation (Phase D: Correlation != Threat != Policy Violation != Compromise)
+        corr_matched = corr_exec.supplied_event_rule_reproduction.value
+        dist_sum = math_summary.get("multi_event_distribution_summary") or {}
+        ti_matches = list((sec_intel or {}).get("verified_current_threat_intel") or [])
+        org_auth_granted = bool(org_ctx.get("authorizes_activity") is True)
+        org_prohibited = str(org_ctx.get("authorization_state") or "").upper() == "VERIFIED_UNAUTHORIZED"
+        arch_u = str(rule_ref.get("archetype") or "GENERIC_UNKNOWN").upper()
+
+        has_edr_compromise = any(
+            any(tok in str(k).lower() for tok in ("edr.compromise", "edr.exploit", "lsass", "ransomware", "malware_verdict"))
+            for ev in norm_events
+            for k in (ev.raw_attributes or {}).keys()
+        )
+        sec_activity = (
+            "ESTABLISHED"
+            if (corr_matched == "SATISFIED" or len(norm_events) > 0)
+            else ("NOT_ESTABLISHED" if corr_matched == "NOT_SATISFIED" else "UNKNOWN")
+        )
+        malicious_est = (
+            "ESTABLISHED"
+            if (ti_matches or has_edr_compromise)
+            else ("NOT_ESTABLISHED" if org_auth_granted else "UNKNOWN")
+        )
+        compromise_est = (
+            "ESTABLISHED"
+            if has_edr_compromise
+            else ("NOT_ESTABLISHED" if dist_sum.get("firewall_action_semantics") == "ALL_BLOCKED_OR_DENIED" else "UNKNOWN")
+        )
+        policy_viol_est = (
+            "ESTABLISHED"
+            if org_prohibited
+            else ("NOT_ESTABLISHED" if org_auth_granted else "UNKNOWN")
+        )
+        benign_est = (
+            "ESTABLISHED"
+            if (org_auth_granted and not ti_matches and not has_edr_compromise)
+            else "UNKNOWN"
+        )
+        analytical_stages = {
+            "correlation_rule_matched": corr_matched,
+            "security_relevant_activity_occurred": sec_activity,
+            "organizational_policy_violation_established": policy_viol_est,
+            "malicious_activity_established": malicious_est,
+            "successful_compromise_established": compromise_est,
+            "authorized_or_benign_activity_established": benign_est,
+            "evidence_insufficient_for_definitive_verdict": bool(conflicts or (not norm_events)),
+            "rule_validation_summary": {
+                "where_conditions_status": corr_exec.confirmed_normalized_event_filter.value,
+                "boolean_logic_status": corr_exec.deterministic_status,
+                "thresholds_status": (
+                    "DEFICIT"
+                    if (corr_exec.qualifying_bounds.minimum_threshold_deficit or 0) > 0
+                    else ("SATISFIED" if corr_matched == "SATISFIED" else "UNKNOWN")
+                ),
+                "aggregation_grouping_status": f"{corr_exec.observed_destination_groups} groups",
+                "time_window_status": (
+                    f"{corr_exec.time_window_seconds}s" if corr_exec.time_window_seconds is not None else "UNSPECIFIED"
+                ),
+                "sequence_requirements_status": (
+                    "UNSUPPORTED_TEMPORAL_SEQUENCE"
+                    if any("TEMPORAL" in u or "FOLLOWED_BY" in u for u in unsupported_sem)
+                    else "STANDARD"
+                ),
+                "archetype": arch_u,
+            },
+        }
+
         return VerifiedIntelligencePackage(
             schema_version=PACKAGE_SCHEMA_VERSION,
             incident_reference=clean_meta,
@@ -399,5 +466,6 @@ class IntelligencePackageBuilder:
             material_unknowns=sorted(set(unknowns)),
             input_conflicts=conflicts,
             unsupported_semantics=unsupported_sem,
+            analytical_stage_assessment=analytical_stages,
             package_integrity=pkg_integrity,
         )

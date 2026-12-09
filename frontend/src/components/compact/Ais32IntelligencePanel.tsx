@@ -1089,6 +1089,9 @@ export function Ais32IntelligencePanel({
                         <div>Max Prompt / Limit: <span className="text-slate-200">{displayMetrics?.max_single_request_prompt_tokens ?? 0} / {displayMetrics?.configured_context_limit ?? 8192}</span></div>
                         <div className="col-span-2">Cumulative Tokens: <span className="text-slate-200">{displayMetrics?.cumulative_tokens ?? ((displayMetrics?.total_prompt_tokens ?? 0) + (displayMetrics?.total_completion_tokens ?? 0))} (P:{displayMetrics?.total_prompt_tokens ?? 0} + C:{displayMetrics?.total_completion_tokens ?? 0})</span></div>
                         <div className="col-span-2">Abstentions (TP/FP/Inc): <span className="text-amber-200">{displayMetrics?.tp_abstentions ?? 0}/{displayMetrics?.fp_abstentions ?? 0}/{displayMetrics?.inconclusive_escalated ?? 0}</span></div>
+                        <div className="col-span-2 text-slate-400">
+                          Cert Scope: <span className="text-slate-200">{slot.data?.cohort_key ?? "N/A"}</span> • Layer: <span className="text-cyan-200">{slot.label.startsWith("Mode C") ? "Governed Operational" : (slot.label.startsWith("Mode B") ? "Validated App" : "Raw LLM")}</span>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1100,6 +1103,31 @@ export function Ais32IntelligencePanel({
               );
             })}
           </div>
+
+          {(evalModeB?.calibration_suite || evalModeB?.validator_effectiveness) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              {evalModeB?.calibration_suite && (
+                <div className="p-2.5 rounded-lg border border-indigo-900/60 bg-indigo-950/20 text-slate-200 space-y-1">
+                  <div className="font-semibold text-indigo-300">
+                    Confidence Calibration &amp; Reliability ({evalModeB.cohort_key})
+                  </div>
+                  <div className="font-mono text-[10px]">
+                    ECE: {evalModeB.calibration_suite.ece_pct ?? "N/A"}% • Brier: {evalModeB.calibration_suite.brier_score ?? "N/A"} • 90–100 Band Acc: {evalModeB.calibration_suite.confidence_band_accuracy?.["90-100"]?.accuracy_pct ?? "N/A"}% (N={evalModeB.calibration_suite.confidence_band_accuracy?.["90-100"]?.count ?? 0})
+                  </div>
+                </div>
+              )}
+              {evalModeB?.validator_effectiveness && (
+                <div className="p-2.5 rounded-lg border border-emerald-900/60 bg-emerald-950/20 text-slate-200 space-y-1">
+                  <div className="font-semibold text-emerald-300">
+                    Validator Precision &amp; Net Contribution
+                  </div>
+                  <div className="font-mono text-[10px]">
+                    Beneficial: {evalModeB.validator_effectiveness.beneficial_corrections ?? 0} • Harmful Rej: {evalModeB.validator_effectiveness.harmful_rejections ?? 0} • Harmful Ovr: {evalModeB.validator_effectiveness.harmful_overrides ?? 0} • Net Delta: {evalModeB.validator_effectiveness.selective_accuracy_delta_pct ?? "N/A"}%
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {(repeatabilitySummary || evidenceGaps) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">

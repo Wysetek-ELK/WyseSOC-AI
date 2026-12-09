@@ -513,8 +513,14 @@ class ModelClaimExtractor:
             neg_terms = neg_terms + (
                 "no malicious", "no external malicious", "not a malicious",
                 "without malicious", "non malicious", "no indication of malicious",
+                "no threat intel", "no threat-intel", "without threat intel",
+                "zero threat intel", "no ioc", "no indicator", "not a threat",
             )
-        if any(kw in claim_corpus for kw in reputation_keywords) and not any(neg in claim_corpus for neg in neg_terms):
+        has_neg_reputation = any(neg in claim_corpus for neg in neg_terms) or (
+            candidate_grounding
+            and bool(re.search(r"\b(?:no|not|without|zero|none|absent)\s+(?:corroborating\s+)?(?:threat[- ]?intel|ioc|malicious|malware|bypass)\b", claim_corpus))
+        )
+        if any(kw in claim_corpus for kw in reputation_keywords) and not has_neg_reputation:
             if rec_field in ("security.action", "endpoint.process_blocked", "endpoint.file_quarantined", "action"):
                 return (
                     False,
@@ -537,6 +543,21 @@ class ModelClaimExtractor:
             )
             has_ti = any(rec_field.startswith(tf) or tf in rec_field for tf in ti_fields)
             has_forensic = any(rec_field.startswith(df) or rec_field == df for df in direct_forensic_fields)
+            if not has_ti and not has_forensic and candidate_grounding:
+                # Generalized TI feed / same-event IOC corroboration (e.g. MISP/IOC indicator record on same event)
+                same_ev_recs = (
+                    [r for r in all_records if r.source_event_id in (matched_rec.source_event_id, "TOP")]
+                    if matched_rec.source_event_id
+                    else all_records
+                )
+                has_ti = any(
+                    any(str(r.source_field or "").lower().startswith(tf) or tf in str(r.source_field or "").lower() for tf in ti_fields)
+                    or (
+                        str(r.source_field or "").lower() in ("security.event_type", "threat_intel.indicator", "threat_intel.threat_name")
+                        and any(tok in str(r.observed_value or "").lower() for tok in ("misp", "malwareip", "threat_intel", "ioc"))
+                    )
+                    for r in same_ev_recs
+                )
             if not has_ti and not has_forensic:
                 return (
                     False,
@@ -595,6 +616,15 @@ class ModelClaimExtractor:
                         for r in all_records
                     )
                     if same_ev_action:
+                        has_action_field = True
+                elif str(getattr(matched_rec, "evidence_id", "") or "").startswith("FACT-"):
+                    # Aggregate FACT-DIST-* citations may describe blocked traffic when all observed actions confirm block/deny
+                    obs_acts = [
+                        str(r.observed_value or "").lower()
+                        for r in all_records
+                        if any(r.source_field.lower().startswith(af) or af == r.source_field.lower() for af in action_fields)
+                    ]
+                    if obs_acts and all(any(tok in av for tok in ("block", "deny", "denied", "drop", "quarantine", "terminat")) for av in obs_acts):
                         has_action_field = True
             if not has_action_field:
                 return (

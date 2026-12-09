@@ -1,0 +1,467 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.database import Base
+from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+from app.models.incident import Incident, IncidentEvent
+from app.models.rule import Rule
+from app.schemas.dynamic_rule_contract import DynamicRuleContract
+from app.services.ais32_benchmark_service import (
+    AIS32BenchmarkService,
+    AIS_3_3_PILOT_COHORT_ID,
+    AIS_4_1_DEV20_COHORT_ID,
+    AIS_4_2_FRESH_HOLDOUT_COHORT_ID,
+)
+from app.services.blind_review_guard import AIS_3_0_HOLDOUT_COHORT_ID
+from app.services.calibration_evaluation_service import CalibrationEvaluationService
+from app.services.evidence_preflight_validator import EvidencePreflightValidator
+from app.services.evidence_sufficiency_engine import EvidenceSufficiencyEngine
+from app.services.intelligence_package_builder import IntelligencePackageBuilder
+from app.services.model_claim_extractor import ModelClaimExtractor
+from app.services.modular_verdict_validator import ModularVerdictValidator
+from app.services.organizational_context_service import (
+    ALL_SUPPORTED_CONTEXT_TYPES,
+    OrganizationalContextService,
+)
+from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+from app.services.universal_prompt_engine import UniversalPromptEngine
+from app.services.verdict_trustworthiness_engine import EvidenceConfidenceCalibrator
+from app.services.verdict_semantics_engine import VerdictSemanticsEngine
+
+
+async def _make_memory_db() -> AsyncSession:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    return sess()
+
+
+@pytest.mark.asyncio
+async def test_phase_c_org_context_scope_schedule_revocation_and_non_auth():
+    db = await _make_memory_db()
+    try:
+        for expected in (
+            "ISP_TELECOM_INFRASTRUCTURE",
+            "BACKUP_MONITORING_SYSTEM",
+            "AUTHORIZED_TESTING_WINDOW",
+            "AUTOMATED_PROCESS",
+            "APPROVED_SAAS_SERVICE",
+        ):
+            assert expected in ALL_SUPPORTED_CONTEXT_TYPES
+
+        now = datetime(2026, 12, 9, 14, 0, 0)
+        # 1. Known ISP / asset ownership MUST NOT authorize activity
+        isp = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="ISP_TELECOM_INFRASTRUCTURE",
+            context_value="Blazenet ISP Gateway",
+            match_pattern="203.0.113.10",
+            auto_approve=True,
+        )
+        assert isp.approval_status == "APPROVED"
+
+        res_isp = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["203.0.113.10"], "dst_ips": ["203.0.113.10"], "ports": ["443"], "rule_id": "PH_RULE_EXCESS_DENY_SRC"},
+            incident_timestamp=now,
+        )
+        assert res_isp["context_status"] == "VERIFIED_MATCH"
+        assert res_isp["authorizes_activity"] is False
+        assert res_isp["matched_records"][0]["grants_authorization"] is False
+
+        # 2. Authorized scanner scoped to ports [80, 443] & specific UTC hours (13..15)
+        scanner = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="AUTHORIZED_SCANNER",
+            context_value="Qualys VAPT Scanner",
+            match_pattern="10.10.10.50",
+            valid_from=now - timedelta(days=1),
+            valid_until=now + timedelta(days=1),
+            metadata_json={
+                "allowed_ports": ["80", "443"],
+                "allowed_rules": ["PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"],
+                "schedule_window": {"start_hour_utc": 13, "end_hour_utc": 15},
+                "authoritative_evidence_source": "SOC-VAPT-TICKET-2026-12",
+                "approving_authority": "ciso_office",
+            },
+            auto_approve=True,
+        )
+
+        # In-scope match
+        res_in = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["10.10.10.50"], "ports": ["443"], "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"},
+            incident_timestamp=now,
+        )
+        assert res_in["authorizes_activity"] is True
+        assert res_in["matched_records"][0]["applicability_scope"] == "RULE_SPECIFIC"
+        assert res_in["matched_records"][0]["approving_authority"] == "ciso_office"
+
+        # Out-of-scope port (scanner probed 445 alongside 443 -> MUST NOT authorize)
+        res_bad_port = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["10.10.10.50"], "ports": ["443", "445"], "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"},
+            incident_timestamp=now,
+        )
+        assert res_bad_port["authorizes_activity"] is False
+        assert res_bad_port["matched_records"][0]["in_scope"] is False
+
+        # Out-of-schedule time (20:00 UTC) -> MUST NOT authorize
+        res_bad_time = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["10.10.10.50"], "ports": ["443"], "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"},
+            incident_timestamp=datetime(2026, 12, 9, 20, 0, 0),
+        )
+        assert res_bad_time["authorizes_activity"] is False
+
+        # Tenant isolation: GDC_NOC must not see Demo-SOC scanner
+        res_cross = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="GDC_NOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["10.10.10.50"], "ports": ["443"], "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"},
+            incident_timestamp=now,
+        )
+        assert res_cross["context_status"] == "UNKNOWN"
+        assert res_cross["authorizes_activity"] is False
+
+        # Revocation & audit history
+        await OrganizationalContextService.approve_or_revoke_record(
+            db,
+            record_id=scanner.id,
+            action="REVOKE",
+            actor_username="admin",
+            is_admin=True,
+            reason="VAPT window concluded",
+        )
+        res_rev = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=list(ALL_SUPPORTED_CONTEXT_TYPES),
+            observed_entities={"ips": ["10.10.10.50"], "ports": ["443"], "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"},
+            incident_timestamp=now,
+        )
+        assert res_rev["authorizes_activity"] is False
+        hist = await OrganizationalContextService.get_record_audit_history(db, record_id=scanner.id)
+        assert any(h["action"] == "ORG_CONTEXT_REVOKE" for h in hist)
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_phase_b_dataset_governance_and_fresh_holdout_isolation():
+    db = await _make_memory_db()
+    try:
+        r1 = Rule(rule_id="PH_RULE_A", name="Rule A", event_type="PH_RULE_A", pattern_logic="eventType = 'PH_RULE_A'")
+        r2 = Rule(rule_id="PH_RULE_B", name="Rule B", event_type="PH_RULE_B", pattern_logic="eventType = 'PH_RULE_B'")
+        db.add_all([r1, r2])
+        await db.flush()
+
+        # Prior cohorts: DEV20, HOLDOUT_100, PILOT_40
+        c_dev = BenchmarkCohort(cohort_key=AIS_4_1_DEV20_COHORT_ID, name="Dev20", is_frozen=True, excluded_from_learning=True)
+        c_h100 = BenchmarkCohort(cohort_key=AIS_3_0_HOLDOUT_COHORT_ID, name="Holdout100", is_frozen=True, excluded_from_learning=True)
+        c_pil = BenchmarkCohort(cohort_key=AIS_3_3_PILOT_COHORT_ID, name="Pilot40", is_frozen=True, excluded_from_learning=True)
+        db.add_all([c_dev, c_h100, c_pil])
+        await db.flush()
+
+        for idx in range(1, 35):
+            cust = "Demo-SOC" if idx % 2 == 0 else "GDC_NOC"
+            rule_obj = r1 if idx % 2 == 0 else r2
+            inc = Incident(
+                incident_id=str(10000 + idx),
+                title=f"Incident {idx}",
+                rule_id=rule_obj.id,
+                event_type=rule_obj.event_type,
+                customer=cust,
+                source_ip=f"10.0.{idx // 10}.{idx % 10 + 1}",
+                reporting_device=f"fw-{idx % 3}",
+                first_seen_epoch=1700000000 + idx * 100,
+                severity="MEDIUM",
+            )
+            db.add(inc)
+            await db.flush()
+            db.add(IncidentEvent(
+                incident_id=inc.id,
+                event_id=f"ev-{idx}",
+                attributes={"srcIpAddr": inc.source_ip, "destIpAddr": f"198.51.100.{idx}", "destIpPort": 443, "action": "deny", "eventType": rule_obj.event_type},
+                raw_log=f"srcip={inc.source_ip} dstip=198.51.100.{idx} dstport=443 action=deny",
+            ))
+            if idx <= 2:
+                db.add(BenchmarkCohortItem(cohort_id=c_dev.id, incident_db_id=inc.id, fortisiem_incident_id=inc.incident_id, rule_id=rule_obj.rule_id, customer=cust))
+            elif idx <= 5:
+                db.add(BenchmarkCohortItem(cohort_id=c_h100.id, incident_db_id=inc.id, fortisiem_incident_id=inc.incident_id, rule_id=rule_obj.rule_id, customer=cust))
+            elif idx <= 8:
+                db.add(BenchmarkCohortItem(cohort_id=c_pil.id, incident_db_id=inc.id, fortisiem_incident_id=inc.incident_id, rule_id=rule_obj.rule_id, customer=cust))
+        await db.commit()
+
+        built = await AIS32BenchmarkService.build_ais42_fresh_holdout_cohort(
+            db, cohort_key=AIS_4_2_FRESH_HOLDOUT_COHORT_ID, target_min=20, target_max=30, freeze=True
+        )
+        assert built["selected_count"] == 26
+        assert built["is_frozen"] is True
+        gov = await AIS32BenchmarkService.audit_ais42_dataset_governance(db)
+        assert gov["isolation_verified"] is True
+        assert gov["b2_fresh_holdout"]["b1_fid_overlap"] == 0
+        assert gov["b2_fresh_holdout"]["b3_fid_overlap"] == 0
+        assert gov["b3_protected_pilot"]["item_count"] == 3
+    finally:
+        await db.close()
+
+
+def test_phase_d_deterministic_stages_and_archetype_sufficiency():
+    # 1. Verify WEB_POL_VIOLATION maps to WEB_FILTER_POLICY under AIS42-CANDIDATE
+    assert (
+        VerdictSemanticsEngine.canonical_archetype(
+            "FIREWALL_SECURITY",
+            rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+            candidate_profile="AIS42-CANDIDATE",
+        )
+        == "WEB_FILTER_POLICY"
+    )
+
+    # 2. Verify 7-stage separation & special-use bogon boundary classification
+    pkg = IntelligencePackageBuilder.build_package(
+        incident_id="5119",
+        incident_metadata={"incident_id": "5119", "incidentCount": 1},
+        raw_events=[{
+            "event_id": "e1",
+            "srcIpAddr": "172.25.24.228",
+            "destIpAddr": "192.0.0.1",
+            "destIpPort": 53,
+            "action": "accept",
+            "sentBytes64": 68,
+            "rcvdBytes64": 0,
+            "eventType": "FTNT-FGT-00013",
+        }],
+        rule_id="PH_RULE_BOGON_TRAFFIC",
+        rule_name="Bogon Traffic",
+        rule_version="1",
+        rule_text="eventType = 'PH_RULE_BOGON_TRAFFIC'",
+        include_multi_event_summary=True,
+    )
+    dist = pkg.correlation_execution.deterministic_summary["multi_event_distribution_summary"]
+    assert dist["bogon_destination_present"] is True
+    assert pkg.analytical_stage_assessment["malicious_activity_established"] == "UNKNOWN"
+    assert pkg.analytical_stage_assessment["successful_compromise_established"] == "UNKNOWN"
+    assert "rule_validation_summary" in pkg.analytical_stage_assessment
+
+    # 3. Verify NO_LOGS_FROM_DEVICE is NOT misclassified as benign informational
+    rule = Rule(id="r-op", rule_id="PH_RULE_NO_LOGS_FROM_DEVICE", name="No Logs From Device", event_type="PH_RULE_NO_LOGS_FROM_DEVICE")
+    inc = Incident(id="i-op", incident_id="11002", title="No Logs From Device", event_type="PH_RULE_NO_LOGS_FROM_DEVICE", customer="Demo-SOC", severity="HIGH")
+    inc.events = [
+        IncidentEvent(
+            incident_id=inc.id,
+            event_id="e-op-1",
+            attributes={"hostName": "fw-01", "eventSeverityCat": "HIGH", "eventType": "PH_DEV_MON_LOG_STOPPED", "eventsPerSec": 0.0},
+            raw_log="hostName=fw-01 eventSeverityCat=HIGH msg=Device stopped sending logs",
+        )
+    ]
+    norm_res, _, _ = UniversalPromptEngine.prepare_canonical_incident(incident=inc, rule=rule)
+    suff = EvidenceSufficiencyEngine.assess_pre_llm_sufficiency(
+        archetype="OPERATIONAL_MONITORING",
+        rule_id="PH_RULE_NO_LOGS_FROM_DEVICE",
+        rule_name="No Logs From Device",
+        norm_result=norm_res,
+        intel_package=pkg,
+        org_context={"context_status": "UNKNOWN", "authorizes_activity": False},
+    )
+    assert suff.signals["is_log_stoppage_rule"] is True
+    assert suff.signals["is_info_op"] is False
+    assert suff.authorization_relevant is True
+
+
+def test_phase_f_validator_precision_fixes_cycle5a_defects():
+    # Case 1 (16145/16149 pattern): Negated threat-intel claim on blocked Advertising web-filter FP MUST validate
+    inc_web = Incident(id="i-w", incident_id="16145", title="Web Pol", event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST", customer="GDC_NOC")
+    inc_web.events = [
+        IncidentEvent(
+            incident_id=inc_web.id,
+            event_id="ew1",
+            attributes={
+                "srcIpAddr": "172.25.24.10",
+                "destIpAddr": "142.250.1.1",
+                "webCategory": "Advertising",
+                "action": "blocked",
+                "rcvdBytes64": 0,
+                "eventType": "FTNT-FGT-web-ftgd-cat-blk",
+            },
+            raw_log="srcip=172.25.24.10 catdesc=Advertising action=blocked rcvdbyte=0",
+        )
+    ]
+    rule_web = Rule(id="rw", rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST", name="Web Pol", event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST")
+    norm_web, _, _ = UniversalPromptEngine.prepare_canonical_incident(incident=inc_web, rule=rule_web)
+    dyn_web = DynamicRuleContract(
+        contract_id="c-web",
+        fortisiem_rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        rule_name="Web Pol",
+        rule_definition_hash="hash-web-pol",
+        rule_archetype="FIREWALL_SECURITY",
+        detection_objective="Detect blocked/permitted web policy violations",
+        mandatory_evidence_fields=["network.source_ip", "security.action"],
+    )
+    leg_web = RuleIntelligenceEngine.to_legacy_evidence_contract(dyn_web, force_approved_for_eval=True)
+    model_out_web = {
+        "verdict": "FALSE_POSITIVE",
+        "confidence": 92,
+        "confidence_scale": "PERCENT_0_100",
+        "reason": "Blocked outbound Advertising web request with zero received bytes and no threat intel or bypass.",
+        "detection_validity": "CONFIRMED",
+        "activity_characterization": "BENIGN_AUTHORIZED",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "NOT_DETECTED",
+        "supporting_claims": [
+            {"claim_id": "CLM-1", "field": "webCategory", "asserted_value": "Advertising", "claim_text": "webCategory Advertising blocked with no threat intel", "evidence_ids": [r.evidence_id for r in norm_web.records if r.source_field == "webCategory"]},
+            {"claim_id": "CLM-2", "field": "network.bytes_in", "asserted_value": "0", "claim_text": "0 bytes received", "evidence_ids": [r.evidence_id for r in norm_web.records if r.source_field == "network.bytes_in"]},
+        ],
+    }
+    gr_web = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="16145",
+        raw_verdict_output=model_out_web,
+        normalization_result=norm_web,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+    )
+    assert gr_web.unsupported_claims == 0, gr_web.unsupported_claim_details
+    val_web = ModularVerdictValidator.validate(
+        incident_id="16145",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=92,
+        preflight=EvidencePreflightValidator.validate_preflight("16145", leg_web, norm_web, allow_simulation=True),
+        claim_grounding=gr_web,
+        normalization_result=norm_web,
+        legacy_contract=leg_web,
+        dynamic_contract=dyn_web,
+        model_output=model_out_web,
+        candidate_profile="AIS42-CANDIDATE",
+    )
+    assert val_web.final_verdict == "FALSE_POSITIVE"
+
+    # Case 2 (13002 pattern): MISP Malware IP Inbound with same-event TI rule evidence MUST validate
+    inc_misp = Incident(id="i-m", incident_id="13002", title="MISP MalwareIP", event_type="PH_Rule_MISP_MalwareIP_Inbound", customer="Demo-SOC")
+    inc_misp.events = [
+        IncidentEvent(
+            incident_id=inc_misp.id,
+            event_id="em1",
+            attributes={"srcIpAddr": "151.243.11.109", "destIpAddr": "45.64.199.10", "action": "accept", "eventType": "PH_Rule_MISP_MalwareIP_Inbound"},
+            raw_log="srcip=151.243.11.109 dstip=45.64.199.10 action=accept eventType=PH_Rule_MISP_MalwareIP_Inbound",
+        )
+    ]
+    rule_misp = Rule(id="rm", rule_id="PH_Rule_MISP_MalwareIP_Inbound", name="MISP MalwareIP", event_type="PH_Rule_MISP_MalwareIP_Inbound")
+    norm_misp, _, _ = UniversalPromptEngine.prepare_canonical_incident(incident=inc_misp, rule=rule_misp)
+    src_rec = next(r for r in norm_misp.records if r.source_field == "network.source_ip")
+    gr_misp = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="13002",
+        raw_verdict_output={
+            "verdict": "TRUE_POSITIVE",
+            "supporting_claims": [
+                {"claim_id": "CLM-1", "field": "network.source_ip", "asserted_value": "151.243.11.109", "claim_text": "Source IP 151.243.11.109 matched MISP threat intel malicious IP list", "evidence_ids": [src_rec.evidence_id]}
+            ],
+        },
+        normalization_result=norm_misp,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+    )
+    assert gr_misp.unsupported_claims == 0, gr_misp.unsupported_claim_details
+
+    # Case 3 (5597/5119 pattern): Narrative unsupported high-risk assertion MUST be caught BEFORE validated_verdict publication!
+    val_narr = ModularVerdictValidator.validate(
+        incident_id="5119",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=95,
+        preflight=EvidencePreflightValidator.validate_preflight("5119", leg_web, norm_web, allow_simulation=True),
+        claim_grounding=gr_web,
+        normalization_result=norm_web,
+        legacy_contract=leg_web,
+        dynamic_contract=dyn_web,
+        model_output={
+            "verdict": "TRUE_POSITIVE",
+            "confidence": 95,
+            "confidence_scale": "PERCENT_0_100",
+            "reason": "Traffic to bogon IP indicates a compromised host.",
+            "detection_validity": "CONFIRMED",
+            "activity_characterization": "MALICIOUS",
+            "authorization_status": "UNKNOWN",
+            "operational_impact": "CONFIRMED",
+        },
+        candidate_profile="AIS42-CANDIDATE",
+    )
+    assert val_narr.final_verdict == "REQUIRES_ATTENTION"
+    assert "UNSUPPORTED_CLAIM" in val_narr.validation_reason_codes
+
+
+@pytest.mark.asyncio
+async def test_phase_e_and_g_ablation_prompts_and_calibration():
+    rule = Rule(id="r1", rule_id="PH_RULE_EXCESS_DENY_SRC", name="Excess Deny", event_type="PH_RULE_EXCESS_DENY_SRC", pattern_logic="eventType = 'PH_RULE_EXCESS_DENY_SRC'")
+    inc = Incident(id="i1", incident_id="10402", title="Excess Deny", event_type="PH_RULE_EXCESS_DENY_SRC", customer="GDC_NOC")
+    inc.events = [
+        IncidentEvent(
+            incident_id=inc.id,
+            event_id="e1",
+            attributes={"srcIpAddr": "172.25.1.10", "destIpAddr": "172.217.160.10", "destIpPort": 443, "action": "deny", "sentBytes64": 0, "rcvdBytes64": 0},
+            raw_log="srcip=172.25.1.10 dstip=172.217.160.10 dstport=443 action=deny",
+        )
+    ]
+    db = await _make_memory_db()
+    try:
+        db.add(rule)
+        await db.commit()
+        contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
+    finally:
+        await db.close()
+
+    p_raw = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_A", incident=inc, rule=rule, contract=contract, candidate_profile="AIS42-ABLATION-A-RAW"
+    )
+    p_cand = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc,
+        rule=rule,
+        contract=contract,
+        org_context={"context_status": "UNKNOWN", "matched_records": [], "authorizes_activity": False},
+        candidate_profile="AIS42-CANDIDATE",
+    )
+    assert p_raw["prompt_version"].startswith("NEUTRAL_SOC_BASELINE_V2")
+    assert p_cand["prompt_version"] == "AIS42_GENERALIZED_v4.2-generalized"
+    assert "Deterministic Semantics:" in p_cand["sys_prompt"]
+    assert p_cand["overflow_error"] is None
+
+    # Phase G calibration: high raw LLM confidence (95%) with missing material auth & low sufficiency MUST calibrate down
+    cal = EvidenceConfidenceCalibrator.calibrate_verdict_confidence(
+        raw_model_confidence=95.0,
+        proposed_verdict="TRUE_POSITIVE",
+        validated_verdict="TRUE_POSITIVE",
+        evidence_sufficiency_score=50.0,
+        grounding_ratio=1.0,
+        validator_status="VALIDATED",
+        correlation_status="UNKNOWN",
+        authorization_material=True,
+        authorization_state="UNKNOWN",
+        is_ood_rule=True,
+    )
+    assert cal["calibrated_confidence_pct"] < 50.0
+    assert cal["publication_eligibility"] == "ANALYST_REVIEW_REQUIRED"
+
+    suite = CalibrationEvaluationService.evaluate_calibration_suite([
+        {"predicted_verdict": "TRUE_POSITIVE", "ground_truth_verdict": "TRUE_POSITIVE", "confidence": 85.0},
+        {"predicted_verdict": "FALSE_POSITIVE", "ground_truth_verdict": "TRUE_POSITIVE", "confidence": 40.0},
+        {"predicted_verdict": "FALSE_POSITIVE", "ground_truth_verdict": "FALSE_POSITIVE", "confidence": 90.0},
+    ])
+    assert suite["binary_gt_count"] == 3
+    assert suite["definitive_count"] == 3
+    assert suite["ece_pct"] is not None
+    assert suite["brier_score"] is not None
+    assert len(suite["risk_coverage_curve"]) == 6

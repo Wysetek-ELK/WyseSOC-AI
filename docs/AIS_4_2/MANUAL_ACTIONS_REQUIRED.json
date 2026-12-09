@@ -1,0 +1,68 @@
+{
+  "phase": "AIS_4_2",
+  "status": "AIS_4_2_AWAITING_HUMAN_CERTIFICATION",
+  "carried_forward_from_cycle5a": [
+    {
+      "action_id": "MA-C5A-01",
+      "priority": "HIGH",
+      "title": "Audit and restore analyst_b tenant scope if scope expansion was temporary",
+      "details": "Admin USER_UPDATE at 2026-12-09T08:23:55.653009Z expanded analyst_b.customer from 'GDC_NOC' to null (GLOBAL) to unblock Demo-SOC/Super Round 2 reviews. Currently analyst_b remains GLOBAL (customer=null)."
+    },
+    {
+      "action_id": "MA-C5A-02",
+      "priority": "HIGH",
+      "title": "Deploy UI GT-3 Certified summary card reconciliation fix (UPLA Gate 1/2)",
+      "details": "Frontend GroundTruthCertificationPanel.tsx updated locally to render gt3_certified_total_count (100) with definitive/inconclusive breakdown (94 def · 6 inc) matching progress bar. Awaiting UPLA Gate 1 GitHub sync and Gate 2 Server 1 deployment."
+    },
+    {
+      "action_id": "MA-C5A-03",
+      "priority": "CRITICAL",
+      "title": "Onboard verified Organizational Context (VAPT scanners, approved SaaS/DNS/ISP destinations) & remediate generalization gaps before fresh holdout validation",
+      "details": "Do NOT tune against AIS_3_0_INDEPENDENT_HOLDOUT_100. Populate AUTHORIZED_SCANNER, MAINTENANCE_WINDOW, and APPROVED_EXTERNAL_DESTINATION in ais32_organizational_contexts, refine prompt/validator generalization on non-holdout development sets, and validate on a fresh independent cohort (AIS_3_3_PILOT_COHORT or fresh holdout)."
+    }
+  ],
+  "actions": [
+    {
+      "id": "MA-42-01",
+      "owner": "Human Repository Approver (UPLA Gate 1)",
+      "priority": "CRITICAL",
+      "description": "Review AIS 4.2 commits and approve UPLA Gate 1 GitHub push so verified code reaches origin repository."
+    },
+    {
+      "id": "MA-42-02",
+      "owner": "Human Release Approver (UPLA Gate 2)",
+      "priority": "CRITICAL",
+      "description": "Approve UPLA Gate 2 deployment to Server 1 (172.26.41.240), restart FastAPI & Next.js build, and verify Server 2 vLLM connectivity."
+    },
+    {
+      "id": "MA-42-03",
+      "owner": "Security Admin / Independent GT Auditor",
+      "priority": "HIGH",
+      "description": "On Server 1 PostgreSQL: verify analyst_b (user_id=24) scope and restore original tenant RBAC after review cycles complete; perform authorized read/review audit of GT-3 rationales for Cycle 5a FIDs 16135 and 12450 without silent overwrites."
+    },
+    {
+      "id": "MA-42-04",
+      "owner": "Tenant Owners (Demo-SOC, GDC_NOC)",
+      "priority": "CRITICAL",
+      "description": "Use GET /api/ais32/org-context/verification-checklist to supply verified, time-bounded VAPT scanner IPs/windows, approved SaaS/DNS resolvers, ISP/telecom relays, and backup/monitoring agents with approving authority metadata."
+    },
+    {
+      "id": "MA-42-05",
+      "owner": "ML/Platform Operator (Server 1 -> Server 2 GPU)",
+      "priority": "CRITICAL",
+      "description": "Run sequential Phase H ablation profiles (AIS42-ABLATION-A-RAW through AIS42-CANDIDATE) against Tier B1 (DEV20 + Holdout100), fit & freeze calibration on Tier B1 only, and record real GPU throughput/RAM metrics."
+    },
+    {
+      "id": "MA-42-06",
+      "owner": "SOC Lead & Independent GT-3 Analysts",
+      "priority": "CRITICAL",
+      "description": "Trigger POST /api/ais32/ais42/fresh-holdout/build to freeze >=100 genuinely unseen incidents (excluding DEV20, Holdout100, Pilot, and duplicates) and complete blind GT-3 human certification."
+    },
+    {
+      "id": "MA-42-07",
+      "owner": "Certification Release Authority",
+      "priority": "CRITICAL",
+      "description": "Execute frozen AIS42-CANDIDATE sequentially against blind AIS_4_2_FRESH_HOLDOUT on Server 2 GPU, seal outputs prior to scoring, and verify 12/12 acceptance gates."
+    }
+  ]
+}

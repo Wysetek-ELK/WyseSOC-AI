@@ -203,6 +203,7 @@ class VerifiedIntelligencePackage(BaseModel):
     material_unknowns: List[str] = Field(default_factory=list)
     input_conflicts: List[str] = Field(default_factory=list)
     unsupported_semantics: List[str] = Field(default_factory=list)
+    analytical_stage_assessment: Dict[str, Any] = Field(default_factory=dict)
     package_integrity: Dict[str, Any] = Field(default_factory=dict)
 
 

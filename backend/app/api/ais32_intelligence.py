@@ -644,6 +644,60 @@ async def bulk_import_org_context(
     return res
 
 
+@router.get("/org-context/verification-checklist")
+async def get_org_context_verification_checklist(
+    cohort_key: str = Query("AIS_3_0_INDEPENDENT_HOLDOUT_100"),
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    user_cust = getattr(current_user, "customer", None)
+    eff_customer = customer
+    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT":
+        if customer and customer != user_cust:
+            raise HTTPException(status_code=403, detail="Cross-tenant checklist access denied.")
+        eff_customer = user_cust
+    try:
+        return await OrganizationalContextService.generate_manual_verification_checklist(
+            db, cohort_key=cohort_key, customer=eff_customer
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+
+@router.get("/org-context/{record_id}/audit-history")
+async def get_org_context_audit_history(
+    record_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return {
+        "record_id": record_id,
+        "history": await OrganizationalContextService.get_record_audit_history(db, record_id=record_id),
+    }
+
+
+@router.get("/ais42/dataset-governance")
+async def get_ais42_dataset_governance(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return await AIS32BenchmarkService.audit_ais42_dataset_governance(db)
+
+
+@router.post("/ais42/fresh-holdout/build")
+async def build_ais42_fresh_holdout(
+    target_min: int = Query(100, ge=20, le=300),
+    target_max: int = Query(150, ge=50, le=500),
+    freeze: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return await AIS32BenchmarkService.build_ais42_fresh_holdout_cohort(
+        db, target_min=target_min, target_max=target_max, freeze=freeze
+    )
+
+
 @router.post("/cohorts/ais33-pilot/ensure")
 async def ensure_ais33_pilot_cohort(
     target_min: int = Query(20, ge=5, le=40),

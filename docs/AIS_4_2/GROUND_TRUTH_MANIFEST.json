@@ -1,0 +1,27 @@
+{
+  "phase": "AIS_4_2",
+  "tier_b1_holdout100_reference": {
+    "cohort_id": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "total_incidents": 100,
+    "distribution": {
+      "FALSE_POSITIVE": 65,
+      "TRUE_POSITIVE": 29,
+      "INCONCLUSIVE": 6
+    },
+    "reclassified_status": "EXPOSED_DEVELOPMENT_ONLY_LOCKED",
+    "open_discrepancy_audit_fids": [
+      16135,
+      12450
+    ]
+  },
+  "tier_b2_fresh_holdout": {
+    "cohort_id": "AIS_4_2_FRESH_HOLDOUT",
+    "certification_status": "PENDING_SELECTION_AND_BLIND_GT3_REVIEW",
+    "blindness_invariant": "Ground truth inaccessible to inference & calibration pipelines"
+  },
+  "tier_b3_protected_pilot": {
+    "cohort_id": "AIS_3_3_PILOT_COHORT",
+    "total_incidents": 40,
+    "status": "PROTECTED_UNTOUCHED"
+  }
+}

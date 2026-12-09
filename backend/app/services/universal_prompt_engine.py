@@ -51,6 +51,69 @@ PROMPT_ENGINE_VERSION_C4C = "v4.1-c4c-calibrated"
 PROMPT_ENGINE_VERSION_C4D = "v4.1-c4d-sufficiency"
 PROMPT_ENGINE_VERSION_C4E = "v4.1-c4e-trustworthy"
 PROMPT_ENGINE_VERSION_C4F = "v4.1-c4f-trustworthy"
+PROMPT_ENGINE_VERSION_AIS42 = "v4.2-generalized"
+
+_CORE_POLICY_AIS42 = """# VERDICTUM AI — GENERALIZED EVIDENCE & CONTEXT SOC POLICY (v4.2)
+You are a senior SOC Analyst & Detection Engineer. Separate these analytical observations strictly:
+1. Correlation rule match != malicious activity != policy violation != compromise.
+2. Blocked/denied traffic or missing telemetry != automatic false positive; missing organizational context != malicious activity.
+3. Never infer threats solely from ports, public/bogon IPs, domains, or vendor names without corroborating threat-intel, exploit/bypass, or policy-violation evidence.
+4. Check `Section 5 (Organizational Context)` first: ONLY `grants_auth=True, in_scope=True` authorizes an activity; infrastructure/ISP/asset entries (`grants_auth=False`) identify ownership ONLY.
+5. Distinguish attempted/blocked vs successful activity, and administrative/automated maintenance vs rogue tampering.
+6. Ground every claim in exact `FACT-DIST-*` or `EV-...-<field>` IDs; put canonical field names (never `FACT-*`/`EV-*`) in `"field"`. Never assert uncorroborated high-risk claims ("confirmed malicious", "compromised host", "exfiltration", "C2") without telemetry/TI proof. State clearly what material evidence is missing when abstaining (`REQUIRES_ATTENTION`)."""
+
+_ARCHETYPE_GUIDANCE_AIS42: Dict[str, str] = {
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for device/collector log stoppage (`NO_LOGS_*`, `events_per_sec=0`, persistent collector/agent crash/outage) WITHOUT verified `MAINTENANCE_WINDOW`. "
+        "Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `NOT_DETECTED`) ONLY for informational (`PHL_INFO`) log-delay notices (`PH_DEV_MON_LOG_*`) without outage errors, OR EPS variance with active continuous ingestion (`avg > 0`), OR verified `MAINTENANCE_WINDOW`/recovery. "
+        "Ambiguous non-informational collector delay lacking recovery/maintenance verification -> `REQUIRES_ATTENTION`. Describe EPS changes as 'EPS decreased from X to Y'."
+    ),
+    "WEB_FILTER_POLICY": (
+        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound web requests (`action=blocked`, `bytes_received_total=0`) to ordinary benign categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Arts and Culture, Business, Streaming) without threat-intel, malicious/high-risk category, or bypass -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `NOT_DETECTED`). "
+        "Permitted risky/malicious category, bypass, or verified threat-intel match -> `TRUE_POSITIVE`. State 'No threat-intelligence match observed in telemetry' (never claim TI match) and cite `website_category_distribution`, `firewall_action_distribution`, and `bytes_received_total`."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "If `security.event_type` shows IPsec tunnel state (`ipsec-tunnel-up`/`down`) misfiring a logon rule -> `FALSE_POSITIVE` (`NOT_CONFIRMED`). "
+        "Permitted outbound cleartext credential traffic (ports 21/23/110/143 from LAN with bytes exchanged) WITHOUT exemption -> `TRUE_POSITIVE`; brute-force/lockout with failure/attack evidence -> `TRUE_POSITIVE`. "
+        "High-volume successful logons or ambiguous cleartext test traffic without compromise/TI and `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION` (never guess `TRUE_POSITIVE` at high confidence)."
+    ),
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count >= 10 alone NEVER proves `TRUE_POSITIVE`. "
+        "Classify `FALSE_POSITIVE` if: (a) `Section 5` has verified `grants_auth=True, in_scope=True` (approved SaaS/DNS/scanner/maintenance); OR (b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit; OR (c) bogon/special-use destination with `bytes_received_total=0`, zero TI, and no compromise indicators. "
+        "Classify `TRUE_POSITIVE` ONLY with sustained multi-port restricted-service perimeter probing (`CONTAINS_RESTRICTED_SERVICE_PORTS`: 21,22,23,135,445,3389 from untrusted external sources), explicit exploit/TI IOC, or confirmed unauthorized policy violation. "
+        "External denied SaaS/CDN/single-port/unknown traffic with `authorization_status=UNKNOWN` and no attack/TI indicators -> `REQUIRES_ATTENTION`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers the source/target -> `FALSE_POSITIVE`. "
+        "Exploit payload or corroborated threat-intel against exposed service WITHOUT verified testing authorization -> `TRUE_POSITIVE`. "
+        "If testing/scanner context is `UNKNOWN` and traffic is blocked without compromise/TI corroboration -> `REQUIRES_ATTENTION` (never assert 'confirmed malicious exploit' without TI/payload proof)."
+    ),
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` if `Section 5` authorizes the scanner (`grants_auth=True, in_scope=True`), OR if Section 2 confirms `Deterministic Browsing Telemetry Profile` (`service=Browsing`, ports in `{80,443,53}`, `denied_flows=0`, `bytes_in > bytes_out`, `transient_teardown_pct <= 15%`). "
+        "Multi-port restricted-service scanning WITHOUT verified scanner authorization or threat-intel -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+    "DNS_SECURITY": (
+        "ARCHETYPE (DNS_SECURITY): Classify `FALSE_POSITIVE` if `Section 5` authorizes the resolver/service (`AUTHORIZED_DNS_SERVER`/`APPROVED_SAAS_SERVICE`, `grants_auth=True, in_scope=True`), OR port-53 traffic targets only standard public recursive resolvers (`8.8.8.8`/`8.8.4.4`/`1.1.1.1`/`9.9.9.9`) with no DGA/tunneling/TI. "
+        "Classify `TRUE_POSITIVE` ONLY with affirmative malicious DNS indicators (DGA, tunneling, TI IOC) or `VERIFIED_UNAUTHORIZED`; otherwise `REQUIRES_ATTENTION`."
+    ),
+    "DATA_TRANSFER": (
+        "ARCHETYPE (DATA_TRANSFER): Volume alone NEVER proves exfiltration (`TRUE_POSITIVE`); absence of TI alone NEVER proves authorization (`FALSE_POSITIVE`). "
+        "Classify `TRUE_POSITIVE` ONLY with affirmative TI/C2/tunneling/prohibited policy evidence; `FALSE_POSITIVE` ONLY with verified `AUTHORIZED_DATA_TRANSFER`/`APPROVED_EXTERNAL_DESTINATION`/`BACKUP_MONITORING_SYSTEM`/`APPROVED_SAAS_SERVICE`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`); otherwise `REQUIRES_ATTENTION`."
+    ),
+    "CONFIGURATION_MONITORING": (
+        "ARCHETYPE (CONFIGURATION_MONITORING): Missing change ticket alone != unauthorized. "
+        "`TRUE_POSITIVE` ONLY when telemetry establishes disabling/tampering of core enforcement controls (`firewall.policy`, `system.admin`, `antivirus`, `ips`, `log.`) or rogue actor without `APPROVED_CONFIG_CHANGE`; "
+        "`FALSE_POSITIVE` ONLY with verified `APPROVED_CONFIG_CHANGE`/`MAINTENANCE_WINDOW`; otherwise `REQUIRES_ATTENTION`."
+    ),
+    "ENDPOINT_SECURITY": (
+        "ARCHETYPE (ENDPOINT_SECURITY): Malicious LOLBin/tampering execution, unsigned binary abuse, or corroborated EDR detection without verified `APPROVED_ADMIN_TOOL`/`APPROVED_SOFTWARE` exclusion -> `TRUE_POSITIVE` even if blocked."
+    ),
+    "THREAT_INTELLIGENCE": (
+        "ARCHETYPE (THREAT_INTELLIGENCE): Active corroborated IOC/malicious feed match without verified `AUTHORIZED_SCANNER`/`CUSTOMER_EXCEPTION` -> `TRUE_POSITIVE`; expired/reclaimed indicator or verified authorized tool -> `FALSE_POSITIVE`."
+    ),
+}
 
 _CORE_POLICY_AIS41_C4D = """# VERDICTUM AI — ISOLATED EVIDENCE & SUFFICIENCY SOC POLICY (v4.1-c4d)
 You are a senior SOC Analyst. Evaluate these analytical layers independently (do NOT conflate them):
@@ -499,18 +562,28 @@ class UniversalPromptEngine:
     @classmethod
     def extract_observed_entities(cls, norm_result: EvidenceNormalizationResult, rule: Optional[Rule]) -> Dict[str, Any]:
         ips: List[str] = []
+        src_ips: List[str] = []
+        dst_ips: List[str] = []
         domains: List[str] = []
         hosts: List[str] = []
         users: List[str] = []
         processes: List[str] = []
         ports: List[str] = []
+        activities: List[str] = []
         for rec in norm_result.records:
             f = str(rec.source_field or "").lower()
             v = str(rec.observed_value or "").strip()
             if not v:
                 continue
-            if "ip" in f and v not in ips:
-                ips.append(v)
+            if "ip" in f:
+                if v not in ips:
+                    ips.append(v)
+                if "source_ip" in f or "srcip" in f:
+                    if v not in src_ips:
+                        src_ips.append(v)
+                elif "destination_ip" in f or "destip" in f or "dstip" in f:
+                    if v not in dst_ips:
+                        dst_ips.append(v)
             elif ("domain" in f or "url" in f) and v not in domains:
                 domains.append(v)
                 if v.upper().startswith("HOST-"):
@@ -525,13 +598,18 @@ class UniversalPromptEngine:
                 processes.append(v)
             elif "port" in f and "source_port" not in f and v not in ports:
                 ports.append(v)
+            elif f in ("security.event_type", "network.service", "security.action") and v not in activities:
+                activities.append(v)
         return {
             "ips": ips,
+            "src_ips": src_ips,
+            "dst_ips": dst_ips,
             "domains": domains,
             "hosts": hosts,
             "users": users,
             "processes": processes,
             "ports": ports,
+            "activities": activities,
             "rule_id": getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or "",
         }
 
@@ -603,7 +681,11 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_c4f = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
+        is_ais42 = bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
+        is_ablation_raw = candidate_profile == "AIS42-ABLATION-A-RAW"
+        is_ablation_det = candidate_profile == "AIS42-ABLATION-B-DET"
+        is_ablation_org = candidate_profile == "AIS42-ABLATION-C-ORG"
+        is_c4f = is_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
         is_c4e = is_c4f or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4E-"))
         is_c4d = is_c4e or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4D-"))
         is_c4c = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
@@ -611,6 +693,7 @@ class UniversalPromptEngine:
         is_c4 = is_c4d or is_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
         is_c3 = is_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        use_prompt_ais42 = is_ais42 and not is_ablation_raw
         use_prompt_c4f = is_c4f
         use_prompt_c4e = is_c4e
         use_prompt_c4d = is_c4d
@@ -619,7 +702,7 @@ class UniversalPromptEngine:
         use_prompt_c3 = is_c3
         use_prompt_c2 = candidate_profile in ("AIS41-C2-EXP2-OPSEM", "AIS41-C2-EXP3-TP", "AIS41-C2-EXP4-DEPS", "AIS41-C2-CANDIDATE")
         use_prompt_c1 = candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-CANDIDATE")
-        use_evidence_c1 = is_c3 or is_c2 or candidate_profile in ("AIS41-C1-EXP2-EVIDENCE", "AIS41-C1-CANDIDATE")
+        use_evidence_c1 = (is_c3 or is_c2 or candidate_profile in ("AIS41-C1-EXP2-EVIDENCE", "AIS41-C1-CANDIDATE")) and not is_ablation_raw and not is_ablation_org
         use_sem_c1 = is_c3 or is_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
 
         norm_result, payload_dict, raw_events = cls.prepare_canonical_incident(
@@ -693,7 +776,9 @@ class UniversalPromptEngine:
                 "rule_definition_completeness": rule_interp.get("rule_definition_completeness"),
             }
         else:
-            if use_prompt_c4f:
+            if use_prompt_ais42:
+                prompt_version_tag = f"AIS42_GENERALIZED_{PROMPT_ENGINE_VERSION_AIS42}"
+            elif use_prompt_c4f:
                 prompt_version_tag = f"AIS41_C4F_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4F}"
             elif use_prompt_c4e:
                 prompt_version_tag = f"AIS41_C4E_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4E}"
@@ -873,7 +958,12 @@ class UniversalPromptEngine:
                     f"- CONFLICT_SUMMARY: {len(dedup_conflicts) - 6} additional input conflict(s) recorded in VerifiedIntelligencePackage."
                 )
 
-            if use_prompt_c4f:
+            if use_prompt_ais42 and not is_ablation_org:
+                arch_guide_42 = _ARCHETYPE_GUIDANCE_AIS42.get(eff_arch_label, _ARCHETYPE_GUIDANCE_AIS42["FIREWALL_SECURITY"])
+                base_policy_text = f"{_CORE_POLICY_AIS42}\n\n{arch_guide_42}"
+            elif is_ablation_org:
+                base_policy_text = _CORE_POLICY_AIS42
+            elif use_prompt_c4f:
                 arch_guide_c4f = _ARCHETYPE_GUIDANCE_C4F.get(eff_arch_label, _ARCHETYPE_GUIDANCE_C4F["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS41_C4D}\n\n{arch_guide_c4f}"
             elif use_prompt_c4e:
@@ -996,10 +1086,26 @@ class UniversalPromptEngine:
                     )
                 ):
                     bounds_note = " (NON-BLOCKING: observed telemetry behavior in Sections 2-3 is decisive)"
+                det_sem_line: Optional[str] = None
+                if use_prompt_ais42 and not is_ablation_org:
+                    dist_m = (corr_exec.deterministic_summary or {}).get("multi_event_distribution_summary") or {}
+                    stages_m = intel_pkg.analytical_stage_assessment or {}
+                    if dist_m or stages_m:
+                        det_sem_line = (
+                            f"- Deterministic Semantics: fw_semantics={dist_m.get('firewall_action_semantics', 'UNKNOWN')}, "
+                            f"port_profile={dist_m.get('port_profile', 'UNKNOWN')}, "
+                            f"bogon_dst={dist_m.get('bogon_destination_present', False)}, "
+                            f"bidirectional={dist_m.get('bidirectional_session_established', False)}, "
+                            f"stages=(rule_match={stages_m.get('correlation_rule_matched')}, "
+                            f"malicious={stages_m.get('malicious_activity_established')}, "
+                            f"compromise={stages_m.get('successful_compromise_established')}, "
+                            f"benign_auth={stages_m.get('authorized_or_benign_activity_established')})"
+                        )
                 suff_lines = [
                     "## SECTION 2: EVIDENCE SUFFICIENCY & ARCHETYPE",
                     f"Archetype: {eff_arch_label} | Objective: {semantic_mapping.detection_objective_type} | Sufficiency: {pre_llm_suff.sufficiency_state.value} (Supports Definitive: {pre_llm_suff.supports_definitive_verdict})",
                     *([browsing_profile_line] if browsing_profile_line else []),
+                    *([det_sem_line] if det_sem_line else []),
                     f"- Gap Summary: {pre_llm_suff.evidence_gap_summary}",
                     f"- Material Gaps: {', '.join(pre_llm_suff.missing_material_evidence) if pre_llm_suff.missing_material_evidence else 'None'}",
                     *(

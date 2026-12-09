@@ -510,7 +510,16 @@ class EvidenceSufficiencyEngine:
             and (bool(sev_cats & {"phl_info"}) or any("phl_info" in s for s in _vals("telemetry.event_severity")))
             and not any(err in log_details for err in ("crash", "stopped", "down", "offline", "fatal"))
         )
-        has_active_eps = bool(eps_vals) or ("avg=" in eps_str.lower() and "avg=0.0" not in eps_str.lower())
+        is_log_stoppage_rule = (
+            canon_arch == "OPERATIONAL_MONITORING"
+            and not is_info_op
+            and any(tok in rid_l for tok in ("no_logs_from_device", "no_logs_via_ao", "agent_down", "collector_down"))
+        )
+        has_active_eps = (
+            canon_arch == "OPERATIONAL_MONITORING"
+            and not is_log_stoppage_rule
+            and (bool(eps_vals) or ("avg=" in eps_str.lower() and "avg=0.0" not in eps_str.lower()))
+        )
         is_browsing_fp = (
             canon_arch == "NETWORK_RECONNAISSANCE"
             and any("browsing" in s for s in services)
@@ -530,17 +539,21 @@ class EvidenceSufficiencyEngine:
         is_internal_denied_fw = (
             canon_arch == "FIREWALL_SECURITY"
             and "INTERNAL_TO_INTERNAL" in ip_dir
+            and "EXTERNAL" not in ip_dir
             and has_deny_action
             and total_out == 0
             and total_in == 0
         )
+        dist_sum_pkg = (
+            (getattr(getattr(intel_package, "correlation_execution", None), "deterministic_summary", None) or {}).get("multi_event_distribution_summary")
+            or {}
+        )
         is_bogon_unanswered = (
             canon_arch == "FIREWALL_SECURITY"
-            and "bogon" in rid_l
+            and ("bogon" in rid_l or bool(dist_sum_pkg.get("bogon_destination_present")))
             and total_in == 0
-            and (not has_deny_action or "timeout" in actions)
             and not ti_vals
-            and total_out <= 1024
+            and (not has_deny_action or "timeout" in actions or "close" in actions or "deny" in actions or "INTERNAL_TO_INTERNAL" in ip_dir)
         )
         is_tunnel_vpn_mismatch = (
             canon_arch == "AUTHENTICATION_SECURITY"
@@ -560,7 +573,7 @@ class EvidenceSufficiencyEngine:
         if canon_arch in ("WEB_FILTER_POLICY",):
             auth_material = False
         elif canon_arch == "OPERATIONAL_MONITORING":
-            auth_material = not (is_info_op or has_active_eps)
+            auth_material = is_log_stoppage_rule or not (is_info_op or has_active_eps)
         elif canon_arch == "AUTHENTICATION_SECURITY":
             auth_material = not is_tunnel_vpn_mismatch
         elif canon_arch == "FIREWALL_SECURITY":
@@ -569,10 +582,7 @@ class EvidenceSufficiencyEngine:
             auth_material = not is_browsing_fp
         elif canon_arch == "DNS_SECURITY":
             auth_material = not is_public_dns_only
-        elif canon_arch == "CONFIGURATION_MONITORING":
-            # Missing approval is always relevant context, though direct control disablement telemetry is self-evident
-            auth_material = True
-        elif canon_arch == "DATA_TRANSFER":
+        elif canon_arch in ("CONFIGURATION_MONITORING", "DATA_TRANSFER", "IPS_IDS"):
             auth_material = True
         else:
             auth_material = bool(getattr(contract, "requires_organizational_context", False))
@@ -690,6 +700,7 @@ class EvidenceSufficiencyEngine:
             evidence_gap_summary=gap_summary,
             signals={
                 "is_info_op": is_info_op,
+                "is_log_stoppage_rule": is_log_stoppage_rule,
                 "has_active_eps": has_active_eps,
                 "is_browsing_fp": is_browsing_fp,
                 "is_public_dns_only": is_public_dns_only,

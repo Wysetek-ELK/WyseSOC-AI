@@ -55,7 +55,9 @@ from app.utils.datetime_utils import utc_now
 AIS_3_2_DEVELOPMENT_COHORT_ID = "AIS_3_2_DEVELOPMENT"
 AIS_3_3_PILOT_COHORT_ID = "AIS_3_3_PILOT_COHORT"
 AIS_3_3_FUTURE_COHORT_ID = "AIS_3_3_INDEPENDENT_HOLDOUT"
-PROTECTED_COHORTS = (FROZEN_AIS_2_6E_COHORT_ID, AIS_3_0_HOLDOUT_COHORT_ID)
+AIS_4_1_DEV20_COHORT_ID = "AIS_4_1_DEV20"
+AIS_4_2_FRESH_HOLDOUT_COHORT_ID = "AIS_4_2_INDEPENDENT_HOLDOUT"
+PROTECTED_COHORTS = (FROZEN_AIS_2_6E_COHORT_ID, AIS_3_0_HOLDOUT_COHORT_ID, AIS_3_3_PILOT_COHORT_ID)
 
 AIS33_PREREGISTERED_THRESHOLDS: Dict[str, Any] = {
     "status": "PROPOSED_PENDING_OWNER_APPROVAL",
@@ -759,7 +761,7 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
-            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-"))))
+            use_c3 = bool(candidate_profile and (str(candidate_profile).startswith("AIS42-") or str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-"))))
             is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
@@ -1910,6 +1912,23 @@ class AIS32BenchmarkService:
             by_arch[j["archetype"]].append(j)
             by_rule[j["rule_id"]].append(j)
 
+        from app.services.calibration_evaluation_service import CalibrationEvaluationService
+
+        val_eff = cls.compute_validator_effectiveness(joined)
+        cal_eval_items = [
+            {
+                "predicted_verdict": j.get("validated_verdict"),
+                "ground_truth_verdict": j.get("human_gt_verdict"),
+                "confidence": (
+                    (j.get("parsed_output") or {}).get("confidence")
+                    if isinstance(j.get("parsed_output"), dict) and (j.get("parsed_output") or {}).get("confidence") is not None
+                    else ((j.get("validator_detail") or {}).get("normalized_confidence_percent") or 0.0)
+                ),
+            }
+            for j in joined
+        ]
+        cal_suite = CalibrationEvaluationService.evaluate_calibration_suite(cal_eval_items)
+
         return {
             "run_key": run_key,
             "cohort_key": cohort_key,
@@ -1920,11 +1939,83 @@ class AIS32BenchmarkService:
             "validated_app_metrics": val_m,
             "effective_operational_metrics": eff_m,
             "certified_gt3_metrics": gt3_certified_metrics,
+            "validator_effectiveness": val_eff,
+            "calibration_suite": cal_suite,
             "conflict_excluded_count": len(conflict_excluded_ids),
             "baselines": baselines,
             "by_archetype": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_arch.items())},
             "by_rule": {k: cls.compute_full_metrics(v, "validated_verdict") for k, v in sorted(by_rule.items())},
             "incident_results": joined,
+        }
+
+    @classmethod
+    def compute_validator_effectiveness(
+        cls,
+        rows: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        AIS 4.2 Phase F: Measures validator beneficial corrections, harmful rejections,
+        harmful overrides, and net accuracy contribution comparing raw_llm_verdict vs validated_verdict.
+        """
+        beneficial_corrections = 0
+        harmful_rejections = 0
+        harmful_overrides = 0
+        inconclusive_prevented = 0
+        raw_corr = 0
+        raw_def = 0
+        val_corr = 0
+        val_def = 0
+        rejection_details: List[Dict[str, Any]] = []
+
+        for r in rows:
+            gt = str(r.get("human_gt_verdict") or "UNREVIEWED").upper().strip()
+            raw_v = str(r.get("raw_llm_verdict") or "REQUIRES_ATTENTION").upper().strip()
+            val_v = str(r.get("validated_verdict") or "REQUIRES_ATTENTION").upper().strip()
+            if gt == "INCONCLUSIVE":
+                if raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and val_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    inconclusive_prevented += 1
+                continue
+            if gt not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                continue
+            if raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                raw_def += 1
+                if raw_v == gt:
+                    raw_corr += 1
+            if val_v in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                val_def += 1
+                if val_v == gt:
+                    val_corr += 1
+            if raw_v != val_v:
+                if raw_v == gt and val_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    harmful_rejections += 1
+                elif raw_v == gt and val_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and val_v != gt:
+                    harmful_overrides += 1
+                elif raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and raw_v != gt and val_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                    beneficial_corrections += 1
+                elif val_v == gt and raw_v != gt:
+                    beneficial_corrections += 1
+                rejection_details.append({
+                    "incident_id": r.get("fortisiem_incident_id"),
+                    "rule_id": r.get("rule_id"),
+                    "human_gt": gt,
+                    "raw_llm_verdict": raw_v,
+                    "validated_verdict": val_v,
+                    "validator_status": r.get("validator_status"),
+                    "failed_check": r.get("validator_failed_check"),
+                })
+
+        raw_sel = _pct(raw_corr, raw_def)
+        val_sel = _pct(val_corr, val_def)
+        return {
+            "beneficial_corrections": beneficial_corrections,
+            "harmful_rejections": harmful_rejections,
+            "harmful_overrides": harmful_overrides,
+            "inconclusive_definitive_prevented": inconclusive_prevented,
+            "net_decision_contribution": beneficial_corrections + inconclusive_prevented - harmful_rejections - harmful_overrides,
+            "raw_selective_accuracy_pct": raw_sel,
+            "validated_selective_accuracy_pct": val_sel,
+            "selective_accuracy_delta_pct": round(val_sel - raw_sel, 2) if (raw_sel is not None and val_sel is not None) else None,
+            "transitions": rejection_details,
         }
 
     @classmethod
@@ -3159,4 +3250,248 @@ class AIS32BenchmarkService:
                 "blind_review_enforced": True,
             },
             "certification_breakdown": dict(cert_breakdown),
+        }
+
+    @classmethod
+    async def build_ais42_fresh_holdout_cohort(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_4_2_FRESH_HOLDOUT_COHORT_ID,
+        target_min: int = 100,
+        target_max: int = 150,
+        freeze: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        AIS 4.2 Phase B2: Constructs and freezes a fresh independent unseen holdout cohort (N >= 100)
+        strictly disjoint from DEV20, HOLDOUT_100, AIS_3_2_DEVELOPMENT, AIS_2_6E_FROZEN_20,
+        AIS_3_3_PILOT_COHORT, LearningRecord, PromptCapture, and prior IntelligenceExecutionRecord runs.
+        Excludes duplicate raw logs and same-rule/tenant/entity/window near-duplicates without reading GT labels.
+        """
+        from app.models.actual_prompt_capture import ActualLLMPromptCapture
+
+        existing = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if existing and existing.is_frozen:
+            existing_items = (
+                await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == existing.id))
+            ).scalars().all()
+            return {
+                "cohort_key": cohort_key,
+                "already_exists": True,
+                "is_frozen": True,
+                "selected_count": len(existing_items),
+                "unique_rules": len({it.rule_id for it in existing_items if it.rule_id}),
+                "manifest_sha256": _sha256_canonical(sorted(it.fortisiem_incident_id for it in existing_items)),
+            }
+
+        excluded_fids: Set[str] = set()
+        excluded_db_ids: Set[str] = set()
+        excluded_hashes: Set[str] = set()
+        excluded_clusters: Set[Tuple[str, str, str, str]] = set()
+        prior_keys = (
+            FROZEN_AIS_2_6E_COHORT_ID,
+            AIS_4_1_DEV20_COHORT_ID,
+            AIS_3_0_HOLDOUT_COHORT_ID,
+            AIS_3_2_DEVELOPMENT_COHORT_ID,
+            AIS_3_3_PILOT_COHORT_ID,
+        )
+        for pkey in prior_keys:
+            p_coh = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == pkey))).scalar_one_or_none()
+            if not p_coh:
+                continue
+            p_items = (
+                await db.execute(
+                    select(BenchmarkCohortItem)
+                    .where(BenchmarkCohortItem.cohort_id == p_coh.id)
+                    .options(selectinload(BenchmarkCohortItem.incident).selectinload(Incident.events))
+                )
+            ).scalars().all()
+            for pit in p_items:
+                if pit.fortisiem_incident_id:
+                    excluded_fids.add(str(pit.fortisiem_incident_id))
+                if pit.incident_db_id:
+                    excluded_db_ids.add(str(pit.incident_db_id))
+                if pit.raw_evidence_sha256:
+                    excluded_hashes.add(str(pit.raw_evidence_sha256))
+                if pit.incident:
+                    ev, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(pit.incident)
+                    excluded_hashes.add(_sha256_canonical(ev))
+                    raw_log_strs = [str(getattr(e, "raw_log", "") or "") for e in (pit.incident.events or []) if getattr(e, "raw_log", None)]
+                    if raw_log_strs:
+                        excluded_hashes.add(_sha256_canonical(raw_log_strs))
+                    excluded_clusters.add((
+                        str(pit.rule_id or getattr(pit.incident, "event_type", "") or ""),
+                        str(pit.customer or getattr(pit.incident, "customer", "") or ""),
+                        str(getattr(pit.incident, "source_ip", "") or ""),
+                        str(getattr(pit.incident, "reporting_device", "") or ""),
+                    ))
+
+        for lr_id in (await db.execute(select(LearningRecord.incident_id))).scalars().all():
+            if lr_id:
+                excluded_db_ids.add(str(lr_id))
+        for cap_fid in (await db.execute(select(ActualLLMPromptCapture.incident_id))).scalars().all():
+            if cap_fid:
+                excluded_fids.add(str(cap_fid))
+        for ex_fid in (await db.execute(select(IntelligenceExecutionRecord.fortisiem_incident_id))).scalars().all():
+            if ex_fid:
+                excluded_fids.add(str(ex_fid))
+
+        candidates = (
+            await db.execute(
+                select(Incident)
+                .options(selectinload(Incident.events), selectinload(Incident.rule))
+                .order_by(desc(Incident.first_seen_epoch), desc(Incident.created_at))
+                .limit(2000)
+            )
+        ).scalars().all()
+
+        seen_hashes: Set[str] = set(excluded_hashes)
+        seen_clusters: Set[Tuple[str, str, str, str]] = set(excluded_clusters)
+        by_rule_tenant: Dict[Tuple[str, str], List[Tuple[Incident, str]]] = defaultdict(list)
+
+        for inc in candidates:
+            fid = str(inc.incident_id or "").strip()
+            if not fid or fid in excluded_fids or str(inc.id) in excluded_db_ids:
+                continue
+            ev, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(inc)
+            if not ev:
+                continue
+            ev_hash = _sha256_canonical(ev)
+            raw_log_strs = [str(getattr(e, "raw_log", "") or "") for e in (inc.events or []) if getattr(e, "raw_log", None)]
+            raw_hash = _sha256_canonical(raw_log_strs) if raw_log_strs else ev_hash
+            if ev_hash in seen_hashes or raw_hash in seen_hashes:
+                continue
+            r_key = str(getattr(inc.rule, "rule_id", None) or inc.event_type or "UNKNOWN")
+            cust = str(inc.customer or "DEFAULT")
+            src = str(inc.source_ip or "")
+            host = str(inc.reporting_device or "")
+            cluster_key = (r_key, cust, src, host)
+            if cluster_key in seen_clusters:
+                continue
+            seen_hashes.add(ev_hash)
+            seen_hashes.add(raw_hash)
+            seen_clusters.add(cluster_key)
+            by_rule_tenant[(r_key, cust)].append((inc, ev_hash))
+
+        # Round-robin across (rule, tenant) pairs for multi-rule & multi-tenant balance
+        selected: List[Tuple[Incident, str]] = []
+        queues = [list(v) for k, v in sorted(by_rule_tenant.items())]
+        while len(selected) < target_max and any(queues):
+            for q in queues:
+                if q and len(selected) < target_max:
+                    selected.append(q.pop(0))
+
+        is_sufficient = len(selected) >= target_min
+        if not existing:
+            cohort = BenchmarkCohort(
+                cohort_key=cohort_key,
+                name="AIS 4.2 Fresh Independent Holdout Cohort",
+                description="Frozen unseen multi-tenant, multi-rule, deduplicated holdout cohort for AIS 4.2 certification.",
+                version="4.2",
+                is_frozen=bool(freeze and is_sufficient),
+                required_reviewers=2,
+                excluded_from_learning=True,
+            )
+            db.add(cohort)
+            await db.flush()
+        else:
+            cohort = existing
+            cohort.is_frozen = bool(freeze and is_sufficient)
+
+        for rank, (inc, ev_hash) in enumerate(selected, start=1):
+            r_obj = inc.rule
+            rid_str = str(getattr(r_obj, "rule_id", None) or inc.event_type or "UNKNOWN")
+            r_txt_hash = _sha256_canonical(str(getattr(r_obj, "pattern_logic", "") or getattr(r_obj, "raw_rule_text", "") or rid_str))
+            db.add(
+                BenchmarkCohortItem(
+                    cohort_id=cohort.id,
+                    incident_db_id=inc.id,
+                    fortisiem_incident_id=str(inc.incident_id),
+                    rule_id=rid_str,
+                    rule_name=str(getattr(r_obj, "name", None) or inc.title or rid_str),
+                    customer=str(inc.customer or "DEFAULT"),
+                    is_priority=(rank <= 10),
+                    priority_rank=rank,
+                    raw_evidence_sha256=ev_hash,
+                    rule_definition_sha256=r_txt_hash,
+                    eligibility_status="ELIGIBLE",
+                    certification_status="GT0_UNREVIEWED",
+                    exposure_risk_flag=False,
+                    exposure_risk_reason="Verified unseen against DEV20, HOLDOUT_100, AIS_3_2_DEVELOPMENT, AIS_2_6E_FROZEN_20, AIS_3_3_PILOT_COHORT, LearningRecord, PromptCapture, and prior executions.",
+                )
+            )
+        await db.commit()
+
+        return {
+            "cohort_key": cohort_key,
+            "already_exists": False,
+            "is_frozen": bool(cohort.is_frozen),
+            "meets_minimum_target": is_sufficient,
+            "target_min": target_min,
+            "target_max": target_max,
+            "selected_count": len(selected),
+            "unique_rules": len({str(getattr(i.rule, "rule_id", None) or i.event_type) for i, _ in selected}),
+            "tenant_distribution": dict(Counter(str(i.customer or "DEFAULT") for i, _ in selected)),
+            "manifest_sha256": _sha256_canonical([{"fid": str(i.incident_id), "ev_hash": h} for i, h in selected]),
+            "requires_blind_gt3_certification": True,
+        }
+
+    @classmethod
+    async def audit_ais42_dataset_governance(cls, db: AsyncSession) -> Dict[str, Any]:
+        """Audits logical isolation across B1 (Dev/Regression), B2 (Fresh Holdout), and B3 (Protected Pilot)."""
+        protected_status = await cls.verify_protected_cohorts_intact(db)
+        cohorts_to_check = (
+            AIS_4_1_DEV20_COHORT_ID,
+            AIS_3_0_HOLDOUT_COHORT_ID,
+            AIS_4_2_FRESH_HOLDOUT_COHORT_ID,
+            AIS_3_3_PILOT_COHORT_ID,
+        )
+        cohort_sets: Dict[str, Dict[str, Set[str]]] = {}
+        for ck in cohorts_to_check:
+            coh = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == ck))).scalar_one_or_none()
+            if not coh:
+                cohort_sets[ck] = {"present": False, "fids": set(), "hashes": set()}
+                continue
+            items = (await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == coh.id))).scalars().all()
+            cohort_sets[ck] = {
+                "present": True,
+                "is_frozen": bool(coh.is_frozen),
+                "count": len(items),
+                "fids": {str(it.fortisiem_incident_id) for it in items if it.fortisiem_incident_id},
+                "hashes": {str(it.raw_evidence_sha256) for it in items if it.raw_evidence_sha256},
+            }
+
+        b1_fids = cohort_sets[AIS_4_1_DEV20_COHORT_ID]["fids"] | cohort_sets[AIS_3_0_HOLDOUT_COHORT_ID]["fids"]
+        b1_hashes = cohort_sets[AIS_4_1_DEV20_COHORT_ID]["hashes"] | cohort_sets[AIS_3_0_HOLDOUT_COHORT_ID]["hashes"]
+        b2_fids = cohort_sets[AIS_4_2_FRESH_HOLDOUT_COHORT_ID]["fids"]
+        b2_hashes = cohort_sets[AIS_4_2_FRESH_HOLDOUT_COHORT_ID]["hashes"]
+        b3_fids = cohort_sets[AIS_3_3_PILOT_COHORT_ID]["fids"]
+        b3_hashes = cohort_sets[AIS_3_3_PILOT_COHORT_ID]["hashes"]
+
+        return {
+            "protected_cohorts": protected_status,
+            "b1_dev_regression": {
+                "dev20_count": cohort_sets[AIS_4_1_DEV20_COHORT_ID].get("count", 0),
+                "holdout100_count": cohort_sets[AIS_3_0_HOLDOUT_COHORT_ID].get("count", 0),
+                "combined_fids": len(b1_fids),
+            },
+            "b2_fresh_holdout": {
+                "cohort_key": AIS_4_2_FRESH_HOLDOUT_COHORT_ID,
+                "present": cohort_sets[AIS_4_2_FRESH_HOLDOUT_COHORT_ID]["present"],
+                "is_frozen": cohort_sets[AIS_4_2_FRESH_HOLDOUT_COHORT_ID].get("is_frozen", False),
+                "count": cohort_sets[AIS_4_2_FRESH_HOLDOUT_COHORT_ID].get("count", 0),
+                "b1_fid_overlap": len(b2_fids & b1_fids),
+                "b1_hash_overlap": len(b2_hashes & b1_hashes),
+                "b3_fid_overlap": len(b2_fids & b3_fids),
+                "b3_hash_overlap": len(b2_hashes & b3_hashes),
+            },
+            "b3_protected_pilot": protected_status.get(AIS_3_3_PILOT_COHORT_ID, {"present": False}),
+            "isolation_verified": (
+                len(b2_fids & b1_fids) == 0
+                and len(b2_hashes & b1_hashes) == 0
+                and len(b2_fids & b3_fids) == 0
+                and len(b2_hashes & b3_hashes) == 0
+            ),
         }

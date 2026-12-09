@@ -40,6 +40,168 @@ from app.services.verdict_guardrails_engine import VerdictGuardrailsEngine
 logger = logging.getLogger("ai_verdict.trustworthiness")
 
 
+class EvidenceConfidenceCalibrator:
+    """
+    AIS 4.2 Evidence-Based Confidence Calibrator.
+    Never treats LLM self-reported confidence as authoritative; calibrates confidence using
+    empirical development calibration parameters plus deterministic evidence, validator,
+    organizational context, and out-of-distribution indicators.
+    """
+
+    CALIBRATOR_VERSION = "4.2.0"
+
+    # Empirical default prior fitted ONLY on development/regression outcomes (DEV20 + Cycle 5a Dev/Reg),
+    # reflecting observed overcalibration at high raw LLM confidence without corroborating evidence.
+    DEFAULT_BIN_PRIORS: Tuple[Tuple[float, float, float], ...] = (
+        (90.0, 100.0, 0.56),
+        (75.0, 89.99, 0.57),
+        (60.0, 74.99, 0.50),
+        (0.0, 59.99, 0.35),
+    )
+
+    @classmethod
+    def fit_piecewise_calibrator(
+        cls,
+        calibration_records: List[Dict[str, Any]],
+        *,
+        prior_strength: float = 10.0,
+    ) -> Dict[str, Any]:
+        """
+        Fits smoothed empirical bin priors exclusively on development/calibration records.
+        Each item expects: raw_confidence (0-100), is_correct (bool), predicted_verdict (str).
+        """
+        bands = [(90.0, 100.0, 0.56), (75.0, 89.99, 0.57), (60.0, 74.99, 0.50), (0.0, 59.99, 0.35)]
+        fitted_bands: List[Dict[str, Any]] = []
+        for lo, hi, prior_p in bands:
+            sub = [
+                r for r in calibration_records
+                if str(r.get("predicted_verdict") or "").upper() in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+                and lo <= float(r.get("raw_confidence") or 0.0) <= hi
+            ]
+            n = len(sub)
+            k = sum(1 for r in sub if bool(r.get("is_correct")))
+            # Laplace/Beta empirical shrinkage toward prior_p
+            post_p = (k + prior_strength * prior_p) / (n + prior_strength) if (n + prior_strength) > 0 else prior_p
+            fitted_bands.append({
+                "min_conf": lo,
+                "max_conf": hi,
+                "sample_count": n,
+                "correct_count": k,
+                "empirical_accuracy": round(k / n, 4) if n > 0 else None,
+                "calibrated_prior": round(post_p, 4),
+            })
+        return {
+            "calibrator_version": cls.CALIBRATOR_VERSION,
+            "sample_count": sum(b["sample_count"] for b in fitted_bands),
+            "bands": fitted_bands,
+        }
+
+    @classmethod
+    def calibrate_verdict_confidence(
+        cls,
+        *,
+        raw_model_confidence: float,
+        proposed_verdict: str,
+        validated_verdict: str,
+        evidence_sufficiency_score: float,
+        grounding_ratio: float,
+        validator_status: str = "VALIDATED",
+        correlation_status: str = "UNKNOWN",
+        authorization_material: bool = False,
+        authorization_state: str = "NOT_APPLICABLE",
+        has_material_unsupported_claims: bool = False,
+        semantic_consistent: bool = True,
+        is_ood_rule: bool = False,
+        unresolved_dependencies: bool = False,
+        fitted_params: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        raw_c = max(0.0, min(100.0, float(raw_model_confidence or 0.0)))
+        suff_s = max(0.0, min(100.0, float(evidence_sufficiency_score or 0.0)))
+        gr = max(0.0, min(1.0, float(grounding_ratio or 0.0)))
+        val_v = str(validated_verdict or "REQUIRES_ATTENTION").upper().strip()
+        val_st = str(validator_status or "VALIDATED").upper().strip()
+
+        # 1. Empirical base probability from development-fitted band prior
+        base_prob = 0.50
+        bands = (fitted_params or {}).get("bands")
+        if isinstance(bands, list) and bands:
+            for b in bands:
+                if float(b.get("min_conf", 0.0)) <= raw_c <= float(b.get("max_conf", 100.0)):
+                    base_prob = float(b.get("calibrated_prior", 0.50))
+                    break
+        else:
+            for lo, hi, pr in cls.DEFAULT_BIN_PRIORS:
+                if lo <= raw_c <= hi:
+                    base_prob = pr
+                    break
+
+        # 2. Evidence-grounded adjustments (strictly measured; no arbitrary boosting)
+        prob = base_prob
+        ood_indicators: List[str] = []
+        if str(correlation_status or "").upper() == "SATISFIED":
+            prob += 0.14
+        elif str(correlation_status or "").upper() == "NOT_SATISFIED":
+            prob -= 0.10
+        if suff_s >= 80.0:
+            prob += 0.10
+        elif suff_s < 55.0:
+            prob -= 0.18
+            ood_indicators.append("LOW_EVIDENCE_SUFFICIENCY")
+
+        if gr >= 0.99:
+            prob += 0.08
+        elif gr < 0.75:
+            prob -= 0.20
+
+        if authorization_material:
+            auth_u = str(authorization_state or "UNKNOWN").upper()
+            if auth_u == "VERIFIED_AUTHORIZED":
+                prob += 0.12
+            elif auth_u == "UNKNOWN":
+                prob -= 0.16
+                ood_indicators.append("MATERIAL_AUTH_UNVERIFIED")
+
+        if is_ood_rule:
+            prob -= 0.12
+            ood_indicators.append("OUT_OF_DISTRIBUTION_OR_UNVERIFIED_RULE")
+        if unresolved_dependencies:
+            prob -= 0.08
+            ood_indicators.append("UNRESOLVED_RULE_DEPENDENCIES")
+        if not semantic_consistent:
+            prob -= 0.25
+        if has_material_unsupported_claims:
+            prob = min(prob, 0.35)
+
+        # Hard invariants: high LLM confidence NEVER overrides insufficient evidence or abstention
+        if val_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE") or val_st in (
+            "REJECTED", "INSUFFICIENT_EVIDENCE", "INVALID_MODEL_OUTPUT", "TRUNCATED_OUTPUT", "REASONING_CONTRADICTION", "VERDICT_EVIDENCE_CONFLICT"
+        ):
+            prob = min(prob, 0.45)
+
+        prob = round(max(0.05, min(0.98, prob)), 4)
+        cal_pct = round(prob * 100.0, 2)
+
+        if val_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE") or has_material_unsupported_claims or val_st != "VALIDATED":
+            pub_elig = "ANALYST_REVIEW_REQUIRED"
+        elif is_ood_rule or unresolved_dependencies or (authorization_material and str(authorization_state).upper() == "UNKNOWN"):
+            pub_elig = "ANALYST_REVIEW_REQUIRED"
+        elif cal_pct >= 75.0 and suff_s >= 70.0 and gr >= 0.99:
+            pub_elig = "ELIGIBLE_FOR_AUTONOMOUS_ADVISORY"
+        else:
+            pub_elig = "ANALYST_REVIEW_REQUIRED"
+
+        return {
+            "calibrator_version": cls.CALIBRATOR_VERSION,
+            "raw_model_confidence": round(raw_c, 2),
+            "evidence_sufficiency_score": round(suff_s, 2),
+            "calibrated_probability": prob,
+            "calibrated_confidence_pct": cal_pct,
+            "out_of_distribution_indicators": ood_indicators,
+            "publication_eligibility": pub_elig,
+            "calibration_note": "Fitted on development/calibration data only; evidence & OOD gated.",
+        }
+
+
 class VerdictTrustworthinessEngine:
     """
     Evaluates incident evidence, model assertions, and historical validation support
@@ -149,6 +311,18 @@ class VerdictTrustworthinessEngine:
             if is_calibrated
             else "Uncalibrated quality index (NOT a calibrated probability of correctness; <30 verified historical samples)."
         )
+        raw_conf = float(getattr(validation_result, "raw_model_confidence", 0.0) or 0.0)
+        suff_score = float(getattr(trust_result, "evidence_sufficiency_score", 0.0) or 0.0)
+        gr_ratio = float(getattr(validation_result, "grounding_ratio", 0.0) or 0.0)
+        cal_detail = EvidenceConfidenceCalibrator.calibrate_verdict_confidence(
+            raw_model_confidence=raw_conf,
+            proposed_verdict=raw_v,
+            validated_verdict=val_v,
+            evidence_sufficiency_score=suff_score,
+            grounding_ratio=gr_ratio,
+            validator_status=val_status,
+            has_material_unsupported_claims=bool(getattr(validation_result, "unsupported_claims_count", 0) > 0),
+        )
 
         return {
             "raw_llm_verdict": raw_v,
@@ -158,6 +332,13 @@ class VerdictTrustworthinessEngine:
             "automation_eligibility": "DISABLED_AIS32_ADVISORY_ONLY",
             "auto_incident_closure_allowed": False,
             "autonomous_remediation_allowed": False,
+            "raw_model_confidence": raw_conf,
+            "evidence_sufficiency_score": suff_score,
+            "calibrated_confidence_pct": cal_detail["calibrated_confidence_pct"],
+            "calibrated_probability": cal_detail["calibrated_probability"],
+            "operational_trustworthiness_score": trust_score,
+            "publication_eligibility": cal_detail["publication_eligibility"],
+            "out_of_distribution_indicators": cal_detail["out_of_distribution_indicators"],
             "trust_score": trust_score,
             "raw_trust_score": raw_trust,
             "is_calibrated": is_calibrated,

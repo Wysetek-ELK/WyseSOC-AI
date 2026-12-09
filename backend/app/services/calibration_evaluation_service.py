@@ -258,3 +258,108 @@ class CalibrationEvaluationService:
             metrics=metrics,
             honest_assessment_notes=notes,
         )
+
+    @classmethod
+    def evaluate_calibration_suite(
+        cls,
+        evaluations: List[Dict[str, Any]],
+        *,
+        num_bins: int = 10,
+    ) -> Dict[str, Any]:
+        """
+        AIS 4.2 Phase G calibration suite:
+        Computes reliability diagram bins, ECE, Brier score (correctness probability),
+        confidence-band accuracy, and risk-vs-coverage curve over binary GT incidents.
+        Expects items with: predicted_verdict, ground_truth_verdict, confidence (0-100).
+        """
+        binary_gt_items = [
+            e for e in evaluations
+            if str(e.get("ground_truth_verdict") or "").upper().strip() in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+        ]
+        definitive_items = [
+            e for e in binary_gt_items
+            if str(e.get("predicted_verdict") or "").upper().strip() in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+        ]
+        n_bin_gt = len(binary_gt_items)
+        n_def = len(definitive_items)
+
+        brier_sum = 0.0
+        bins = [{"count": 0, "correct": 0, "conf_sum": 0.0} for _ in range(num_bins)]
+        for it in definitive_items:
+            conf = max(0.0, min(100.0, float(it.get("confidence") or 0.0)))
+            prob = conf / 100.0
+            is_corr = (
+                str(it.get("predicted_verdict") or "").upper().strip()
+                == str(it.get("ground_truth_verdict") or "").upper().strip()
+            )
+            y = 1.0 if is_corr else 0.0
+            brier_sum += (prob - y) ** 2
+            b_idx = min(num_bins - 1, int(prob * num_bins))
+            bins[b_idx]["count"] += 1
+            bins[b_idx]["conf_sum"] += prob
+            if is_corr:
+                bins[b_idx]["correct"] += 1
+
+        reliability_diagram: List[Dict[str, Any]] = []
+        ece = 0.0
+        step = 100.0 / num_bins
+        for i, b in enumerate(bins):
+            cnt = b["count"]
+            lo = round(i * step, 1)
+            hi = round((i + 1) * step, 1)
+            if cnt > 0:
+                mean_conf = b["conf_sum"] / cnt
+                emp_acc = b["correct"] / cnt
+                gap = abs(emp_acc - mean_conf)
+                ece += (cnt / n_def) * gap if n_def > 0 else 0.0
+                reliability_diagram.append({
+                    "bin": f"{lo:.0f}-{hi:.0f}%",
+                    "count": cnt,
+                    "mean_confidence_pct": round(mean_conf * 100.0, 2),
+                    "empirical_accuracy_pct": round(emp_acc * 100.0, 2),
+                    "calibration_gap_pct": round(gap * 100.0, 2),
+                })
+
+        band_defs = [(90.0, 100.0, "90-100"), (75.0, 89.99, "75-89"), (60.0, 74.99, "60-74"), (0.0, 59.99, "0-59")]
+        band_accuracy: Dict[str, Any] = {}
+        for lo, hi, lbl in band_defs:
+            sub = [it for it in definitive_items if lo <= float(it.get("confidence") or 0.0) <= hi]
+            corr = sum(
+                1 for it in sub
+                if str(it.get("predicted_verdict") or "").upper().strip()
+                == str(it.get("ground_truth_verdict") or "").upper().strip()
+            )
+            band_accuracy[lbl] = {
+                "count": len(sub),
+                "correct": corr,
+                "accuracy_pct": round((corr / len(sub)) * 100.0, 2) if sub else None,
+            }
+
+        gt_tp_all = sum(1 for e in binary_gt_items if str(e.get("ground_truth_verdict") or "").upper().strip() == "TRUE_POSITIVE")
+        gt_fp_all = sum(1 for e in binary_gt_items if str(e.get("ground_truth_verdict") or "").upper().strip() == "FALSE_POSITIVE")
+        risk_coverage: List[Dict[str, Any]] = []
+        for thr in (50.0, 60.0, 70.0, 75.0, 80.0, 90.0):
+            accepted = [it for it in definitive_items if float(it.get("confidence") or 0.0) >= thr]
+            tp = sum(1 for it in accepted if str(it.get("predicted_verdict")).upper() == "TRUE_POSITIVE" and str(it.get("ground_truth_verdict")).upper() == "TRUE_POSITIVE")
+            tn = sum(1 for it in accepted if str(it.get("predicted_verdict")).upper() == "FALSE_POSITIVE" and str(it.get("ground_truth_verdict")).upper() == "FALSE_POSITIVE")
+            corr_n = tp + tn
+            risk_coverage.append({
+                "confidence_threshold_pct": thr,
+                "decisive_count": len(accepted),
+                "coverage_pct": round((len(accepted) / n_bin_gt) * 100.0, 2) if n_bin_gt else None,
+                "selective_accuracy_pct": round((corr_n / len(accepted)) * 100.0, 2) if accepted else None,
+                "risk_error_rate_pct": round(((len(accepted) - corr_n) / len(accepted)) * 100.0, 2) if accepted else None,
+                "correct_verdict_yield_pct": round((corr_n / n_bin_gt) * 100.0, 2) if n_bin_gt else None,
+                "tp_recall_pct": round((tp / gt_tp_all) * 100.0, 2) if gt_tp_all else None,
+                "fp_recall_pct": round((tn / gt_fp_all) * 100.0, 2) if gt_fp_all else None,
+            })
+
+        return {
+            "binary_gt_count": n_bin_gt,
+            "definitive_count": n_def,
+            "ece_pct": round(ece * 100.0, 2) if n_def > 0 else None,
+            "brier_score": round(brier_sum / n_def, 4) if n_def > 0 else None,
+            "reliability_diagram": reliability_diagram,
+            "confidence_band_accuracy": band_accuracy,
+            "risk_coverage_curve": risk_coverage,
+        }

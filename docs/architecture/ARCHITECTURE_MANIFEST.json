@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 4.1 Cycle 4f.1 \u2014 Acceptance Threshold Approval Enablement & Cycle 5 Execution Gating",
+  "architecture_revision": "AIS 4.2 \u2014 Generalized Verdict Intelligence, Verified Organizational Context, Deterministic Evidence Enhancement & Calibration",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md",
@@ -9,13 +9,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "a5467245a1744c6c1501aa2b16b69096fa7754c0b97d92ed7024545a6a4c4386",
+  "document_sha256": "7ac2340c6b6d58a016b9404d60f07cf3f546b0dec2c4c28ac6b41609c783f236",
   "source_git_branch": "feat/vim-1.0-infrastructure-monitoring",
-  "source_git_base_commit": "4ceb83e19501764f2601fc0fb1c291dda0c7b8c5",
-  "last_verified_timestamp": "2026-12-09T12:25:00+05:30",
+  "source_git_base_commit": "bdf79dab639b81b3f9242ca42cc3bc3ca3da426",
+  "last_verified_timestamp": "2026-12-09T21:10:00+05:30",
   "kanban_document_id": "doc-9",
   "kanban_card_id": "VAI-5",
-  "implementation_task_id": "VAI-60",
-  "implementation_phase": "AIS_4_1_CYCLE4F_1",
+  "implementation_task_id": "VAI-62",
+  "implementation_phase": "AIS_4_2_AWAITING_HUMAN_CERTIFICATION",
   "permanent_standard_location": "AGENTS.md"
 }
