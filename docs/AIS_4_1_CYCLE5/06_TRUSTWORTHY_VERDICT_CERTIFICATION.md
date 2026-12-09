@@ -1,0 +1,21 @@
+# 06 — Trustworthy Verdict Certification (`AIS_4_1_CYCLE5`)
+
+- **Certification Status:** **`BLOCKED_PENDING_MANUAL_ACTION`** (Phase E Acceptance Evaluation **NOT EXECUTED**)
+- **Authoritative Threshold Record Verified (`APPROVED`):**
+  - `cohort_id`: `AIS_3_0_INDEPENDENT_HOLDOUT_100`
+  - `approved_by`: `admin` (`Administrator`, `2026-12-09T07:47:59.645520Z`, `audit_id=029a0e43-50aa-445f-a0b6-991b61953b01`)
+  - `threshold_hash`: `72ffe6365a7cbf079a6e2813588b5157533e896c37b85084048ee9f5d8c8562b`
+  - `configuration_hash`: `64e08e75e936b3b530fa898e106cacadf646d2bb742ff1542082340d54a54fb4`
+- **Preregistered 12-Gate Targets (All Unscored Pending `100/100` GT-3 & Phase C Execution):**
+  - `live_inference_completion_pct >= 100.0%`
+  - `selective_binary_accuracy_pct >= 90.0%`
+  - `binary_label_decision_coverage_pct >= 70.0%`
+  - `binary_label_correct_decision_yield_pct >= 63.0%`
+  - `tp_recall_all_tps_pct >= 80.0%`
+  - `fp_recall_all_fps_pct >= 80.0%`
+  - `material_unsupported_definitive_claims <= 0`
+  - `critical_governance_induced_errors <= 0`
+  - `ground_truth_leakage <= 0`
+  - `unauthorized_evidence_access <= 0`
+  - `production_benchmark_parity == VERIFIED`
+  - `inconclusive_definitive_verdict_max_pct <= 0.0%`

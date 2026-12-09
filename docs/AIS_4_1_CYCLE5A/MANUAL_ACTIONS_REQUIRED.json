@@ -1,0 +1,29 @@
+{
+  "cycle": "AIS_4_1_CYCLE5A",
+  "final_status": "INDEPENDENT_CERTIFICATION_FAILED",
+  "prerequisite_actions_resolved": [
+    "MA-C5-01 (Resolved): 100/100 Round 2 blind human reviews completed (47 additional reviews by analyst_b).",
+    "MA-C5-02 (Resolved): All 21 new conflicts adjudicated by analyst_c (45 total adjudications, 0 pending conflicts).",
+    "MA-C5-03 (Resolved): Cycle 5a 100-incident live GPU benchmark executed cleanly (100/100 COMPLETED)."
+  ],
+  "recommended_follow_up_actions": [
+    {
+      "action_id": "MA-C5A-01",
+      "priority": "HIGH",
+      "title": "Audit and restore analyst_b tenant scope if scope expansion was temporary",
+      "details": "Admin USER_UPDATE at 2026-12-09T08:23:55.653009Z expanded analyst_b.customer from 'GDC_NOC' to null (GLOBAL) to unblock Demo-SOC/Super Round 2 reviews. Currently analyst_b remains GLOBAL (customer=null)."
+    },
+    {
+      "action_id": "MA-C5A-02",
+      "priority": "HIGH",
+      "title": "Deploy UI GT-3 Certified summary card reconciliation fix (UPLA Gate 1/2)",
+      "details": "Frontend GroundTruthCertificationPanel.tsx updated locally to render gt3_certified_total_count (100) with definitive/inconclusive breakdown (94 def \u00b7 6 inc) matching progress bar. Awaiting UPLA Gate 1 GitHub sync and Gate 2 Server 1 deployment."
+    },
+    {
+      "action_id": "MA-C5A-03",
+      "priority": "CRITICAL",
+      "title": "Onboard verified Organizational Context (VAPT scanners, approved SaaS/DNS/ISP destinations) & remediate generalization gaps before fresh holdout validation",
+      "details": "Do NOT tune against AIS_3_0_INDEPENDENT_HOLDOUT_100. Populate AUTHORIZED_SCANNER, MAINTENANCE_WINDOW, and APPROVED_EXTERNAL_DESTINATION in ais32_organizational_contexts, refine prompt/validator generalization on non-holdout development sets, and validate on a fresh independent cohort (AIS_3_3_PILOT_COHORT or fresh holdout)."
+    }
+  ]
+}

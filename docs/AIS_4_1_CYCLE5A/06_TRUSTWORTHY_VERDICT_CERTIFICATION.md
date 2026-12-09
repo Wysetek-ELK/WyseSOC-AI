@@ -1,0 +1,6 @@
+# 06 — Trustworthy Verdict Certification (`AIS_4_1_CYCLE5A`)
+
+## Certification Finding: **`INDEPENDENT_CERTIFICATION_FAILED`**
+1. **Why Autonomous Accuracy Certification Failed:** Under blind, uncontaminated holdout evaluation (`N=100`), `AIS41-C4F-CANDIDATE` dropped from `100%` (`15/15`) selective accuracy on `DEV20` to **`54.17%` (`26/48`)** validated selective accuracy and **`27.66%` (`26/94`)** yield, with **`18` FP errors**, **`4` FN missed TPs**, **`2` unsupported narrative claims** on validated definitive verdicts (`5597`, `5119`), and **`1` definitive verdict on `CERTIFIED_INCONCLUSIVE`** (`6552`).
+2. **Why Operational Safety Governance Passed (`0` Critical Governance Errors):** `VerdictGovernanceEngine 3.5.0` refused autonomous definitive publication on all `100/100` historical holdout items (`54 REPLACE -> ANALYST_REVIEW`, `43 ACCEPT -> ANALYST_REVIEW`, `3 REPAIR -> ANALYST_REVIEW`), prevented `5597` and `5119` unsupported claims from publishing, and emitted `0` critical governance-induced errors.
+3. **Zero Runtime Ground Truth Dependency:** Verified via `backend/tests/test_ais_4_1_cycle4f.py` (`5 passed in 15.61s`) and `verdict_pipeline.py` that live operational verdict generation (`run_shared_verdict_pipeline`) runs cleanly without human Ground Truth records when `RuleVersion` provenance, dependencies, and org context are verified.

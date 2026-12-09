@@ -1,0 +1,10 @@
+{
+  "cycle": "AIS_4_1_CYCLE5",
+  "cohort_id": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+  "execution_status": "NOT_EXECUTED_BLOCKED_PENDING_MANUAL_ACTION",
+  "blocker_reason": "AIS_3_0_INDEPENDENT_HOLDOUT_100 GT-3 certification incomplete (53/100 GT3_CERTIFIED, 47/100 GT2_SINGLE_REVIEW, 0 conflicts).",
+  "executed_count": 0,
+  "target_count": 100,
+  "synthetic_results_generated": false,
+  "results": []
+}

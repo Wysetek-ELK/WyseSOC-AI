@@ -1,0 +1,35 @@
+# 01 — Pre-Execution Verification (`AIS_4_1_CYCLE5`)
+
+- **Final Status:** **`BLOCKED_PENDING_MANUAL_ACTION`** (Live 100-incident GPU execution stopped at Phase A Gate #3)
+- **Verification Timestamp (UTC):** `2026-12-09T07:53:42Z`–`2026-12-09T07:59:53Z`
+- **Deployed Server 1 Commit:** `84fd9166c235b7c0b85af2978930084865cb0745` (`AIS 4.1 Cycle 4f.1` via `upla-20261209-065308-1f8fb7`)
+- **Primary Holdout Cohort:** `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`is_frozen=true`, `blind_review_enforced=true`, `excluded_from_learning=true`)
+
+## Phase A Verification Checklist (10/10 Checks Executed)
+
+| # | Check | Status | Verified Evidence |
+|---|---|---|---|
+| 1 | Cycle 4f / 4f.1 reconciliation on live Server 1 | **PASS** | `/api/health` healthy (`PostgreSQL 1.14ms`, `Redis queue=0`, `Qwen/Qwen3-14B-AWQ ONLINE`, `circuit_breaker=CLOSED`); `/api/system/servers/live` `OPTIMAL` (`verdictum-app-01` & `verdictum-cortex-01`). |
+| 2 | `AIS_3_0_INDEPENDENT_HOLDOUT_100` has 100 eligible incidents | **PASS** | `100/100` `ELIGIBLE`, `0` quarantined, `30` distinct FortiSIEM rules across `Demo-SOC (59)`, `GDC_NOC (39)`, `Super (2)`. Token audit (`verify_remote_tokenize=true`): `100/100` fit (`max=7413 <= 7424`, `overflow=0`). |
+| 3 | `100/100` GT-3 certification, `0` conflicts, `0` quarantined | **FAIL (BLOCKER)** | **`53/100` `GT3_CERTIFIED`** (`29` dual agreements + `24` 3rd-reviewer adjudications), **`47/100` `GT2_SINGLE_REVIEW`** pending 2nd blind review (`45` `Demo-SOC`, `2` `Super`), `0` pending conflicts, `0` quarantined, `ready_for_full_benchmark=false`. |
+| 4 | Reviewer independence, blind attestations & tenant isolation | **PASS (With Scope Finding)** | Distinct accounts across `177` locked reviews: R1 `admin` (`Administrator`, `GLOBAL`, `100`), R2 `analyst_b` (`SOC Analyst`, `GDC_NOC`, `53`), R3 `analyst_c` (`SOC_Manager`, `GLOBAL`, `24` adjudications, `prior_reviewers=["admin","analyst_b"]`, `excluded_from_learning=true`). Note: `analyst_b` is tenant-scoped to `GDC_NOC` (`39/39` complete), blocking `analyst_b` from the remaining `45 Demo-SOC` + `2 Super` items under tenant isolation. |
+| 5 | Persisted owner approval of Cycle 5 acceptance thresholds | **PASS** | `status="APPROVED"`, `audit_id="029a0e43-50aa-445f-a0b6-991b61953b01"`, `approved_by="admin"` (`Administrator`), `approved_at="2026-12-09T07:47:59.645520Z"`, `threshold_hash="72ffe6365a7cbf079a6e2813588b5157533e896c37b85084048ee9f5d8c8562b"`, `configuration_hash="64e08e75e936b3b530fa898e106cacadf646d2bb742ff1542082340d54a54fb4"`. |
+| 6 | UI vs DB certification counter reconciliation | **PASS** | `AIS32BenchmarkService.get_cohort_gt3_reconciliation()` reports `status="RECONCILED"`, `item_rows_checked=100`, `locked_review_rows_checked=177`, `counter_mismatch_count=0`. Live UI (`/agent-intelligence-studio?tab=acceptance_thresholds`) matches DB counters identically (`53/100 GT-3`, `47 GT-2 Pending 2nd`, `0 Conflicts`, `BLOCKED PENDING PREREQUISITES`). |
+| 7 | Duplicate raw-log hash groups & historical exposure | **VERIFIED (REPORTED)** | `3` cross-rule raw-log hash pairs (`6` incidents: `4871/4872`, `12116/12117`, `12542/12543`), `0/100` in `LearningRecord`/RAG, `0/100` cross-cohort overlap, `13/100` `VERIFIED_NO_DETECTED_EXPOSURE`, `87/100` `HISTORICAL_LABEL_EXISTS_BUT_MASKED` (including `73` with masked prior operational `ai_verdict`, `12` of which used `Qwen/Qwen3-14B-AWQ`). |
+| 8 | Zero DEV20 overlap & zero Ground Truth leakage | **PASS** | `AIS_4_1_DEV20` vs `AIS_3_0_INDEPENDENT_HOLDOUT_100`: `0` `incident_db_id`, `0` `fortisiem_incident_id`, `0` `raw_logs_sha256`, `0` `raw_evidence_sha256` overlap. Zero holdout GT labels queried or exposed. |
+| 9 | Frozen configuration hashes & live GPU connectivity | **PASS** | Local `AIS32BenchmarkService.get_frozen_cycle5_configuration()` matches Server 1 SHA-256 hashes identically; Server 2 (`http://13.204.214.64:8000/v1`) `vLLM 0.33.0`, `Qwen/Qwen3-14B-AWQ`, `max_model_len=8192`, `Tesla T4` (`12.98/15.0 GiB VRAM`, `33.0°C`), `probe_latency_ms=1202.62`. |
+| 10 | Ruff & frontend lint verification (no behavior change) | **REPORTED** | Local `ruff` not installed (`No module named ruff` in global Python 3.13 & `backend/venv`, tracked in `VAI-3`); `npm.cmd --prefix frontend run lint` exited `1` with `649` problems (`431` errors, `218` warnings, pre-existing in `VAI-19`). Local Cycle 4f/4f.1 pytest (`5 passed`), frontend unit tests (`21/21` suites passed), and `validate_architecture_docs.py` (`OK`) all pass. |
+
+## Duplicate Raw-Log Hash Groups & Historical Exposure Implications
+1. **3 Duplicate Raw-Log Clusters (`6` incidents):**
+   - `raw_logs_sha256=c44350392e00f83a...` (`raw_evidence_sha256=60061d73bd246424...`): `4871` (`PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY`, `GDC_NOC`, `GT3_CERTIFIED`) & `4872` (`PH_RULE_LARGE_OUTBOUND_XFER`, `GDC_NOC`, `GT3_CERTIFIED`).
+   - `raw_logs_sha256=4fa5e6b918b309ba...` (`raw_evidence_sha256=1c1e977e01508f82...`): `12116` (`PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY`, `Demo-SOC`, `GT2_SINGLE_REVIEW`) & `12117` (`PH_RULE_LARGE_OUTBOUND_XFER`, `Demo-SOC`, `GT2_SINGLE_REVIEW`).
+   - `raw_logs_sha256=105ff3596ab8cba6...` (`raw_evidence_sha256=a401a376e4e04eb6...`): `12542` (`PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY`, `GDC_NOC`, `GT3_CERTIFIED`) & `12543` (`PH_RULE_LARGE_OUTBOUND_XFER`, `GDC_NOC`, `GT3_CERTIFIED`).
+   - **Statistical Implication:** Each pair reflects two distinct sibling outbound-transfer rules firing on identical raw telemetry (`effective independent log-event clusters = 97`, not `100`). Cohort membership is preserved untouched; when Phase D runs, both full `N=100` metrics and `N=97` cluster-deduplicated / cluster-bootstrap sensitivity intervals must be reported.
+2. **Historical Operational & AIS 3.1 Exposure (`0` RAG/Learning Leakage):**
+   - `in_learning_records = 0/100` and `in_other_benchmark_cohort = 0/100`.
+   - Prior operational `ai_verdict` exists on `73/100` incidents (`Qwen/Qwen2.5-7B-Instruct-AWQ: 41`, `POLICY_GUARD: 17`, `Qwen/Qwen3-14B-AWQ: 12`, `PREFLIGHT_GUARD: 2`, `TOKEN_BUDGET_GUARD: 1`) and `17/100` carry legacy SIEM `HistoricalGroundTruth.resolution` (`3` have both). All `87` are classified `HISTORICAL_LABEL_EXISTS_BUT_MASKED`, strictly masked from blind human reviewers and stripped from LLM prompt payloads (`build_model_facing_payload`). `benchmark_executed_count=100` reflects an earlier AIS 3.1 provisional run prior to Cycle 4f; `AIS41-C4F-CANDIDATE` was tuned exclusively on `AIS_4_1_DEV20`. When Phase D runs, performance should be stratified across the `13` `VERIFIED_NO_DETECTED_EXPOSURE` items vs the `87` masked-historical items.
+
+## Exact Blocker Stopping Execution
+- **Blocker:** `AIS_3_0_INDEPENDENT_HOLDOUT_100` has **`53/100` `GT3_CERTIFIED`** and **`47/100` `GT2_SINGLE_REVIEW`** (`45 Demo-SOC`, `2 Super`).
+- **Execution Guard Verified:** `AIS32BenchmarkService.execute_mode_run()` (`backend/app/services/ais32_benchmark_service.py:484-493`) fails closed with `PermissionError` until `100/100` blind GT-3 certification completes. Per Cycle 5 instructions, live GPU inference was **NOT** executed.

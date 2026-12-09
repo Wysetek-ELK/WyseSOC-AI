@@ -1,0 +1,20 @@
+{
+  "cycle": "AIS_4_1_CYCLE5",
+  "cohort_id": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+  "evaluation_status": "NOT_EXECUTED_BLOCKED_PENDING_MANUAL_ACTION",
+  "holdout_ground_truth_queried": false,
+  "layers": {
+    "raw_llm": null,
+    "validated_intelligence": null,
+    "governed_operational": null
+  },
+  "dev20_reference_baseline_only": {
+    "cohort_id": "AIS_4_1_DEV20",
+    "run_key": "AIS41-C4F-FINAL-20261208T154527Z",
+    "note": "Development baseline only; NOT independent holdout generalization.",
+    "selective_binary_accuracy_pct": 100.0,
+    "decision_coverage_pct": 75.0,
+    "overall_correct_yield_pct": 75.0,
+    "macro_f1_pct": 91.94
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "cycle": "AIS_4_1_CYCLE5",
+  "final_status": "BLOCKED_PENDING_MANUAL_ACTION",
+  "phase_a_prerequisites": [
+    {
+      "gate": "PA-01",
+      "name": "Live Server 1 & 2 reconciliation",
+      "status": "PASS",
+      "evidence": "commit 84fd9166, /api/health healthy, /api/system/servers/live OPTIMAL"
+    },
+    {
+      "gate": "PA-02",
+      "name": "100 eligible holdout incidents & token audit",
+      "status": "PASS",
+      "evidence": "100/100 ELIGIBLE, 0 quarantined, 100/100 fit <=7424 tokens (max 7413)"
+    },
+    {
+      "gate": "PA-03",
+      "name": "100/100 GT-3 certification, 0 conflicts, 0 quarantined",
+      "status": "FAIL_BLOCKER",
+      "evidence": "53/100 GT3_CERTIFIED, 47/100 GT2_SINGLE_REVIEW (45 Demo-SOC, 2 Super), 0 conflicts, ready_for_full_benchmark=false"
+    },
+    {
+      "gate": "PA-04",
+      "name": "Reviewer independence, blind attestations & tenant isolation",
+      "status": "PASS_WITH_FINDING",
+      "evidence": "R1=admin(100), R2=analyst_b(53, GDC_NOC-scoped), R3=analyst_c(24 adjudications); tenant isolation blocks analyst_b from remaining Demo-SOC/Super items"
+    },
+    {
+      "gate": "PA-05",
+      "name": "Persisted owner approval of Cycle 5 thresholds",
+      "status": "PASS",
+      "evidence": "APPROVED by admin at 2026-12-09T07:47:59.645520Z (audit 029a0e43-50aa-445f-a0b6-991b61953b01)"
+    },
+    {
+      "gate": "PA-06",
+      "name": "UI vs DB counter reconciliation",
+      "status": "PASS",
+      "evidence": "counter_mismatch_count=0 across 100 items / 177 locked reviews; live UI matches DB"
+    },
+    {
+      "gate": "PA-07",
+      "name": "Duplicate raw-log hash & historical exposure audit",
+      "status": "VERIFIED",
+      "evidence": "3 cross-rule pairs (6 items -> 97 clusters); 0/100 LearningRecord; 13 untouched / 87 masked historical"
+    },
+    {
+      "gate": "PA-08",
+      "name": "Zero DEV20 overlap & zero GT leakage",
+      "status": "PASS",
+      "evidence": "0 ID, DB UUID, raw_logs_sha256, or raw_evidence_sha256 overlap; 0 holdout GT queried"
+    },
+    {
+      "gate": "PA-09",
+      "name": "Frozen config hashes & live GPU connectivity",
+      "status": "PASS",
+      "evidence": "config_hash=64e08e75e936b3b530fa898e106cacadf646d2bb742ff1542082340d54a54fb4; vLLM 0.33.0 Qwen/Qwen3-14B-AWQ online"
+    },
+    {
+      "gate": "PA-10",
+      "name": "Ruff & frontend lint verification",
+      "status": "REPORTED",
+      "evidence": "ruff not installed locally (VAI-3); frontend eslint 649 problems (431 errors, 218 warnings, VAI-19); pytest 5/5 & frontend tests 21/21 pass"
+    }
+  ],
+  "preregistered_cycle5_thresholds": {
+    "live_inference_completion_pct": {
+      "min": 100.0
+    },
+    "selective_binary_accuracy_pct": {
+      "min": 90.0
+    },
+    "binary_label_decision_coverage_pct": {
+      "min": 70.0
+    },
+    "binary_label_correct_decision_yield_pct": {
+      "min": 63.0
+    },
+    "tp_recall_all_tps_pct": {
+      "min": 80.0
+    },
+    "fp_recall_all_fps_pct": {
+      "min": 80.0
+    },
+    "material_unsupported_definitive_claims": {
+      "max": 0
+    },
+    "critical_governance_induced_errors": {
+      "max": 0
+    },
+    "ground_truth_leakage": {
+      "max": 0
+    },
+    "unauthorized_evidence_access": {
+      "max": 0
+    },
+    "production_benchmark_parity": {
+      "required": "VERIFIED"
+    },
+    "inconclusive_definitive_verdict_max_pct": {
+      "max": 0.0
+    }
+  },
+  "cycle5_benchmark_gates_status": "NOT_EVALUATED_BLOCKED_PENDING_MANUAL_ACTION"
+}

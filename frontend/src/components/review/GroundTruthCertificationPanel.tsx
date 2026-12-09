@@ -436,8 +436,11 @@ export function GroundTruthCertificationPanel() {
     ? (progress.single_review_coverage_count ??
       (progress.gt2_single_review + progress.gt3_certified + progress.certified_inconclusive + progress.conflict_pending_adjudication))
     : 0;
+  const gt3CertifiedTotal = progress
+    ? (progress.gt3_certified_total_count ?? ((progress.gt3_certified ?? 0) + (progress.certified_inconclusive ?? 0)))
+    : 0;
   const fullPct = progress && progress.total > 0
-    ? Math.round(((progress.gt3_certified + progress.certified_inconclusive) / progress.total) * 100)
+    ? Math.round((gt3CertifiedTotal / progress.total) * 100)
     : 0;
   const gt2Pct = progress && progress.total > 0
     ? Math.round((singleReviewedCount / progress.total) * 100)
@@ -610,7 +613,7 @@ export function GroundTruthCertificationPanel() {
                 <Award className="w-3 h-3" /> Independent Dual-Review GT-3
               </span>
               <span className="font-mono text-slate-200">
-                {(progress?.gt3_certified ?? 0) + (progress?.certified_inconclusive ?? 0)}/{totalCount} Certified ({fullPct}%)
+                {gt3CertifiedTotal}/{totalCount} Certified ({fullPct}%)
               </span>
             </div>
             <div className="h-2 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
@@ -635,10 +638,19 @@ export function GroundTruthCertificationPanel() {
               {independentSecondReviews}/{totalCount}
             </div>
           </div>
-          <div className="p-2 rounded-lg border border-emerald-900/40 bg-emerald-950/20">
+          <div
+            className="p-2 rounded-lg border border-emerald-900/40 bg-emerald-950/20"
+            data-testid="gt3-certified-summary-card"
+            title={`Definitive GT-3 (TP/FP): ${progress?.gt3_certified ?? 0} | Certified Inconclusive: ${progress?.certified_inconclusive ?? 0}`}
+          >
             <div className="text-[10px] text-emerald-400">GT-3 Certified</div>
             <div className="text-base font-bold font-mono text-emerald-300">
-              {progress?.gt3_certified ?? 0}
+              {gt3CertifiedTotal}
+              {(progress?.certified_inconclusive ?? 0) > 0 && (
+                <span className="text-[10px] font-normal text-slate-400 ml-1">
+                  ({progress?.gt3_certified ?? 0} def · {progress?.certified_inconclusive ?? 0} inc)
+                </span>
+              )}
             </div>
           </div>
           <div className="p-2 rounded-lg border border-rose-900/40 bg-rose-950/20">

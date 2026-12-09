@@ -1,0 +1,341 @@
+{
+  "cycle": "AIS_4_1_CYCLE5",
+  "status": "BLOCKED_PENDING_MANUAL_ACTION",
+  "resolved_since_cycle4f": [
+    "MA-02 (Resolved): All 5 prior conflicts + 19 new conflicts (24 total) adjudicated by analyst_c (0 pending conflicts remaining).",
+    "MA-03 (Resolved): Cycle 5 acceptance thresholds APPROVED by admin at 2026-12-09T07:47:59.645520Z."
+  ],
+  "blocking_manual_actions": [
+    {
+      "action_id": "MA-C5-01",
+      "priority": "CRITICAL",
+      "title": "Complete remaining 47 2nd independent blind human reviews on AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "ui_navigation": "/human-review-queue -> Ground Truth Certification -> Cohort: AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Filter: Single Review (GT-2)",
+      "remaining_count": 47,
+      "tenant_breakdown": {
+        "Demo-SOC": 45,
+        "Super": 2
+      },
+      "rule_breakdown": {
+        "PH_RULE_EXCESS_DNS_QUERY": 3,
+        "PH_RULE_NO_LOGS_VIA_AO": 1,
+        "PH_RULE_EXCESS_FAILED_LOGON_SERVER": 1,
+        "PH_RULE_ACCELOPS_COLLECTOR_DELAY": 1,
+        "PH_RULE_IPS_SQL_INJECTION": 1,
+        "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM": 1,
+        "PH_RULE_NO_LOGS_FROM_DEVICE": 1,
+        "PH_RULE_FGT_Config_Change": 1,
+        "PH_RULE_ANOMALY_DECREASING_EPS": 1,
+        "PH_RULE_ANOMALY_SUCCESSFUL_LOGON": 1,
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT": 4,
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES": 2,
+        "PH_RULE_HEAVY_TCP_HOST_SCAN": 2,
+        "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY": 2,
+        "PH_RULE_LARGE_OUTBOUND_XFER": 2,
+        "PH_RULE_EXCESS_DENY_EXT_COUNTRY": 4,
+        "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT": 3,
+        "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY": 3,
+        "PH_RULE_HEAVY_TCP_PORT_SCAN": 2,
+        "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY": 2,
+        "PH_Rule_MISP_MalwareIP_Inbound": 2,
+        "PH_RULE_CLEARTEXT_PWD_OUTBOUND": 2,
+        "PH_RULE_UNAUTH_DNS_QUERY": 2,
+        "PH_RULE_BOGON_TRAFFIC": 1,
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST": 1,
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST": 1
+      },
+      "reviewer_requirement": "Must be a GLOBAL or Demo-SOC/Super-accessible reviewer distinct from Round 1 reviewer 'admin' (note: 'analyst_b' is currently tenant-scoped to GDC_NOC, where 39/39 items are already GT3_CERTIFIED).",
+      "pending_incidents": [
+        {
+          "fortisiem_incident_id": "13934",
+          "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "7301",
+          "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "880",
+          "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_SERVER",
+          "customer": "Super",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "15482",
+          "rule_id": "PH_RULE_ACCELOPS_COLLECTOR_DELAY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "1007",
+          "rule_id": "PH_RULE_IPS_SQL_INJECTION",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "7515",
+          "rule_id": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+          "customer": "Super",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "11002",
+          "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "11992",
+          "rule_id": "PH_RULE_FGT_Config_Change",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "15570",
+          "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "6552",
+          "rule_id": "PH_RULE_ANOMALY_SUCCESSFUL_LOGON",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14073",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14071",
+          "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "13218",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14093",
+          "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14856",
+          "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14857",
+          "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "13021",
+          "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "6700",
+          "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "15659",
+          "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "12333",
+          "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "1107",
+          "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "8601",
+          "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14131",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "2990",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14",
+          "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "5558",
+          "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "3652",
+          "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "7002",
+          "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "6826",
+          "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "9620",
+          "rule_id": "PH_RULE_BOGON_TRAFFIC",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "5563",
+          "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "5596",
+          "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "9069",
+          "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14175",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14152",
+          "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "11535",
+          "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "12116",
+          "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "12117",
+          "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "141",
+          "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "5595",
+          "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "7572",
+          "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "8411",
+          "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "6834",
+          "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "14205",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "16163",
+          "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "10099",
+          "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        },
+        {
+          "fortisiem_incident_id": "2043",
+          "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "customer": "Demo-SOC",
+          "certification_status": "GT2_SINGLE_REVIEW"
+        }
+      ]
+    },
+    {
+      "action_id": "MA-C5-02",
+      "priority": "CONDITIONAL_CRITICAL",
+      "title": "Adjudicate any conflicts produced by the 47 pending 2nd reviews",
+      "ui_navigation": "/human-review-queue -> Ground Truth Certification -> Cohort: AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Filter: Conflict Pending",
+      "reviewer_requirement": "Independent 3rd reviewer distinct from both Round 1 and Round 2 reviewers until gt3_certified_total_count == 100 and conflict_pending_adjudication == 0."
+    }
+  ]
+}
