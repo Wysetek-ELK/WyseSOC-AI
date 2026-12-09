@@ -256,6 +256,8 @@ async def ais31_execute_benchmark_step(
             max_completion_tokens=max_completion_tokens,
             target_input_budget=target_input_budget,
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     except RuntimeError as re_err:

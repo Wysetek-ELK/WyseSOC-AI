@@ -1,0 +1,50 @@
+{
+  "cycle": "AIS_4_1_CYCLE4F_1",
+  "backlog_task": "VAI-60",
+  "target_cohort": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+  "ui_navigation": "Agent Intelligence Studio (/agent-intelligence-studio) -> More Actions -> Acceptance Thresholds",
+  "frozen_intelligence_configuration": {
+    "freeze_version": "AIS_4_1_CYCLE4F_FROZEN_FOR_CYCLE5",
+    "primary_cohort_id": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "candidate_profile": "AIS41-C4F-CANDIDATE",
+    "prompt_version": "AIS41_C4F_TRUSTWORTHY_v4.1-c4f-trustworthy",
+    "validator_version": "3.5.0",
+    "modular_validator_version": "3.2.0",
+    "governance_policy_version": "3.5.0",
+    "deterministic_evaluator_version": "3.6.1",
+    "rule_intelligence_version": "3.2.0",
+    "model_identifier": "Qwen/Qwen3-14B-AWQ",
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "enable_thinking": false,
+    "threshold_hash": "72ffe6365a7cbf079a6e2813588b5157533e896c37b85084048ee9f5d8c8562b",
+    "configuration_hash": "64e08e75e936b3b530fa898e106cacadf646d2bb742ff1542082340d54a54fb4"
+  },
+  "preregistered_thresholds": {
+    "live_inference_completion_pct": {"min": 100.0},
+    "selective_binary_accuracy_pct": {"min": 90.0},
+    "binary_label_decision_coverage_pct": {"min": 70.0},
+    "binary_label_correct_decision_yield_pct": {"min": 63.0},
+    "tp_recall_all_tps_pct": {"min": 80.0},
+    "fp_recall_all_fps_pct": {"min": 80.0},
+    "material_unsupported_definitive_claims": {"max": 0},
+    "critical_governance_induced_errors": {"max": 0},
+    "ground_truth_leakage": {"max": 0},
+    "unauthorized_evidence_access": {"max": 0},
+    "production_benchmark_parity": {"required": "VERIFIED"},
+    "inconclusive_definitive_verdict_max_pct": {"max": 0.0}
+  },
+  "verification": {
+    "backend_pytest_10_suites": "62 passed in 57.14s",
+    "frontend_unit_tests": "21/21 suites passed",
+    "frontend_production_build": "21/21 routes built cleanly",
+    "architecture_docs_validator": "OK (sha256=a5467245a1744c6c1501aa2b16b69096fa7754c0b97d92ed7024545a6a4c4386)",
+    "cycle5_llm_benchmark_executed": false,
+    "automatic_human_approval_generated": false
+  },
+  "remaining_manual_actions": [
+    "MA-01: Complete 79 pending 2nd blind human reviews on AIS_3_0_INDEPENDENT_HOLDOUT_100 (/human-review-queue)",
+    "MA-02: Adjudicate 5 pending conflicts (16164, 15540, 14471, 15166, 5590) on AIS_3_0_INDEPENDENT_HOLDOUT_100 (/human-review-queue)",
+    "MA-03: Approve Cycle 5 thresholds via Agent Intelligence Studio -> More Actions -> Acceptance Thresholds"
+  ]
+}

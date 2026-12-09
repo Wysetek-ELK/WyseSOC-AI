@@ -408,6 +408,7 @@ export function Ais32IntelligencePanel({
     try {
       await ais32Api.decideAcceptanceThresholds({
         decision,
+        cohort_key: overview?.pilot_certification_readiness?.cohort_key || "AIS_3_3_PILOT_COHORT",
         notes: decision === "APPROVE" ? "Owner sign-off via Agent Intelligence Studio UI" : "Revoked via Agent Intelligence Studio UI",
       });
       await loadAll();

@@ -5168,16 +5168,26 @@ export const ais32Api = {
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },
-  async getAcceptanceThresholds(): Promise<Record<string, any>> {
-    const res = await fetchWithAuth(`${API_BASE}/ais32/acceptance-thresholds`);
+  async getAcceptanceThresholds(cohortKey = "AIS_3_0_INDEPENDENT_HOLDOUT_100"): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(
+      `${API_BASE}/ais32/acceptance-thresholds?cohort_key=${encodeURIComponent(cohortKey)}`
+    );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
-  async decideAcceptanceThresholds(payload: { decision: "APPROVE" | "REVOKE"; notes?: string }): Promise<Record<string, any>> {
+  async decideAcceptanceThresholds(payload: {
+    decision: "APPROVE" | "REVOKE";
+    notes?: string;
+    cohort_key?: string;
+  }): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/acceptance-thresholds/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        decision: payload.decision,
+        notes: payload.notes || "",
+        cohort_key: payload.cohort_key || "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      }),
     });
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();

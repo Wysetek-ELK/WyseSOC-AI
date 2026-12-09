@@ -10,11 +10,11 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, require_admin, require_analyst
+from app.api.deps import get_current_active_user, require_adjudicator, require_admin, require_analyst
 from app.database import AsyncSessionLocal, get_db
 from app.models.ais32_intelligence import IntelligenceExecutionRecord, OrganizationalContextRecord, RuleContractRecord
 from app.models.audit import AuditLog
@@ -24,8 +24,10 @@ from app.services.ais32_benchmark_service import (
     AIS32BenchmarkService,
     AIS33_PREREGISTERED_THRESHOLDS,
     AIS_3_2_DEVELOPMENT_COHORT_ID,
+    AIS_3_3_FUTURE_COHORT_ID,
     AIS_3_3_PILOT_COHORT_ID,
 )
+from app.services.blind_review_guard import AIS_3_0_HOLDOUT_COHORT_ID
 from app.services.detection_archetype_registry import DetectionArchetypeRegistry
 from app.services.modular_verdict_validator import ModularVerdictValidator
 from app.services.organizational_context_service import (
@@ -61,8 +63,11 @@ def _prune_completed_run_tasks(max_completed: int = 16) -> None:
 
 
 class ThresholdDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     decision: str = Field(..., pattern="^(APPROVE|REVOKE)$")
-    notes: str = ""
+    notes: str = Field("", max_length=1000)
+    cohort_key: Optional[str] = Field(None, min_length=1, max_length=128)
 
 
 class ContractOverrideRequest(BaseModel):
@@ -269,7 +274,7 @@ async def get_ais32_overview(
             "effective_operational": latest_eval["effective_operational_metrics"],
         } if latest_eval else None,
         "ais33_readiness": AIS32BenchmarkService.compute_ais33_holdout_plan(),
-        **(await AIS32BenchmarkService.get_ais33_benchmark_readiness(db)),
+        **(await AIS32BenchmarkService.get_ais33_benchmark_readiness(db, current_user=current_user)),
     }
     CacheService.set_json(cache_key, payload, CacheService.TTL_AIS32_OVERVIEW_SECONDS)
     return payload
@@ -667,26 +672,41 @@ async def get_ais33_pilot_freeze_audit(
 
 @router.get("/acceptance-thresholds")
 async def get_ais33_acceptance_thresholds(
+    cohort_key: str = Query(AIS_3_0_HOLDOUT_COHORT_ID),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await AIS32BenchmarkService.get_persisted_acceptance_thresholds(db)
+    return await AIS32BenchmarkService.get_persisted_acceptance_thresholds(
+        db,
+        cohort_key=cohort_key,
+        current_user=current_user,
+    )
 
 
 @router.post("/acceptance-thresholds/decision")
 async def decide_ais33_acceptance_thresholds(
     req: ThresholdDecisionRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_adjudicator),
 ):
+    if not AIS32BenchmarkService._is_threshold_approver(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Threshold approval requires global Administrator or SOC Lead (SOC_Manager) authority.",
+        )
     try:
-        return await AIS32BenchmarkService.decide_acceptance_thresholds(
+        res = await AIS32BenchmarkService.decide_acceptance_thresholds(
             db,
             decision=req.decision,
             actor_user_id=str(getattr(current_user, "id", "") or "") or None,
             actor_username=current_user.username,
+            actor_role=str(getattr(current_user, "role", "Administrator") or "Administrator"),
+            cohort_key=req.cohort_key,
             notes=req.notes,
+            current_user=current_user,
         )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -724,6 +744,30 @@ async def execute_ais32_run(
     current_user: User = Depends(require_admin),
 ):
     _prune_completed_run_tasks()
+    if cohort_key in (AIS_3_3_PILOT_COHORT_ID, AIS_3_3_FUTURE_COHORT_ID, AIS_3_0_HOLDOUT_COHORT_ID):
+        readiness = await AIS32BenchmarkService.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
+        if cohort_key == AIS_3_0_HOLDOUT_COHORT_ID:
+            if not readiness.get("threshold_approval_ok"):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Cycle 5 holdout benchmark blocked: acceptance thresholds awaiting explicit Administrator/SOC Lead approval.",
+                )
+            if not allow_provisional_gt2 and not readiness.get("human_certification_ok"):
+                cert = readiness.get("pilot_certification_readiness") or {}
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Cycle 5 holdout benchmark blocked: Blind GT-3 certification incomplete "
+                        f"({cert.get('gt3_certified', 0)}/{cert.get('cohort_size', 0)} certified, "
+                        f"{cert.get('disagreements', 0)} conflicts)."
+                    ),
+                )
+        elif not allow_provisional_gt2 and not readiness.get("ready_for_final_benchmark"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
+                + "; ".join(readiness.get("blocking_reasons") or []),
+            )
     target_fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
     mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"
     eff_run_key = run_key or f"AIS32-{mode_u}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
@@ -806,6 +850,8 @@ async def execute_ais32_run(
             allow_provisional_gt2=allow_provisional_gt2,
             candidate_profile=candidate_profile,
         )
+    except PermissionError as pe:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     except RuntimeError as re_err:

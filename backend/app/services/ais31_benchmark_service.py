@@ -644,6 +644,17 @@ class AIS31BenchmarkService:
             if existing:
                 return existing
 
+        if transport_override is None and cohort_key == "AIS_3_0_INDEPENDENT_HOLDOUT_100":
+            from app.services.ais32_benchmark_service import AIS32BenchmarkService
+
+            persisted_th = await AIS32BenchmarkService.get_persisted_acceptance_thresholds(
+                db, cohort_key=cohort_key
+            )
+            if str(persisted_th.get("status") or "").upper() != "APPROVED":
+                raise PermissionError(
+                    "Cycle 5 holdout benchmark blocked: acceptance thresholds awaiting explicit Administrator/SOC Lead approval."
+                )
+
         runtime_info: Dict[str, Any] = {}
         actual_model = EXPECTED_TARGET_MODEL
         vllm_ver = None

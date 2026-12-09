@@ -466,11 +466,33 @@ class AIS32BenchmarkService:
         if not cohort:
             raise ValueError(f"Cohort '{cohort_key}' not found.")
 
-        # Enforce mandatory readiness gates before live AIS 3.3 pilot/holdout GPU benchmark execution
-        if transport_override is None and cohort_key in (AIS_3_3_PILOT_COHORT_ID, AIS_3_3_FUTURE_COHORT_ID):
+        # Enforce mandatory readiness gates before live AIS 3.3 pilot/holdout or Cycle 5 (AIS 3.0) GPU execution
+        if transport_override is None and cohort_key in (
+            AIS_3_3_PILOT_COHORT_ID,
+            AIS_3_3_FUTURE_COHORT_ID,
+            AIS_3_0_HOLDOUT_COHORT_ID,
+        ):
             readiness = await cls.get_ais33_benchmark_readiness(db, cohort_key=cohort_key)
+            if cohort_key == AIS_3_0_HOLDOUT_COHORT_ID:
+                cycle5_blockers: List[str] = []
+                if not readiness.get("threshold_approval_ok"):
+                    cycle5_blockers.append("Cycle 5 acceptance thresholds awaiting explicit Administrator/SOC Lead approval")
+                if not readiness.get("evidence_frozen"):
+                    cycle5_blockers.append(
+                        f"{cohort_key} is not frozen with >=20 incidents"
+                    )
+                if not allow_provisional_gt2 and not readiness.get("human_certification_ok"):
+                    pilot_cert = readiness.get("pilot_certification_readiness") or {}
+                    cycle5_blockers.append(
+                        f"Blind GT-3 certification incomplete ({pilot_cert.get('gt3_certified', 0)}/{pilot_cert.get('cohort_size', 0)} certified, {pilot_cert.get('disagreements', 0)} conflicts)"
+                    )
+                if cycle5_blockers:
+                    raise PermissionError(
+                        "Live Cycle 5 holdout benchmark blocked until mandatory governance gates pass: "
+                        + "; ".join(cycle5_blockers)
+                    )
             if not allow_provisional_gt2:
-                if not readiness["ready_for_final_benchmark"]:
+                if cohort_key != AIS_3_0_HOLDOUT_COHORT_ID and not readiness["ready_for_final_benchmark"]:
                     raise ValueError(
                         "Live AIS 3.3 benchmark blocked until mandatory readiness gates pass: "
                         + "; ".join(readiness["blocking_reasons"])
@@ -492,10 +514,11 @@ class AIS32BenchmarkService:
                 provisional_blockers: List[str] = []
                 if not readiness.get("evidence_frozen"):
                     provisional_blockers.append("cohort membership is not frozen with >=20 items")
-                if not readiness.get("rule_readiness_ok"):
-                    provisional_blockers.append("pilot rule definitions or approved contracts incomplete")
-                if not readiness.get("context_readiness_ok"):
-                    provisional_blockers.append("no approved production organizational context records registered")
+                if cohort_key != AIS_3_0_HOLDOUT_COHORT_ID:
+                    if not readiness.get("rule_readiness_ok"):
+                        provisional_blockers.append("pilot rule definitions or approved contracts incomplete")
+                    if not readiness.get("context_readiness_ok"):
+                        provisional_blockers.append("no approved production organizational context records registered")
                 if not readiness.get("threshold_approval_ok"):
                     provisional_blockers.append("owner acceptance thresholds awaiting explicit approval")
                 if provisional_blockers:
@@ -2101,41 +2124,312 @@ class AIS32BenchmarkService:
         }
 
     @classmethod
-    async def get_persisted_acceptance_thresholds(cls, db: AsyncSession) -> Dict[str, Any]:
-        """Returns AIS 3.3 preregistered thresholds merged with latest persisted owner AuditLog decision."""
-        base = {
+    def get_frozen_cycle5_configuration(cls) -> Dict[str, Any]:
+        """
+        Derives the immutable Cycle 5 frozen intelligence configuration & SHA-256 hash
+        from live runtime constants without accepting mutable client parameters.
+        """
+        from app.services.deterministic_rule_engine import EVALUATOR_VERSION
+        from app.services.universal_prompt_engine import PROMPT_ENGINE_VERSION_C4F
+        from app.services.verdict_governance_engine import (
+            GOVERNANCE_POLICY_VERSION,
+            VALIDATOR_VERSION as GOVERNANCE_VALIDATOR_VERSION,
+        )
+
+        threshold_hash = _sha256_canonical(AIS33_PREREGISTERED_THRESHOLDS["metrics"])
+        spec: Dict[str, Any] = {
+            "freeze_version": "AIS_4_1_CYCLE4F_FROZEN_FOR_CYCLE5",
+            "primary_cohort_id": AIS_3_0_HOLDOUT_COHORT_ID,
+            "candidate_profile": "AIS41-C4F-CANDIDATE",
+            "prompt_version": f"AIS41_C4F_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4F}",
+            "validator_version": GOVERNANCE_VALIDATOR_VERSION,
+            "modular_validator_version": ModularVerdictValidator.VALIDATOR_VERSION,
+            "governance_policy_version": GOVERNANCE_POLICY_VERSION,
+            "deterministic_evaluator_version": EVALUATOR_VERSION,
+            "rule_intelligence_version": RuleIntelligenceEngine.ENGINE_VERSION,
+            "model_identifier": "Qwen/Qwen3-14B-AWQ",
+            "temperature": 0.0,
+            "top_p": 1.0,
+            "enable_thinking": False,
+            "threshold_hash": threshold_hash,
+        }
+        return {
+            **spec,
+            "configuration_hash": _sha256_canonical(spec),
+        }
+
+    @classmethod
+    def _is_threshold_approver(cls, current_user: Any) -> bool:
+        """Administrator/SuperAdmin or GLOBAL/DEFAULT-scoped SOC_Manager may approve global Cycle 5 thresholds."""
+        if not current_user:
+            return False
+        role = str(getattr(current_user, "role", "") or "").strip()
+        if role in ("Administrator", "SuperAdmin"):
+            return True
+        if role == "SOC_Manager":
+            from app.services.ground_truth_certification_service import _tenant_restricted_scope
+            scope = _tenant_restricted_scope(current_user)
+            return scope is None or str(scope).upper() in ("GLOBAL", "ALL")
+        return False
+
+    @classmethod
+    async def get_cohort_gt3_reconciliation(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_3_0_HOLDOUT_COHORT_ID,
+        current_user: Any = None,
+    ) -> Dict[str, Any]:
+        """
+        Reconciles live blind GT-3 certification counters against PostgreSQL
+        (BenchmarkCohortItem + locked AnalystVerdictReview rows) while strictly
+        preserving tenant isolation and blind GT label masking.
+        """
+        from app.services.ground_truth_certification_service import (
+            GroundTruthCertificationService,
+            _cohort_item_accessible,
+            _tenant_restricted_scope,
+        )
+
+        scope = _tenant_restricted_scope(current_user) if current_user is not None else None
+        if scope and str(scope).upper() in ("GLOBAL", "ALL"):
+            scope = None
+        is_global_user = scope is None
+        cohort = (
+            await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+        ).scalar_one_or_none()
+        if not cohort:
+            return {
+                "cohort_key": cohort_key,
+                "exists": False,
+                "is_frozen": False,
+                "excluded_from_learning": False,
+                "blind_review_enforced": False,
+                "tenant_scope": scope or "GLOBAL",
+                "is_tenant_isolated": bool(scope),
+                "total": 0,
+                "single_review_coverage_count": 0,
+                "first_reviews_completed_count": 0,
+                "second_reviews_completed_count": 0,
+                "gt3_certified": 0,
+                "certified_inconclusive": 0,
+                "gt3_certified_total_count": 0,
+                "gt2_single_review": 0,
+                "conflict_pending_adjudication": 0,
+                "gt0_unreviewed": 0,
+                "gt1_historical_only": 0,
+                "in_progress": 0,
+                "quarantined_count": 0,
+                "benchmark_eligible_count": 0,
+                "benchmark_executed_count": 0,
+                "benchmark_completed_count": 0,
+                "confirmed_exposure_count": 0,
+                "ready_for_full_benchmark": False,
+                "gt3_coverage_pct": 0.0,
+                "tenant_distribution": {},
+                "db_reconciliation": {
+                    "status": "COHORT_NOT_FOUND",
+                    "item_rows_checked": 0,
+                    "locked_review_rows_checked": 0,
+                    "counter_mismatch_count": 0,
+                },
+            }
+
+        progress = await GroundTruthCertificationService._build_progress_counters(
+            db, cohort, None if is_global_user else current_user
+        )
+        raw_items = (
+            await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
+        ).scalars().all()
+        accessible_items = [
+            it for it in raw_items
+            if is_global_user or _cohort_item_accessible(current_user, it.customer)
+        ]
+        tenant_dist: Dict[str, int] = {}
+        for it in accessible_items:
+            cust = str(it.customer or "DEFAULT")
+            tenant_dist[cust] = tenant_dist.get(cust, 0) + 1
+
+        acc_inc_ids = [it.incident_db_id for it in accessible_items if it.incident_db_id]
+        locked_reviews: List[AnalystVerdictReview] = []
+        if acc_inc_ids:
+            locked_reviews = (
+                await db.execute(
+                    select(AnalystVerdictReview).where(
+                        AnalystVerdictReview.incident_id.in_(acc_inc_ids),
+                        AnalystVerdictReview.review_mode == "BENCHMARK_CERTIFICATION",
+                        AnalystVerdictReview.is_locked.is_(True),
+                    )
+                )
+            ).scalars().all()
+
+        r1_by_inc: Dict[str, Set[str]] = defaultdict(set)
+        r3_by_inc: Dict[str, Set[str]] = defaultdict(set)
+        for rv in locked_reviews:
+            actor_key = str(getattr(rv, "reviewer_id", None) or getattr(rv, "reviewer_username", None) or rv.id)
+            if int(getattr(rv, "certification_round", 1) or 1) >= 2:
+                r3_by_inc[str(rv.incident_id)].add(actor_key)
+            else:
+                r1_by_inc[str(rv.incident_id)].add(actor_key)
+
+        locked_r1_ge1 = sum(1 for it in accessible_items if len(r1_by_inc.get(str(it.incident_db_id), set())) >= 1)
+        locked_r1_ge2 = sum(1 for it in accessible_items if len(r1_by_inc.get(str(it.incident_db_id), set())) >= 2)
+        locked_r3_count = sum(1 for it in accessible_items if len(r3_by_inc.get(str(it.incident_db_id), set())) >= 1)
+
+        mismatch_count = 0
+        for it in accessible_items:
+            st = str(it.certification_status or "").upper()
+            r1_cnt = len(r1_by_inc.get(str(it.incident_db_id), set()))
+            r3_cnt = len(r3_by_inc.get(str(it.incident_db_id), set()))
+            if st in ("GT3_CERTIFIED", "CERTIFIED_INCONCLUSIVE") and r1_cnt < 2 and r3_cnt == 0:
+                mismatch_count += 1
+            elif st == "GT2_SINGLE_REVIEW" and r1_cnt < 1:
+                mismatch_count += 1
+            elif st == "CONFLICT_PENDING_ADJUDICATION" and r1_cnt < 2:
+                mismatch_count += 1
+
+        return {
+            "cohort_key": cohort.cohort_key,
+            "name": cohort.name,
+            "version": cohort.version,
+            "exists": True,
+            "is_frozen": bool(cohort.is_frozen),
+            "excluded_from_learning": bool(cohort.excluded_from_learning),
+            "blind_review_enforced": bool(getattr(cohort, "blind_review_enforced", True)),
+            "tenant_scope": scope or "GLOBAL",
+            "is_tenant_isolated": bool(scope),
+            "total": progress.total,
+            "single_review_coverage_count": progress.single_review_coverage_count,
+            "first_reviews_completed_count": progress.first_reviews_completed_count,
+            "second_reviews_completed_count": progress.second_reviews_completed_count,
+            "gt3_certified": progress.gt3_certified,
+            "certified_inconclusive": progress.certified_inconclusive,
+            "gt3_certified_total_count": progress.gt3_certified_total_count,
+            "gt2_single_review": progress.gt2_single_review,
+            "conflict_pending_adjudication": progress.conflict_pending_adjudication,
+            "gt0_unreviewed": progress.gt0_unreviewed,
+            "gt1_historical_only": progress.gt1_historical_only,
+            "in_progress": progress.in_progress,
+            "quarantined_count": progress.quarantined_count,
+            "benchmark_eligible_count": progress.benchmark_eligible_count,
+            "benchmark_executed_count": progress.benchmark_executed_count,
+            "benchmark_completed_count": progress.benchmark_completed_count,
+            "confirmed_exposure_count": progress.confirmed_exposure_count,
+            "ready_for_full_benchmark": bool(progress.ready_for_full_benchmark),
+            "gt3_coverage_pct": _pct(progress.gt3_certified_total_count, progress.total) or 0.0,
+            "tenant_distribution": dict(sorted(tenant_dist.items())),
+            "db_reconciliation": {
+                "status": "RECONCILED" if mismatch_count == 0 else "DISCREPANCY_DETECTED",
+                "item_rows_checked": len(accessible_items),
+                "locked_review_rows_checked": len(locked_reviews),
+                "locked_round1_at_least_one": locked_r1_ge1,
+                "locked_round1_at_least_two": locked_r1_ge2,
+                "locked_third_reviewer_adjudications": locked_r3_count,
+                "counter_mismatch_count": mismatch_count,
+            },
+        }
+
+    @classmethod
+    async def get_persisted_acceptance_thresholds(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: str = AIS_3_0_HOLDOUT_COHORT_ID,
+        current_user: Any = None,
+    ) -> Dict[str, Any]:
+        """
+        Returns exact Cycle 5 / AIS 3.3 preregistered thresholds merged with the
+        latest persisted Administrator/SOC Lead AuditLog decision, frozen intelligence
+        configuration hash, audit history, and live DB-reconciled GT-3 cohort status.
+        """
+        frozen_cfg = cls.get_frozen_cycle5_configuration()
+        th_hash = frozen_cfg["threshold_hash"]
+        cfg_hash = frozen_cfg["configuration_hash"]
+        base: Dict[str, Any] = {
             **AIS33_PREREGISTERED_THRESHOLDS,
+            "cohort_id": cohort_key,
             "metrics": dict(AIS33_PREREGISTERED_THRESHOLDS["metrics"]),
-            "threshold_hash": _sha256_canonical(AIS33_PREREGISTERED_THRESHOLDS["metrics"]),
+            "threshold_hash": th_hash,
+            "configuration_hash": cfg_hash,
+            "frozen_intelligence_configuration": frozen_cfg,
             "persisted_in_db": False,
             "approved_by": None,
+            "approved_by_role": None,
+            "approved_by_user_id": None,
             "approved_at": None,
             "decision_notes": None,
+            "invalidation_reason": None,
+            "can_approve": cls._is_threshold_approver(current_user) if current_user is not None else False,
+            "audit_history": [],
         }
-        latest = (
+        logs = (
             await db.execute(
                 select(AuditLog)
                 .where(
                     AuditLog.resource_type == "AIS33_ACCEPTANCE_THRESHOLDS",
                     AuditLog.action.in_(("APPROVE_ACCEPTANCE_THRESHOLDS", "REVOKE_ACCEPTANCE_THRESHOLDS")),
                 )
-                .order_by(desc(AuditLog.created_at))
-                .limit(1)
+                .order_by(desc(AuditLog.created_at), desc(AuditLog.id))
+                .limit(25)
             )
-        ).scalars().first()
-        if latest:
+        ).scalars().all()
+
+        matching_logs: List[AuditLog] = []
+        for lg in logs:
+            det = lg.details or {}
+            lg_cohort = det.get("cohort_id")
+            if lg_cohort in (None, cohort_key) or det.get("scope") == "GLOBAL_PREREGISTERED":
+                matching_logs.append(lg)
+
+        if matching_logs:
+            latest = matching_logs[0]
             det = latest.details or {}
-            st = str(det.get("status") or ("APPROVED" if latest.action == "APPROVE_ACCEPTANCE_THRESHOLDS" else "PROPOSED_PENDING_OWNER_APPROVAL"))
-            # Invalidate approval automatically if metric specification hash changed since approval
+            st = str(
+                det.get("status")
+                or ("APPROVED" if latest.action == "APPROVE_ACCEPTANCE_THRESHOLDS" else "PROPOSED_PENDING_OWNER_APPROVAL")
+            )
             stored_hash = det.get("threshold_hash")
-            if st == "APPROVED" and stored_hash and stored_hash != base["threshold_hash"]:
+            stored_cfg_hash = det.get("configuration_hash")
+            invalidation_reason = None
+            if st == "APPROVED" and stored_hash and stored_hash != th_hash:
                 st = "PROPOSED_PENDING_OWNER_APPROVAL"
+                invalidation_reason = "THRESHOLD_SPEC_CHANGED"
+            elif st == "APPROVED" and stored_cfg_hash and stored_cfg_hash != cfg_hash:
+                st = "PROPOSED_PENDING_OWNER_APPROVAL"
+                invalidation_reason = "INTELLIGENCE_CONFIG_CHANGED"
+
             base["status"] = st
             base["persisted_in_db"] = True
             base["approved_by"] = latest.username if st == "APPROVED" else None
+            base["approved_by_role"] = det.get("approver_role") if st == "APPROVED" else None
+            base["approved_by_user_id"] = (det.get("approver_user_id") or latest.user_id) if st == "APPROVED" else None
             base["approved_at"] = latest.created_at.isoformat() if (st == "APPROVED" and latest.created_at) else None
             base["decision_notes"] = det.get("notes")
+            base["invalidation_reason"] = invalidation_reason
             base["last_audit_id"] = latest.id
+
+        history_rows: List[Dict[str, Any]] = []
+        for lg in matching_logs[:10]:
+            det = lg.details or {}
+            history_rows.append(
+                {
+                    "audit_id": lg.id,
+                    "action": lg.action,
+                    "status": det.get("status"),
+                    "username": lg.username,
+                    "approver_role": det.get("approver_role"),
+                    "user_id": det.get("approver_user_id") or lg.user_id,
+                    "cohort_id": det.get("cohort_id") or cohort_key,
+                    "threshold_hash": det.get("threshold_hash"),
+                    "configuration_hash": det.get("configuration_hash"),
+                    "notes": det.get("notes") or "",
+                    "created_at": lg.created_at.isoformat() if lg.created_at else None,
+                }
+            )
+        base["audit_history"] = history_rows
+        base["cohort_gt3_status"] = await cls.get_cohort_gt3_reconciliation(
+            db, cohort_key=cohort_key, current_user=current_user
+        )
         return base
 
     @classmethod
@@ -2146,31 +2440,48 @@ class AIS32BenchmarkService:
         decision: str,
         actor_user_id: Optional[str],
         actor_username: str,
+        actor_role: str = "Administrator",
+        cohort_key: Optional[str] = None,
         notes: str = "",
+        current_user: Any = None,
     ) -> Dict[str, Any]:
-        """Persists an explicit human admin/owner decision on AIS 3.3 acceptance thresholds in AuditLog."""
+        """Persists an explicit human Administrator/SOC Lead decision on acceptance thresholds in AuditLog."""
         dec_u = str(decision or "").upper().strip()
         if dec_u not in ("APPROVE", "REVOKE"):
             raise ValueError("Decision must be APPROVE or REVOKE.")
+        explicit_cohort = str(cohort_key).strip() if cohort_key and str(cohort_key).strip() else None
+        eff_cohort = explicit_cohort or AIS_3_0_HOLDOUT_COHORT_ID
+        scope_mode = "COHORT_SCOPED" if explicit_cohort else "GLOBAL_PREREGISTERED"
         status_val = "APPROVED" if dec_u == "APPROVE" else "PROPOSED_PENDING_OWNER_APPROVAL"
         action_val = "APPROVE_ACCEPTANCE_THRESHOLDS" if dec_u == "APPROVE" else "REVOKE_ACCEPTANCE_THRESHOLDS"
-        th_hash = _sha256_canonical(AIS33_PREREGISTERED_THRESHOLDS["metrics"])
+        frozen_cfg = cls.get_frozen_cycle5_configuration()
         db.add(
             AuditLog(
                 user_id=actor_user_id,
                 username=actor_username,
                 action=action_val,
                 resource_type="AIS33_ACCEPTANCE_THRESHOLDS",
-                resource_id="AIS33_PREREGISTERED_THRESHOLDS",
+                resource_id=f"{eff_cohort}:AIS33_PREREGISTERED_THRESHOLDS",
                 details={
                     "status": status_val,
-                    "threshold_hash": th_hash,
+                    "scope": scope_mode,
+                    "cohort_id": eff_cohort,
+                    "threshold_hash": frozen_cfg["threshold_hash"],
+                    "configuration_hash": frozen_cfg["configuration_hash"],
+                    "candidate_profile": frozen_cfg["candidate_profile"],
+                    "prompt_version": frozen_cfg["prompt_version"],
+                    "model_identifier": frozen_cfg["model_identifier"],
+                    "approver_role": actor_role,
+                    "approver_user_id": actor_user_id,
+                    "approver_username": actor_username,
                     "notes": notes or "",
                 },
             )
         )
         await db.commit()
-        return await cls.get_persisted_acceptance_thresholds(db)
+        return await cls.get_persisted_acceptance_thresholds(
+            db, cohort_key=eff_cohort, current_user=current_user
+        )
 
     @classmethod
     async def get_run_status(
@@ -2301,16 +2612,26 @@ class AIS32BenchmarkService:
         db: AsyncSession,
         *,
         cohort_key: str = AIS_3_3_PILOT_COHORT_ID,
+        current_user: Any = None,
     ) -> Dict[str, Any]:
         """
         Computes authoritative backend readiness across Rule Readiness, Org Context,
-        Pilot Human Certification (GT-3), Threshold Approval, and Benchmark Gates.
+        Blind Human Certification (GT-3), Threshold Approval, and Benchmark Gates
+        with strict tenant isolation.
         """
         from app.models.ais32_intelligence import OrganizationalContextRecord
         from app.services.deterministic_rule_engine import classify_rule_support
+        from app.services.ground_truth_certification_service import (
+            _cohort_item_accessible,
+            _tenant_restricted_scope,
+        )
 
         now = utc_now()
-        org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
+        scope = _tenant_restricted_scope(current_user) if current_user is not None else None
+        org_stmt = select(OrganizationalContextRecord)
+        if scope:
+            org_stmt = org_stmt.where(OrganizationalContextRecord.customer == scope)
+        org_rows = (await db.execute(org_stmt)).scalars().all()
         org_approved = 0
         org_pending = 0
         org_expired = 0
@@ -2329,9 +2650,13 @@ class AIS32BenchmarkService:
         ).scalar_one_or_none()
         items: List[BenchmarkCohortItem] = []
         if cohort:
-            items = (
+            raw_items = (
                 await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id == cohort.id))
             ).scalars().all()
+            items = [
+                it for it in raw_items
+                if current_user is None or _cohort_item_accessible(current_user, it.customer)
+            ]
 
         cohort_size = len(items)
         is_frozen = bool(cohort and cohort.is_frozen)
@@ -2443,7 +2768,9 @@ class AIS32BenchmarkService:
         except Exception:
             pass
 
-        persisted_th = await cls.get_persisted_acceptance_thresholds(db)
+        persisted_th = await cls.get_persisted_acceptance_thresholds(
+            db, cohort_key=cohort_key, current_user=current_user
+        )
         threshold_approved = str(persisted_th.get("status", "")).upper() == "APPROVED"
         evidence_frozen = bool(is_frozen and cohort_size >= 20)
         pilot_unresolved_deps = sum(

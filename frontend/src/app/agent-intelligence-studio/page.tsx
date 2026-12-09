@@ -75,6 +75,7 @@ import { ReviewIncidentsWorkbench } from "@/components/compact/ReviewIncidentsWo
 import { AiTestWorkbench } from "@/components/compact/AiTestWorkbench";
 import { AccuracyLearningSummary } from "@/components/compact/AccuracyLearningSummary";
 import { Ais32IntelligencePanel } from "@/components/compact/Ais32IntelligencePanel";
+import { AcceptanceThresholdsModal } from "@/components/compact/AcceptanceThresholdsModal";
 import { ManageVersionHistory } from "@/components/compact/ManageVersionHistory";
 import { GroundTruthCertificationPanel } from "@/components/review/GroundTruthCertificationPanel";
 import { deriveOperationalStatus, deriveSiemRuleStatus } from "@/lib/diagnostics";
@@ -137,6 +138,11 @@ function AgentIntelligenceStudioContent() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const isViewer = currentUser?.role === "Read-Only Viewer";
   const isAdmin = currentUser?.role === "Administrator";
+  const isThresholdApprover =
+    currentUser?.role === "Administrator" ||
+    currentUser?.role === "SOC_Manager";
+  const [showAcceptanceThresholdsModal, setShowAcceptanceThresholdsModal] = useState(false);
+  const [thresholdStatusSummary, setThresholdStatusSummary] = useState<string | null>(null);
 
   // Policy Simulation State
   const [simulationResult, setSimulationResult] = useState<PolicySimulationResult | null>(null);
@@ -366,6 +372,10 @@ function AgentIntelligenceStudioContent() {
       api.getMe().then(setCurrentUser).catch(() => null);
       api.getLlmStatus().then((s) => setLlmOnline(Boolean(s?.is_healthy))).catch(() => setLlmOnline(false));
       ais32Api
+        .getAcceptanceThresholds("AIS_3_0_INDEPENDENT_HOLDOUT_100")
+        .then((res) => setThresholdStatusSummary(String(res?.status || "")))
+        .catch(() => null);
+      ais32Api
         .listOrgContext()
         .then((res) => {
           const items = res.items || [];
@@ -390,6 +400,12 @@ function AgentIntelligenceStudioContent() {
         const params = new URLSearchParams(window.location.search);
         const ruleParam = params.get("rule_id") || params.get("ruleId");
         const tabParam = params.get("tab");
+        const modalParam = params.get("modal");
+
+        if (tabParam === "acceptance_thresholds" || modalParam === "acceptance_thresholds") {
+          setViewMode("table");
+          setShowAcceptanceThresholdsModal(true);
+        }
 
         if (ruleParam) {
           const matched = (fetchedRules || []).find((r: RuleItem) => r.id === ruleParam || r.rule_id === ruleParam);
@@ -1338,8 +1354,32 @@ function AgentIntelligenceStudioContent() {
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 mt-1 w-56 rounded-xl border border-slate-800 bg-slate-950 py-1.5 shadow-2xl z-30 text-xs divide-y divide-slate-800/60">
+                <div className="absolute right-0 mt-1 w-64 rounded-xl border border-slate-800 bg-slate-950 py-1.5 shadow-2xl z-30 text-xs divide-y divide-slate-800/60">
                   <div className="py-1">
+                    <button
+                      type="button"
+                      data-testid="more-actions-acceptance-thresholds"
+                      onClick={() => {
+                        setShowExportMenu(false);
+                        setShowAcceptanceThresholdsModal(true);
+                      }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-slate-900 text-slate-200 flex items-center justify-between gap-2"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Shield className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Acceptance Thresholds</span>
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[9px] font-mono border ${
+                          thresholdStatusSummary === "APPROVED"
+                            ? "bg-emerald-950/70 text-emerald-300 border-emerald-800"
+                            : "bg-amber-950/70 text-amber-300 border-amber-800"
+                        }`}
+                      >
+                        {thresholdStatusSummary === "APPROVED" ? "Approved" : "Pending"}
+                      </span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1932,6 +1972,15 @@ function AgentIntelligenceStudioContent() {
           ruleName={selectedRule ? selectedRule.name : undefined}
           versionId={promptInspectorVersionId || selectedVersionId || undefined}
           initialMode={promptInspectorInitialMode}
+        />
+
+        {/* Cycle 5 Acceptance Thresholds & Holdout Governance Modal */}
+        <AcceptanceThresholdsModal
+          isOpen={showAcceptanceThresholdsModal}
+          onClose={() => setShowAcceptanceThresholdsModal(false)}
+          isAuthorizedApprover={isThresholdApprover}
+          cohortKey="AIS_3_0_INDEPENDENT_HOLDOUT_100"
+          onDecisionSaved={(res) => setThresholdStatusSummary(String(res?.status || ""))}
         />
       </div>
     );
@@ -5310,6 +5359,15 @@ function AgentIntelligenceStudioContent() {
         ruleName={selectedRule ? selectedRule.name : undefined}
         versionId={promptInspectorVersionId || selectedVersionId || undefined}
         initialMode={promptInspectorInitialMode}
+      />
+
+      {/* Cycle 5 Acceptance Thresholds & Holdout Governance Modal */}
+      <AcceptanceThresholdsModal
+        isOpen={showAcceptanceThresholdsModal}
+        onClose={() => setShowAcceptanceThresholdsModal(false)}
+        isAuthorizedApprover={isThresholdApprover}
+        cohortKey="AIS_3_0_INDEPENDENT_HOLDOUT_100"
+        onDecisionSaved={(res) => setThresholdStatusSummary(String(res?.status || ""))}
       />
     </div>
   );
