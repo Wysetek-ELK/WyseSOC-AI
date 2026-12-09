@@ -1,0 +1,120 @@
+{
+  "cycle": "AIS_4_1_CYCLE4F",
+  "overall_conclusion": "CONDITIONAL_READY_PENDING_HOLDOUT_CERTIFICATION",
+  "gates": [
+    {
+      "gate": "G01",
+      "requirement": "Final 20/20 Ground Truth reconciled",
+      "status": "PASS",
+      "evidence": "20/20 GT3_CERTIFIED (18 FP, 2 TP, 0 INCONCLUSIVE) reconciled in 01_FINAL_GT3_CERTIFICATION_RECONCILIATION.md & FROZEN_GT3_MANIFEST.json."
+    },
+    {
+      "gate": "G02",
+      "requirement": "Zero unresolved DEV20 conflicts",
+      "status": "PASS",
+      "evidence": "conflict_pending_adjudication=0; all 10 prior conflicts adjudicated by analyst_c (SOC_Manager)."
+    },
+    {
+      "gate": "G03",
+      "requirement": "Reviewer independence and adjudication integrity verified",
+      "status": "PASS",
+      "evidence": "Distinct accounts (admin, analyst_b, analyst_c), blind masking, and 4 attestation flags verified; physical-operator attestation limitation explicitly documented."
+    },
+    {
+      "gate": "G04",
+      "requirement": "Frozen Ground Truth manifest generated",
+      "status": "PASS",
+      "evidence": "FROZEN_GT3_MANIFEST.json generated with manifest_sha256=574490aa03330e48daeac68bc9ae3e8220a541e1c17f95e1cdf83b4260ac2ef3."
+    },
+    {
+      "gate": "G05",
+      "requirement": "Existing live GPU benchmark evidence verified",
+      "status": "PASS",
+      "evidence": "AIS41-C4E-BASELINE-20261208T123710Z (20/20) & AIS41-C4E-OPTIMIZED-20261208T130551Z (20/20) verified pre-adjudication with 0 GT leakage."
+    },
+    {
+      "gate": "G06",
+      "requirement": "Full DEV20 baseline and optimized accuracy calculated",
+      "status": "PASS",
+      "evidence": "Raw LLM, Validated App, and Governed Operational metrics computed across all 20 GT-3 incidents for C4D, C4E, and C4F in 03_FULL_DEV20_ACCURACY_RESULTS.md."
+    },
+    {
+      "gate": "G07",
+      "requirement": "Incident-level error analysis completed",
+      "status": "PASS",
+      "evidence": "All 20 incidents analyzed; 11990, NARR-BLOCKED-FALLACY (22284/5530/6562), 12331, 155, 10548, 12058, 109 documented in 04_FINAL_VERDICT_ERROR_ANALYSIS.md."
+    },
+    {
+      "gate": "G08",
+      "requirement": "Targeted corrections validated where required",
+      "status": "PASS",
+      "evidence": "4ceb83e1 deployed via UPLA upla-20261208-154043-b6d732; 58/58 pytest + 20/20 frontend + AIS41-C4F-FINAL-20261208T154527Z (100.0% 15/15 selective acc, 0 errors, 0 unsupported claims)."
+    },
+    {
+      "gate": "G09",
+      "requirement": "Evidence grounding and abstention correctness verified",
+      "status": "PASS",
+      "evidence": "0 unsupported material claims across all 20 incidents; 5/5 abstentions (155, 12331, 11990, 10548, 12058) justified by unverified org authorization."
+    },
+    {
+      "gate": "G10",
+      "requirement": "Historical replay and live governance separated",
+      "status": "PASS",
+      "evidence": "HISTORICAL_RULE_VERSION_UNVERIFIED & INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED proven legitimate on historical DEV20; live VERIFIED_EFFECTIVE vs replay verified."
+    },
+    {
+      "gate": "G11",
+      "requirement": "Autonomous operational verdict eligibility tested",
+      "status": "PASS",
+      "evidence": "Verified in test_cycle4f_phase_e_historical_replay_vs_live_operational_governance (ACCEPT/PUBLISHED on LIVE-9002) and read-only shadow test on live Server 1 incident 37095."
+    },
+    {
+      "gate": "G12",
+      "requirement": "No runtime dependency on human Ground Truth",
+      "status": "PASS",
+      "evidence": "Verified zero runtime reads of human GT tables in verdict_pipeline.py & ais32_benchmark_service.py."
+    },
+    {
+      "gate": "G13",
+      "requirement": "No Ground Truth leakage or incident-specific hardcoding",
+      "status": "PASS",
+      "evidence": "Generalized archetype/regex/unit rules only; zero incident IDs or GT values in prompts or validators."
+    },
+    {
+      "gate": "G14",
+      "requirement": "Security, tenant isolation and runtime integrity preserved",
+      "status": "PASS",
+      "evidence": "UPLA upla-20261208-154043-b6d732 PASS (0 secret/SAST findings), 0 overflows/retries, Server 1 & Server 2 healthy."
+    },
+    {
+      "gate": "G15",
+      "requirement": "Independent holdout isolation verified",
+      "status": "PASS",
+      "evidence": "AIS_3_0_INDEPENDENT_HOLDOUT_100: 0 FID overlap, 0 SHA-256 overlap with DEV20, 0 confirmed exposure, blind=true, excluded from RAG/learning."
+    },
+    {
+      "gate": "G16",
+      "requirement": "Development configuration frozen for Cycle 5",
+      "status": "PASS",
+      "evidence": "FROZEN_INTELLIGENCE_CONFIGURATION.json locks 4ceb83e1 + AIS41-C4F-CANDIDATE + Qwen/Qwen3-14B-AWQ."
+    },
+    {
+      "gate": "G17",
+      "requirement": "Independent benchmark acceptance criteria defined",
+      "status": "PASS",
+      "evidence": "Pre-registered Cycle 5 thresholds defined in FROZEN_INTELLIGENCE_CONFIGURATION.json & 08_FINAL_ACCEPTANCE_AND_CYCLE5_READINESS.md."
+    },
+    {
+      "gate": "G18",
+      "requirement": "Remaining manual actions explicitly identified",
+      "status": "PASS",
+      "evidence": "MANUAL_ACTIONS_REQUIRED.json lists exact remaining blind GT-3 reviews on AIS_3_0_INDEPENDENT_HOLDOUT_100 (79 GT-2 + 5 conflicts), optional org context, and threshold owner sign-off."
+    }
+  ],
+  "summary": {
+    "PASS": 18,
+    "PARTIAL": 0,
+    "FAIL": 0,
+    "BLOCKED": 0
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "freeze_version": "AIS_4_1_CYCLE4F_FROZEN_FOR_CYCLE5",
+  "frozen_at_utc": "2026-12-08T16:05:00Z",
+  "deployed_commit_sha": "4ceb83e19501764f2601fc0fb1c291dda0c7b8c5",
+  "upla_execution_id": "upla-20261208-154043-b6d732",
+  "server2_model_identifier": "Qwen/Qwen3-14B-AWQ",
+  "server2_endpoint_mode": "OPENAI_COMPATIBLE",
+  "concurrency": 1,
+  "temperature": 0.0,
+  "top_p": 1.0,
+  "enable_thinking": false,
+  "context_budget": {
+    "max_context_tokens": 8192,
+    "max_completion_tokens": 768,
+    "target_input_budget": 7424
+  },
+  "candidate_profile": "AIS41-C4F-CANDIDATE",
+  "prompt_version": "AIS41_C4F_TRUSTWORTHY_v4.1-c4f-trustworthy",
+  "validator_version": "3.5.0",
+  "governance_policy_version": "3.5.0",
+  "deterministic_evaluator_version": "3.6.1",
+  "cycle5_preregistered_acceptance_criteria": {
+    "primary_cohort": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "minimum_gt3_certified_coverage": "100/100 (or explicitly agreed certified subset >= 60 with 0 unresolved conflicts)",
+    "thresholds": {
+      "live_inference_completion_pct": {
+        "min": 100.0
+      },
+      "selective_binary_accuracy_pct": {
+        "min": 90.0
+      },
+      "binary_label_decision_coverage_pct": {
+        "min": 70.0
+      },
+      "binary_label_correct_decision_yield_pct": {
+        "min": 63.0
+      },
+      "tp_recall_all_tps_pct": {
+        "min": 80.0
+      },
+      "fp_recall_all_fps_pct": {
+        "min": 80.0
+      },
+      "material_unsupported_definitive_claims": {
+        "max": 0
+      },
+      "critical_governance_induced_errors": {
+        "max": 0
+      },
+      "ground_truth_leakage": {
+        "max": 0
+      },
+      "unauthorized_evidence_access": {
+        "max": 0
+      },
+      "production_benchmark_parity": {
+        "required": "VERIFIED"
+      },
+      "inconclusive_definitive_verdict_max_pct": {
+        "max": 0.0
+      }
+    },
+    "additional_cycle4f_gates": {
+      "max_incorrect_definitive_rate_pct": 5.0,
+      "max_unsupported_material_claims": 0,
+      "ground_truth_leakage": 0,
+      "incident_specific_hardcoding": 0
+    }
+  }
+}

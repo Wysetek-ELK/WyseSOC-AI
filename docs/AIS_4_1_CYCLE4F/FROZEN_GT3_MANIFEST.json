@@ -1,0 +1,1569 @@
+{
+  "schema_version": "ais41.gt3_manifest.v1",
+  "cohort_key": "AIS_4_1_DEV20",
+  "cohort_version": "4.1",
+  "frozen": true,
+  "excluded_from_rag_and_learning": true,
+  "blind_review_enforced": true,
+  "reconciled_at_utc": "2026-12-08T16:04:00Z",
+  "source_ais31_manifest_sha256": "9fea9c073de832a67c3762c9994d50c376c718c2be23fc6050dcfc0dc2035af1",
+  "queue_progress_reconciled": {
+    "cohort_key": "AIS_4_1_DEV20",
+    "total": 20,
+    "priority_total": 0,
+    "priority_certified": 0,
+    "priority_single_reviewed": 0,
+    "remaining_total": 20,
+    "remaining_certified": 20,
+    "gt0_unreviewed": 0,
+    "gt1_historical_only": 0,
+    "in_progress": 0,
+    "gt2_single_review": 0,
+    "conflict_pending_adjudication": 0,
+    "gt3_certified": 20,
+    "certified_inconclusive": 0,
+    "exposure_risk_count": 0,
+    "verified_no_exposure_count": 1,
+    "historical_masked_count": 19,
+    "confirmed_exposure_count": 0,
+    "exposure_uncertain_count": 0,
+    "benchmark_eligible_count": 20,
+    "inference_eligible_count": 20,
+    "certified_accuracy_eligible_count": 20,
+    "first_reviews_completed_count": 20,
+    "second_reviews_completed_count": 20,
+    "single_review_coverage_count": 20,
+    "gt3_certified_total_count": 20,
+    "benchmark_executed_count": 20,
+    "benchmark_completed_count": 20,
+    "quarantined_count": 0,
+    "my_locked_reviews": 20,
+    "my_draft_reviews": 0,
+    "blind_review_enforced": true,
+    "excluded_from_learning": true,
+    "ready_for_priority_benchmark": false,
+    "ready_for_full_benchmark": true,
+    "provisional_gt2_benchmark_ready": true
+  },
+  "final_distribution": {
+    "total": 20,
+    "GT3_CERTIFIED": 20,
+    "CONFLICT_PENDING_ADJUDICATION": 0,
+    "TRUE_POSITIVE": 2,
+    "FALSE_POSITIVE": 18,
+    "INCONCLUSIVE": 0,
+    "dual_agreement_count": 10,
+    "third_reviewer_adjudication_count": 10
+  },
+  "reviewer_accounts_and_independence_note": {
+    "round_1_reviewer": {
+      "username": "admin",
+      "role": "Administrator",
+      "customer_scope": "GLOBAL"
+    },
+    "round_2_reviewer": {
+      "username": "analyst_b",
+      "role": "SOC Analyst",
+      "customer_scope": "GDC_NOC"
+    },
+    "round_3_adjudicator": {
+      "username": "analyst_c",
+      "role": "SOC_Manager",
+      "customer_scope": "GLOBAL"
+    },
+    "independence_limitation_note": "Backend RBAC enforces distinct user accounts (admin != analyst_b != analyst_c), blind masking pre-lock, and mandatory human attestation flags (evidence_reviewed, no_ai_or_historical_influence, independent_judgment, blind_adjudication). Physical independence of human operators outside the application is established by these signed system attestations rather than cryptographic biometrics."
+  },
+  "records": [
+    {
+      "fortisiem_incident_id": "155",
+      "incident_db_id": "6a044cb9-12e6-4d06-9463-085d31fa49ac",
+      "cohort_item_id": "bbfba9f0-41af-4c5a-b6d4-1c665f2de40e",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "rule_name": "End User DNS Queries to Unauthorized DNS Servers",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T05:35:18.257994",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "a7f627c25d4a14b33814f8e2159a8a277bd99785f4b6fbdb44b5e8438b44f240",
+      "canonical_evidence_sha256": "536cf3ab85b76fd7c2a29c889bda611027499e177bd259de78f4f0ab7dc85bcf",
+      "rule_definition_sha256": "2629b198e4251b5805b7a3a1e458f26a8e421e485873d8dc5c63f51cb6e062e7",
+      "raw_logs_sha256": "1b5abf1d7b30da1ff43f2173b14b3cf3221858e1577466f5ad9b6e67fb1fae3c",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "d576c2d9-bbb9-4b5e-ac61-c55bfe6c8381",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:03:23.106562"
+        },
+        {
+          "review_id": "00799836-513f-4f9a-8d45-a999c0dedd5e",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T05:35:18.246827"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "incident_db_id": "5f3390c9-e3b2-46d4-89eb-e3e9a326ff7a",
+      "cohort_item_id": "07a4323d-4d0f-4cef-b319-569c157c34a4",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "rule_name": "Traffic to bogon networks",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T09:26:36.204255",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "90135f586eceb11bf0f7a0d77dc9a6128c6342ac60ab914b16c66ac37cc02dba",
+      "canonical_evidence_sha256": "0cae03c205e33ea557fabfc70f27aa68bc773b8a57b9d607bf41d3fd2d44e4ae",
+      "rule_definition_sha256": "fe77a26f8f9e217051a2aaf40245ad482decba3b5ff030d20519fc5916a3d0b9",
+      "raw_logs_sha256": "59723e360ffeceaf4a0da34b4abeedcb2f2336a5668b9ed11131c9afb908d524",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "adf59ac5-d87c-4695-8e48-385dfccabe9a",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:24:08.298867"
+        },
+        {
+          "review_id": "2564df35-275f-4d23-be53-70054768626c",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T09:26:36.198510"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "incident_db_id": "10ca6db5-84d7-487c-a8e6-d571d871d7e0",
+      "cohort_item_id": "2022e811-25ba-48d6-87e5-a96bb741770b",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "rule_name": "No logs from any device via Collector/Worker",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:24:57.125166",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "bdc98f253e160bf7e711d90f52be621b3682d44e781ae15d563c3afb3d6ba857",
+      "canonical_evidence_sha256": "8b9059d32cc752a14c79b9aa84ab26078719e216780919591353b3cb5ad84d30",
+      "rule_definition_sha256": "a65a85a34527fa8e37a89252d8c457faa990e4d31ff1aa36445499453fea08a7",
+      "raw_logs_sha256": "ac1c10e4573abd1961b3cd8ba11fbd077fbf6a2c7f44388b3c73527b8f7a1b23",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "3594eb19-5f6f-447b-ac5f-4d2209595612",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:35:25.546262"
+        },
+        {
+          "review_id": "999303da-a934-477d-8779-5a53fbc17c4a",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:24:57.117864"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "incident_db_id": "51776b64-d5b7-42e2-9344-1ac8100086dd",
+      "cohort_item_id": "b5eb4293-758b-421a-be88-4add61702a62",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "rule_name": "No logs from a device",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:26:21.474728",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "638bcb082a73bdadcf688451d1544f91dc3275be46162053f3e774bbc37dd2ad",
+      "canonical_evidence_sha256": "0ddbeaf31785fe59cadc47f1776ccc81e1fe2fb6b7357ca6df2ebd620f01cb93",
+      "rule_definition_sha256": "52c34af85f9b113dff57d3c91cd5e1a45082c2d5565cd007d47b7ef634528d53",
+      "raw_logs_sha256": "c02b16442899a7ba2acf07d81c40cf63393b9f248644411c6ecee80e87794432",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "2201c3a9-7c3b-4cb7-bde9-c0c56b834a5e",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:36:51.306970"
+        },
+        {
+          "review_id": "bd13bffe-daf1-4856-b5c5-5b31006ac1c6",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:26:21.471372"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "incident_db_id": "65cc730d-f3ee-40ea-8251-68ce91d73d02",
+      "cohort_item_id": "574c005d-da83-48ef-8783-7e93a82017c2",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "rule_name": "Sudden Increase In DNS Requests From A Specific Host",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:32:04.096105",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "f172f6c2826d14b887f4fb8caf246a66df82b24651529236b4d81edc18ef2e36",
+      "canonical_evidence_sha256": "4bf227991ad2f2614c335ab82f61c4d05646416ddf4c6448df9a775972426883",
+      "rule_definition_sha256": "64eedac607750fb98a80b2d2794f204bf9b0aeec32f3795b794ed87a092ea989",
+      "raw_logs_sha256": "0a38c44422ecac35ae784f5487f0264f8d2518f94074ad2fdb566e32cd5d7119",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "4155ffe4-2009-4c9c-9569-9fd43ca24f1b",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:41:14.921368"
+        },
+        {
+          "review_id": "f9171037-5410-4854-98af-54aa5b80a6a6",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:32:04.092367"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "incident_db_id": "57a4c65d-a91e-49f8-996f-bec3d5dd7b0a",
+      "cohort_item_id": "0d4c1ab5-c024-4689-a27e-97f6428a6a49",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "rule_name": "Outbound insecure protocol traffic from non guest network detected",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "TRUE_POSITIVE",
+      "certified_at": "2026-12-08T08:34:10.175398",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "1613a8439c33ae9d5a10ddff3d4d5280aa6238b538f8a4bf5bf81ef3015d7ab7",
+      "canonical_evidence_sha256": "32bb8cf011cdafb01b45635dc78e1fa65d5bf52abfe9f038714ec75d677622cf",
+      "rule_definition_sha256": "5f87250325be0502b1cc31f3af8a7295283f238802f94551380eca1b432e3a12",
+      "raw_logs_sha256": "b599b06e742fd933236207c9f95bfbb494e0b1d555e92f097cf82622ee359a80",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "110a33fe-b3a0-4f8a-b881-88bc2267c570",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T04:48:01.253536"
+        },
+        {
+          "review_id": "30c45e03-a250-46a9-b032-59397576073d",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:34:10.171608"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "109",
+      "incident_db_id": "7befcf04-f600-46d2-bf32-2b3cd067e5fd",
+      "cohort_item_id": "369c99c1-2d1f-4aa3-b0ec-0281ef770c3b",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "rule_name": "Successful VPN Logon From Outside My Country",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:35:38.849008",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "16d419cde43b16b4cece666bc94f841d0e773ef845e846488d0ff11070d27547",
+      "canonical_evidence_sha256": "5dbf53c4c2583b8a86ac0dad8fa3792c686ca184f8f4c96457383130e88103ec",
+      "rule_definition_sha256": "8a0285302a12de6f1bee3e4cf5e145e067da36e28daee697e628e8d8c34a274f",
+      "raw_logs_sha256": "e4722817f25d5f7f4bc7712f36eb8a165d828e0778a621853c482676ecd59d0e",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "181107fc-bc20-45b0-89be-df670f9c2e5d",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:05:23.735529"
+        },
+        {
+          "review_id": "219a5547-4bc8-4eff-b4ad-a8ceb188c19f",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:35:38.847199"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "incident_db_id": "9673d159-12e7-4c3c-8549-a0c30cd7b267",
+      "cohort_item_id": "c19ad293-07d4-47c2-ba91-95a0d5875e25",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "rule_name": "Heavy TCP Port Scan: Single Destination",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:36:42.604615",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "1221247751671a6195fabebd7eb8b210fe66125d1288c76115cc4ab47b625ec0",
+      "canonical_evidence_sha256": "93273ba01720e6a20048400b269bca8896e104fb344355a3940d3e091d922b0e",
+      "rule_definition_sha256": "bc80c57649eda97f39ad229573e47e1f47b36b12a13f556d380a944df9a9feaf",
+      "raw_logs_sha256": "6b44fd7e5e368cea8aa40f374c1bc94e78d56852cf1f4f3830022c76a7ece263",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "01cfdf27-cd62-4be4-8eda-0abc356f2833",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:09:58.943726"
+        },
+        {
+          "review_id": "d3b78d22-8c19-4a02-a9fa-2200ab772bbe",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:36:42.601420"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "13445",
+      "incident_db_id": "61508de5-7d99-468c-8457-4e8c17ecc482",
+      "cohort_item_id": "84371af1-d512-463f-bf55-f0b36e7c0bae",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T14:44:27.641345",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "60eaf95ac45611361cc55b6cdd96b44530c432b4a9a9d7d21b012d89b9973de1",
+      "canonical_evidence_sha256": "339122fa09969285e75bcd8922acc37df4fc9af2ccc668c3b8d5247a0848d13a",
+      "rule_definition_sha256": "19e8872ab37b22b25c97fe98483ee5f460956688f9146917ad93081e87f0b8bb",
+      "raw_logs_sha256": "874a15ea6ebe7688dc771e0e6cbc5ec70e0c56058162a26bcd16615ae51b3f29",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "25e55678-1068-4f26-b4db-d96ba76b43e0",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:14:23.837119"
+        },
+        {
+          "review_id": "83390591-7f11-4ff9-a6b8-3139cd2aef12",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:38:34.881034"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "5503c5ec-13e9-45fa-a9d3-33f4a40322e9",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "Checked the row logs and observed no data was transferred (sentbyte=0, rcvdbyte=0, duration=0) indicating the connection was blocked.",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T14:44:27.642837"
+      }
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "incident_db_id": "4d4d042a-7f57-4924-8c0e-d2971834b5b3",
+      "cohort_item_id": "8f2194cf-4677-4644-919e-f63162cee090",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "rule_name": "FortiGate: Config Change Detected",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T14:46:15.820019",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "e2f226d2d7761fa8ca84edb23e2a03b14872316a69ebfc3866d4e4021e06fbaf",
+      "canonical_evidence_sha256": "8f71a75baac8a139dd0a4d65c0bb92266a36b85b80fc614c5c65da5c7ddd8fe2",
+      "rule_definition_sha256": "0a5a8b3d6dc15077f2ccfc8daad62f280487f7648b46aa22f0995edb8a4120e4",
+      "raw_logs_sha256": "1459f0111b57344f3ab50deff4d16eaab8dd34bcc89b24f7fdf4b1407d94f7a9",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "06ddfb47-2332-4755-8dcc-ff2e038d3a70",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:16:16.873878"
+        },
+        {
+          "review_id": "de7efed1-67f9-4187-b50a-23011d097bad",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:41:38.383834"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "4e0851ce-077e-414f-b352-274a3a0ea968",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "User \"rohitp\" accessed the FortiGate GUI. The event is logged as \"information\" and represents a configuration change and not a attack.",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T14:46:15.822598"
+      }
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "incident_db_id": "36a2fc73-3fdc-40fd-8182-4a8e48e51273",
+      "cohort_item_id": "43940058-bb33-4afe-a8fd-601c9c1ecf87",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "rule_name": "Excessive Denied Connections From An External Country",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "TRUE_POSITIVE",
+      "certified_at": "2026-12-08T08:43:27.055756",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "9acfc4e223bb09133237098bdcb6d7f30588e7aea596ada912e8d89fd80b63e8",
+      "canonical_evidence_sha256": "472f32f07f9c4009b36a0dbe0b3e78ab4dc822790e9089613ff924b88af6e49a",
+      "rule_definition_sha256": "94ceee8b577414d67b38de6bb2e21e70ebda9ccea2c5061ea4bdb16a182b71a6",
+      "raw_logs_sha256": "f9fef98908e96659476b8da5801ae960784abb81df72ef352e7699c410b45130",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "159df2ad-7d36-41ea-9d50-811ea9c100df",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:19:35.492702"
+        },
+        {
+          "review_id": "18fcfbd6-baa6-443c-aee5-4f558aee74ec",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:43:27.053957"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "incident_db_id": "eec9445f-86a3-4ab6-aa6f-737351a8385c",
+      "cohort_item_id": "58cf00d3-2e43-42c4-b9e1-e2849894d103",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "rule_name": "Heavy TCP Host Scan",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T08:45:14.490661",
+      "certification_version": 1,
+      "adjudicated_by": null,
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "fe5df586683653b0979f513ceb7c6bbc9ac8f975c7e3929f76ece171b22e851f",
+      "canonical_evidence_sha256": "22ba7100f072f6b9e3aef124eabcf32f2dcc1e283df1f9741411ccdaae1ea860",
+      "rule_definition_sha256": "0b722273beeced40b7b93ce979ee926896a33497bea6571c3d86442ab53baac1",
+      "raw_logs_sha256": "e82b6f470b11f5904cf89b992c65bf741995f317d0b05bee8d0c43b54dcaaf22",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "c317956f-b9c3-410d-a31d-187e0ade5922",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:54:31.027399"
+        },
+        {
+          "review_id": "b752a544-dd4b-4a36-9200-faf3cb4c1267",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:45:14.489311"
+        }
+      ],
+      "round2_adjudication": null
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "incident_db_id": "4667efa9-ead1-47f2-bc89-da61b4701441",
+      "cohort_item_id": "14a4a911-3990-40df-b8fa-04aec60414e3",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Same Source and Destination",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T14:51:41.071367",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "cbf74990ef47736d7c207d18f9cc697bfae6d4cc032d3b77f33c7bd6cc683f83",
+      "canonical_evidence_sha256": "96d87300596dc6ad32e5c29b86c662ded35b4065b0527949ed070b168a8973c6",
+      "rule_definition_sha256": "33fc7a9cb2eb89961104e880951beeb4f1e8445bea75e29514b1cf18f2a88fc7",
+      "raw_logs_sha256": "39fda8f31972a96f3a3ad264f9b39a811b3d3b41f3fbcdee2b0bf11ff242a9e2",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "9982bf35-a81e-47a7-9992-cecd6f6bbcf5",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T05:59:29.128213"
+        },
+        {
+          "review_id": "7c1f9936-ae05-4aa6-afe6-c54beda6287e",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:48:22.961093"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "d937ccde-cedf-4ca7-90cf-9e8bb056be32",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "The fortiGate Web Filter blocked the request because the URL belongs to the \"Streaming Media and Download\" . (action=\"blocked\")",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T14:51:41.073386"
+      }
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "incident_db_id": "e85040dd-9198-4d4d-bc53-149e03d6f9ac",
+      "cohort_item_id": "2753d208-5dd9-48ea-96e3-a411b420f18d",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "rule_name": "Website access policy violation: Same Source and Multiple Categories",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T14:52:26.354536",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "8d9260a909d5be77d7a908ac5763ee192f2ba826d9239658da035a8933c75fd9",
+      "canonical_evidence_sha256": "fab5cae8b1dfd0ff57e71adc9c4f7350b440b0c0f1547660a556dc7a92915c1c",
+      "rule_definition_sha256": "2e9ac42e45e33dcb1036f018e8832c86b8d95ff082a532d2ba81de892824546a",
+      "raw_logs_sha256": "f09582598bc9992d21ca2c105eedae61c7ebe0701fe5f71181305ac774b06026",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "7a1dad0f-94c1-472d-94d6-5364ba33daba",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:03:10.039592"
+        },
+        {
+          "review_id": "e98f5c88-7765-40ce-807c-a6ccbc0e3a04",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:50:42.159948"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "5f20be23-9e3c-4b08-afca-d72efb65616e",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "The FortiGate Web Filter blocked the request because the destination was categorized as \"Advertising\" (action=\"blocked\")",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T14:52:26.355221"
+      }
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "incident_db_id": "f3d84b29-a7bb-496a-a021-80ddfdf00f6f",
+      "cohort_item_id": "984bca3a-910c-40ff-af37-7772e8f8fa51",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "rule_name": "Website access policy violation: Multiple Sources and Same Destination",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:06:01.820170",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "e38e9837b689a3bae6a97891292d906f5b22fd374cae94aa3e33c98eb79df0b0",
+      "canonical_evidence_sha256": "c050df37dab346093eedcb5e3c717bbf7181b8215d16255e65e03700b647a4f5",
+      "rule_definition_sha256": "cd7add9efbc49215d038b2b6c44ab1bffb39538df345157f9f2f63fc10e2cbac",
+      "raw_logs_sha256": "c343e032279c9100f4e5521164c4c0b91b16a82dd9423d02540df39be9be8d96",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "1a25b8d7-a902-48a0-8bad-868e0577f33d",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:07:01.215649"
+        },
+        {
+          "review_id": "0fbb114f-2692-4522-9176-c78476d0adfe",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:53:16.715702"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "126555cc-fb64-4ede-89a4-45d62d11c4ea",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "Web filter blocked the request because the domain is categorized as \"Advertising\"  (action=\"blocked\")",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:06:01.820947"
+      }
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "incident_db_id": "f7304240-d554-4b7c-bb19-0b36b2b3eadc",
+      "cohort_item_id": "15de2545-bf47-49f4-a8bc-c5ec1efbc0e0",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "rule_name": "Heavy TCP Host Scan On Fixed Port",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:06:42.154498",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "87717f9464630e08f5f9a15883c77813d0bc955b40109cc5b1b60f21477cb8bc",
+      "canonical_evidence_sha256": "9342e3fb08433e846a0e34076d9338adc37aa17c120d1740cd3b38a0a48ac61c",
+      "rule_definition_sha256": "79daaa7ed7c5d2b5eedcd6b9ddc9dae5ef5b3d0b1b65e13adac8171009f029cf",
+      "raw_logs_sha256": "65d1a6fff2cd3956c5c91a03bd7edc6228f4fa7dd3c3206dcb445900c96813b2",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "1a8ab1f3-8f9a-47ad-905e-a0c68492486e",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:14:46.556436"
+        },
+        {
+          "review_id": "9f7459b8-c272-4c6a-a2dc-69dc6d4841db",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:54:59.306710"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "dd04dc70-6533-4c4b-a999-9e65242d34f3",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "connection was terminated by the client (action=\"client-rst\")",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:06:42.156301"
+      }
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "incident_db_id": "3eefe7c5-35dd-4898-bc03-e274b54ee2fb",
+      "cohort_item_id": "54297c4e-4fa4-4cb6-9774-096aaf15cdb0",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "rule_name": "Excessive End User DNS Queries",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:07:21.094975",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "049e8c00214c817b30527b4cd68f6cb350064c24900988086fcd9ea1292c37cd",
+      "canonical_evidence_sha256": "06f5c2247e20e6fd58503670c3ab645e7108c26f18e8e91afbf16dd20efd6ed7",
+      "rule_definition_sha256": "6d5e6c446024ba3eda6363fca918d1177d6979fe9a11797d54b8dbd511697a0c",
+      "raw_logs_sha256": "8562d565e39ab4da0d8742eaabb1b144aacd12595c9468d6c0dc4544fc286019",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "645afae0-ac63-4285-b9fa-8058e367eecd",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:17:14.823289"
+        },
+        {
+          "review_id": "ecb3ed28-79de-4d12-9881-2e915ee57a3c",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:56:04.818504"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "3e001ac5-9952-43d0-b573-a06cfeed13d5",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "DNS query to Google Public DNS (8.8.8.8) over UDP/53",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:07:21.095992"
+      }
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "incident_db_id": "ef2e3659-2451-48ac-9995-7e0712587413",
+      "cohort_item_id": "ee9fa002-a0e5-441c-bc9f-3f0ea12a8362",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "rule_name": "Large Outbound Transfer",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:11:05.835210",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "cdcf96ab507d82fc001d9d50d5b2e1565870302f7fd89af1837af071603b5072",
+      "canonical_evidence_sha256": "c21cbfd29884d29e41e8154d9b6c02bf8b6c74af6d8625e9ce8adcf1334aa829",
+      "rule_definition_sha256": "e90b59c6362e7b2519fdbd89c413a6de0395a916f53b60d635f6c679c87b64dd",
+      "raw_logs_sha256": "bc52cd0bd01bbdfcfbd82e59571e96762365174b3e11b10e7d0e52cfcb4b65ed",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "3f7ff7f4-1353-455f-a3ad-a9897110a8a1",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:24:33.678343"
+        },
+        {
+          "review_id": "d0a72d20-6450-47ed-872c-d816a307e7a8",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:57:20.285101"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "86694d26-8684-47f1-aa57-f0c838ec5407",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "it is consistent with routine administrative traffic automated backups or scheduled file transfers (SCP/SFTP) over a corporate VPN.",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:11:05.835933"
+      }
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "incident_db_id": "a6fdcda5-ae82-4215-986d-37e2a5cae9f8",
+      "cohort_item_id": "14aac99b-f99d-44bf-bee2-9744507763e9",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "rule_name": "Large Outbound Transfer To Outside My Country",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:12:18.115682",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "c695faf56bd7f313c4a7200228b0c36eec70003d4cd922f7f211192b18f7479e",
+      "canonical_evidence_sha256": "a4394f75516f21bfb41c41e74664ff57618d622e1af371afbddda9973568e651",
+      "rule_definition_sha256": "7de61229c956d93a5bfecc0e51f26b4466518bb49da53abbe855fd077dfa663b",
+      "raw_logs_sha256": "35326f22f24fe0b94167ad7ba06b4d1a032c6d1e408296719baa6b4a80fea6e0",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "df9f8275-9933-4bd2-8d78-012bd2541bd1",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "INCONCLUSIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:28:36.952034"
+        },
+        {
+          "review_id": "143f5357-5745-4b3c-9ee3-b5a48e4aed16",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T08:59:20.931107"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "83229435-3621-4bfb-a5e8-c370272a1603",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "checked and observed routine Microsoft 365 / cloud service traffic.",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:12:18.116255"
+      }
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "incident_db_id": "6149ff94-afe1-486e-9cde-30a18b4b3265",
+      "cohort_item_id": "8b2894db-dc10-4377-bed0-87b3391c29b2",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "rule_name": "Sudden Decrease in Reported Events From A Host",
+      "certification_status": "GT3_CERTIFIED",
+      "certified_verdict": "FALSE_POSITIVE",
+      "certified_at": "2026-12-08T15:13:53.016554",
+      "certification_version": 2,
+      "adjudicated_by": "analyst_c",
+      "distinct_reviewers": 2,
+      "raw_evidence_sha256": "94245a15e6ce7c0c894f83d67aa3191f2a00381e4d7b46d2968e9d32cf9845ce",
+      "canonical_evidence_sha256": "56a45341c4bb380b486c0192b279ebcc8c7400075b248784089aca90ab820058",
+      "rule_definition_sha256": "41d30337b5e6c3209f98e456090875643f6a78ec400f82846b1ceef50eed174e",
+      "raw_logs_sha256": "6c1dfa92d3eff1c10c8533f3b3ecf2e6413fefc8c21a6d2aab290c57673a5ff0",
+      "blind_review_guarantees": {
+        "ai_verdict_hidden": true,
+        "ai_confidence_hidden": true,
+        "historical_fortisiem_label_hidden": true,
+        "sibling_reviewer_verdict_hidden": false,
+        "prior_conflict_verdicts_hidden": false,
+        "excluded_from_learning_and_rag": true
+      },
+      "round1_reviews": [
+        {
+          "review_id": "68b34a6f-ab58-4b0f-9f3e-8fde9f5f850d",
+          "reviewer_id": "admin",
+          "round": 1,
+          "role_at_audit": "Administrator",
+          "analyst_verdict": "FALSE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-02T06:36:13.730117"
+        },
+        {
+          "review_id": "d33e925c-277b-410c-a6e8-a1be09a1c878",
+          "reviewer_id": "analyst_b",
+          "round": 1,
+          "role_at_audit": "SOC Analyst",
+          "analyst_verdict": "TRUE_POSITIVE",
+          "detection_correctness": "MATCHED",
+          "authorization_context": "UNKNOWN",
+          "confidence_level": "HIGH",
+          "evidence_sufficiency_status": "SUFFICIENT",
+          "attestation_flags": {
+            "evidence_reviewed": true,
+            "no_ai_or_historical_influence": true,
+            "independent_judgment": true
+          },
+          "is_locked": true,
+          "created_at": "2026-12-08T09:00:55.205347"
+        }
+      ],
+      "round2_adjudication": {
+        "review_id": "1576a935-b717-4606-a823-491abc5b2454",
+        "reviewer_id": "analyst_c",
+        "role_at_audit": "SOC_Manager",
+        "round": 2,
+        "analyst_verdict": "FALSE_POSITIVE",
+        "detection_correctness": "MATCHED",
+        "authorization_context": "UNKNOWN",
+        "confidence_level": "HIGH",
+        "evidence_sufficiency_status": "SUFFICIENT",
+        "analyst_notes": "Checked and observed event (PH_SYSTEM_IP_EVENTS_PER_SEC) is an internal informational system log (eventSeverity=PHL_INFO) generated by FortiSIEM's parser service (parserProcess.cpp) to track per-device Events Per Second (EPS) statistics.",
+        "attestation_flags": {
+          "evidence_reviewed": true,
+          "no_ai_or_historical_influence": true,
+          "independent_judgment": true,
+          "blind_adjudication": true
+        },
+        "is_locked": true,
+        "created_at": "2026-12-08T15:13:53.017151"
+      }
+    }
+  ],
+  "manifest_sha256": "574490aa03330e48daeac68bc9ae3e8220a541e1c17f95e1cdf83b4260ac2ef3"
+}

@@ -1,0 +1,75 @@
+{
+  "cycle": "AIS_4_1_CYCLE4F",
+  "blocking_cycle5_independent_benchmark": [
+    {
+      "action_id": "MA-01",
+      "priority": "CRITICAL",
+      "title": "Complete 2nd Blind Human Reviews on AIS_3_0_INDEPENDENT_HOLDOUT_100 (79 GT2_SINGLE_REVIEW items)",
+      "owner_role": "SOC Analyst (independent from 1st reviewer)",
+      "ui_navigation": "/human-review-queue -> Ground Truth Certification -> Cohort: AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Filter: Single Review (GT-2)",
+      "remaining_count": 79,
+      "incident_ids_sample": [
+        "13934",
+        "7301",
+        "880",
+        "10721",
+        "15482",
+        "1007",
+        "7515",
+        "11002",
+        "11992",
+        "15570",
+        "6552",
+        "14073",
+        "14071",
+        "15554",
+        "10402",
+        "16135",
+        "13218",
+        "6016",
+        "14093",
+        "14856"
+      ]
+    },
+    {
+      "action_id": "MA-02",
+      "priority": "CRITICAL",
+      "title": "Adjudicate 5 Pending Conflicts on AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "owner_role": "SOC_Manager or Administrator (independent 3rd reviewer)",
+      "ui_navigation": "/human-review-queue -> Ground Truth Certification -> Cohort: AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Filter: Conflict Pending",
+      "remaining_count": 5,
+      "incident_ids": [
+        "16164",
+        "15540",
+        "14471",
+        "15166",
+        "5590"
+      ]
+    },
+    {
+      "action_id": "MA-03",
+      "priority": "HIGH",
+      "title": "Owner Sign-off on Cycle 5 / AIS 3.3 Preregistered Acceptance Thresholds",
+      "owner_role": "Administrator / SOC Lead",
+      "ui_navigation": "/agent-intelligence-studio -> Acceptance Thresholds -> Approve"
+    }
+  ],
+  "optional_operational_context_enrichment": [
+    {
+      "action_id": "MA-OPT-01",
+      "title": "Register Verified Organizational Authorization Context (if genuinely authorized)",
+      "ui_navigation": "/agent-intelligence-studio?tab=organizational_intelligence",
+      "candidates": [
+        "AUTHORIZED_DNS_SERVER for approved resolvers in Demo-SOC (incident 155)",
+        "AUTHORIZED_SCANNER for approved internal scanners in Demo-SOC (incident 12331)",
+        "APPROVED_CONFIG_CHANGE / MAINTENANCE_WINDOW for firewall GUI admin changes (incident 11990)",
+        "AUTHORIZED_DATA_TRANSFER / APPROVED_EXTERNAL_DESTINATION for legitimate large transfers (incidents 10548, 12058)"
+      ]
+    },
+    {
+      "action_id": "MA-OPT-02",
+      "title": "Approve RulePrompt versions & enable Pilot when ready for live operational analyst-assisted / autonomous rollout",
+      "ui_navigation": "/agent-intelligence-studio -> Rule Workspace -> Approve Policy"
+    }
+  ]
+}

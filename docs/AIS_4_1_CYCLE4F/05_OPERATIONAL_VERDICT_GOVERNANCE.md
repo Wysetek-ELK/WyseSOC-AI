@@ -1,0 +1,21 @@
+# 05 — Operational Verdict Governance Verification (Phase E)
+
+## Root-Cause Verification of Historical Replay Restrictions
+| Governance Code | DEV20 Count | Code Origin | Classification | Live Operational Behavior |
+|---|---|---|---|---|
+| `HISTORICAL_RULE_VERSION_UNVERIFIED` | `14/20` | `RuleMappingService._compute_mapping_outcome()` (`rule_mapping_service.py:79-88`) | **Legitimate Historical Limitation** (`2026-11-24` incidents pre-date `2026-12-01` XML import; `verified_effective_timestamp=null`) | Automatically resolves to `VERIFIED_EFFECTIVE` when `incident_timestamp >= import_timestamp` (`IntelligencePackageBuilder.load_fsi_rule_context()` updated in `4ceb83e1` for newly ingested incidents without pre-computed `IncidentRuleMapping`). |
+| `INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED` | `5/20` (`12440, 18988, 8562, 12942, 18092`) | `VerdictGovernanceEngine.govern()` (`verdict_governance_engine.py:469-475`) | **Legitimate Evidence Completeness Control** (exported sample `<` threshold `100/200` with `population_completeness != COMPLETE`) | Permits `ACCEPT` when `supplied_event_rule_reproduction == SATISFIED` or non-threshold `UNKNOWN` without threshold deficit; still fails closed whenever threshold reproduction fails on incomplete samples. |
+| `AUTHORIZATION_MATERIALLY_UNRESOLVED` | `1/20` (`109`) | `VerdictGovernanceEngine.govern()` (`verdict_governance_engine.py:445-454`) | **Legitimate Mandatory-Auth Guard** (`AUTHENTICATION_SECURITY` without `USER_TRAVEL` / `authorizes_activity=true`) | Clears automatically when tenant `ais32_organizational_contexts` grants verified authorization or non-auth archetypes (e.g. `WEB_FILTER_POLICY` under `AIS41-C4F-CANDIDATE`) apply. |
+
+## Live Operational vs Historical Replay Validation (Controlled Fixtures + Non-Destructive Shadow Mode)
+1. **Controlled Pipeline Parity (`backend/tests/test_ais_4_1_cycle4f.py::test_cycle4f_phase_e_historical_replay_vs_live_operational_governance`):**
+   - `HIST-9001` (pre-import timestamp, `HISTORICAL_RULE_VERSION_UNVERIFIED`): `run_shared_verdict_pipeline()` -> `REPLACE` -> `ANALYST_REVIEW` (`REQUIRES_ATTENTION`).
+   - `LIVE-9002` (post-import timestamp -> `VERIFIED_EFFECTIVE`, resolved dependencies, satisfied correlation, zero Ground Truth): `run_shared_verdict_pipeline()` -> **`ACCEPT` / `FALSE_POSITIVE` / `PUBLISHED`**, `0` unsupported claims.
+   - `LIVE-INC-POP` (incomplete sample failing `>= 100` threshold): fail-closed `ANALYST_REVIEW` (`INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED`).
+2. **Real Operational Incidents on Server 1 (Non-Destructive Read-Only Shadow Verification, `0` SOC Incidents Mutated/Published):**
+   - Incident `37095` (`PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST`, `GDC_NOC`, `created_at=2026-12-07T09:19:51Z >= 2026-12-01` import): `historical_version_status=VERIFIED_EFFECTIVE`, `unresolved_dependencies=[]` (using Server 1 dependency registry), `VerdictGovernanceEngine.govern(..., candidate_profile='AIS41-C4F-CANDIDATE')` -> **`ACCEPT` / `FALSE_POSITIVE` / `PUBLISHED`** (`['UNMAPPED_EVENT_FILTER_EVIDENCE_GROUNDED_ASSESSMENT', 'GOVERNANCE_ACCEPTED']`).
+   - Incident `37098` (`PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES`, `GDC_NOC`, `created_at=2026-12-07T09:19:50Z`, `COUNT(DISTINCT webCategory)>=5`): `historical_version_status=VERIFIED_EFFECTIVE`, `unresolved_dependencies=[]`, `supplied_event_rule_reproduction=NOT_SATISFIED` with `population_completeness=UNKNOWN` -> safely held at **`ANALYST_REVIEW`** (`INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED`).
+
+## Readiness Separation Assessment
+- **Validated Verdict Intelligence Readiness:** **READY** (`100.0%` `15/15` selective accuracy, `0` incorrect definitive verdicts, `0` unsupported claims on full 20/20 DEV20 GT-3).
+- **Autonomous Operational Publication Governance Readiness:** **CONDITIONALLY READY FOR CONTROLLED SHADOW/ANALYST-ASSISTED OPERATION** — governance controls (`VerdictGovernanceEngine`, `RuleMappingService`, `verdict_pipeline.py`) accurately distinguish historical vs live effective rules and enforce fail-closed guards; full autonomous closure/writeback remains gated by `PilotConfig` (`allow_auto_incident_closure=false`, `allow_external_writeback=false`), per-rule approved `RulePrompt` versions (`0/20` approved on Server 1), and independent Cycle 5 holdout certification.

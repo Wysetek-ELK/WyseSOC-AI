@@ -1,0 +1,1383 @@
+{
+  "cohort_key": "AIS_4_1_DEV20",
+  "gt3_certified_count": 20,
+  "certified_inconclusive_count": 0,
+  "summary_by_run_and_layer": {
+    "baseline_c4d": {
+      "run_key": "AIS41-C4E-BASELINE-20261208T123710Z",
+      "raw_llm": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 11,
+        "fp": 1,
+        "fn": 0,
+        "abstentions": 6,
+        "tp_abstentions": 0,
+        "fp_abstentions": 6,
+        "decided": 14,
+        "selective_accuracy_pct": 92.86,
+        "selective_accuracy_frac": "13/14",
+        "decision_coverage_pct": 70.0,
+        "decision_coverage_frac": "14/20",
+        "correct_verdict_yield_pct": 65.0,
+        "correct_verdict_yield_frac": "13/20",
+        "incorrect_definitive_count": 1,
+        "incorrect_definitive_rate_pct": 7.14,
+        "abstention_rate_pct": 30.0,
+        "tp_precision_pct": 66.67,
+        "tp_precision_frac": "2/3",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 80.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "11/11",
+        "fp_recall_pct": 61.11,
+        "fp_recall_frac": "11/18",
+        "fp_f1_pct": 75.86,
+        "macro_f1_pct": 77.93,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 1.0,
+        "published_definitive_verdict_count": 14,
+        "published_analyst_review_count": 6,
+        "accepted_assessments_count": 6,
+        "replaced_assessments_count": 14,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54120.29,
+        "total_prompt_tokens": 111838,
+        "total_completion_tokens": 9360
+      },
+      "validated_app": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 11,
+        "fp": 1,
+        "fn": 0,
+        "abstentions": 6,
+        "tp_abstentions": 0,
+        "fp_abstentions": 6,
+        "decided": 14,
+        "selective_accuracy_pct": 92.86,
+        "selective_accuracy_frac": "13/14",
+        "decision_coverage_pct": 70.0,
+        "decision_coverage_frac": "14/20",
+        "correct_verdict_yield_pct": 65.0,
+        "correct_verdict_yield_frac": "13/20",
+        "incorrect_definitive_count": 1,
+        "incorrect_definitive_rate_pct": 7.14,
+        "abstention_rate_pct": 30.0,
+        "tp_precision_pct": 66.67,
+        "tp_precision_frac": "2/3",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 80.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "11/11",
+        "fp_recall_pct": 61.11,
+        "fp_recall_frac": "11/18",
+        "fp_f1_pct": 75.86,
+        "macro_f1_pct": 77.93,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 1.0,
+        "published_definitive_verdict_count": 14,
+        "published_analyst_review_count": 6,
+        "accepted_assessments_count": 6,
+        "replaced_assessments_count": 14,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54120.29,
+        "total_prompt_tokens": 111838,
+        "total_completion_tokens": 9360
+      },
+      "effective_operational": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 0,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 20,
+        "tp_abstentions": 2,
+        "fp_abstentions": 18,
+        "decided": 0,
+        "selective_accuracy_pct": null,
+        "selective_accuracy_frac": "N/A",
+        "decision_coverage_pct": 0.0,
+        "decision_coverage_frac": "0/20",
+        "correct_verdict_yield_pct": 0.0,
+        "correct_verdict_yield_frac": "0/20",
+        "incorrect_definitive_count": 0,
+        "incorrect_definitive_rate_pct": null,
+        "abstention_rate_pct": 100.0,
+        "tp_precision_pct": null,
+        "tp_precision_frac": "0/0 (UNDEFINED)",
+        "tp_recall_pct": 0.0,
+        "tp_recall_frac": "0/2",
+        "tp_f1_pct": 0.0,
+        "fp_precision_pct": null,
+        "fp_precision_frac": "0/0 (UNDEFINED)",
+        "fp_recall_pct": 0.0,
+        "fp_recall_frac": "0/18",
+        "fp_f1_pct": 0.0,
+        "macro_f1_pct": 0.0,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 1.0,
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "accepted_assessments_count": 6,
+        "replaced_assessments_count": 14,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54120.29,
+        "total_prompt_tokens": 111838,
+        "total_completion_tokens": 9360
+      }
+    },
+    "optimized_c4e": {
+      "run_key": "AIS41-C4E-OPTIMIZED-20261208T130551Z",
+      "raw_llm": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 13,
+        "fp": 1,
+        "fn": 0,
+        "abstentions": 4,
+        "tp_abstentions": 0,
+        "fp_abstentions": 4,
+        "decided": 16,
+        "selective_accuracy_pct": 93.75,
+        "selective_accuracy_frac": "15/16",
+        "decision_coverage_pct": 80.0,
+        "decision_coverage_frac": "16/20",
+        "correct_verdict_yield_pct": 75.0,
+        "correct_verdict_yield_frac": "15/20",
+        "incorrect_definitive_count": 1,
+        "incorrect_definitive_rate_pct": 6.25,
+        "abstention_rate_pct": 20.0,
+        "tp_precision_pct": 66.67,
+        "tp_precision_frac": "2/3",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 80.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "13/13",
+        "fp_recall_pct": 72.22,
+        "fp_recall_frac": "13/18",
+        "fp_f1_pct": 83.87,
+        "macro_f1_pct": 81.94,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 16,
+        "published_analyst_review_count": 4,
+        "accepted_assessments_count": 4,
+        "replaced_assessments_count": 16,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54540.39,
+        "total_prompt_tokens": 112250,
+        "total_completion_tokens": 9385
+      },
+      "validated_app": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 13,
+        "fp": 1,
+        "fn": 0,
+        "abstentions": 4,
+        "tp_abstentions": 0,
+        "fp_abstentions": 4,
+        "decided": 16,
+        "selective_accuracy_pct": 93.75,
+        "selective_accuracy_frac": "15/16",
+        "decision_coverage_pct": 80.0,
+        "decision_coverage_frac": "16/20",
+        "correct_verdict_yield_pct": 75.0,
+        "correct_verdict_yield_frac": "15/20",
+        "incorrect_definitive_count": 1,
+        "incorrect_definitive_rate_pct": 6.25,
+        "abstention_rate_pct": 20.0,
+        "tp_precision_pct": 66.67,
+        "tp_precision_frac": "2/3",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 80.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "13/13",
+        "fp_recall_pct": 72.22,
+        "fp_recall_frac": "13/18",
+        "fp_f1_pct": 83.87,
+        "macro_f1_pct": 81.94,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 16,
+        "published_analyst_review_count": 4,
+        "accepted_assessments_count": 4,
+        "replaced_assessments_count": 16,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54540.39,
+        "total_prompt_tokens": 112250,
+        "total_completion_tokens": 9385
+      },
+      "effective_operational": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 0,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 20,
+        "tp_abstentions": 2,
+        "fp_abstentions": 18,
+        "decided": 0,
+        "selective_accuracy_pct": null,
+        "selective_accuracy_frac": "N/A",
+        "decision_coverage_pct": 0.0,
+        "decision_coverage_frac": "0/20",
+        "correct_verdict_yield_pct": 0.0,
+        "correct_verdict_yield_frac": "0/20",
+        "incorrect_definitive_count": 0,
+        "incorrect_definitive_rate_pct": null,
+        "abstention_rate_pct": 100.0,
+        "tp_precision_pct": null,
+        "tp_precision_frac": "0/0 (UNDEFINED)",
+        "tp_recall_pct": 0.0,
+        "tp_recall_frac": "0/2",
+        "tp_f1_pct": 0.0,
+        "fp_precision_pct": null,
+        "fp_precision_frac": "0/0 (UNDEFINED)",
+        "fp_recall_pct": 0.0,
+        "fp_recall_frac": "0/18",
+        "fp_f1_pct": 0.0,
+        "macro_f1_pct": 0.0,
+        "unsupported_claim_total": 3,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "accepted_assessments_count": 4,
+        "replaced_assessments_count": 16,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 54540.39,
+        "total_prompt_tokens": 112250,
+        "total_completion_tokens": 9385
+      }
+    },
+    "candidate_c4f": {
+      "run_key": "AIS41-C4F-FINAL-20261208T154527Z",
+      "raw_llm": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 13,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 5,
+        "tp_abstentions": 0,
+        "fp_abstentions": 5,
+        "decided": 15,
+        "selective_accuracy_pct": 100.0,
+        "selective_accuracy_frac": "15/15",
+        "decision_coverage_pct": 75.0,
+        "decision_coverage_frac": "15/20",
+        "correct_verdict_yield_pct": 75.0,
+        "correct_verdict_yield_frac": "15/20",
+        "incorrect_definitive_count": 0,
+        "incorrect_definitive_rate_pct": 0.0,
+        "abstention_rate_pct": 25.0,
+        "tp_precision_pct": 100.0,
+        "tp_precision_frac": "2/2",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "13/13",
+        "fp_recall_pct": 72.22,
+        "fp_recall_frac": "13/18",
+        "fp_f1_pct": 83.87,
+        "macro_f1_pct": 91.94,
+        "unsupported_claim_total": 0,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 15,
+        "published_analyst_review_count": 5,
+        "accepted_assessments_count": 5,
+        "replaced_assessments_count": 15,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 52240.75,
+        "total_prompt_tokens": 112301,
+        "total_completion_tokens": 9386
+      },
+      "validated_app": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 2,
+        "tn": 13,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 5,
+        "tp_abstentions": 0,
+        "fp_abstentions": 5,
+        "decided": 15,
+        "selective_accuracy_pct": 100.0,
+        "selective_accuracy_frac": "15/15",
+        "decision_coverage_pct": 75.0,
+        "decision_coverage_frac": "15/20",
+        "correct_verdict_yield_pct": 75.0,
+        "correct_verdict_yield_frac": "15/20",
+        "incorrect_definitive_count": 0,
+        "incorrect_definitive_rate_pct": 0.0,
+        "abstention_rate_pct": 25.0,
+        "tp_precision_pct": 100.0,
+        "tp_precision_frac": "2/2",
+        "tp_recall_pct": 100.0,
+        "tp_recall_frac": "2/2",
+        "tp_f1_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "fp_precision_frac": "13/13",
+        "fp_recall_pct": 72.22,
+        "fp_recall_frac": "13/18",
+        "fp_f1_pct": 83.87,
+        "macro_f1_pct": 91.94,
+        "unsupported_claim_total": 0,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 15,
+        "published_analyst_review_count": 5,
+        "accepted_assessments_count": 5,
+        "replaced_assessments_count": 15,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 52240.75,
+        "total_prompt_tokens": 112301,
+        "total_completion_tokens": 9386
+      },
+      "effective_operational": {
+        "n": 20,
+        "binary_gt_incidents": 20,
+        "tp_support": 2,
+        "fp_support": 18,
+        "inconclusive_support": 0,
+        "tp": 0,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 20,
+        "tp_abstentions": 2,
+        "fp_abstentions": 18,
+        "decided": 0,
+        "selective_accuracy_pct": null,
+        "selective_accuracy_frac": "N/A",
+        "decision_coverage_pct": 0.0,
+        "decision_coverage_frac": "0/20",
+        "correct_verdict_yield_pct": 0.0,
+        "correct_verdict_yield_frac": "0/20",
+        "incorrect_definitive_count": 0,
+        "incorrect_definitive_rate_pct": null,
+        "abstention_rate_pct": 100.0,
+        "tp_precision_pct": null,
+        "tp_precision_frac": "0/0 (UNDEFINED)",
+        "tp_recall_pct": 0.0,
+        "tp_recall_frac": "0/2",
+        "tp_f1_pct": 0.0,
+        "fp_precision_pct": null,
+        "fp_precision_frac": "0/0 (UNDEFINED)",
+        "fp_recall_pct": 0.0,
+        "fp_recall_frac": "0/18",
+        "fp_f1_pct": 0.0,
+        "macro_f1_pct": 0.0,
+        "unsupported_claim_total": 0,
+        "validator_rejection_rate_pct": 0.0,
+        "claim_grounding_ratio_avg": 0.975,
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "accepted_assessments_count": 5,
+        "replaced_assessments_count": 15,
+        "repaired_assessments_count": 0,
+        "execution_completion_pct": 100.0,
+        "mean_latency_ms": 52240.75,
+        "total_prompt_tokens": 112301,
+        "total_completion_tokens": 9386
+      }
+    }
+  },
+  "repeatability_c4e_3x": {
+    "runs": [
+      "AIS41-C4E-REPEAT-R1-20261208T132708Z",
+      "AIS41-C4E-REPEAT-R2-20261208T132708Z",
+      "AIS41-C4E-REPEAT-R3-20261208T132708Z"
+    ],
+    "incidents": [
+      "5594",
+      "18988",
+      "8562",
+      "155",
+      "6901",
+      "12331"
+    ],
+    "identical_verdict_and_confidence": "18/18 (100.0%)"
+  },
+  "incident_level_outcomes": [
+    {
+      "fortisiem_incident_id": "155",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+      "archetype": "DNS_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false,
+        "latency_ms": 31401.6,
+        "prompt_tokens": 6366,
+        "completion_tokens": 478
+      }
+    },
+    {
+      "fortisiem_incident_id": "8531",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_BOGON_TRAFFIC",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 52134.9,
+        "prompt_tokens": 5441,
+        "completion_tokens": 465
+      }
+    },
+    {
+      "fortisiem_incident_id": "6901",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+      "archetype": "OPERATIONAL_MONITORING",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 36071.54,
+        "prompt_tokens": 4367,
+        "completion_tokens": 497
+      }
+    },
+    {
+      "fortisiem_incident_id": "4317",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "archetype": "OPERATIONAL_MONITORING",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 44359.56,
+        "prompt_tokens": 4583,
+        "completion_tokens": 470
+      }
+    },
+    {
+      "fortisiem_incident_id": "12440",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+      "archetype": "DNS_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 53122.2,
+        "prompt_tokens": 5609,
+        "completion_tokens": 459
+      }
+    },
+    {
+      "fortisiem_incident_id": "5594",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "gt3_certified_verdict": "TRUE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 55385.24,
+        "prompt_tokens": 5501,
+        "completion_tokens": 506
+      }
+    },
+    {
+      "fortisiem_incident_id": "109",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+      "archetype": "AUTHENTICATION_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "AUTHORIZATION_MATERIALLY_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "AUTHORIZATION_MATERIALLY_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "AUTHORIZATION_MATERIALLY_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 52669.84,
+        "prompt_tokens": 5344,
+        "completion_tokens": 491
+      }
+    },
+    {
+      "fortisiem_incident_id": "12331",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 0.5,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 0.5,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false,
+        "latency_ms": 61049.59,
+        "prompt_tokens": 6322,
+        "completion_tokens": 464
+      }
+    },
+    {
+      "fortisiem_incident_id": "13445",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 50607.45,
+        "prompt_tokens": 5595,
+        "completion_tokens": 416
+      }
+    },
+    {
+      "fortisiem_incident_id": "11990",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_FGT_Config_Change",
+      "archetype": "CONFIGURATION_MONITORING",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": false
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false,
+        "latency_ms": 48950.35,
+        "prompt_tokens": 4721,
+        "completion_tokens": 518
+      }
+    },
+    {
+      "fortisiem_incident_id": "18988",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "TRUE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "TRUE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_TRUE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 59741.36,
+        "prompt_tokens": 6268,
+        "completion_tokens": 460
+      }
+    },
+    {
+      "fortisiem_incident_id": "8562",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 64333.69,
+        "prompt_tokens": 6636,
+        "completion_tokens": 471
+      }
+    },
+    {
+      "fortisiem_incident_id": "22284",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 51432.69,
+        "prompt_tokens": 5320,
+        "completion_tokens": 471
+      }
+    },
+    {
+      "fortisiem_incident_id": "5530",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 57679.13,
+        "prompt_tokens": 6057,
+        "completion_tokens": 459
+      }
+    },
+    {
+      "fortisiem_incident_id": "6562",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "archetype": "FIREWALL_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 1,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 48591.2,
+        "prompt_tokens": 5422,
+        "completion_tokens": 418
+      }
+    },
+    {
+      "fortisiem_incident_id": "12942",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 62641.99,
+        "prompt_tokens": 6678,
+        "completion_tokens": 439
+      }
+    },
+    {
+      "fortisiem_incident_id": "18092",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+      "archetype": "DNS_SECURITY",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "INCOMPLETE_OR_UNKNOWN_POPULATION_TRIGGER_UNRESOLVED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 53654.81,
+        "prompt_tokens": 5747,
+        "completion_tokens": 439
+      }
+    },
+    {
+      "fortisiem_incident_id": "10548",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+      "archetype": "DATA_TRANSFER",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false,
+        "latency_ms": 58710.31,
+        "prompt_tokens": 5698,
+        "completion_tokens": 526
+      }
+    },
+    {
+      "fortisiem_incident_id": "12058",
+      "customer": "Demo-SOC",
+      "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+      "archetype": "DATA_TRANSFER",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "REQUIRES_ATTENTION",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "GOVERNANCE_ACCEPTED"
+        ],
+        "correct_validated": false,
+        "latency_ms": 52848.44,
+        "prompt_tokens": 5847,
+        "completion_tokens": 420
+      }
+    },
+    {
+      "fortisiem_incident_id": "21614",
+      "customer": "GDC_NOC",
+      "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+      "archetype": "OPERATIONAL_MONITORING",
+      "gt3_certified_verdict": "FALSE_POSITIVE",
+      "baseline_c4d": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "optimized_c4e": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true
+      },
+      "candidate_c4f": {
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "FALSE_POSITIVE",
+        "effective_operational_verdict": "ANALYST_REVIEW",
+        "grounding_ratio": 1.0,
+        "governance_unsupported_claims": 0,
+        "governance_reason_codes": [
+          "CORRELATION_CONDITIONS_UNRESOLVED",
+          "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "REPLACED_FALSE_POSITIVE_WITH_ANALYST_REVIEW"
+        ],
+        "correct_validated": true,
+        "latency_ms": 49429.19,
+        "prompt_tokens": 4779,
+        "completion_tokens": 519
+      }
+    }
+  ]
+}
