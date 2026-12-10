@@ -1314,15 +1314,6 @@ class UniversalPromptEngine:
                     "security.action",
                     "security.event_type",
                 }
-            if use_prompt_c4d:
-                facts_lines = [
-                    (
-                        f"- {f.fact_id} ({f.fact_type}): {_fmt_fact_val(f.fact_value)}{(' ' + f.unit) if f.unit else ''}"
-                        if str(f.fact_id).startswith("FACT-DIST-")
-                        else f"- {f.fact_id} ({f.fact_type}): {_fmt_fact_val(f.fact_value)}{(' ' + f.unit) if f.unit else ''} [refs={','.join(f.evidence_references[:1])}]"
-                    ).strip()
-                    for f in ordered_facts
-                ]
             if use_prompt_c3:
                 crit_fields |= {
                     "telemetry.event_severity",

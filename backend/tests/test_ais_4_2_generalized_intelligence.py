@@ -507,3 +507,27 @@ async def test_phase_e_and_g_ablation_prompts_and_calibration():
         "AIS42-CANDIDATE",
     ):
         assert compiled.match(prof), f"{prof} rejected by /runs/execute candidate_profile regex"
+
+    # Regression: MODE_A compaction with AIS42-ABLATION-A-RAW must not raise NameError on ordered_facts
+    large_inc = Incident(id="i-large", incident_id="10548", title="Large Raw", event_type="PH_RULE_EXCESS_DENY_SRC", customer="Demo-SOC")
+    large_inc.events = [
+        IncidentEvent(
+            incident_id=large_inc.id,
+            event_id=f"e-{k}",
+            attributes={"srcIpAddr": f"172.25.1.{k % 250}", "destIpAddr": "198.51.100.1", "destIpPort": 443, "action": "deny"},
+            raw_log=f"srcip=172.25.1.{k % 250} dstip=198.51.100.1 dstport=443 action=deny payload={'x'*80}",
+        )
+        for k in range(35)
+    ]
+    p_raw_compact = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_A",
+        incident=large_inc,
+        rule=rule,
+        contract=contract,
+        candidate_profile="AIS42-ABLATION-A-RAW",
+        max_context_tokens=2048,
+        max_completion_tokens=256,
+        target_input_budget=1600,
+    )
+    assert p_raw_compact["overflow_error"] is None
+    assert p_raw_compact["prompt_version"].startswith("NEUTRAL_SOC_BASELINE_V2")
