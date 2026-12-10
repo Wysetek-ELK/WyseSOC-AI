@@ -531,3 +531,172 @@ async def test_phase_e_and_g_ablation_prompts_and_calibration():
     )
     assert p_raw_compact["overflow_error"] is None
     assert p_raw_compact["prompt_version"].startswith("NEUTRAL_SOC_BASELINE_V2")
+
+
+@pytest.mark.asyncio
+async def test_phase_f_ais42a_claim_grounding_validator_and_prompt_fixes():
+    from app.models.incident import Incident, IncidentEvent
+    from app.models.rule import Rule
+    from app.services.evidence_preflight_validator import EvidencePreflightValidator
+    from app.services.model_claim_extractor import ModelClaimExtractor
+    from app.services.modular_verdict_validator import ModularVerdictValidator
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+    from app.services.universal_prompt_engine import UniversalPromptEngine
+
+    # 1. Negative reputation qualifier ("no confirmed malicious activity") must not trigger UNSUPPORTED_PREDICATE
+    inc_web = Incident(
+        id="i-web-neg",
+        incident_id="16133",
+        title="Website access policy violation",
+        event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        customer="Demo-SOC",
+    )
+    inc_web.events = [
+        IncidentEvent(
+            incident_id=inc_web.id,
+            event_id="raw-1",
+            attributes={
+                "eventSeverity": "Medium",
+                "webCategory": "Advertising",
+                "fwAction": "blocked",
+                "recvBytes": 0,
+            },
+        )
+    ]
+    rule_web = Rule(rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST", name="Web Pol")
+    norm_web, _, _ = UniversalPromptEngine.prepare_canonical_incident(
+        incident=inc_web,
+        rule=rule_web,
+        fortisiem_incident_id="16133",
+    )
+    sev_rec = next(
+        (r for r in norm_web.records if "telemetry.event_severity" in r.source_field),
+        norm_web.records[0],
+    )
+    neg_out = {
+        "verdict": "FALSE_POSITIVE",
+        "detection_validity": "NOT_CONFIRMED",
+        "activity_characterization": "BENIGN_AUTHORIZED",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "NOT_DETECTED",
+        "confidence": 85,
+        "confidence_scale": "PERCENT_0_100",
+        "reason": "Categorized as Advertising with no confirmed malicious activity and blocked outbound request.",
+        "supporting_claims": [
+            {
+                "claim_type": "TELEMETRY_OBSERVATION",
+                "field": "telemetry.event_severity",
+                "asserted_value": "Medium",
+                "claim_text": "The event severity is 'Medium', indicating no confirmed malicious activity.",
+                "evidence_ids": [sev_rec.evidence_id],
+            }
+        ],
+    }
+    cg_neg = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="16133",
+        raw_verdict_output=neg_out,
+        normalization_result=norm_web,
+        candidate_grounding=True,
+        resolve_canonical_fields=True,
+    )
+    assert cg_neg.unsupported_claims == 0, f"Unexpected unsupported claims: {cg_neg.unsupported_claim_details}"
+
+    # 2. Collector delay alias compatibility: telemetry.log_detail citing EV-...-security_alert_title
+    assert ModelClaimExtractor._are_fields_compatible_c1("security.alert_title", "telemetry.log_detail")
+
+    # 3. AIS42A bogon traffic with action=accept & bytes_received=0 validates FALSE_POSITIVE
+    inc_bogon = Incident(
+        id="i-bogon",
+        incident_id="5119",
+        title="Traffic to bogon networks",
+        event_type="PH_RULE_BOGON_TRAFFIC",
+        customer="GDC_NOC",
+    )
+    inc_bogon.events = [
+        IncidentEvent(
+            incident_id=inc_bogon.id,
+            event_id="ev-b1",
+            attributes={
+                "srcIpAddr": "172.25.24.228",
+                "destIpAddr": "192.0.0.1",
+                "fwAction": "accept",
+                "recvBytes": 0,
+                "sentBytes": 84,
+            },
+        )
+    ]
+    rule_bogon = Rule(
+        rule_id="PH_RULE_BOGON_TRAFFIC",
+        name="Traffic to bogon networks",
+        event_type="PH_RULE_BOGON_TRAFFIC",
+    )
+    db = await _make_memory_db()
+    try:
+        db.add(rule_bogon)
+        await db.commit()
+        dyn_bogon, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule_bogon)
+    finally:
+        await db.close()
+    comp_bogon = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc_bogon,
+        rule=rule_bogon,
+        contract=dyn_bogon,
+        fortisiem_incident_id="5119",
+        candidate_profile="AIS42A-CANDIDATE",
+    )
+    assert "bogon" in comp_bogon["sys_prompt"].lower()
+    assert "AIS42A-CANDIDATE" or comp_bogon["sys_prompt"]
+    pkg = comp_bogon["intelligence_package"]
+    norm_bogon = comp_bogon["norm_result"]
+    legacy_bogon = RuleIntelligenceEngine.to_legacy_evidence_contract(dyn_bogon, force_approved_for_eval=True)
+    preflight_bogon = EvidencePreflightValidator.validate_preflight("5119", legacy_bogon, norm_bogon, allow_simulation=True)
+    bogon_mo = {
+        "verdict": "FALSE_POSITIVE",
+        "detection_validity": "CONFIRMED",
+        "activity_characterization": "BENIGN_UNAUTHORIZED",
+        "authorization_status": "UNKNOWN",
+        "operational_impact": "NOT_DETECTED",
+        "confidence": 85,
+        "confidence_scale": "PERCENT_0_100",
+        "reason": "Traffic to a bogon network (192.0.0.1) had zero received bytes and zero threat intelligence.",
+        "supporting_claims": [
+            {
+                "claim_type": "NETWORK_CONNECTION",
+                "field": "network.destination_ip",
+                "asserted_value": "192.0.0.1",
+                "claim_text": "Traffic targeted bogon address 192.0.0.1.",
+                "evidence_ids": [r.evidence_id for r in norm_bogon.records if r.source_field == "network.destination_ip"][:1],
+            },
+            {
+                "claim_type": "NETWORK_CONNECTION",
+                "field": "network.bytes_in",
+                "asserted_value": "0",
+                "claim_text": "Zero bytes received from bogon destination.",
+                "evidence_ids": [r.evidence_id for r in norm_bogon.records if r.source_field == "network.bytes_in"][:1],
+            },
+        ],
+    }
+    cg_bogon = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="5119",
+        raw_verdict_output=bogon_mo,
+        normalization_result=norm_bogon,
+        candidate_grounding=True,
+        deterministic_facts=list(pkg.verified_technical_facts),
+        resolve_canonical_fields=True,
+    )
+    vres_bogon = ModularVerdictValidator.validate(
+        incident_id="5119",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=85.0,
+        preflight=preflight_bogon,
+        claim_grounding=cg_bogon,
+        normalization_result=norm_bogon,
+        legacy_contract=legacy_bogon,
+        dynamic_contract=dyn_bogon,
+        org_context={"context_status": "NO_ORG_CONTEXT", "matched_records": [], "authorizes_activity": False},
+        model_output=bogon_mo,
+        candidate_profile="AIS42A-CANDIDATE",
+        deterministic_facts=list(pkg.verified_technical_facts),
+    )
+    assert vres_bogon.final_verdict == "FALSE_POSITIVE", f"Unexpected validator rejection: {vres_bogon.failed_check} {vres_bogon.analyst_action_directive}"

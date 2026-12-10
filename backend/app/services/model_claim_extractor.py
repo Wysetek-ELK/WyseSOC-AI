@@ -422,6 +422,7 @@ class ModelClaimExtractor:
             {"source_country", "source_country_distribution", "network_source_country", "network_source_country_distribution"},
             {"destination_ip", "destination_ip_distribution", "network_destination_ip", "network_destination_ip_distribution", "distinct_destination_ip_count"},
             {"destination_port", "destination_port_distribution", "network_destination_port", "network_destination_port_distribution", "distinct_destination_port_count"},
+            {"telemetry_log_detail", "security_alert_title", "telemetry_description", "security_message"},
         )
         return any(nr in g and nc in g for g in alias_groups)
 
@@ -518,7 +519,12 @@ class ModelClaimExtractor:
             )
         has_neg_reputation = any(neg in claim_corpus for neg in neg_terms) or (
             candidate_grounding
-            and bool(re.search(r"\b(?:no|not|without|zero|none|absent)\s+(?:corroborating\s+)?(?:threat[- ]?intel|ioc|malicious|malware|bypass)\b", claim_corpus))
+            and bool(re.search(
+                r"\b(?:no|not|without|zero|none|absent|lack(?:s|ing)?)\s+"
+                r"(?:(?:confirmed|verified|observed|corroborating|clear|direct|evidence\s+of|signs?\s+of|indication\s+of)\s+){0,2}"
+                r"(?:threat[- ]?intel|ioc|malicious|malware|bypass)\b",
+                claim_corpus,
+            ))
         )
         if any(kw in claim_corpus for kw in reputation_keywords) and not has_neg_reputation:
             if rec_field in ("security.action", "endpoint.process_blocked", "endpoint.file_quarantined", "action"):

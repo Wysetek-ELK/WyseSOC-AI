@@ -115,6 +115,38 @@ _ARCHETYPE_GUIDANCE_AIS42: Dict[str, str] = {
     ),
 }
 
+_ARCHETYPE_GUIDANCE_AIS42A: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42,
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "FIRST check informational/active-ingestion benign patterns: "
+        "(a) informational (`PHL_INFO`) single-device log-delay notices (`PH_DEV_MON_LOG_DEVICE_DELAY_HIGH`) without crash/outage errors -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`); "
+        "(b) EPS variance (`PH_SYSTEM_IP_EVENTS_PER_SEC`) where `events_per_sec` remains active (`avg > 0`, e.g. `5.59` or `6.96`) with `PHL_INFO` and continuous ingestion -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "ONLY classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for actual zero-EPS stoppage (`events_per_sec=0`), persistent collector-wide/error outage (`PH_DEV_MON_LOG_ALL_DEVICE_DELAY_HIGH` without `MAINTENANCE_WINDOW`), or confirmed agent crash. "
+        "Write 'EPS decreased from X to Y' (never 'dropped') and cite exact `EV-*` fields (`security.alert_title` vs `telemetry.log_detail`)."
+    ),
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count >= 10 alone NEVER proves `TRUE_POSITIVE`. "
+        "Classify `FALSE_POSITIVE` if: (a) `Section 5` has verified `grants_auth=True, in_scope=True`; OR (b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit; OR (c) bogon/special-use destination (`192.0.0.*`/`192.0.2.*`) with `bytes_received_total=0` and zero TI. "
+        "Classify `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked) for: (a) sustained external foreign-country inbound perimeter probing (`EXTERNAL_TO_INTERNAL` targeting public/WAN IPs from untrusted foreign countries with high denied volume or multi-port/service probing); OR (b) `CONTAINS_RESTRICTED_SERVICE_PORTS` (21,22,23,135,445,3389) from untrusted external sources; OR (c) explicit exploit/TI IOC. "
+        "External denied SaaS/CDN, domestic HTTPS/port-443/853/5228, or single-port unknown traffic with `authorization_status=UNKNOWN` and no attack/TI indicators -> `REQUIRES_ATTENTION`."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule, ignore bytes variance and `PH_COUNTRY_GROUP` mismatch -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "Repeated authentication failures (`PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_AUDIT_ACCOUNT_LOCKED`) against internal servers/Supervisors, or permitted outbound cleartext credentials (21/23/110/143 from LAN with bytes exchanged), WITHOUT verified exemption -> `TRUE_POSITIVE`. "
+        "High-volume successful logons without compromise/TI and `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers the source/target -> `FALSE_POSITIVE`. "
+        "Blocked outbound IPS alerts matching only a generic signature ID/title (while internal scanner/testing context is `UNKNOWN` and zero target compromise or external malicious TI is verified) MUST be `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`) — signature ID alone != confirmed exploit. "
+        "Confirmed unblocked/inbound exploit payload or corroborated malicious external TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
+    ),
+    "THREAT_INTELLIGENCE": (
+        "ARCHETYPE (THREAT_INTELLIGENCE): Active corroborated IOC/malicious feed rule match (such as `PH_Rule_MISP_MalwareIP_*` matching traffic from a MISP-listed Malware IP without verified `CUSTOMER_EXCEPTION`/allowlist in `Section 5`) -> `TRUE_POSITIVE` (`SUSPICIOUS` or `MALICIOUS`, `CONFIRMED`; cite `security.event_type`, `network.source_ip`, `security.action`); expired/reclaimed indicator or verified authorized exclusion -> `FALSE_POSITIVE`."
+    ),
+}
+
 _CORE_POLICY_AIS41_C4D = """# VERDICTUM AI — ISOLATED EVIDENCE & SUFFICIENCY SOC POLICY (v4.1-c4d)
 You are a senior SOC Analyst. Evaluate these analytical layers independently (do NOT conflate them):
 1. Observed Event Facts (`FACT-DIST-*`, `EV-*`) & Rule Trigger Validity (rule trigger != TP; blocked traffic can still be TP).
@@ -681,7 +713,8 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_ais42 = bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
+        is_ais42a = bool(candidate_profile and str(candidate_profile).startswith("AIS42A-"))
+        is_ais42 = is_ais42a or bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
         is_ablation_raw = candidate_profile == "AIS42-ABLATION-A-RAW"
         is_ablation_det = candidate_profile == "AIS42-ABLATION-B-DET"
         is_ablation_org = candidate_profile == "AIS42-ABLATION-C-ORG"
@@ -963,7 +996,8 @@ class UniversalPromptEngine:
                 )
 
             if use_prompt_ais42 and not is_ablation_org:
-                arch_guide_42 = _ARCHETYPE_GUIDANCE_AIS42.get(eff_arch_label, _ARCHETYPE_GUIDANCE_AIS42["FIREWALL_SECURITY"])
+                guide_map = _ARCHETYPE_GUIDANCE_AIS42A if is_ais42a else _ARCHETYPE_GUIDANCE_AIS42
+                arch_guide_42 = guide_map.get(eff_arch_label, guide_map["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS42}\n\n{arch_guide_42}"
             elif is_ablation_org:
                 base_policy_text = _CORE_POLICY_AIS42

@@ -205,7 +205,7 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42 = bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
+        use_ais42 = bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
         use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
         use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
         use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
@@ -944,15 +944,21 @@ class ModularVerdictValidator:
                                     for c in grounded_claims
                                 ):
                                     bogon_zero_recv = (br_fact is None or br_fact == 0)
+                                    # Special-use / unroutable bogon traffic with zero received bytes and no TI cannot complete a bidirectional exchange even when permitted at firewall egress
                                     bogon_blocked_or_timeout = (
-                                        isinstance(fw_fact, dict)
-                                        and bool(fw_fact)
-                                        and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout", "close", "client-rst", "server-rst") for k in fw_fact.keys())
-                                    ) or any(
-                                        str(c.field or "").lower() in ("security.action", "firewall_action_distribution")
-                                        and any(dk in str(c.asserted_value or "").lower() for dk in ("timeout", "deny", "block", "drop", "close"))
-                                        for c in grounded_claims
-                                    ) or (use_ais42 and scope_is_strictly_internal)
+                                        (use_ais42 and bogon_zero_recv)
+                                        or (
+                                            isinstance(fw_fact, dict)
+                                            and bool(fw_fact)
+                                            and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout", "close", "client-rst", "server-rst") for k in fw_fact.keys())
+                                        )
+                                        or any(
+                                            str(c.field or "").lower() in ("security.action", "firewall_action_distribution")
+                                            and any(dk in str(c.asserted_value or "").lower() for dk in ("timeout", "deny", "block", "drop", "close"))
+                                            for c in grounded_claims
+                                        )
+                                        or (use_ais42 and scope_is_strictly_internal)
+                                    )
                                     cites_bogon_telemetry = any(
                                         str(c.field or "").lower() in (
                                             "network.destination_ip", "destination_ip_distribution",
