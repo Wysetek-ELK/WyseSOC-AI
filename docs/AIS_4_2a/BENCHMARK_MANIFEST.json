@@ -1,0 +1,78 @@
+{
+  "phase": "AIS_4_2A",
+  "model": "Qwen/Qwen3-14B-AWQ",
+  "endpoint": "http://13.204.214.64:8000/v1",
+  "vllm_version": "0.33.0",
+  "context_budget": 8192,
+  "max_tokens": 768,
+  "deployed_sha_e2": "de48a112bdb3521e510f7157ac37af776c1631ca",
+  "deployed_sha_final": "41180ff2befd5d43f33593582266a53119d2b593",
+  "cohorts": {
+    "protected_cohorts": {
+      "AIS_2_6E_FROZEN_20": {
+        "present": true,
+        "is_frozen": true,
+        "excluded_from_learning": true,
+        "item_count": 20,
+        "locked_reviews": 20,
+        "gt2_count": 20,
+        "gt3_count": 0
+      },
+      "AIS_3_0_INDEPENDENT_HOLDOUT_100": {
+        "present": true,
+        "is_frozen": true,
+        "excluded_from_learning": true,
+        "item_count": 100,
+        "locked_reviews": 245,
+        "gt2_count": 0,
+        "gt3_count": 100
+      },
+      "AIS_3_3_PILOT_COHORT": {
+        "present": true,
+        "is_frozen": true,
+        "excluded_from_learning": true,
+        "item_count": 40,
+        "locked_reviews": 0,
+        "gt2_count": 0,
+        "gt3_count": 0
+      }
+    },
+    "b1_dev_regression": {
+      "dev20_count": 20,
+      "holdout100_count": 100,
+      "combined_fids": 120
+    },
+    "b2_fresh_holdout": {
+      "cohort_key": "AIS_4_2_INDEPENDENT_HOLDOUT",
+      "present": false,
+      "is_frozen": false,
+      "count": 0,
+      "b1_fid_overlap": 0,
+      "b1_hash_overlap": 0,
+      "b3_fid_overlap": 0,
+      "b3_hash_overlap": 0
+    },
+    "b3_protected_pilot": {
+      "present": true,
+      "is_frozen": true,
+      "excluded_from_learning": true,
+      "item_count": 40,
+      "locked_reviews": 0,
+      "gt2_count": 0,
+      "gt3_count": 0
+    },
+    "isolation_verified": true
+  },
+  "runs_executed": [
+    "AIS42A-E2-DEV20-A_RAW",
+    "AIS42A-E2-DEV20-B_DET",
+    "AIS42A-E2-DEV20-C_ORG",
+    "AIS42A-E2-DEV20-E_CANDIDATE",
+    "AIS42A-E2-H100-A_RAW",
+    "AIS42A-E2-H100-B_DET",
+    "AIS42A-E2-H100-C_ORG",
+    "AIS42A-E2-H100-E_CANDIDATE",
+    "AIS42A-FINAL-DEV20-CANDIDATE",
+    "AIS42A-FINAL-H100-CANDIDATE"
+  ]
+}

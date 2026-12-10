@@ -1,0 +1,588 @@
+{
+  "phase": "AIS_4_2A",
+  "ma_42_03_rbac_restored": {
+    "user": "analyst_b",
+    "id": "acc2c1bc-ac6d-4411-a0a1-c33953fb15ca",
+    "restored_customer": "GDC_NOC",
+    "status": "COMPLETED"
+  },
+  "ma_42_03_optional_gt_clarification": [
+    {
+      "incident_id": "16135",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "rationale": "R1 FALSE_POSITIVE vs R2/R3 TRUE_POSITIVE with contradictory benign R2 prose; verify organizational policy intent in Ground Truth UI.",
+      "ui_navigation": "/ground-truth -> Cohort AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Incident 16135"
+    },
+    {
+      "incident_id": "12450",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "rationale": "Blocked ad.doubleclick.net Advertising event; R2 contradictory benign prose alongside TP vote; verify organizational policy intent.",
+      "ui_navigation": "/ground-truth -> Cohort AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Incident 12450"
+    }
+  ],
+  "ma_42_04_org_context_pending_tenant_owner": {
+    "holdout100_checklist_count": 13,
+    "dev20_checklist_count": 12,
+    "holdout100_checklist": [
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 10,
+        "sample_incidents": [
+          "11535",
+          "12609",
+          "13934",
+          "14093",
+          "14272",
+          "3652",
+          "4685",
+          "5119",
+          "7572",
+          "8714"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.24.228",
+          "172.25.27.100",
+          "172.25.27.80",
+          "172.25.28.30",
+          "172.26.26.200",
+          "172.26.41.49",
+          "172.27.29.100",
+          "172.27.29.200"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_DNS_SERVER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 10,
+        "sample_incidents": [
+          "11535",
+          "12609",
+          "13934",
+          "14093",
+          "14272",
+          "3652",
+          "4685",
+          "5119",
+          "7572",
+          "8714"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.24.228",
+          "172.25.27.100",
+          "172.25.27.80",
+          "172.25.28.30",
+          "172.26.26.200",
+          "172.26.41.49",
+          "172.27.29.100",
+          "172.27.29.200"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_DNS_SERVER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 10,
+        "sample_incidents": [
+          "11055",
+          "12333",
+          "13218",
+          "14175",
+          "14205",
+          "14217",
+          "2990",
+          "4470",
+          "4660",
+          "5590"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.27.88",
+          "172.25.27.93",
+          "172.26.27.49",
+          "172.26.29.58",
+          "172.26.29.67",
+          "172.26.41.163",
+          "172.27.29.50",
+          "172.27.29.53",
+          "172.27.29.64"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_SCANNER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 10,
+        "sample_incidents": [
+          "11055",
+          "12333",
+          "13218",
+          "14175",
+          "14205",
+          "14217",
+          "2990",
+          "4470",
+          "4660",
+          "5590"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.27.88",
+          "172.25.27.93",
+          "172.26.27.49",
+          "172.26.29.58",
+          "172.26.29.67",
+          "172.26.41.163",
+          "172.27.29.50",
+          "172.27.29.53",
+          "172.27.29.64"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_SCANNER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 6,
+        "sample_incidents": [
+          "12116",
+          "12117",
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.137.11",
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'APPROVED_EXTERNAL_DESTINATION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 6,
+        "sample_incidents": [
+          "12116",
+          "12117",
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.137.11",
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'APPROVED_EXTERNAL_DESTINATION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 6,
+        "sample_incidents": [
+          "12116",
+          "12117",
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.137.11",
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_DATA_TRANSFER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 6,
+        "sample_incidents": [
+          "12116",
+          "12117",
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.137.11",
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_DATA_TRANSFER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_CONFIG_CHANGE",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 1,
+        "sample_incidents": [
+          "11992"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'APPROVED_CONFIG_CHANGE'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "MAINTENANCE_WINDOW",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 4,
+        "sample_incidents": [
+          "11992",
+          "14270",
+          "6826",
+          "6834"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'MAINTENANCE_WINDOW'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "CUSTOMER_EXCEPTION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 3,
+        "sample_incidents": [
+          "14270",
+          "6826",
+          "6834"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'CUSTOMER_EXCEPTION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "SECURITY_POLICY",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 11,
+        "sample_incidents": [
+          "11068",
+          "1107",
+          "13021",
+          "13314",
+          "14",
+          "141",
+          "2043",
+          "4659",
+          "5596",
+          "5597"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'SECURITY_POLICY'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "SECURITY_POLICY",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 11,
+        "sample_incidents": [
+          "11068",
+          "1107",
+          "13021",
+          "13314",
+          "14",
+          "141",
+          "2043",
+          "4659",
+          "5596",
+          "5597"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'SECURITY_POLICY'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      }
+    ],
+    "dev20_checklist": [
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 4,
+        "sample_incidents": [
+          "12440",
+          "155",
+          "18092",
+          "8562"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.25.45",
+          "172.25.27.98",
+          "172.26.41.49",
+          "172.27.29.100"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_DNS_SERVER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 4,
+        "sample_incidents": [
+          "12440",
+          "155",
+          "18092",
+          "8562"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.25.45",
+          "172.25.27.98",
+          "172.26.41.49",
+          "172.27.29.100"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_DNS_SERVER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 3,
+        "sample_incidents": [
+          "12331",
+          "12942",
+          "8562"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.25.14",
+          "172.25.27.98",
+          "172.27.29.50"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_SCANNER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 3,
+        "sample_incidents": [
+          "12331",
+          "12942",
+          "8562"
+        ],
+        "observed_entities_to_verify": [
+          "172.25.25.14",
+          "172.25.27.98",
+          "172.27.29.50"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_SCANNER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 2,
+        "sample_incidents": [
+          "10548",
+          "12058"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.139.11",
+          "172.40.20.250"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'APPROVED_EXTERNAL_DESTINATION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 2,
+        "sample_incidents": [
+          "10548",
+          "12058"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.139.11",
+          "172.40.20.250"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'APPROVED_EXTERNAL_DESTINATION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 2,
+        "sample_incidents": [
+          "10548",
+          "12058"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.139.11",
+          "172.40.20.250"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'AUTHORIZED_DATA_TRANSFER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 2,
+        "sample_incidents": [
+          "10548",
+          "12058"
+        ],
+        "observed_entities_to_verify": [
+          "13.107.139.11",
+          "172.40.20.250"
+        ],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'GDC_NOC' for 'AUTHORIZED_DATA_TRANSFER'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_CONFIG_CHANGE",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 1,
+        "sample_incidents": [
+          "11990"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'APPROVED_CONFIG_CHANGE'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "MAINTENANCE_WINDOW",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 2,
+        "sample_incidents": [
+          "109",
+          "11990"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'MAINTENANCE_WINDOW'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "CUSTOMER_EXCEPTION",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 1,
+        "sample_incidents": [
+          "109"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'CUSTOMER_EXCEPTION'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      },
+      {
+        "tenant": "Demo-SOC",
+        "context_type": "SECURITY_POLICY",
+        "required_evidence_source": "Tenant Owner Confirmation + CMDB / Change Ticket / Approved Vendor Register",
+        "existing_approved_count": 0,
+        "affected_incident_count": 1,
+        "sample_incidents": [
+          "18988"
+        ],
+        "observed_entities_to_verify": [],
+        "verification_questions": [
+          "Confirm whether the observed entities are explicitly authorized under tenant 'Demo-SOC' for 'SECURITY_POLICY'.",
+          "Provide approving authority, effective/expiration dates, allowed ports/targets/rules, and authoritative evidence reference."
+        ]
+      }
+    ]
+  },
+  "ma_42_06_07_deferred_until_ais42b": {
+    "status": "DEFERRED_PER_PHASE_L",
+    "reason": "Fresh 100-incident certification deferred until AIS 4.2a results and MA-42-04 org context gaps are reviewed."
+  }
+}

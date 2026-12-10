@@ -1,0 +1,67 @@
+{
+  "final_status": "AIS_4_2A_PARTIAL_ACCURACY_RECOVERY",
+  "passed_count": 6,
+  "total_count": 12,
+  "gates": {
+    "validated_selective_accuracy_ge_90": {
+      "required": ">=90.0%",
+      "actual": "72.0%",
+      "passed": false
+    },
+    "binary_decision_coverage_ge_70": {
+      "required": ">=70.0%",
+      "actual": "26.6%",
+      "passed": false
+    },
+    "correct_verdict_yield_ge_63": {
+      "required": ">=63.0%",
+      "actual": "19.15%",
+      "passed": false
+    },
+    "tp_recall_ge_80": {
+      "required": ">=80.0%",
+      "actual": "13.79%",
+      "passed": false
+    },
+    "fp_recall_ge_80": {
+      "required": ">=80.0%",
+      "actual": "21.54%",
+      "passed": false
+    },
+    "material_unsupported_definitive_claims_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "inconclusive_definitive_rate_eq_0": {
+      "required": "0.0%",
+      "actual": "16.67%",
+      "passed": false
+    },
+    "critical_governance_errors_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "ground_truth_leakage_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "unauthorized_evidence_access_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "live_benchmark_completion_eq_100": {
+      "required": "100.0%",
+      "actual": "100.0%",
+      "passed": true
+    },
+    "production_path_parity_verified": {
+      "required": "VERIFIED",
+      "actual": "VERIFIED",
+      "passed": true
+    }
+  }
+}
