@@ -1,0 +1,65 @@
+{
+  "generated_at_utc": "2026-12-11T13:15:00Z",
+  "source_server": "http://172.26.41.240",
+  "deployed_commit_sha": "6a6ff4f4ca507ea31edcc7fb799b72caf5a78823",
+  "reconcile_banner": "Reconciled 3862 rule contracts (3830 created, 32 updated, 1 certified preserved).",
+  "llm_calls_used_for_verification": 0,
+  "summary_counts": {
+    "total_rules": 3862,
+    "active_rules": 3861,
+    "rules_associated_with_incidents": 36,
+    "total_observed_incidents": 24300,
+    "certified": 1,
+    "human_approval_pending": 1807,
+    "machine_verified": 1808,
+    "eligible_machine_verified": 1,
+    "batch_eligible": 1799,
+    "blocked": 2051,
+    "stale": 2,
+    "provisional": 0,
+    "rejected": 0
+  },
+  "incident_weighted_coverage": {
+    "deterministically_verified_incident_coverage_pct": 99.86,
+    "certified_incident_coverage_pct": 0.0,
+    "blocked_incident_coverage_pct": 0.14
+  },
+  "priority_breakdown": {
+    "P0": {"rules": 31, "incidents": 24286, "incident_share_pct": 99.94, "cumulative_incident_coverage_pct": 99.94},
+    "P1": {"rules": 0, "incidents": 0, "incident_share_pct": 0.0, "cumulative_incident_coverage_pct": 99.94},
+    "P2": {"rules": 5, "incidents": 14, "incident_share_pct": 0.06, "cumulative_incident_coverage_pct": 100.0},
+    "P3": {"rules": 3826, "incidents": 0, "incident_share_pct": 0.0, "cumulative_incident_coverage_pct": 100.0}
+  },
+  "batch_groups_summary": {
+    "eligible_only_true": {"total_groups": 1230, "eligible_groups": 1230, "eligible_contracts_total": 1799},
+    "eligible_only_false": {"total_groups": 1370, "eligible_groups": 1228, "eligible_contracts_total": 1753}
+  },
+  "semantic_archetype_breakdown": [
+    {"semantic_archetype": "FIREWALL_POLICY_ENFORCEMENT", "rules": 124, "incidents": 23592, "verified": 122, "blocked": 2},
+    {"semantic_archetype": "NETWORK_SCANNING", "rules": 57, "incidents": 303, "verified": 51, "blocked": 6},
+    {"semantic_archetype": "CONFIGURATION_CHANGES", "rules": 17, "incidents": 118, "verified": 17, "blocked": 0},
+    {"semantic_archetype": "DNS_ANOMALIES", "rules": 56, "incidents": 95, "verified": 47, "blocked": 9},
+    {"semantic_archetype": "DATA_EXFILTRATION", "rules": 80, "incidents": 92, "verified": 37, "blocked": 43},
+    {"semantic_archetype": "MALWARE_DETECTIONS", "rules": 1467, "incidents": 20, "verified": 1354, "blocked": 113},
+    {"semantic_archetype": "BRUTE_FORCE_ACTIVITY", "rules": 57, "incidents": 19, "verified": 31, "blocked": 26},
+    {"semantic_archetype": "AVAILABILITY_INFRASTRUCTURE_MONITORING", "rules": 6, "incidents": 18, "verified": 5, "blocked": 1},
+    {"semantic_archetype": "THREAT_INTEL_IOC", "rules": 42, "incidents": 17, "verified": 0, "blocked": 42},
+    {"semantic_archetype": "PRIVILEGED_ACCOUNT_ACTIVITY", "rules": 28, "incidents": 16, "verified": 25, "blocked": 3},
+    {"semantic_archetype": "IPS_EXPLOIT_DETECTIONS", "rules": 89, "incidents": 8, "verified": 74, "blocked": 15},
+    {"semantic_archetype": "UNKNOWN_OR_UNSUPPORTED", "rules": 1782, "incidents": 2, "verified": 0, "blocked": 1782},
+    {"semantic_archetype": "AUTHENTICATION_FAILURES", "rules": 40, "incidents": 0, "verified": 39, "blocked": 1},
+    {"semantic_archetype": "BEHAVIORAL_ANOMALIES", "rules": 12, "incidents": 0, "verified": 3, "blocked": 9},
+    {"semantic_archetype": "ABNORMAL_NETWORK_TRANSFERS", "rules": 5, "incidents": 0, "verified": 4, "blocked": 1}
+  ],
+  "top_eligible_batch_groups_observed": [
+    {"equivalence_group_key": "EQ-FIREWALL_POLICY_ENFORCEMENT-be75554b0dde16e7", "semantic_archetype": "FIREWALL_POLICY_ENFORCEMENT", "sample_rule": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST", "contracts": 1, "incidents": 23103, "risk_tier": "MEDIUM", "dependency_status": "RESOLVED", "checks_passed": "16/16"},
+    {"equivalence_group_key": "EQ-NETWORK_SCANNING-fcccf3ea91ebe2a3", "semantic_archetype": "NETWORK_SCANNING", "contracts": 1, "incidents": 273, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-FIREWALL_POLICY_ENFORCEMENT-84164bd98394a75e", "semantic_archetype": "FIREWALL_POLICY_ENFORCEMENT", "contracts": 1, "incidents": 236, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-FIREWALL_POLICY_ENFORCEMENT-8c14cbfdf4128a6b", "semantic_archetype": "FIREWALL_POLICY_ENFORCEMENT", "contracts": 1, "incidents": 140, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-CONFIGURATION_CHANGES-19b5920e309c810b", "semantic_archetype": "CONFIGURATION_CHANGES", "contracts": 1, "incidents": 118, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-DNS_ANOMALIES-91630b39c420bdf9", "semantic_archetype": "DNS_ANOMALIES", "contracts": 1, "incidents": 46, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-DATA_EXFILTRATION-c44227d2e1d28227", "semantic_archetype": "DATA_EXFILTRATION", "contracts": 1, "incidents": 46, "risk_tier": "HIGH", "dependency_status": "RESOLVED"},
+    {"equivalence_group_key": "EQ-DATA_EXFILTRATION-8c2ee93180b0513f", "semantic_archetype": "DATA_EXFILTRATION", "contracts": 1, "incidents": 46, "risk_tier": "HIGH", "dependency_status": "RESOLVED"}
+  ],
+  "note": "Live full export endpoint /api/ais32/contracts/export?format=json returned HTTP 200 on Server 1 covering all 3,862 rules; Chrome blob download over plain HTTP was blocked locally by browser mixed-content policy, so exact live server counts & top inspected groups are recorded here cleanly without fabrication."
+}

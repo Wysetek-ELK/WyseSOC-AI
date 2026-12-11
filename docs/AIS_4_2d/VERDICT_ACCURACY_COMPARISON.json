@@ -1,0 +1,145 @@
+{
+  "phase": "AIS_4_2d",
+  "generated_at_utc": "2026-12-11T13:16:00Z",
+  "server_1_commit": "5394ca6aff98a3fc179f7aa1071423e9d1af7070",
+  "benchmark_model": "Qwen/Qwen3-14B-AWQ",
+  "operational_publication_enabled": false,
+  "dev20_comparison": {
+    "cohort_key": "AIS_4_1_DEV20",
+    "sample_size": 20,
+    "gt_source": "GT3_CERTIFIED",
+    "human_support": {"tp": 2, "fp": 18, "inconclusive": 0},
+    "mode_b_baseline": {
+      "run_key": "AIS42B-DEV20-CANDIDATE-R2",
+      "raw_llm": {
+        "conclusive_decisions": 14,
+        "tp": 2, "tn": 11, "fp": 1, "fn": 0, "abstentions": 6,
+        "selective_binary_accuracy_pct": 92.86,
+        "decision_coverage_pct": 70.0,
+        "binary_label_correct_decision_yield_pct": 65.0
+      },
+      "validated_app": {
+        "conclusive_decisions": 13,
+        "tp": 2, "tn": 11, "fp": 0, "fn": 0, "abstentions": 7,
+        "selective_binary_accuracy_pct": 100.0,
+        "decision_coverage_pct": 65.0,
+        "binary_label_correct_decision_yield_pct": 65.0,
+        "tp_precision_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 61.11,
+        "tp_f1_pct": 100.0,
+        "fp_f1_pct": 75.86,
+        "balanced_accuracy_pct": 80.56,
+        "validator_rejection_rate_pct": 5.0,
+        "mean_latency_ms": 54956.45,
+        "median_latency_ms": 56533.1,
+        "p95_latency_ms": 76202.75,
+        "estimated_daily_throughput": 1572.2,
+        "total_prompt_tokens": 119240,
+        "total_completion_tokens": 9898
+      },
+      "effective_operational": {
+        "conclusive_decisions": 0,
+        "hold_count": 15,
+        "hold_rate_pct": 75.0
+      }
+    },
+    "mode_c_four_agent_live": {
+      "run_key": "AIS42D-AIS_4_1_DEV20-MODE_C-20261211124104",
+      "deployed_sha_at_execution": "6a6ff4f4ca507ea31edcc7fb799b72caf5a78823",
+      "dynamic_prompt_version": "v4.2d-four-agent",
+      "raw_llm": {
+        "conclusive_decisions": 10,
+        "tp": 1, "tn": 9, "fp": 0, "fn": 0, "abstentions": 10,
+        "selective_binary_accuracy_pct": 100.0,
+        "decision_coverage_pct": 50.0,
+        "binary_label_correct_decision_yield_pct": 50.0
+      },
+      "validated_app": {
+        "conclusive_decisions": 10,
+        "tp": 1, "tn": 9, "fp": 0, "fn": 0, "abstentions": 10,
+        "selective_binary_accuracy_pct": 100.0,
+        "selective_accuracy_ci95_pct": [72.25, 100.0],
+        "decision_coverage_pct": 50.0,
+        "binary_label_correct_decision_yield_pct": 50.0,
+        "yield_ci95_pct": [29.93, 70.07],
+        "tp_precision_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "tp_recall_all_tps_pct": 50.0,
+        "fp_recall_all_fps_pct": 50.0,
+        "tp_f1_pct": 66.67,
+        "fp_f1_pct": 66.67,
+        "balanced_accuracy_pct": 50.0,
+        "false_negative_rate_pct": 0.0,
+        "tp_to_fp_misclassification_rate_pct": 0.0,
+        "validator_rejection_rate_pct": 0.0,
+        "unsupported_claim_total": 0,
+        "first_attempt_valid_outputs": 18,
+        "first_attempt_truncations": 2,
+        "final_truncations": 0,
+        "total_gpu_requests": 23,
+        "failed_gpu_requests": 0,
+        "total_retries": 3,
+        "mean_latency_ms": 70310.24,
+        "median_latency_ms": 66518.92,
+        "p95_latency_ms": 104977.77,
+        "estimated_daily_throughput": 1228.8,
+        "total_prompt_tokens": 144805,
+        "avg_prompt_tokens": 7240.2,
+        "total_completion_tokens": 11915,
+        "avg_completion_tokens": 595.8,
+        "max_single_request_prompt_tokens": 7557
+      },
+      "effective_operational": {
+        "conclusive_decisions": 0,
+        "analyst_review_count": 20,
+        "hold_count": 0,
+        "hold_rate_pct": 0.0
+      }
+    }
+  },
+  "h100_baseline_comparison": {
+    "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "sample_size": 100,
+    "binary_gt_incidents": 94,
+    "human_support": {"tp": 29, "fp": 65, "inconclusive": 6},
+    "mode_a_baseline": {
+      "run_key": "AIS42A-E2-H100-A_RAW",
+      "validated_app": {
+        "conclusive_decisions": 8,
+        "tp": 0, "tn": 5, "fp": 2, "fn": 1, "abstentions": 86,
+        "selective_binary_accuracy_pct": 62.5,
+        "decision_coverage_pct": 8.51,
+        "binary_label_correct_decision_yield_pct": 5.32,
+        "tp_recall_all_tps_pct": 0.0,
+        "fp_recall_all_fps_pct": 7.69,
+        "mean_latency_ms": 50315.12,
+        "total_prompt_tokens": 446031,
+        "total_completion_tokens": 56073
+      }
+    },
+    "mode_b_baseline": {
+      "run_key": "AIS42B-H100-CANDIDATE",
+      "validated_app": {
+        "conclusive_decisions": 41,
+        "tp": 9, "tn": 25, "fp": 3, "fn": 4, "abstentions": 53,
+        "selective_binary_accuracy_pct": 82.93,
+        "decision_coverage_pct": 43.62,
+        "binary_label_correct_decision_yield_pct": 36.17,
+        "tp_precision_pct": 75.0,
+        "fp_precision_pct": 86.21,
+        "tp_recall_all_tps_pct": 31.03,
+        "fp_recall_all_fps_pct": 38.46,
+        "f1_score_pct": 43.9,
+        "mean_latency_ms": 57972.41,
+        "total_prompt_tokens": 579671,
+        "total_completion_tokens": 50531
+      }
+    },
+    "mode_c_four_agent_ais42d": {
+      "status": "NOT_YET_EXECUTED_LIVE",
+      "reason": "Requires ~90-115 min sequential GPU execution on Server 2 after post-optimization deploy 5394ca6a and browser subagent 429 quota reset."
+    }
+  }
+}
