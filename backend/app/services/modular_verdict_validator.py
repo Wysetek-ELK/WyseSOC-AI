@@ -786,7 +786,17 @@ class ModularVerdictValidator:
                     and not has_ti_fw
                     and not has_org_prohibition
                 )
-                if strictly_int_zero_deny or is_single_non_restricted_out_deny:
+                is_uncorroborated_bogon_tp = (
+                    use_ais42b
+                    and ("bogon" in rule_id_l or "BOGON_OR_SPECIAL_USE" in str(facts_map))
+                    and (br_fact is None or br_fact == 0)
+                    and not has_ti_fw
+                    and not has_org_prohibition
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout", "close", "client-rst", "server-rst") for k in fw_fact.keys())
+                )
+                if strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp:
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
                     reason_codes.append("TP_CRITERIA_UNSATISFIED")
@@ -794,11 +804,42 @@ class ModularVerdictValidator:
                     failure_severity = "HIGH"
                     failure_classification = "CONTRADICTION"
                     action_directive = (
-                        "Denied zero-byte outbound traffic on a single non-restricted application port without threat intelligence "
-                        "or policy prohibition cannot substantiate TRUE_POSITIVE."
-                        if is_single_non_restricted_out_deny
-                        else "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                        "Unroutable/bogon destination traffic with zero received bytes, timeout/deny action, and zero threat intelligence "
                         "cannot substantiate TRUE_POSITIVE."
+                        if is_uncorroborated_bogon_tp
+                        else (
+                            "Denied zero-byte outbound traffic on a single non-restricted application port without threat intelligence "
+                            "or policy prohibition cannot substantiate TRUE_POSITIVE."
+                            if is_single_non_restricted_out_deny
+                            else "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                            "cannot substantiate TRUE_POSITIVE."
+                        )
+                    )
+            elif use_ais42b and canon_arch == "OPERATIONAL_MONITORING" and "decreasing_eps" in rule_id_l:
+                eps_fact = facts_map.get("FACT-DIST-EPS")
+                sev_fact = facts_map.get("FACT-DIST-SEVERITIES")
+                eps_active = (
+                    isinstance(eps_fact, dict)
+                    and isinstance(eps_fact.get("min"), (int, float))
+                    and eps_fact.get("min", 0) > 0
+                    and isinstance(eps_fact.get("avg"), (int, float))
+                    and eps_fact.get("avg", 0) > 0
+                )
+                info_only_sev = (
+                    isinstance(sev_fact, dict)
+                    and bool(sev_fact)
+                    and all(str(k).upper() in ("PHL_INFO", "INFO", "INFORMATION", "LOW") for k in sev_fact.keys())
+                )
+                if eps_active and info_only_sev:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "REJECTED"
+                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
+                    failed_check = "OPERATIONAL_ACTIVE_EPS_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = (
+                        "Active non-zero telemetry EPS with informational severity (PHL_INFO) and continuous ingestion "
+                        "cannot substantiate an outage TRUE_POSITIVE."
                     )
 
         elif final_verdict == "FALSE_POSITIVE":

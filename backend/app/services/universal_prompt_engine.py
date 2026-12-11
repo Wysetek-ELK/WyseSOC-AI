@@ -153,20 +153,20 @@ _ARCHETYPE_GUIDANCE_AIS42B: Dict[str, str] = {
     "OPERATIONAL_MONITORING": (
         "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
         "Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
-        "(a) EPS variance (`PH_SYSTEM_IP_EVENTS_PER_SEC`) shows `events_per_sec` remains active (`avg > 0`, e.g. `5.59`) with continuous ingestion (write 'EPS decreased from X to Y', cite `telemetry.events_per_sec` or `FACT-DIST-EPS`); OR "
+        "(a) EPS variance (`PH_RULE_ANOMALY_DECREASING_EPS` / `PH_SYSTEM_IP_EVENTS_PER_SEC`) shows `events_per_sec` remains active (`min > 0`, `avg > 0`, e.g. `5.59` or `6.96`) with `PHL_INFO` severity and continuous event forwarding — active ingestion is normal operational variance, NOT an outage, and does NOT require a maintenance window; OR "
         "(b) verified `MAINTENANCE_WINDOW` or explicit telemetry recovery (`resumed`/`recovered`) is present in `Section 5` or telemetry. "
-        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for persistent collector/agent outage or non-informational collector delay (`PH_RULE_ACCELOPS_COLLECTOR_DELAY` with severity `Medium`/`High` and no `MAINTENANCE_WINDOW`). "
-        "Single-event `PHL_INFO` log-delay notices (`PH_DEV_MON_LOG_*_DELAY_HIGH`) WITHOUT `MAINTENANCE_WINDOW` or recovery proof -> `REQUIRES_ATTENTION` (do NOT guess `FALSE_POSITIVE` without maintenance/recovery)."
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for zero-EPS stoppage (`events_per_sec=0`), persistent collector/agent crash/outage, or non-informational collector delay (`PH_RULE_ACCELOPS_COLLECTOR_DELAY` with severity `Medium`/`High` and no `MAINTENANCE_WINDOW`). "
+        "Single-event `PHL_INFO` log-delay notices (`PH_DEV_MON_LOG_*_DELAY_HIGH`) WITHOUT `MAINTENANCE_WINDOW` or recovery proof -> `REQUIRES_ATTENTION`. Write 'EPS decreased from X to Y' (never 'dropped')."
     ),
     "FIREWALL_SECURITY": (
         "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count alone NEVER proves `TRUE_POSITIVE`. "
         "Check `Deterministic Semantics` in Section 2 first: "
         "(a) if `Section 5` has verified `grants_auth=True, in_scope=True` -> `FALSE_POSITIVE`; "
-        "(b) if `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit -> `FALSE_POSITIVE`; "
+        "(b) if `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit (including port 7680 Windows Delivery Optimization) -> `FALSE_POSITIVE`; "
         "(c) if `perimeter_probe=DOMESTIC_INFRA_DENIED_NOISE` (same source/dest country domestic PING/SNMP/infra denies with zero bytes and no TI) -> `FALSE_POSITIVE`; "
-        "(d) if `bogon_dst=True` (RFC 5737 / RFC 6890 special-use IP like `192.0.0.*` / `192.0.2.*`) with `bytes_received_total=0` OR small port-53/browsing queries and zero TI -> `FALSE_POSITIVE` (never claim 'traffic is internal' or 'zero bytes' if bytes > 0); "
+        "(d) if destination is RFC 5737 / RFC 6890 bogon/special-use (`192.0.0.*` / `192.0.2.*` / `198.51.100.*` / `203.0.113.*`) with `bytes_received_total=0` and `timeout`/`deny` (or small port-53/browsing queries) and zero TI -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`; never claim 'traffic is internal' or 'zero bytes' if bytes > 0); "
         "(e) if `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` (sustained foreign-country multi-port `>=15` denied probing against perimeter WAN) OR `CONTAINS_RESTRICTED_SERVICE_PORTS` (21,22,23,135,445,3389) from external untrusted sources OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked). "
-        "Single-port denied outbound application traffic (`INTERNAL_TO_EXTERNAL` on ports like `443`, `5228`, `8801`, `5004`, `853`, `7680` with `0` bytes and zero TI) and `authorization_status=UNKNOWN` -> MUST be `REQUIRES_ATTENTION` (NEVER guess `TRUE_POSITIVE`)."
+        "ONLY when traffic is `INTERNAL_TO_EXTERNAL` (NOT `INTERNAL_TO_INTERNAL`) on a single non-restricted outbound port (`443`, `5228`, `8801`, `5004`, `853`) with `0` bytes, zero TI, and `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION` (NEVER guess `TRUE_POSITIVE`)."
     ),
     "NETWORK_RECONNAISSANCE": (
         "ARCHETYPE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) if `Section 5` authorizes the scanner (`grants_auth=True, in_scope=True`), "
@@ -180,7 +180,7 @@ _ARCHETYPE_GUIDANCE_AIS42B: Dict[str, str] = {
     ),
     "AUTHENTICATION_SECURITY": (
         "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
-        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule, ignore tunnel byte/packet variance, missing VPN authorization records, and `PH_COUNTRY_GROUP` mismatch -> classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
         "Repeated authentication failures (`PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_AUDIT_ACCOUNT_LOCKED`, `PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE` (`activity_characterization=SUSPICIOUS`, `CONFIRMED`); permitted outbound cleartext credentials (21/23/110/143 from LAN with bytes exchanged) without exemption -> `TRUE_POSITIVE`. "
         "High-volume successful logon anomalies (`PH_RULE_ANOMALY_SUCCESSFUL_LOGON`) without failures, lockouts, TI, or `VERIFIED_UNAUTHORIZED` -> MUST be `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),

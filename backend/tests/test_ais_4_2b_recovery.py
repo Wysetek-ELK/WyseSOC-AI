@@ -622,5 +622,95 @@ async def test_phase_f_validator_precision_regressions_and_protections():
             },
         )
         assert vr_4470.final_verdict == "FALSE_POSITIVE"
+
+        # 8. 8531 Bogon zero-byte timeout TP without TI -> rejected (REQUIRES_ATTENTION)
+        inc_8531 = Incident(
+            id="i-8531",
+            incident_id="8531",
+            title="Traffic to bogon networks",
+            event_type="PH_RULE_BOGON_TRAFFIC",
+            customer="Demo-SOC",
+        )
+        inc_8531.events = [
+            IncidentEvent(
+                incident_id=inc_8531.id,
+                event_id="ev-8531-1",
+                attributes={"srcIpAddr": "172.26.27.50", "destIpAddr": "192.0.2.50", "destIpPort": 8000, "fwAction": "timeout", "sentBytes": 0, "recvBytes": 0},
+            )
+        ]
+        _, vr_8531 = await _validate_candidate_verdict(
+            db,
+            incident=inc_8531,
+            rule=r_bogon,
+            proposed_verdict="TRUE_POSITIVE",
+            model_output={
+                "verdict": "TRUE_POSITIVE",
+                "confidence": 80,
+                "reason": "Traffic to bogon IP 192.0.2.50 timed out with zero received bytes.",
+                "supporting_claims": [],
+            },
+        )
+        assert vr_8531.final_verdict == "REQUIRES_ATTENTION"
+        assert vr_8531.validation_status == "REJECTED"
+
+        # 9. 21614 Decreasing EPS with active non-zero EPS & PHL_INFO -> rejects TRUE_POSITIVE
+        inc_21614 = Incident(
+            id="i-21614",
+            incident_id="21614",
+            title="Decreasing EPS from Host",
+            event_type="PH_RULE_ANOMALY_DECREASING_EPS",
+            customer="GDC_NOC",
+        )
+        inc_21614.events = [
+            IncidentEvent(
+                incident_id=inc_21614.id,
+                event_id="ev-21614-1",
+                attributes={"reptDevIpAddr": "45.64.199.219", "eventsPerSec": "6.96", "eventSeverity": "PHL_INFO"},
+            )
+        ]
+        _, vr_21614 = await _validate_candidate_verdict(
+            db,
+            incident=inc_21614,
+            rule=r_eps,
+            proposed_verdict="TRUE_POSITIVE",
+            model_output={
+                "verdict": "TRUE_POSITIVE",
+                "confidence": 80,
+                "reason": "EPS decreased on host 45.64.199.219.",
+                "supporting_claims": [],
+            },
+        )
+        assert vr_21614.final_verdict == "REQUIRES_ATTENTION"
+        assert vr_21614.validation_status == "REJECTED"
+
+        # 10. 13445 Internal-to-internal port 7680 denied zero-byte -> prompt keeps internal FP rule
+        inc_13445 = Incident(
+            id="i-13445",
+            incident_id="13445",
+            title="Outbound Denied Port 7680",
+            event_type="PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+            customer="Demo-SOC",
+        )
+        inc_13445.events = [
+            IncidentEvent(
+                incident_id=inc_13445.id,
+                event_id="ev-13445-1",
+                attributes={"srcIpAddr": "172.26.27.10", "destIpAddr": "172.26.27.20", "destIpPort": 7680, "fwAction": "deny", "sentBytes": 0, "recvBytes": 0},
+            )
+        ]
+        comp_13445, vr_13445 = await _validate_candidate_verdict(
+            db,
+            incident=inc_13445,
+            rule=r_deny,
+            proposed_verdict="FALSE_POSITIVE",
+            model_output={
+                "verdict": "FALSE_POSITIVE",
+                "confidence": 85,
+                "reason": "Traffic is strictly internal-to-internal on port 7680 with zero bytes sent or received and denied by policy.",
+                "supporting_claims": [],
+            },
+        )
+        assert vr_13445.final_verdict == "FALSE_POSITIVE"
+        assert "7680" in comp_13445["sys_prompt"]
     finally:
         await db.close()
