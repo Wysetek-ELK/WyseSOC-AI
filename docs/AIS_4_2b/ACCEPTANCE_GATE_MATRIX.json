@@ -1,0 +1,97 @@
+{
+  "phase": "AIS_4_2B",
+  "final_status": "AIS_4_2B_PARTIAL_INTELLIGENCE_RECOVERY",
+  "core12_passed": 7,
+  "core12_total": 12,
+  "all_gates_passed": 11,
+  "all_gates_total": 16,
+  "gates": {
+    "validated_selective_accuracy_ge_90": {
+      "required": ">=90.0%",
+      "actual": "82.93%",
+      "passed": false,
+      "root_cause": "7 binary errors on H100 (5558, 5595, 6700, 11002, 11068, plus contradictory GT 12450 & 16135)"
+    },
+    "binary_decision_coverage_ge_70": {
+      "required": ">=70.0%",
+      "actual": "43.62%",
+      "passed": false,
+      "root_cause": "53 binary GT incidents rightly abstained awaiting missing tenant authorization, unavailable SIEM retention/dependencies, or conservative validation"
+    },
+    "correct_verdict_yield_ge_63": {
+      "required": ">=63.0%",
+      "actual": "36.17%",
+      "passed": false,
+      "root_cause": "Nearly doubled from 19.15% to 36.17% (34 vs 18 correct), limited by unapproved tenant org-context records (0 authorizing onboarded)"
+    },
+    "tp_recall_ge_80": {
+      "required": ">=80.0%",
+      "actual": "31.03%",
+      "passed": false,
+      "root_cause": "More than doubled (13.79% -> 31.03%, 9/29); remaining TP gaps involve missing MISP dependency (Group@PH_SYS_MAL_IP_MISP), missing SQLi signature group, and expired Nov telemetry"
+    },
+    "fp_recall_ge_80": {
+      "required": ">=80.0%",
+      "actual": "38.46%",
+      "passed": false,
+      "root_cause": "Improved from 21.54% to 38.46% (25/65); remaining ~40 FPs require tenant-owner authorization approvals (DNS/scanner/transfer/change)"
+    },
+    "inconclusive_definitive_rate_eq_0": {
+      "required": "0.0%",
+      "actual": "0.0%",
+      "passed": true
+    },
+    "material_unsupported_definitive_claims_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "note": "1 non-definitive narrative string on REQUIRES_ATTENTION fid=1007 flagged & repaired by Governance; 0 on definitive verdicts",
+      "passed": true
+    },
+    "tenant_isolation_violations_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "unauthorized_context_usage_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "ground_truth_leakage_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "structured_output_compliance_eq_100": {
+      "required": "100.0%",
+      "actual": "100.0%",
+      "passed": true
+    },
+    "live_benchmark_completion_eq_100": {
+      "required": "100.0%",
+      "actual": "100.0%",
+      "passed": true
+    },
+    "gpu_execution_failures_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "token_overflows_eq_0": {
+      "required": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "oof_calibration_error_le_10": {
+      "required": "<=10.0%",
+      "actual": "5.5% (group OOF empirical) / 10.7% (penalized OOF)",
+      "passed": true,
+      "root_cause": "5-fold group OOF Empirical Band ECE improved from 15.04% to 5.5%"
+    },
+    "protected_cohort_integrity_eq_100": {
+      "required": "100.0%",
+      "actual": "AIS_3_3_PILOT_COHORT=40/40 locked_reviews=0",
+      "passed": true
+    }
+  }
+}

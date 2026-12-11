@@ -1,0 +1,219 @@
+{
+  "phase": "AIS_4_2B_PHASE_B",
+  "root_causes_found": [
+    "OrganizationalContextService.discover_proposed_context_for_cohort() previously pooled manual_candidates by context_type only, merging Demo-SOC and GDC_NOC into duplicate identical checklists.",
+    "Untagged/GLOBAL CMDB devices without verified tenant ownership were previously propagated into customer tenants instead of being quarantined.",
+    "resolve_relevant_context() now enforces fail-closed AMBIGUOUS_TENANT_QUARANTINED and blocks approval of ownership_ambiguous records."
+  ],
+  "cohort_tenant_distribution": {
+    "H100": {
+      "Demo-SOC": 59,
+      "GDC_NOC": 39,
+      "Super": 2
+    },
+    "DEV20": {
+      "Demo-SOC": 10,
+      "GDC_NOC": 10
+    }
+  },
+  "post_fix_h100_checklist_summary": [
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "APPROVED_CONFIG_CHANGE",
+      "affected_incident_count": 1,
+      "sample_incidents": [
+        "11992"
+      ],
+      "affected_rules": [
+        "PH_RULE_FGT_Config_Change"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "APPROVED_EXTERNAL_DESTINATION",
+      "affected_incident_count": 2,
+      "sample_incidents": [
+        "12116",
+        "12117"
+      ],
+      "affected_rules": [
+        "PH_RULE_LARGE_OUTBOUND_XFER",
+        "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "AUTHORIZED_DATA_TRANSFER",
+      "affected_incident_count": 2,
+      "sample_incidents": [
+        "12116",
+        "12117"
+      ],
+      "affected_rules": [
+        "PH_RULE_LARGE_OUTBOUND_XFER",
+        "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "AUTHORIZED_DNS_SERVER",
+      "affected_incident_count": 6,
+      "sample_incidents": [
+        "11535",
+        "13934",
+        "14093",
+        "14272",
+        "3652",
+        "7572"
+      ],
+      "affected_rules": [
+        "PH_RULE_EXCESS_DNS_QUERY",
+        "PH_RULE_UNAUTH_DNS_QUERY"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "AUTHORIZED_SCANNER",
+      "affected_incident_count": 8,
+      "sample_incidents": [
+        "11055",
+        "12333",
+        "13218",
+        "14175",
+        "14205",
+        "14217",
+        "2990",
+        "5590"
+      ],
+      "affected_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "PH_RULE_HEAVY_TCP_PORT_SCAN"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "CUSTOMER_EXCEPTION",
+      "affected_incident_count": 3,
+      "sample_incidents": [
+        "14270",
+        "6826",
+        "6834"
+      ],
+      "affected_rules": [
+        "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "MAINTENANCE_WINDOW",
+      "affected_incident_count": 4,
+      "sample_incidents": [
+        "11992",
+        "14270",
+        "6826",
+        "6834"
+      ],
+      "affected_rules": [
+        "PH_RULE_FGT_Config_Change",
+        "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "Demo-SOC",
+      "context_type": "SECURITY_POLICY",
+      "affected_incident_count": 8,
+      "sample_incidents": [
+        "11068",
+        "1107",
+        "13021",
+        "14",
+        "141",
+        "2043",
+        "5596",
+        "5597"
+      ],
+      "affected_rules": [
+        "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+        "PH_RULE_EXCESS_DENY_SRC",
+        "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"
+      ]
+    },
+    {
+      "tenant": "GDC_NOC",
+      "context_type": "APPROVED_EXTERNAL_DESTINATION",
+      "affected_incident_count": 4,
+      "sample_incidents": [
+        "12542",
+        "12543",
+        "4871",
+        "4872"
+      ],
+      "affected_rules": [
+        "PH_RULE_LARGE_OUTBOUND_XFER",
+        "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "GDC_NOC",
+      "context_type": "AUTHORIZED_DATA_TRANSFER",
+      "affected_incident_count": 4,
+      "sample_incidents": [
+        "12542",
+        "12543",
+        "4871",
+        "4872"
+      ],
+      "affected_rules": [
+        "PH_RULE_LARGE_OUTBOUND_XFER",
+        "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+      ]
+    },
+    {
+      "tenant": "GDC_NOC",
+      "context_type": "AUTHORIZED_DNS_SERVER",
+      "affected_incident_count": 4,
+      "sample_incidents": [
+        "12609",
+        "4685",
+        "5119",
+        "8714"
+      ],
+      "affected_rules": [
+        "PH_RULE_BOGON_TRAFFIC",
+        "PH_RULE_EXCESS_DNS_QUERY",
+        "PH_RULE_UNAUTH_DNS_QUERY"
+      ]
+    },
+    {
+      "tenant": "GDC_NOC",
+      "context_type": "AUTHORIZED_SCANNER",
+      "affected_incident_count": 2,
+      "sample_incidents": [
+        "4470",
+        "4660"
+      ],
+      "affected_rules": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN"
+      ]
+    },
+    {
+      "tenant": "GDC_NOC",
+      "context_type": "SECURITY_POLICY",
+      "affected_incident_count": 3,
+      "sample_incidents": [
+        "13314",
+        "4659",
+        "8777"
+      ],
+      "affected_rules": [
+        "PH_RULE_EXCESS_DENY_SRC"
+      ]
+    }
+  ],
+  "regression_tests_passed": [
+    "test_ais_4_2b_recovery.py::test_phase_bc_tenant_isolation_quarantine_and_classification",
+    "test_ais_4_0_enterprise_security.py"
+  ],
+  "tenant_isolation_violations": 0
+}

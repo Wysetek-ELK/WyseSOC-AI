@@ -1,0 +1,736 @@
+{
+  "cluster_count": 117,
+  "raw_llm_tier_b1": {
+    "def_count": 62,
+    "correct_count": 51,
+    "ece_pct": 11.21,
+    "brier_score": 0.1613,
+    "reliability_diagram": [
+      {
+        "bin": "50-60%",
+        "count": 1,
+        "correct": 1,
+        "mean_confidence_pct": 50.0,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 50.0
+      },
+      {
+        "bin": "80-90%",
+        "count": 15,
+        "correct": 12,
+        "mean_confidence_pct": 85.0,
+        "empirical_accuracy_pct": 80.0,
+        "calibration_gap_pct": 5.0
+      },
+      {
+        "bin": "90-100%",
+        "count": 46,
+        "correct": 38,
+        "mean_confidence_pct": 95.0,
+        "empirical_accuracy_pct": 82.61,
+        "calibration_gap_pct": 12.39
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 62,
+        "correct_count": 51,
+        "selective_accuracy_pct": 82.26
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 61,
+        "correct_count": 50,
+        "selective_accuracy_pct": 81.97
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 61,
+        "correct_count": 50,
+        "selective_accuracy_pct": 81.97
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 61,
+        "correct_count": 50,
+        "selective_accuracy_pct": 81.97
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 61,
+        "correct_count": 50,
+        "selective_accuracy_pct": 81.97
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 46,
+        "correct_count": 38,
+        "selective_accuracy_pct": 82.61
+      }
+    ]
+  },
+  "validated_raw_conf_tier_b1": {
+    "def_count": 54,
+    "correct_count": 47,
+    "ece_pct": 5.19,
+    "brier_score": 0.1136,
+    "reliability_diagram": [
+      {
+        "bin": "80-90%",
+        "count": 15,
+        "correct": 12,
+        "mean_confidence_pct": 85.0,
+        "empirical_accuracy_pct": 80.0,
+        "calibration_gap_pct": 5.0
+      },
+      {
+        "bin": "90-100%",
+        "count": 39,
+        "correct": 35,
+        "mean_confidence_pct": 95.0,
+        "empirical_accuracy_pct": 89.74,
+        "calibration_gap_pct": 5.26
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 39,
+        "correct_count": 35,
+        "selective_accuracy_pct": 89.74
+      }
+    ]
+  },
+  "validated_default_server_priors_ood": {
+    "def_count": 54,
+    "correct_count": 47,
+    "ece_pct": 28.17,
+    "brier_score": 0.2062,
+    "reliability_diagram": [
+      {
+        "bin": "0-50%",
+        "count": 10,
+        "correct": 8,
+        "mean_confidence_pct": 38.3,
+        "empirical_accuracy_pct": 80.0,
+        "calibration_gap_pct": 41.7
+      },
+      {
+        "bin": "50-60%",
+        "count": 17,
+        "correct": 16,
+        "mean_confidence_pct": 52.29,
+        "empirical_accuracy_pct": 94.12,
+        "calibration_gap_pct": 41.82
+      },
+      {
+        "bin": "60-70%",
+        "count": 11,
+        "correct": 9,
+        "mean_confidence_pct": 62.55,
+        "empirical_accuracy_pct": 81.82,
+        "calibration_gap_pct": 19.27
+      },
+      {
+        "bin": "70-80%",
+        "count": 16,
+        "correct": 14,
+        "mean_confidence_pct": 76.19,
+        "empirical_accuracy_pct": 87.5,
+        "calibration_gap_pct": 11.31
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 44,
+        "correct_count": 39,
+        "selective_accuracy_pct": 88.64
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 27,
+        "correct_count": 23,
+        "selective_accuracy_pct": 85.19
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 16,
+        "correct_count": 14,
+        "selective_accuracy_pct": 87.5
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 16,
+        "correct_count": 14,
+        "selective_accuracy_pct": 87.5
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 0,
+        "correct_count": 0,
+        "selective_accuracy_pct": null
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 0,
+        "correct_count": 0,
+        "selective_accuracy_pct": null
+      }
+    ]
+  },
+  "validated_oof_penalized_calibrator": {
+    "def_count": 54,
+    "correct_count": 47,
+    "ece_pct": 10.7,
+    "brier_score": 0.1146,
+    "reliability_diagram": [
+      {
+        "bin": "50-60%",
+        "count": 1,
+        "correct": 1,
+        "mean_confidence_pct": 55.67,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 44.33
+      },
+      {
+        "bin": "60-70%",
+        "count": 2,
+        "correct": 1,
+        "mean_confidence_pct": 66.86,
+        "empirical_accuracy_pct": 50.0,
+        "calibration_gap_pct": 16.86
+      },
+      {
+        "bin": "70-80%",
+        "count": 2,
+        "correct": 1,
+        "mean_confidence_pct": 73.94,
+        "empirical_accuracy_pct": 50.0,
+        "calibration_gap_pct": 23.94
+      },
+      {
+        "bin": "80-90%",
+        "count": 4,
+        "correct": 4,
+        "mean_confidence_pct": 86.53,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 13.47
+      },
+      {
+        "bin": "90-100%",
+        "count": 45,
+        "correct": 40,
+        "mean_confidence_pct": 97.73,
+        "empirical_accuracy_pct": 88.89,
+        "calibration_gap_pct": 8.84
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 53,
+        "correct_count": 46,
+        "selective_accuracy_pct": 86.79
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 51,
+        "correct_count": 45,
+        "selective_accuracy_pct": 88.24
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 50,
+        "correct_count": 45,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 49,
+        "correct_count": 44,
+        "selective_accuracy_pct": 89.8
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 45,
+        "correct_count": 40,
+        "selective_accuracy_pct": 88.89
+      }
+    ]
+  },
+  "validated_oof_empirical_band": {
+    "def_count": 54,
+    "correct_count": 47,
+    "ece_pct": 5.5,
+    "brier_score": 0.1262,
+    "reliability_diagram": [
+      {
+        "bin": "60-70%",
+        "count": 5,
+        "correct": 5,
+        "mean_confidence_pct": 65.67,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 34.33
+      },
+      {
+        "bin": "70-80%",
+        "count": 8,
+        "correct": 7,
+        "mean_confidence_pct": 72.72,
+        "empirical_accuracy_pct": 87.5,
+        "calibration_gap_pct": 14.78
+      },
+      {
+        "bin": "80-90%",
+        "count": 41,
+        "correct": 35,
+        "mean_confidence_pct": 85.19,
+        "empirical_accuracy_pct": 85.37,
+        "calibration_gap_pct": 0.17
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 54,
+        "correct_count": 47,
+        "selective_accuracy_pct": 87.04
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 49,
+        "correct_count": 42,
+        "selective_accuracy_pct": 85.71
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 41,
+        "correct_count": 35,
+        "selective_accuracy_pct": 85.37
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 41,
+        "correct_count": 35,
+        "selective_accuracy_pct": 85.37
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 0,
+        "correct_count": 0,
+        "selective_accuracy_pct": null
+      }
+    ]
+  },
+  "tp_only_oof_empirical": {
+    "def_count": 14,
+    "correct_count": 11,
+    "ece_pct": 10.86,
+    "brier_score": 0.187,
+    "reliability_diagram": [
+      {
+        "bin": "60-70%",
+        "count": 2,
+        "correct": 2,
+        "mean_confidence_pct": 65.67,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 34.33
+      },
+      {
+        "bin": "70-80%",
+        "count": 4,
+        "correct": 3,
+        "mean_confidence_pct": 72.72,
+        "empirical_accuracy_pct": 75.0,
+        "calibration_gap_pct": 2.28
+      },
+      {
+        "bin": "80-90%",
+        "count": 8,
+        "correct": 6,
+        "mean_confidence_pct": 84.28,
+        "empirical_accuracy_pct": 75.0,
+        "calibration_gap_pct": 9.28
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 12,
+        "correct_count": 9,
+        "selective_accuracy_pct": 75.0
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 8,
+        "correct_count": 6,
+        "selective_accuracy_pct": 75.0
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 8,
+        "correct_count": 6,
+        "selective_accuracy_pct": 75.0
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 0,
+        "correct_count": 0,
+        "selective_accuracy_pct": null
+      }
+    ]
+  },
+  "fp_only_oof_empirical": {
+    "def_count": 40,
+    "correct_count": 36,
+    "ece_pct": 7.33,
+    "brier_score": 0.1049,
+    "reliability_diagram": [
+      {
+        "bin": "60-70%",
+        "count": 3,
+        "correct": 3,
+        "mean_confidence_pct": 65.67,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 34.33
+      },
+      {
+        "bin": "70-80%",
+        "count": 4,
+        "correct": 4,
+        "mean_confidence_pct": 72.72,
+        "empirical_accuracy_pct": 100.0,
+        "calibration_gap_pct": 27.28
+      },
+      {
+        "bin": "80-90%",
+        "count": 33,
+        "correct": 29,
+        "mean_confidence_pct": 85.42,
+        "empirical_accuracy_pct": 87.88,
+        "calibration_gap_pct": 2.46
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 37,
+        "correct_count": 33,
+        "selective_accuracy_pct": 89.19
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 33,
+        "correct_count": 29,
+        "selective_accuracy_pct": 87.88
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 33,
+        "correct_count": 29,
+        "selective_accuracy_pct": 87.88
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 0,
+        "correct_count": 0,
+        "selective_accuracy_pct": null
+      }
+    ]
+  },
+  "tp_only_raw": {
+    "def_count": 14,
+    "correct_count": 11,
+    "ece_pct": 11.43,
+    "brier_score": 0.1768,
+    "reliability_diagram": [
+      {
+        "bin": "80-90%",
+        "count": 7,
+        "correct": 5,
+        "mean_confidence_pct": 85.0,
+        "empirical_accuracy_pct": 71.43,
+        "calibration_gap_pct": 13.57
+      },
+      {
+        "bin": "90-100%",
+        "count": 7,
+        "correct": 6,
+        "mean_confidence_pct": 95.0,
+        "empirical_accuracy_pct": 85.71,
+        "calibration_gap_pct": 9.29
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 14,
+        "correct_count": 11,
+        "selective_accuracy_pct": 78.57
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 7,
+        "correct_count": 6,
+        "selective_accuracy_pct": 85.71
+      }
+    ]
+  },
+  "fp_only_raw": {
+    "def_count": 40,
+    "correct_count": 36,
+    "ece_pct": 4.0,
+    "brier_score": 0.0915,
+    "reliability_diagram": [
+      {
+        "bin": "80-90%",
+        "count": 8,
+        "correct": 7,
+        "mean_confidence_pct": 85.0,
+        "empirical_accuracy_pct": 87.5,
+        "calibration_gap_pct": 2.5
+      },
+      {
+        "bin": "90-100%",
+        "count": 32,
+        "correct": 29,
+        "mean_confidence_pct": 95.0,
+        "empirical_accuracy_pct": 90.62,
+        "calibration_gap_pct": 4.37
+      }
+    ],
+    "risk_coverage_curve": [
+      {
+        "threshold_pct": 50.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 60.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 70.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 75.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 80.0,
+        "decisive_count": 40,
+        "correct_count": 36,
+        "selective_accuracy_pct": 90.0
+      },
+      {
+        "threshold_pct": 90.0,
+        "decisive_count": 32,
+        "correct_count": 29,
+        "selective_accuracy_pct": 90.62
+      }
+    ]
+  },
+  "high_confidence_incorrect_verdicts": [
+    {
+      "fid": "5558",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "gt": "FALSE_POSITIVE",
+      "validated_verdict": "TRUE_POSITIVE",
+      "raw_confidence": 85.0,
+      "oof_empirical_confidence": 82.5
+    },
+    {
+      "fid": "5595",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+      "gt": "FALSE_POSITIVE",
+      "validated_verdict": "TRUE_POSITIVE",
+      "raw_confidence": 85.0,
+      "oof_empirical_confidence": 74.06
+    },
+    {
+      "fid": "6700",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+      "gt": "TRUE_POSITIVE",
+      "validated_verdict": "FALSE_POSITIVE",
+      "raw_confidence": 95.0,
+      "oof_empirical_confidence": 87.65
+    },
+    {
+      "fid": "11002",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+      "gt": "TRUE_POSITIVE",
+      "validated_verdict": "FALSE_POSITIVE",
+      "raw_confidence": 95.0,
+      "oof_empirical_confidence": 85.95
+    },
+    {
+      "fid": "11068",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_EXCESS_DENY_SRC",
+      "gt": "FALSE_POSITIVE",
+      "validated_verdict": "TRUE_POSITIVE",
+      "raw_confidence": 95.0,
+      "oof_empirical_confidence": 87.65
+    },
+    {
+      "fid": "12450",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+      "gt": "TRUE_POSITIVE",
+      "validated_verdict": "FALSE_POSITIVE",
+      "raw_confidence": 95.0,
+      "oof_empirical_confidence": 85.56
+    },
+    {
+      "fid": "16135",
+      "cohort": "H100",
+      "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+      "gt": "TRUE_POSITIVE",
+      "validated_verdict": "FALSE_POSITIVE",
+      "raw_confidence": 85.0,
+      "oof_empirical_confidence": 82.5
+    }
+  ],
+  "full_dev_fitted_params_INSAMPLE_PROVENANCE": {
+    "calibrator_version": "4.2.0",
+    "sample_count": 54,
+    "bands": [
+      {
+        "min_conf": 90.0,
+        "max_conf": 100.0,
+        "sample_count": 39,
+        "correct_count": 35,
+        "empirical_accuracy": 0.8974,
+        "calibrated_prior": 0.8591
+      },
+      {
+        "min_conf": 75.0,
+        "max_conf": 89.99,
+        "sample_count": 15,
+        "correct_count": 12,
+        "empirical_accuracy": 0.8,
+        "calibrated_prior": 0.7425
+      },
+      {
+        "min_conf": 60.0,
+        "max_conf": 74.99,
+        "sample_count": 0,
+        "correct_count": 0,
+        "empirical_accuracy": null,
+        "calibrated_prior": 0.5
+      },
+      {
+        "min_conf": 0.0,
+        "max_conf": 59.99,
+        "sample_count": 0,
+        "correct_count": 0,
+        "empirical_accuracy": null,
+        "calibrated_prior": 0.35
+      }
+    ]
+  }
+}

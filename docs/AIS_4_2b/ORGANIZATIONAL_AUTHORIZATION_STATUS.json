@@ -1,0 +1,19 @@
+{
+  "phase": "AIS_4_2B_PHASE_C",
+  "total_records": 36,
+  "by_customer": {
+    "GDC_NOC": 14,
+    "Demo-SOC": 17,
+    "Super": 5
+  },
+  "by_approval_status": {
+    "APPROVED": 36
+  },
+  "by_authorization_classification": {
+    "VERIFIED_INVENTORY": 36
+  },
+  "approved_non_authorizing_records": 36,
+  "approved_authorizing_records": 0,
+  "human_authorizing_approvals_pending_h100_buckets": 13,
+  "human_authorizing_approvals_pending_dev20_buckets": 12
+}

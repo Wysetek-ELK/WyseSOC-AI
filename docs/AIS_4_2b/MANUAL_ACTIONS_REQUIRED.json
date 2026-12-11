@@ -1,0 +1,807 @@
+{
+  "phase": "AIS_4_2B",
+  "categories": {
+    "1_tenant_owner_organizational_authorization": [
+      {
+        "action_id": "MA-42B-ORG-01",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_CONFIG_CHANGE",
+        "affected_incidents": [
+          "11992"
+        ],
+        "affected_incident_count": 1,
+        "affected_rules": [
+          "PH_RULE_FGT_Config_Change"
+        ],
+        "observed_entities": [],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified APPROVED_CONFIG_CHANGE scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-02",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "affected_incidents": [
+          "12116",
+          "12117"
+        ],
+        "affected_incident_count": 2,
+        "affected_rules": [
+          "PH_RULE_LARGE_OUTBOUND_XFER",
+          "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [
+          "13.107.137.11"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified APPROVED_EXTERNAL_DESTINATION scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-03",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "affected_incidents": [
+          "12116",
+          "12117"
+        ],
+        "affected_incident_count": 2,
+        "affected_rules": [
+          "PH_RULE_LARGE_OUTBOUND_XFER",
+          "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [
+          "13.107.137.11"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_DATA_TRANSFER scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-04",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "affected_incidents": [
+          "11535",
+          "13934",
+          "14093",
+          "14272",
+          "3652",
+          "7572"
+        ],
+        "affected_incident_count": 6,
+        "affected_rules": [
+          "PH_RULE_EXCESS_DNS_QUERY",
+          "PH_RULE_UNAUTH_DNS_QUERY"
+        ],
+        "observed_entities": [
+          "172.26.26.200",
+          "172.26.41.49",
+          "172.27.29.100",
+          "172.27.29.200"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_DNS_SERVER scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-05",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "affected_incidents": [
+          "11055",
+          "12333",
+          "13218",
+          "14175",
+          "14205",
+          "14217",
+          "2990",
+          "5590"
+        ],
+        "affected_incident_count": 8,
+        "affected_rules": [
+          "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+          "PH_RULE_HEAVY_TCP_PORT_SCAN"
+        ],
+        "observed_entities": [
+          "172.26.27.49",
+          "172.26.29.58",
+          "172.26.29.67",
+          "172.26.41.163",
+          "172.27.29.50",
+          "172.27.29.53",
+          "172.27.29.64"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_SCANNER scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-06",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "CUSTOMER_EXCEPTION",
+        "affected_incidents": [
+          "14270",
+          "6826",
+          "6834"
+        ],
+        "affected_incident_count": 3,
+        "affected_rules": [
+          "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified CUSTOMER_EXCEPTION scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-07",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "MAINTENANCE_WINDOW",
+        "affected_incidents": [
+          "11992",
+          "14270",
+          "6826",
+          "6834"
+        ],
+        "affected_incident_count": 4,
+        "affected_rules": [
+          "PH_RULE_FGT_Config_Change",
+          "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified MAINTENANCE_WINDOW scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-08",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "Demo-SOC",
+        "context_type": "SECURITY_POLICY",
+        "affected_incidents": [
+          "11068",
+          "1107",
+          "13021",
+          "14",
+          "141",
+          "2043",
+          "5596",
+          "5597"
+        ],
+        "affected_incident_count": 8,
+        "affected_rules": [
+          "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+          "PH_RULE_EXCESS_DENY_SRC",
+          "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"
+        ],
+        "observed_entities": [],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = Demo-SOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified SECURITY_POLICY scoped strictly to tenant Demo-SOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-09",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "GDC_NOC",
+        "context_type": "APPROVED_EXTERNAL_DESTINATION",
+        "affected_incidents": [
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "affected_incident_count": 4,
+        "affected_rules": [
+          "PH_RULE_LARGE_OUTBOUND_XFER",
+          "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = GDC_NOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified APPROVED_EXTERNAL_DESTINATION scoped strictly to tenant GDC_NOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-10",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DATA_TRANSFER",
+        "affected_incidents": [
+          "12542",
+          "12543",
+          "4871",
+          "4872"
+        ],
+        "affected_incident_count": 4,
+        "affected_rules": [
+          "PH_RULE_LARGE_OUTBOUND_XFER",
+          "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY"
+        ],
+        "observed_entities": [
+          "172.40.20.151",
+          "52.115.240.56"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = GDC_NOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_DATA_TRANSFER scoped strictly to tenant GDC_NOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-11",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_DNS_SERVER",
+        "affected_incidents": [
+          "12609",
+          "4685",
+          "5119",
+          "8714"
+        ],
+        "affected_incident_count": 4,
+        "affected_rules": [
+          "PH_RULE_BOGON_TRAFFIC",
+          "PH_RULE_EXCESS_DNS_QUERY",
+          "PH_RULE_UNAUTH_DNS_QUERY"
+        ],
+        "observed_entities": [
+          "172.25.24.228",
+          "172.25.27.100",
+          "172.25.27.80",
+          "172.25.28.30"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = GDC_NOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_DNS_SERVER scoped strictly to tenant GDC_NOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-12",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "GDC_NOC",
+        "context_type": "AUTHORIZED_SCANNER",
+        "affected_incidents": [
+          "4470",
+          "4660"
+        ],
+        "affected_incident_count": 2,
+        "affected_rules": [
+          "PH_RULE_HEAVY_TCP_HOST_SCAN"
+        ],
+        "observed_entities": [
+          "172.25.27.88",
+          "172.25.27.93"
+        ],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = GDC_NOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified AUTHORIZED_SCANNER scoped strictly to tenant GDC_NOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      },
+      {
+        "action_id": "MA-42B-ORG-13",
+        "classification": "MANDATORY_FOR_FP_COVERAGE",
+        "tenant": "GDC_NOC",
+        "context_type": "SECURITY_POLICY",
+        "affected_incidents": [
+          "13314",
+          "4659",
+          "8777"
+        ],
+        "affected_incident_count": 3,
+        "affected_rules": [
+          "PH_RULE_EXCESS_DENY_SRC"
+        ],
+        "observed_entities": [],
+        "ui_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+        "required_role": "Tenant Owner / SOC Admin",
+        "required_evidence": "CMDB owner record, approved ITSM change ticket, or authorized vendor/scanner register with effective start and expiry dates",
+        "steps": [
+          "Open Agent Intelligence Studio -> Organizational Intelligence tab.",
+          "Filter Tenant = GDC_NOC.",
+          "Create/edit explicit authorization record (`AUTHORIZED_SCANNER`, `AUTHORIZED_DNS_SERVER`, `AUTHORIZED_DATA_TRANSFER`, etc.) with evidence reference, effective dates, and allowed rules/ports.",
+          "Verify `authorization_classification == EXPLICIT_AUTHORIZATION` and click Approve."
+        ],
+        "expected_state": "APPROVED verified SECURITY_POLICY scoped strictly to tenant GDC_NOC",
+        "verification_method": "GET /api/ais32/org-context and verify grants_authorization=true only inside target tenant",
+        "gates_affected": [
+          "fp_recall_ge_80",
+          "binary_decision_coverage_ge_70",
+          "correct_verdict_yield_ge_63"
+        ]
+      }
+    ],
+    "2_rule_contract_certification": [
+      {
+        "action_id": "MA-42B-RULE-CERT-01",
+        "classification": "MANDATORY_FOR_OPERATIONAL_PUBLICATION",
+        "tenant": "GLOBAL / Tenant-Scoped",
+        "estimated_records": 21,
+        "rules_human_approval_pending": [
+          {
+            "rule_id": "PH_RULE_ACCOUNT_LOCKOUT_SYSTEM",
+            "rule_name": "Account Locked: FortiSIEM",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+            "rule_name": "Website access policy violation: Same Source and Multiple Categories",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+            "rule_name": "Website access policy violation: Same Source and Destination",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+            "rule_name": "Website access policy violation: Multiple Sources and Same Destination",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+            "rule_name": "Successful VPN Logon From Outside My Country",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_ACCELOPS_COLLECTOR_DELAY",
+            "rule_name": "System Collector Event Delayed",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_BOGON_TRAFFIC",
+            "rule_name": "Traffic to bogon networks",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_NO_LOGS_FROM_DEVICE",
+            "rule_name": "No logs from a device",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_NO_LOGS_VIA_AO",
+            "rule_name": "No logs from any device via Collector/Worker",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+            "rule_name": "Outbound insecure protocol traffic from non guest network detected",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER",
+            "rule_name": "Large Outbound Transfer",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY",
+            "rule_name": "Large Outbound Transfer To Outside My Country",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+            "rule_name": "Heavy TCP Host Scan",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+            "rule_name": "Heavy TCP Host Scan On Fixed Port",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+            "rule_name": "Heavy TCP Port Scan: Single Destination",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+            "rule_name": "High Severity Outbound Denied IPS Exploit",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_UNAUTH_DNS_QUERY",
+            "rule_name": "End User DNS Queries to Unauthorized DNS Servers",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_EXCESS_DENY_SRC",
+            "rule_name": "Excessive Denied Connections From Same Src",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_EXCESS_DENY_EXT_COUNTRY",
+            "rule_name": "Excessive Denied Connections From An External Country",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_EXCESS_DNS_QUERY",
+            "rule_name": "Excessive End User DNS Queries",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          },
+          {
+            "rule_id": "PH_RULE_FGT_Config_Change",
+            "rule_name": "FortiGate: Config Change Detected",
+            "rule_version": 1,
+            "tenant": "GLOBAL"
+          }
+        ],
+        "ui_path": "/agent-intelligence-studio -> Rule Intelligence & Dynamic Contracts -> Inspect Contract",
+        "required_role": "SOC Lead / Admin",
+        "required_evidence": "Review 16-point deterministic verification output (already PASSED in HUMAN_APPROVAL_PENDING) and confirm TP/FP/Auth criteria.",
+        "steps": [
+          "Open Agent Intelligence Studio -> expand Rule Intelligence & Dynamic Contracts.",
+          "Inspect each rule in state HUMAN_APPROVAL_PENDING.",
+          "Verify the 16-point deterministic verification matrix shows PASSED.",
+          "Enter review note and click Certify."
+        ],
+        "expected_state": "Contract transitions HUMAN_APPROVAL_PENDING -> CERTIFIED",
+        "verification_method": "GET /api/ais32/contracts/{rule_id} shows approval_state=CERTIFIED",
+        "gates_affected": [
+          "operational_definitive_verdicts"
+        ]
+      }
+    ],
+    "3_historical_rule_verification": [
+      {
+        "action_id": "MA-42B-HIST-RULE-01",
+        "classification": "MANDATORY_FOR_HISTORICAL_REPLAY",
+        "tenant": "GLOBAL",
+        "estimated_records": 9,
+        "rules_verification_pending": [
+          {
+            "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+            "rule_name": "Sudden Increase In Firewall Denied Outbound Traffic To A Specific TCP/UDP port",
+            "blockers": [
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": []
+          },
+          {
+            "rule_id": "PH_RULE_ANOMALY_DECREASING_EPS",
+            "rule_name": "Sudden Decrease in Reported Events From A Host",
+            "blockers": [
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": []
+          },
+          {
+            "rule_id": "PH_RULE_ANOMALY_DNS_DEST",
+            "rule_name": "Sudden Increase In DNS Requests From A Specific Host",
+            "blockers": [
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": []
+          },
+          {
+            "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT",
+            "rule_name": "Sudden Increase In Firewall Denied Inbound Traffic To A Specific TCP/UDP port",
+            "blockers": [
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": []
+          },
+          {
+            "rule_id": "PH_RULE_ANOMALY_OUTBOUND_AGGR_DENY",
+            "rule_name": "Sudden Increase in Outbound Firewall Aggregate Denies",
+            "blockers": [
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": []
+          },
+          {
+            "rule_id": "PH_RULE_ANOMALY_SUCCESSFUL_LOGON",
+            "rule_name": "Sudden Increase in Successful Logons To A Host",
+            "blockers": [
+              "UNRESOLVED_DEPENDENCIES:Group@PH_SYS_EVENT_HostLogonSuccess",
+              "PARSE_FAILURE_OR_EMPTY_LOGIC",
+              "STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW"
+            ],
+            "missing_dependencies": [
+              "Group@PH_SYS_EVENT_HostLogonSuccess"
+            ]
+          },
+          {
+            "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+            "rule_name": "Permitted Traffic from MISP Malware IP List",
+            "blockers": [
+              "UNRESOLVED_DEPENDENCIES:Group@PH_SYS_MAL_IP_MISP"
+            ],
+            "missing_dependencies": [
+              "Group@PH_SYS_MAL_IP_MISP"
+            ]
+          },
+          {
+            "rule_id": "PH_RULE_EXCESS_FAILED_LOGON_SERVER",
+            "rule_name": "Multiple Logon Failures: Server",
+            "blockers": [
+              "UNRESOLVED_DEPENDENCIES:Group@PH_SYS_EVENT_HostLogonFailure,Group@PH_SYS_DEVICE_Server,Group@PH_SYS_EVENT_MultipleHostLogonFailure"
+            ],
+            "missing_dependencies": [
+              "Group@PH_SYS_EVENT_HostLogonFailure",
+              "Group@PH_SYS_DEVICE_Server",
+              "Group@PH_SYS_EVENT_MultipleHostLogonFailure"
+            ]
+          },
+          {
+            "rule_id": "PH_RULE_IPS_SQL_INJECTION",
+            "rule_name": "Code Injection Attack detected by NIPS",
+            "blockers": [
+              "UNRESOLVED_DEPENDENCIES:Group@PH_SYS_EVENT_CodeInjectionExploit"
+            ],
+            "missing_dependencies": [
+              "Group@PH_SYS_EVENT_CodeInjectionExploit"
+            ]
+          }
+        ],
+        "ui_path": "/detection-intelligence -> Historical Rule Versions & Dependencies",
+        "required_role": "Detection Engineer / Admin",
+        "required_evidence": "Verify rule XML revision effective at incident timestamp (Nov 2026) and import statistical baseline thresholds where applicable.",
+        "expected_state": "Historical rule versions bound to incident timestamps",
+        "verification_method": "GET /api/ais32/contracts/verify-prioritized clears remaining blockers",
+        "gates_affected": [
+          "operational_definitive_verdicts"
+        ]
+      }
+    ],
+    "4_optional_ground_truth_clarification": [
+      {
+        "action_id": "MA-42B-GT-01",
+        "classification": "OPTIONAL",
+        "tenant": "Demo-SOC",
+        "incident_ref": "16135",
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        "ui_path": "/human-review-queue or Ground Truth Inspector -> Cohort AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Incident 16135",
+        "required_role": "Adjudicator / SOC Lead",
+        "required_evidence": "Confirm organizational web-policy intent (Arts and Culture category) given R2 contradictory benign prose vs TP vote.",
+        "expected_state": "Optional clarified annotation without modifying frozen locked cohort silently",
+        "verification_method": "Inspect GT3 review audit trail",
+        "gates_affected": [
+          "validated_selective_accuracy_ge_90"
+        ]
+      },
+      {
+        "action_id": "MA-42B-GT-02",
+        "classification": "OPTIONAL",
+        "tenant": "Demo-SOC",
+        "incident_ref": "12450",
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "ui_path": "/human-review-queue or Ground Truth Inspector -> Cohort AIS_3_0_INDEPENDENT_HOLDOUT_100 -> Incident 12450",
+        "required_role": "Adjudicator / SOC Lead",
+        "required_evidence": "Confirm whether blocked ad.doubleclick.net Advertising telemetry represents TP or FP under tenant policy.",
+        "expected_state": "Optional clarified annotation without modifying frozen locked cohort silently",
+        "verification_method": "Inspect GT3 review audit trail",
+        "gates_affected": [
+          "validated_selective_accuracy_ge_90"
+        ]
+      }
+    ],
+    "5_unavailable_authoritative_external_evidence": [
+      {
+        "action_id": "MA-42B-EXT-DEPS-01",
+        "classification": "MANDATORY_FOR_DEPENDENCY_BLOCKED_RULES",
+        "tenant": "Super / Global FortiSIEM",
+        "estimated_records": 6,
+        "missing_groups": [
+          "Group@PH_SYS_DEVICE_Server",
+          "Group@PH_SYS_EVENT_CodeInjectionExploit",
+          "Group@PH_SYS_EVENT_HostLogonFailure",
+          "Group@PH_SYS_EVENT_HostLogonSuccess",
+          "Group@PH_SYS_EVENT_MultipleHostLogonFailure",
+          "Group@PH_SYS_MAL_IP_MISP"
+        ],
+        "ui_path": "/agent-configuration -> SIEM Connectors -> FortiSIEM Watchlist/Group Export",
+        "required_role": "FortiSIEM Admin",
+        "required_evidence": "Provide elevated FortiSIEM API credentials or offline CMDB/Watchlist/Group XML export (super/test returned HTTP 403/404/406).",
+        "expected_state": "All 6 FortiSIEM groups resolved in RuleDependency table",
+        "verification_method": "POST /api/fortisiem/sync-dependencies resolves 0 remaining dependencies",
+        "gates_affected": [
+          "tp_recall_ge_80",
+          "operational_definitive_verdicts"
+        ]
+      },
+      {
+        "action_id": "MA-42B-EXT-RETENTION-01",
+        "classification": "INFORMATIONAL_UNRECOVERABLE_ARCHIVE",
+        "tenant": "Demo-SOC & GDC_NOC",
+        "estimated_records": 38,
+        "ui_path": "FortiSIEM Archive / Cold Storage (if externally retained)",
+        "required_role": "FortiSIEM Admin",
+        "required_evidence": "38/100 Holdout100 incidents (Nov 18-26 2026) have 0 raw events in online FortiSIEM retention (EMPTY_UPSTREAM). Restore historical event archives if retrospective full-event replay is desired.",
+        "expected_state": "Marked EVIDENCE_UNAVAILABLE_RETENTION accurately; zero hallucinated telemetry",
+        "verification_method": "POST /api/fortisiem/incident/{fid}/acquire-complete-events returns EMPTY_UPSTREAM unless archive restored",
+        "gates_affected": [
+          "tp_recall_ge_80",
+          "fp_recall_ge_80"
+        ]
+      }
+    ]
+  }
+}
