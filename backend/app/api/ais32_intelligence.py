@@ -399,6 +399,40 @@ async def get_rule_contract_history(
     return {"rule_id": rule.rule_id, "total": len(history), "history": history}
 
 
+@router.post("/contracts/verify-prioritized")
+async def verify_prioritized_rule_contracts(
+    cohort_keys: str = Query("AIS_4_1_DEV20,AIS_3_0_INDEPENDENT_HOLDOUT_100"),
+    persist: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Runs 16-point deterministic technical verification for distinct rules in prioritized cohorts (never auto-certifies)."""
+    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+
+    keys = [k.strip() for k in cohort_keys.split(",") if k.strip()]
+    cohorts = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key.in_(keys)))).scalars().all()
+    cids = [c.id for c in cohorts]
+    items = (await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id.in_(cids)))).scalars().all() if cids else []
+    rule_ids = sorted({str(it.rule_id) for it in items if it.rule_id})
+    rules = (await db.execute(select(Rule).where(or_(Rule.rule_id.in_(rule_ids), Rule.event_type.in_(rule_ids))))).scalars().all() if rule_ids else []
+    results = []
+    for r in rules:
+        results.append(
+            await RuleIntelligenceEngine.verify_contract_technically(
+                db, rule=r, actor_username=current_user.username, persist=persist
+            )
+        )
+    if persist:
+        CacheService.invalidate_rule_intelligence_caches()
+    return {
+        "cohort_keys": keys,
+        "total_verified_rules": len(results),
+        "technically_verified_count": sum(1 for x in results if x["technically_verified"]),
+        "verification_pending_count": sum(1 for x in results if not x["technically_verified"]),
+        "items": results,
+    }
+
+
 @router.post("/contracts/{rule_identifier}")
 async def update_or_approve_rule_contract(
     rule_identifier: str,
@@ -460,40 +494,6 @@ async def verify_rule_contract_technically(
     if persist:
         CacheService.invalidate_rule_intelligence_caches()
     return res
-
-
-@router.post("/contracts/verify-prioritized")
-async def verify_prioritized_rule_contracts(
-    cohort_keys: str = Query("AIS_4_1_DEV20,AIS_3_0_INDEPENDENT_HOLDOUT_100"),
-    persist: bool = Query(True),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
-):
-    """Runs 16-point deterministic technical verification for distinct rules in prioritized cohorts (never auto-certifies)."""
-    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
-
-    keys = [k.strip() for k in cohort_keys.split(",") if k.strip()]
-    cohorts = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key.in_(keys)))).scalars().all()
-    cids = [c.id for c in cohorts]
-    items = (await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id.in_(cids)))).scalars().all() if cids else []
-    rule_ids = sorted({str(it.rule_id) for it in items if it.rule_id})
-    rules = (await db.execute(select(Rule).where(or_(Rule.rule_id.in_(rule_ids), Rule.event_type.in_(rule_ids))))).scalars().all() if rule_ids else []
-    results = []
-    for r in rules:
-        results.append(
-            await RuleIntelligenceEngine.verify_contract_technically(
-                db, rule=r, actor_username=current_user.username, persist=persist
-            )
-        )
-    if persist:
-        CacheService.invalidate_rule_intelligence_caches()
-    return {
-        "cohort_keys": keys,
-        "total_verified_rules": len(results),
-        "technically_verified_count": sum(1 for x in results if x["technically_verified"]),
-        "verification_pending_count": sum(1 for x in results if not x["technically_verified"]),
-        "items": results,
-    }
 
 
 @router.get("/org-context/types")
