@@ -499,7 +499,7 @@ export function Ais32IntelligencePanel({
     try {
       const st = await ais32Api.getRunStatus(rk, benchCohort, benchMode);
       setBenchRunStatus((prev) => ({ ...(prev || {}), ...st, run_key: rk, mode: benchMode }));
-      if (st.status === "COMPLETED" || (st.total_records > 0 && st.completed_or_failed >= st.total_records)) {
+      if (st.status === "COMPLETED" || (st.total_cohort_items > 0 && (st.total_completed_records ?? 0) >= st.total_cohort_items)) {
         const ev = await ais32Api.evaluateRun(rk, benchMode).catch(() => null);
         if (ev) {
           setBenchRunStatus((prev) => ({ ...(prev || {}), evaluation: ev }));
@@ -527,16 +527,18 @@ export function Ais32IntelligencePanel({
     try {
       const keys = runKeyInput.split(",").map((s) => s.trim()).filter(Boolean);
       const rk = keys[0];
-      const [resA, resB, res3] = await Promise.allSettled([
+      const [resA, resB, resC, res3] = await Promise.allSettled([
         ais32Api.evaluateRun(rk, "MODE_A"),
         ais32Api.evaluateRun(rk, "MODE_B"),
+        ais32Api.evaluateRun(rk, "MODE_C"),
         ais32Api.evaluateThreeWay(rk),
       ]);
       if (resA.status === "fulfilled") setEvalModeA(resA.value);
-      if (resB.status === "fulfilled") {
-        setEvalModeB(resB.value);
-        if (isAdmin && resB.value?.cohort_key) {
-          ais32Api.getContextDependencyGaps(resB.value.cohort_key).then(setEvidenceGaps).catch(() => {});
+      const primaryRes = resB.status === "fulfilled" ? resB.value : (resC.status === "fulfilled" ? resC.value : null);
+      if (primaryRes) {
+        setEvalModeB(primaryRes);
+        if (isAdmin && primaryRes.cohort_key) {
+          ais32Api.getContextDependencyGaps(primaryRes.cohort_key).then(setEvidenceGaps).catch(() => {});
         }
       }
       if (res3.status === "fulfilled") setThreeWayEval(res3.value);
@@ -577,7 +579,7 @@ export function Ais32IntelligencePanel({
           });
         }
       }
-      if (resA.status === "rejected" && resB.status === "rejected") {
+      if (resA.status === "rejected" && resB.status === "rejected" && resC.status === "rejected") {
         setErrorMsg(`No evaluation results found for run key '${rk}'`);
       }
     } catch (err: any) {
@@ -1082,7 +1084,7 @@ export function Ais32IntelligencePanel({
                 {benchRunStatus && (
                   <div className="p-2 rounded bg-slate-950/70 border border-emerald-900/60 font-mono text-[10px] text-emerald-200 space-y-1">
                     <div>
-                      Run: {benchRunStatus.run_key} | Mode: {benchRunStatus.mode} | Status: {benchRunStatus.status || benchRunStatus.queue_status} | Records: {benchRunStatus.completed_or_failed ?? 0}/{benchRunStatus.total_records ?? "?"}
+                      Run: {benchRunStatus.run_key} | Mode: {benchRunStatus.mode} | Status: {benchRunStatus.status || benchRunStatus.queue_status} | Records: {benchRunStatus.total_completed_records ?? benchRunStatus.completed_or_failed ?? 0}/{benchRunStatus.total_cohort_items ?? benchRunStatus.total_records ?? "?"}
                     </div>
                     {benchRunStatus.evaluation?.validated_app_metrics && (
                       <div className="text-cyan-200">

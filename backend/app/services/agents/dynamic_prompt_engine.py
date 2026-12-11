@@ -93,6 +93,21 @@ _ARCHETYPE_GUIDANCE_AIS42C: Dict[str, str] = {
 
 _ARCHETYPE_GUIDANCE_AIS42D: Dict[str, str] = {
     **_ARCHETYPE_GUIDANCE_AIS42C,
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) EPS variance (`PH_RULE_ANOMALY_DECREASING_EPS`) shows `events_per_sec` remains active (`min > 0`, `avg > 0`) with `PHL_INFO` severity and continuous event forwarding — active ingestion is normal operational variance, NOT an outage, and does NOT require a maintenance window; OR "
+        "(b) verified `MAINTENANCE_WINDOW` or explicit telemetry recovery (`resumed`/`recovered`) is present in `Section 5` or telemetry. "
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for actual device/collector log stoppage (`PH_RULE_NO_LOGS_FROM_DEVICE`, `PH_RULE_NO_LOGS_VIA_AO`, `events_per_sec=0`, persistent collector crash) or unrecovered non-informational collector outage without verified `MAINTENANCE_WINDOW`. "
+        "Write 'EPS decreased from X to Y'."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION`/`AUTHORIZED_SERVICE` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`; ignore missing VPN exception/country mismatch). "
+        "Repeated authentication failures (`PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_AUDIT_ACCOUNT_LOCKED`, `PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE`. "
+        "Permitted external outbound cleartext credential protocols (`PH_RULE_CLEARTEXT_PWD_OUTBOUND` on ports 21/23/110/143 `INTERNAL_TO_EXTERNAL` to external hosts with bytes exchanged and no Section 5 exemption) -> `TRUE_POSITIVE` (do NOT require an extra exemption-absence record for confirmed external cleartext transmission); ONLY internal POP3/IMAP (110/143 `INTERNAL_TO_INTERNAL`) with `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION`. "
+        "High-volume successful logons (`PH_RULE_ANOMALY_SUCCESSFUL_LOGON`) without failures, lockouts, TI, or `VERIFIED_UNAUTHORIZED` -> `REQUIRES_ATTENTION`."
+    ),
     "FIREWALL_SECURITY": (
         "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count alone NEVER proves `TRUE_POSITIVE`. "
         "Check `Deterministic Semantics` in Section 2 first: "
@@ -258,15 +273,22 @@ class DynamicPromptEngine:
         from app.services.tokenizer_service import ModelTokenizerService
 
         model_name_cfg = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
-        verify_dims = [
-            f"{d.dimension}={d.state.value}"
-            for d in verified_context.dimension_results
-        ]
+        ver_counts: Dict[str, int] = {}
+        non_ok_dims: List[str] = []
+        for d in verified_context.dimension_results:
+            sv = d.state.value
+            ver_counts[sv] = ver_counts.get(sv, 0) + 1
+            if sv not in ("VERIFIED", "NOT_APPLICABLE"):
+                non_ok_dims.append(f"{d.dimension}={sv}")
+        ledger_summary = (
+            f"verified={ver_counts.get('VERIFIED', 0)}, na={ver_counts.get('NOT_APPLICABLE', 0)}, "
+            f"gaps={','.join(non_ok_dims[:6]) or 'NONE'}"
+        )
         four_agent_header = (
             f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
             f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
             f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
-            f"Agent 3 Verification Ledger: {'; '.join(verify_dims)}\n"
+            f"Agent 3 Ledger: {ledger_summary}\n"
             f"{rule_instructions}\n\n"
         )
         eff_budget = int(target_input_budget or 7424)
