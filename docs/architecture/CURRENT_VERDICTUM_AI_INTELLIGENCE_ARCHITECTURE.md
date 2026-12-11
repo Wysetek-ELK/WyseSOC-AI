@@ -4,10 +4,10 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** AIS 4.2d — Automated Rule Contract Intelligence, Risk-Based Batch Certification, Centralized Manual Action Management & Four-Agent Verdict Accuracy Optimization
+- **Revision:** AIS 4.2e — Live Benchmark Completion, Abstention Root-Cause Resolution, Organizational Authorization Reconciliation, Contract Certification Guard & Verdict Coverage Recovery
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (AIS 4.2d implemented & tested locally at Alembic `026_ais42d_contract_intelligence_and_manual_actions`; preserves AIS 4.2c Four-Agent architecture & live Server 1/2 topology; live Server 1 deployment & Mode A/B/C GPU benchmarks pending UPLA Gate 1/2 approval)
+- **Status:** Maintained (AIS 4.2e implemented & tested locally on Alembic `026_ais42d_contract_intelligence_and_manual_actions`; preserves AIS 4.2c Four-Agent architecture & live Server 1/2 topology; live Server 1 deployment & Mode A/B/C GPU benchmarks pending UPLA Gate 1/2 approval)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
 - **Last Verified:** 2026-12-11T15:30:00+05:30
 
@@ -20,7 +20,7 @@
 Verdictum AI is an evidence-grounded, independently governed Security Operations Center (SOC) alert triage and detection-engineering platform designed for FortiSIEM incident workflows. Its primary architectural goal is separating deterministic evidence measurement, three-valued SIEM correlation execution, local LLM security reasoning, and independent application-level verdict publication governance so that no model hallucination, stale cache, or missing telemetry can silently issue an unsafe True Positive (TP) or False Positive (FP) verdict.
 
 The platform operates across a two-server native Linux topology:
-1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (62 SQLAlchemy models at Alembic head `026_ais42d_contract_intelligence_and_manual_actions`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines (`EVALUATOR_VERSION=3.6.1`, `MAX_EXPANDED_GROUP_MEMBERS=100000`), `DependencyResolutionService`, `RuleContractIntelligenceService`, `ManualActionCenterService`, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, `DynamicPromptEngine` (`v4.2d-four-agent`), and `VerdictGovernanceEngine` (`GOVERNANCE_POLICY_VERSION=3.5.0`).
+1. **Verdictum Core (`verdictum-core-01`, `172.26.41.240`)**: Hosts the Next.js 16.4.5 frontend, FastAPI backend, PostgreSQL database (62 SQLAlchemy models at Alembic head `026_ais42d_contract_intelligence_and_manual_actions`), Redis broker/cache, Celery workers, FortiSIEM incident/event connector & XML rule acquisition services, Deterministic Evidence & Rule Engines (`EVALUATOR_VERSION=3.6.1`, `MAX_EXPANDED_GROUP_MEMBERS=100000`), `DependencyResolutionService`, `RuleContractIntelligenceService`, `ManualActionCenterService`, `VerifiedIntelligencePackage` builder, `UniversalPromptEngine`, `DynamicPromptEngine` (`v4.2e-four-agent`), and `VerdictGovernanceEngine` (`GOVERNANCE_POLICY_VERSION=3.5.0`).
 2. **Verdictum Cortex (`verdictum-cortex-01`, `13.204.214.64:8000/v1`)**: Hosts the local `Qwen/Qwen3-14B-AWQ` model served via an OpenAI-compatible vLLM endpoint with an effective `max_model_len=8192`, firewalled strictly to accept ingress from Server 1.
 
 ---

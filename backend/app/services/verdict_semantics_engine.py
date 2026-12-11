@@ -464,7 +464,7 @@ class VerdictSemanticsEngine:
     ) -> str:
         raw = str(archetype or "GENERIC_UNKNOWN").upper().strip()
         rid_l = str(rule_id or "").lower()
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-")):
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-")):
             if raw in ("POLICY_VIOLATION", "WEB_FILTER_POLICY") or "web_pol" in rid_l:
                 return "WEB_FILTER_POLICY"
             return CANONICAL_ARCHETYPE_MAP.get(raw, "GENERIC_UNKNOWN")
@@ -481,7 +481,7 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
             return AIS41_C4_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
             return AIS41_C3_SEMANTIC_OVERRIDES[canon]
@@ -538,7 +538,8 @@ class VerdictSemanticsEngine:
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        is_ais42b = bool(candidate_profile and str(candidate_profile).startswith(("AIS42B-", "AIS42C-", "AIS42D-")))
+        is_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        is_ais42b = is_ais42e or bool(candidate_profile and str(candidate_profile).startswith(("AIS42B-", "AIS42C-", "AIS42D-")))
         is_c4 = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
         is_c4d = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
         is_c2_or_c3 = is_c2 or is_c3 or is_c4
@@ -560,8 +561,11 @@ class VerdictSemanticsEngine:
                     and ac in (ActivityCharacterization.MALICIOUS, ActivityCharacterization.SUSPICIOUS)
                 ):
                     issues.append("Proposed TRUE_POSITIVE contradicts detection_validity=NOT_CONFIRMED.")
-            if ac == ActivityCharacterization.BENIGN_AUTHORIZED and au == AuthorizationStatus.VERIFIED_AUTHORIZED:
-                issues.append("Proposed TRUE_POSITIVE contradicts BENIGN_AUTHORIZED + VERIFIED_AUTHORIZED.")
+            if ac == ActivityCharacterization.BENIGN_AUTHORIZED and (
+                au == AuthorizationStatus.VERIFIED_AUTHORIZED
+                or (is_ais42e and mapping.archetype != "OPERATIONAL_MONITORING")
+            ):
+                issues.append("Proposed TRUE_POSITIVE contradicts activity_characterization=BENIGN_AUTHORIZED.")
             if ac == ActivityCharacterization.OPERATIONAL_ISSUE and not mapping.operational_is_tp_when_confirmed:
                 is_lockout_rule = is_ais42b and mapping.archetype == "AUTHENTICATION_SECURITY" and "lockout" in str(rule_id or "").lower()
                 if not (is_c2 and mapping.archetype == "CONFIGURATION_MONITORING") and not (is_lockout_rule and dv == DetectionValidity.CONFIRMED and au != AuthorizationStatus.VERIFIED_AUTHORIZED):

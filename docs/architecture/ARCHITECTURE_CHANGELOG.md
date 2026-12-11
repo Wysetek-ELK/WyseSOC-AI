@@ -1,5 +1,15 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.2e: Organizational Authorization Reconciliation, Contract Certification Guard, Prompt Compaction & Validator Precision (2026-12-11)
+
+- **Status:** `NO ARCHITECTURAL TOPOLOGY OR DB SCHEMA CHANGE — IMPLEMENTED_AND_TESTED_LOCALLY` (Preserves AIS 4.2c Four-Agent topology, Alembic `026`, Server 2 `Qwen/Qwen3-14B-AWQ`, and disabled operational publication; live UPLA Gate 1/2 deploy and post-deploy DEV20/H100 `MODE_C` benchmarks pending).
+- **Architecture Before & After:**
+  - **Before (`5394ca6a`):** `ManualActionCenterService` only scanned `OrganizationalContextRecord` (`PENDING`/`EXPIRED`), omitting uncovered cohort authorization buckets (`0` `ORGANIZATIONAL_AUTHORIZATION` actions), and allowed `RULE_CONTRACT_CERTIFICATION` actions to be marked `RESOLVED` without certifying underlying `RuleContractRecord` rows. `DynamicPromptEngine` (`v4.2d`) exceeded `target_input_budget` on dense incidents (`>7,424` tokens), `VerdictSemanticsEngine`/`ModularVerdictValidator` lacked a `BENIGN_AUTHORIZED` + `TRUE_POSITIVE` / `ipsec-tunnel` guard (`#109`), `ModelClaimExtractor` rejected partial `key=value` `SCAN_SUMMARY` citations (`#2990`/`#11055`), and `AIS32BenchmarkService.get_run_status` reported `MODE_B` instead of `MODE_C` when pending.
+  - **After (AIS 4.2e, `VAI-67`):**
+    - `manual_action_center_service.py`: Reconciles active frozen cohorts against `APPROVED` `EXPLICIT_AUTHORIZATION` records (strictly separating non-authorizing `VERIFIED_INVENTORY`), deduplicates authorization requests by `(tenant, context_type, activity_scope)`, blocks blind `RESOLVED` on uncertified `RULE_CONTRACT_CERTIFICATION` actions, and reopens uncertified `RESOLVED` contract items (`REOPENED_UNVERIFIED_CONTRACT`).
+    - `agents/dynamic_prompt_engine.py`, `universal_prompt_engine.py`, `ais32_benchmark_service.py`, `api/ais32_intelligence.py`, `Ais32IntelligencePanel.tsx`: Added `v4.2e-four-agent` (`AIS42E-CANDIDATE`) with sub-budget header reservation, stripped duplicate policy/archetype blocks, tightened `canon_cap=12`, and fixed `get_run_status` `MODE_C` normalization.
+    - `verdict_semantics_engine.py`, `modular_verdict_validator.py`, `model_claim_extractor.py`, `verdict_governance_engine.py`, `verdict_pipeline.py`: Added `BENIGN_AUTHORIZED` TP contradiction guard, `ipsec-tunnel` outside-country TP guard, and structured `key=value` summary comparison for `SCAN_SUMMARY` claims.
+
 ## AIS 4.2d: Automated Rule Contract Intelligence, Risk-Based Batch Certification, Centralized Manual Action Center & Four-Agent Optimization (2026-12-11)
 
 - **Status:** `IMPLEMENTED_AND_TESTED_LOCALLY` (Preserves Four-Agent intelligence topology & Server 2 `Qwen/Qwen3-14B-AWQ`; adds additive Mig `026` schema + deterministic automation & Studio UIs; live Server 1 UPLA Gate 1/2 deploy & Mode A/B/C benchmarks pending).

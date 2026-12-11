@@ -774,7 +774,8 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_ais42d = bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
+        is_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        is_ais42d = is_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
         is_ais42c = is_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
         is_ais42b = is_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
         is_ais42a = bool(candidate_profile and str(candidate_profile).startswith("AIS42A-"))
@@ -1176,8 +1177,13 @@ class UniversalPromptEngine:
                 browsing_profile_line: Optional[str] = None
                 if use_prompt_c4e and pre_llm_suff.signals.get("is_browsing_fp"):
                     sig = pre_llm_suff.signals
+                    profile_label = (
+                        "Verified Web/HTTPS Browsing Summary (do NOT invent field='deterministic_browsing_profile'; cite exact EV-* values below)"
+                        if is_ais42e
+                        else "Deterministic Browsing Telemetry Profile: VERIFIED"
+                    )
                     browsing_profile_line = (
-                        f"- Deterministic Browsing Telemetry Profile: VERIFIED (services={sig.get('services')}, "
+                        f"- {profile_label} (services={sig.get('services')}, "
                         f"ports={sig.get('dst_ports')}, denied_flows={sig.get('denied_flow_count', 0)}, "
                         f"bytes_in={sig.get('total_in_bytes')}, bytes_out={sig.get('total_out_bytes')}, "
                         f"transient_teardown_pct={sig.get('transient_teardown_pct', 0.0)}% <= 20%). "
@@ -1572,7 +1578,7 @@ class UniversalPromptEngine:
                     }
 
             # 4. Prioritize diverse distinct canonical records alongside deterministic_event_summary
-            canon_cap = 16 if use_prompt_c4d else 28
+            canon_cap = 12 if is_ais42e else (16 if use_prompt_c4d else 28)
             if use_prompt_c4d and isinstance(work_payload.get("canonical_evidence"), list):
                 low_sig_prefixes = (
                     "telemetry.reporting", "telemetry.profile", "telemetry.incident",
@@ -2115,7 +2121,7 @@ class UniversalPromptEngine:
 
         # Check contradictory verdict vs explanation
         reason_l = str(eff_reason or "").lower()
-        if norm_verdict == "TRUE_POSITIVE" and any(p in reason_l for p in ("this is a false positive", "benign and authorized", "no malicious or anomalous activity")):
+        if norm_verdict == "TRUE_POSITIVE" and any(p in reason_l for p in ("this is a false positive", "benign and authorized", "no malicious or anomalous activity", "no evidence of malicious activity")):
             issues.append("CONTRADICTORY_VERDICT_AND_EXPLANATION: verdict=TRUE_POSITIVE but reason states benign/false positive")
         elif norm_verdict == "FALSE_POSITIVE" and any(p in reason_l for p in ("this is a true positive", "confirmed malicious attack", "confirmed unauthorized compromise")):
             issues.append("CONTRADICTORY_VERDICT_AND_EXPLANATION: verdict=FALSE_POSITIVE but reason states confirmed malicious attack")

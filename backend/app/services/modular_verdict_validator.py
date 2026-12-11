@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42d = bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
+        use_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        use_ais42d = use_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
         use_ais42c = use_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
         use_ais42b = use_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
         use_ais42 = use_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
@@ -745,7 +746,32 @@ class ModularVerdictValidator:
             elif use_c3 and canon_arch == "AUTHENTICATION_SECURITY" and use_ais42b:
                 # Successful-logon anomaly rules without failures, lockouts, cleartext ports, TI, or prohibition require authorization verification
                 au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
-                if "anomaly_successful_logon" in rule_id_l:
+                if use_ais42e and "outside_country" in rule_id_l:
+                    ev_types_l = {
+                        str(r.observed_value or "").lower().strip()
+                        for r in normalization_result.records
+                        if str(r.source_field or "").lower() in ("security.event_type", "security.raw_event_type")
+                    }
+                    is_tunnel_only = bool(ev_types_l) and all(
+                        "ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et
+                        for et in ev_types_l
+                    )
+                    has_ti_auth = any(
+                        str(r.source_field or "").lower().startswith(("threat_intel.", "ioc."))
+                        for r in normalization_result.records
+                    )
+                    if is_tunnel_only and not has_ti_auth and not has_org_prohibition:
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "REJECTED"
+                        reason_codes.append("RULE_EVENT_TYPE_MISMATCH")
+                        failed_check = "AUTH_TUNNEL_MISMATCH_CHECK"
+                        failure_severity = "HIGH"
+                        failure_classification = "CONTRADICTION"
+                        action_directive = (
+                            "Outside-country user VPN logon rule fired solely on ipsec-tunnel status event; "
+                            "cannot substantiate TRUE_POSITIVE without malicious TI or unauthorized logon evidence."
+                        )
+                if final_verdict == "TRUE_POSITIVE" and "anomaly_successful_logon" in rule_id_l:
                     has_auth_risk_signal = any(
                         any(
                             tok in str(r.observed_value or "").lower()

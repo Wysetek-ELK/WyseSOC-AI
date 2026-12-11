@@ -32,6 +32,7 @@ from app.services.universal_prompt_engine import (
 
 DYNAMIC_PROMPT_ENGINE_VERSION = "v4.2c-four-agent"
 DYNAMIC_PROMPT_ENGINE_VERSION_42D = "v4.2d-four-agent"
+DYNAMIC_PROMPT_ENGINE_VERSION_42E = "v4.2e-four-agent"
 
 _CORE_POLICY_AIS42C = (
     _CORE_POLICY_AIS42
@@ -138,6 +139,25 @@ _ARCHETYPE_GUIDANCE_AIS42D: Dict[str, str] = {
     ),
 }
 
+_ARCHETYPE_GUIDANCE_AIS42E: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42D,
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION`/`AUTHORIZED_SERVICE` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "CRITICAL TUNNEL-MISFIRE RULE: If `security.event_type` shows `ipsec-tunnel-up` or `ipsec-tunnel-down` (not a user VPN logon) firing on `PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY` without TI or prohibited policy -> MUST output `proposed_verdict='FALSE_POSITIVE'`, `detection_validity='NOT_CONFIRMED'`, `activity_characterization='BENIGN_AUTHORIZED'`, `operational_impact='NOT_DETECTED'`, `authorization_status='NOT_APPLICABLE'` (NEVER `TRUE_POSITIVE`). "
+        "Repeated authentication failures (`PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_AUDIT_ACCOUNT_LOCKED`, `PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE`. "
+        "Permitted external outbound cleartext credential protocols (`PH_RULE_CLEARTEXT_PWD_OUTBOUND` on ports 21/23/110/143 `INTERNAL_TO_EXTERNAL` to external hosts with bytes exchanged and no Section 5 exemption) -> `TRUE_POSITIVE` (do NOT require an extra exemption-absence record for confirmed external cleartext transmission); ONLY internal POP3/IMAP (110/143 `INTERNAL_TO_INTERNAL`) with `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION`. "
+        "High-volume successful logons (`PH_RULE_ANOMALY_SUCCESSFUL_LOGON`) without failures, lockouts, TI, or `VERIFIED_UNAUTHORIZED` -> `REQUIRES_ATTENTION`."
+    ),
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) `Section 5` authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`, `grants_auth=True, in_scope=True`); OR "
+        "(b) web/HTTPS/DNS browsing telemetry shows standard web/DNS/CDN/app ports (`80,443,53,8080,8443`), `bytes_received_total > 0`, zero restricted admin ports (`21,22,23,135,445,1433,3306,3389,5900`), teardown/deny rate `<=20%`, and zero TI. "
+        "CRITICAL GROUNDING RULE: For `supporting_claims`, NEVER invent `field='deterministic_browsing_profile'` or `asserted_value='VERIFIED'`; ALWAYS cite exact canonical fields and exact observed strings from the Evidence Ledger (`scan.tcp_behavior_summary`, `network.destination_port`, `network.bytes_in`, `network.service`). "
+        "Classify `TRUE_POSITIVE` (`SUSPICIOUS`, `CONFIRMED`) for sustained external (`EXTERNAL_TO_INTERNAL`) multi-port or horizontal scans hitting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) without `AUTHORIZED_SCANNER`, or corroborated malicious TI. "
+        "Ambiguous internal-only denied scans without restricted targets or authorization -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+}
+
 _FOUR_AGENT_OUTPUT_EXTENSION = """
 Return ONLY valid JSON with all required fields:
 {
@@ -207,28 +227,38 @@ class DynamicPromptEngine:
         if cached is not None:
             return cache_key, cached
 
-        guide_map = (
-            _ARCHETYPE_GUIDANCE_AIS42D
-            if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42D
-            else _ARCHETYPE_GUIDANCE_AIS42C
-        )
+        if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+            guide_map = _ARCHETYPE_GUIDANCE_AIS42E
+        elif prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42D:
+            guide_map = _ARCHETYPE_GUIDANCE_AIS42D
+        else:
+            guide_map = _ARCHETYPE_GUIDANCE_AIS42C
         arch_guide = guide_map.get(
             requirements.archetype,
             guide_map["FIREWALL_SECURITY"],
         )
+        max_conds = 6 if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E else 8
         cond_lines = [
             f"- [{ 'MANDATORY' if c.mandatory else 'OPTIONAL' }] {c.attribute} {c.operator} {','.join(c.expected_values[:4])}"
-            for c in (requirements.mandatory_conditions + requirements.optional_conditions)[:8]
+            for c in (requirements.mandatory_conditions + requirements.optional_conditions)[:max_conds]
         ]
-        lines = [
-            f"## RULE INVESTIGATION REQUIREMENTS (rule={requirements.rule_id}, category={requirements.incident_category.value}, archetype={requirements.archetype})",
-            f"Detection Objective: {requirements.detection_objective[:280]}",
-            f"Rule Validity vs Maliciousness: {requirements.detection_validity_vs_maliciousness_note}",
-            arch_guide,
-            *cond_lines,
-            f"Required Evidence Fields: {', '.join(requirements.mandatory_evidence_requirements[:12])}",
-            f"Applicable Org Context Types: {', '.join(requirements.organizational_context_requirements[:10])}",
-        ]
+        if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+            lines = [
+                f"## RULE INVESTIGATION REQUIREMENTS (rule={requirements.rule_id}, category={requirements.incident_category.value}, archetype={requirements.archetype})",
+                arch_guide,
+                *cond_lines,
+                f"Required Evidence Fields: {', '.join(requirements.mandatory_evidence_requirements[:10])}",
+            ]
+        else:
+            lines = [
+                f"## RULE INVESTIGATION REQUIREMENTS (rule={requirements.rule_id}, category={requirements.incident_category.value}, archetype={requirements.archetype})",
+                f"Detection Objective: {requirements.detection_objective[:280]}",
+                f"Rule Validity vs Maliciousness: {requirements.detection_validity_vs_maliciousness_note}",
+                arch_guide,
+                *cond_lines,
+                f"Required Evidence Fields: {', '.join(requirements.mandatory_evidence_requirements[:12])}",
+                f"Applicable Org Context Types: {', '.join(requirements.organizational_context_requirements[:10])}",
+            ]
         block = "\n".join(ln for ln in lines if ln)
         # Bound cache size to prevent unbounded memory growth
         if len(cls._RULE_INSTRUCTION_CACHE) >= 512:
@@ -258,10 +288,12 @@ class DynamicPromptEngine:
         Reuses UniversalPromptEngine for canonical payload preparation, remote /tokenize parity,
         and deterministic multi-step compaction.
         """
+        is_42e = str(candidate_profile or "").startswith("AIS42E-")
+        is_42d = str(candidate_profile or "").startswith("AIS42D-")
         eff_prompt_ver = (
-            DYNAMIC_PROMPT_ENGINE_VERSION_42D
-            if str(candidate_profile or "").startswith("AIS42D-")
-            else cls.VERSION
+            DYNAMIC_PROMPT_ENGINE_VERSION_42E
+            if is_42e
+            else (DYNAMIC_PROMPT_ENGINE_VERSION_42D if is_42d else cls.VERSION)
         )
         cache_key, rule_instructions = cls.get_or_build_rule_instructions(
             requirements=requirements,
@@ -292,6 +324,8 @@ class DynamicPromptEngine:
             f"{rule_instructions}\n\n"
         )
         eff_budget = int(target_input_budget or 7424)
+        # Account only for net header overhead beyond the stripped legacy ARCHETYPE/Prohibited blocks
+        sub_budget = max(2048, eff_budget - 150) if is_42e else target_input_budget
 
         composed = await UniversalPromptEngine.compose_prompt(
             mode="MODE_B",
@@ -302,7 +336,7 @@ class DynamicPromptEngine:
             fortisiem_incident_id=requirements.incident_id,
             max_context_tokens=max_context_tokens,
             max_completion_tokens=max_completion_tokens,
-            target_input_budget=target_input_budget,
+            target_input_budget=sub_budget,
             verify_remote_tokenize=verify_remote_tokenize,
             prebuilt_intel_package=prebuilt_intel_package,
             rag_block=evidence_bundle.rag_precedents_block or "",
@@ -316,16 +350,19 @@ class DynamicPromptEngine:
         # Replace legacy ARCHETYPE (...) paragraph in base_sys when rule_instructions already supplies the versioned archetype guidance
         import re as _re
         dedup_base_sys = _re.sub(r"\n*ARCHETYPE\s*\([^)]+\):[^\n]*", "", base_sys, count=1).lstrip()
+        if is_42e:
+            dedup_base_sys = _re.sub(r"\n*Prohibited Assumptions:\n(?:- [^\n]*\n?)*", "\n", dedup_base_sys, count=1).lstrip()
         composed_sys = four_agent_header + dedup_base_sys
         user_msg = str(composed.get("user_content") or composed.get("user_message") or "")
         tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)
         if tok_count > eff_budget:
             # Preserve exact versioned header + archetype guidance while trimming redundant condition lines
-            guide_map = (
-                _ARCHETYPE_GUIDANCE_AIS42D
-                if eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42D
-                else _ARCHETYPE_GUIDANCE_AIS42C
-            )
+            if eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+                guide_map = _ARCHETYPE_GUIDANCE_AIS42E
+            elif eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42D:
+                guide_map = _ARCHETYPE_GUIDANCE_AIS42D
+            else:
+                guide_map = _ARCHETYPE_GUIDANCE_AIS42C
             arch_only = guide_map.get(requirements.archetype, guide_map["FIREWALL_SECURITY"])
             compact_hdr = (
                 f"# DYNAMIC PROMPT ({eff_prompt_ver}) | rule_cache={cache_key} | "
@@ -349,9 +386,9 @@ class DynamicPromptEngine:
         composed["dynamic_prompt_version"] = eff_prompt_ver
         composed["rule_instruction_cache_key"] = cache_key
         composed["prompt_version"] = (
-            f"AIS42D_DYNAMIC_{eff_prompt_ver}"
-            if str(candidate_profile or "").startswith("AIS42D-")
-            else f"AIS42C_DYNAMIC_{eff_prompt_ver}"
+            f"AIS42E_DYNAMIC_{eff_prompt_ver}"
+            if is_42e
+            else (f"AIS42D_DYNAMIC_{eff_prompt_ver}" if is_42d else f"AIS42C_DYNAMIC_{eff_prompt_ver}")
         )
         if isinstance(composed.get("wire_token_audit"), dict):
             composed["wire_token_audit"]["local_estimate_with_dynamic_header"] = tok_count

@@ -71,7 +71,7 @@ export function Ais32IntelligencePanel({
   const [runKeyInput, setRunKeyInput] = useState("");
   const [benchCohort, setBenchCohort] = useState("AIS_4_1_DEV20");
   const [benchMode, setBenchMode] = useState<"MODE_A" | "MODE_B" | "MODE_C">("MODE_C");
-  const [benchProfile, setBenchProfile] = useState("AIS42D-CANDIDATE");
+  const [benchProfile, setBenchProfile] = useState("AIS42E-CANDIDATE");
   const [recoveringEvidence, setRecoveringEvidence] = useState(false);
   const [recoveryResult, setRecoveryResult] = useState<Record<string, any> | null>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
@@ -1047,6 +1047,7 @@ export function Ais32IntelligencePanel({
                       onChange={(e) => setBenchProfile(e.target.value)}
                       className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono"
                     >
+                      <option value="AIS42E-CANDIDATE">AIS42E-CANDIDATE</option>
                       <option value="AIS42D-CANDIDATE">AIS42D-CANDIDATE</option>
                       <option value="AIS42C-CANDIDATE">AIS42C-CANDIDATE</option>
                       <option value="AIS42B-CANDIDATE">AIS42B-CANDIDATE</option>

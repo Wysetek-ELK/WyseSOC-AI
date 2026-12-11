@@ -652,6 +652,21 @@ class AIS32BenchmarkService:
             if already_completed is not None:
                 done_fids.add(fid)
                 continue
+            # Remove any prior failed/overflow attempt for this (run_key, mode, fid) before retrying
+            stale_prior = (
+                await db.execute(
+                    select(IntelligenceExecutionRecord).where(
+                        IntelligenceExecutionRecord.run_key == actual_run_key,
+                        IntelligenceExecutionRecord.mode == mode_u,
+                        IntelligenceExecutionRecord.fortisiem_incident_id == fid,
+                        IntelligenceExecutionRecord.execution_status != "COMPLETED",
+                    )
+                )
+            ).scalars().all()
+            if stale_prior:
+                for sp_row in stale_prior:
+                    await db.delete(sp_row)
+                await db.flush()
             inc = (
                 await db.execute(
                     select(Incident)
@@ -2771,7 +2786,16 @@ class AIS32BenchmarkService:
                 target_fids = [it.fortisiem_incident_id for it in c_items]
 
         by_mode: Dict[str, Dict[str, Any]] = {}
-        modes_present = sorted({r.mode for r in rows} | ({("MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B")} if mode else set()))
+        mode_norm_u = (
+            (
+                "MODE_A"
+                if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL")
+                else ("MODE_C" if str(mode).upper().strip() in ("C", "MODE_C", "FOUR_AGENT") else "MODE_B")
+            )
+            if mode
+            else None
+        )
+        modes_present = sorted({r.mode for r in rows} | ({mode_norm_u} if mode_norm_u else set()))
         for m in modes_present:
             m_rows = [r for r in rows if r.mode == m]
             comp = sorted({r.fortisiem_incident_id for r in m_rows if r.execution_status == "COMPLETED"})

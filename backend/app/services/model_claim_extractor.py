@@ -122,6 +122,21 @@ def compare_evidence_values(field: str, asserted: Any, observed: Any) -> bool:
             except ValueError:
                 pass
 
+    # 6d. Key=Value Summary Comparison (e.g. scan.tcp_behavior_summary, scan.destination_scope)
+    if "=" in raw_obs and ("=" in raw_assert or any(tok in clean_field for tok in ("scan.", "summary", "scope"))):
+        obs_kv: Dict[str, str] = {}
+        for seg in re.split(r"[,;]\s*", raw_obs):
+            if "=" in seg:
+                k, v = seg.split("=", 1)
+                obs_kv[k.strip().lower()] = v.strip().lower()
+        if obs_kv and "=" in raw_assert:
+            assert_pairs = [seg.split("=", 1) for seg in re.split(r"[,;]\s*", raw_assert) if "=" in seg]
+            if assert_pairs and all(
+                k.strip().lower() in obs_kv and obs_kv[k.strip().lower()] == v.strip().lower()
+                for k, v in assert_pairs
+            ):
+                return True
+
     # 7. Substring / Case-Insensitive String Match
     assert_lower = raw_assert.lower()
     obs_lower = raw_obs.lower()

@@ -202,17 +202,35 @@ class ManualActionCenterService:
                 "metadata": {"blocker_key": bkey, "rule_count": len(pairs)},
             })
 
-        # 2. ORGANIZATIONAL_AUTHORIZATION (PENDING/UNVERIFIED authorizing records — excludes the 36 inventory-only rows)
+        # 2. ORGANIZATIONAL_AUTHORIZATION:
+        #    (a) Pending/unverified/expired EXPLICIT_AUTHORIZATION records (excludes the 36 VERIFIED_INVENTORY rows)
+        #    (b) Uncovered cohort authorization gaps across active cohorts, deduplicated by (tenant, policy/context_type, activity_scope)
         org_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
         org_pending_groups: Dict[tuple[str, str], List[OrganizationalContextRecord]] = defaultdict(list)
+        approved_explicit_auth: List[OrganizationalContextRecord] = []
+        inventory_by_customer: Dict[str, List[str]] = defaultdict(list)
+
         for o in org_rows:
             auth_cls = OrganizationalContextService.classify_authorization_classification(o.context_type, o.metadata_json)
             if auth_cls == "VERIFIED_INVENTORY":
-                continue  # Inventory never generates authorization requests on its own
+                if o.approval_status == "APPROVED":
+                    inventory_by_customer[o.customer].append(o.id)
+                continue  # Inventory never grants authorization or generates auth requests on its own
             is_expired = bool(o.valid_until and o.valid_until < now)
             if o.approval_status == "PENDING" or (o.approval_status == "APPROVED" and (o.verification_status != "VERIFIED" or is_expired)):
                 scope_key = ",".join(sorted(str(x) for x in ((o.metadata_json or {}).get("allowed_rules") or []))) or "TENANT_WIDE"
                 org_pending_groups[(o.customer, f"{o.context_type}:{scope_key}")].append(o)
+            elif o.approval_status == "APPROVED" and o.verification_status == "VERIFIED" and not is_expired:
+                approved_explicit_auth.append(o)
+
+        def _is_scope_authorized(cust: str, ctype: str, rules_set: Set[str]) -> bool:
+            for rec in approved_explicit_auth:
+                if rec.customer != cust or str(rec.context_type or "").upper() != str(ctype or "").upper():
+                    continue
+                rec_rules = {str(x).strip() for x in ((rec.metadata_json or {}).get("allowed_rules") or []) if str(x).strip()}
+                if not rec_rules or not rules_set or rules_set.issubset(rec_rules):
+                    return True
+            return False
 
         for (cust, okey), recs in org_pending_groups.items():
             ctype = recs[0].context_type
@@ -244,7 +262,89 @@ class ManualActionCenterService:
                 "affected_rules": rules_aff[:30],
                 "affected_incidents": sorted(set(incs_aff))[:30],
                 "incident_coverage_impact": len(set(incs_aff)),
-                "metadata": {"context_type": ctype, "record_ids": [r.id for r in recs]},
+                "metadata": {
+                    "context_type": ctype,
+                    "record_ids": [r.id for r in recs],
+                    "reconciled_inventory_count": len(inventory_by_customer.get(cust, [])),
+                    "inventory_grants_authorization": False,
+                },
+            })
+
+        # Discover missing explicit authorization gaps from active cohorts and deduplicate by (tenant, policy/context_type, activity_scope)
+        cohort_auth_buckets: Dict[tuple[str, str], Dict[str, Any]] = {}
+        active_cohorts = (
+            await db.execute(select(BenchmarkCohort.cohort_key))
+        ).scalars().all()
+        for ck in active_cohorts:
+            if ck not in ("AIS_4_1_DEV20", "AIS_3_0_INDEPENDENT_HOLDOUT_100", "AIS_3_3_PILOT_COHORT"):
+                continue
+            try:
+                disc = await OrganizationalContextService.discover_proposed_context_for_cohort(
+                    db, cohort_key=ck, persist=False
+                )
+            except Exception:
+                continue
+            for item in (disc.get("missing_manual_context_required") or []):
+                cust = str(item.get("customer") or "").strip()
+                ctype = str(item.get("context_type") or "").strip()
+                if not cust or not ctype:
+                    continue
+                rules_list = sorted({str(r).strip() for r in (item.get("affected_rules") or []) if str(r).strip()})
+                scope_key = ",".join(rules_list) if rules_list else "TENANT_WIDE"
+                okey = f"{ctype}:{scope_key}"
+                if (cust, okey) in org_pending_groups:
+                    continue
+                if _is_scope_authorized(cust, ctype, set(rules_list)):
+                    continue
+                b = cohort_auth_buckets.setdefault(
+                    (cust, okey),
+                    {
+                        "customer": cust,
+                        "context_type": ctype,
+                        "scope_key": scope_key,
+                        "rules": set(),
+                        "incidents": set(),
+                        "entities": set(),
+                        "cohorts": set(),
+                    },
+                )
+                b["rules"].update(rules_list)
+                b["incidents"].update(str(x) for x in (item.get("needed_for_incidents") or []) if str(x).strip())
+                b["entities"].update(str(x) for x in (item.get("observed_candidates_requiring_human_confirmation") or []) if str(x).strip())
+                b["cohorts"].add(ck)
+
+        for (cust, okey), b in sorted(cohort_auth_buckets.items()):
+            ctype = b["context_type"]
+            rules_aff = sorted(b["rules"])
+            incs_aff = sorted(b["incidents"])
+            entities = sorted(b["entities"])
+            dedup = f"ORG:{okey}"
+            candidates.append({
+                "action_id": _short_action_id("ORG", cust, dedup),
+                "category": "ORGANIZATIONAL_AUTHORIZATION",
+                "priority": "P0" if incs_aff else "P1",
+                "customer": cust,
+                "dedup_key": dedup,
+                "title": f"[{cust}] Onboard explicit {ctype} authorization ({len(incs_aff)} incident(s))",
+                "blocking_reason": (
+                    f"No active EXPLICIT_AUTHORIZATION record covers {ctype} for tenant '{cust}' "
+                    f"(scope={b['scope_key']}; {len(inventory_by_customer.get(cust, []))} inventory record(s) are non-authorizing)"
+                ),
+                "required_evidence": "Authoritative ITSM change ticket, approved scanner/DNS/data-transfer register, or signed policy exception with UTC validity window",
+                "recommended_resolution": "Onboard explicit EXPLICIT_AUTHORIZATION record with supporting_evidence in Agent Intelligence Studio -> Organizational Intelligence.",
+                "responsible_role": "Tenant Owner / SOC Admin",
+                "navigation_path": "/agent-intelligence-studio?tab=organizational_intelligence",
+                "affected_rules": rules_aff[:30],
+                "affected_incidents": incs_aff[:30],
+                "incident_coverage_impact": len(incs_aff),
+                "metadata": {
+                    "context_type": ctype,
+                    "activity_scope": b["scope_key"],
+                    "observed_entities": entities[:20],
+                    "cohorts": sorted(b["cohorts"]),
+                    "reconciled_inventory_count": len(inventory_by_customer.get(cust, [])),
+                    "inventory_grants_authorization": False,
+                },
             })
 
         # 3. FORTISIEM_DEPENDENCY_GAP
@@ -448,17 +548,25 @@ class ManualActionCenterService:
                 db.add(row)
                 opened += 1
             else:
-                # Never reopen a deliberately DISMISSED/RESOLVED item unless condition actually changed,
-                # and if it was AUTO_RESOLVED earlier and reappeared (e.g. rule became STALE), reopen cleanly.
+                # Reopen AUTO_RESOLVED items if drift recurs, and reopen RULE_CONTRACT_CERTIFICATION items
+                # that were manually marked RESOLVED without actually certifying the underlying RuleContractRecord.
                 prev_hist = list(existing.audit_history_json or [])
-                if existing.status == "AUTO_RESOLVED":
+                if existing.status == "AUTO_RESOLVED" or (
+                    existing.status == "RESOLVED" and cand["category"] == "RULE_CONTRACT_CERTIFICATION"
+                ):
+                    reopen_ev = (
+                        "REOPENED_UNVERIFIED_CONTRACT"
+                        if existing.status == "RESOLVED"
+                        else "REOPENED_BY_RUNTIME_DRIFT"
+                    )
                     existing.status = "OPEN"
                     existing.resolved_by = None
                     existing.resolved_at = None
+                    existing.resolution_notes = ""
                     prev_hist.append({
                         "timestamp": now_iso,
                         "actor": actor_username,
-                        "event": "REOPENED_BY_RUNTIME_DRIFT",
+                        "event": reopen_ev,
                         "status": "OPEN",
                     })
                 existing.priority = cand["priority"]
@@ -597,6 +705,28 @@ class ManualActionCenterService:
             raise ValueError("resolution_status must be 'RESOLVED' or 'DISMISSED'.")
         if not str(notes or "").strip():
             raise ValueError("Explicit human resolution notes / supporting evidence reference required.")
+        if row.category == "RULE_CONTRACT_CERTIFICATION" and st_u == "RESOLVED":
+            aff_rules = [str(r) for r in (row.affected_rules_json or []) if str(r).strip()]
+            if aff_rules:
+                c_rows = (
+                    await db.execute(
+                        select(RuleContractRecord).where(
+                            RuleContractRecord.fortisiem_rule_id.in_(aff_rules),
+                            RuleContractRecord.is_active.is_(True),
+                        )
+                    )
+                ).scalars().all()
+                uncertified = [
+                    c.fortisiem_rule_id
+                    for c in c_rows
+                    if str(c.approval_state or "").upper() not in ("CERTIFIED", "APPROVED")
+                ]
+                if not c_rows or uncertified:
+                    raise ValueError(
+                        "Cannot mark RULE_CONTRACT_CERTIFICATION resolved while underlying contracts remain uncertified "
+                        f"({', '.join(uncertified[:5]) or 'missing contracts'}). Execute certification under "
+                        "Agent Intelligence Studio -> Contracts & Batch Cert."
+                    )
 
         now = utc_now()
         row.status = st_u
