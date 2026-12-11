@@ -1,5 +1,17 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.2d: Automated Rule Contract Intelligence, Risk-Based Batch Certification, Centralized Manual Action Center & Four-Agent Optimization (2026-12-11)
+
+- **Status:** `IMPLEMENTED_AND_TESTED_LOCALLY` (Preserves Four-Agent intelligence topology & Server 2 `Qwen/Qwen3-14B-AWQ`; adds additive Mig `026` schema + deterministic automation & Studio UIs; live Server 1 UPLA Gate 1/2 deploy & Mode A/B/C benchmarks pending).
+- **Architecture Before & After:**
+  - **Before (AIS 4.2c, `41724ccd`):** Four-Agent Orchestrator (`Understand → Investigate → Verify → Analyze → Govern → Publish`) and `EvidencePreservationSnapshot` deployed, but contract verification/certification was manual rule-by-rule in an unpaginated Studio table, `ais32_benchmark_service.py` `MODE_C` skipped claim derivation & trace persistence, and human actions across contracts, org auth, dependencies, ground truth, and evidence were scattered.
+  - **After (AIS 4.2d, `VAI-66`):**
+    - **Database & Schema (`models/ais32_intelligence.py`, Mig `026`):** Extended `ais32_rule_contracts` non-destructively (`lifecycle_state`, `risk_tier`, `priority_tier`, `incident_count`, `dependency_status`, `batch_eligible`, `equivalence_group_key`, `verification_summary_json`, `stale_reason`) and added `contract_batch_certifications` and `manual_action_items`.
+    - **Automated Contract Intelligence & Risk-Based Batch Certification (`rule_contract_intelligence_service.py`):** 16-point deterministic verification with zero per-rule LLM calls, statistical baseline AST tolerance without weakening `classify_rule_support()`, 17 semantic archetypes, P0–P3 incident weighting, AST equivalence keys, certified contract preservation / `STALE` invalidation on hash or dependency drift, and revalidated batch certification with per-contract `AuditLog` entries.
+    - **Centralized Manual Action Center (`manual_action_center_service.py`):** 7-domain consolidated human action queue (`RULE_CONTRACT_CERTIFICATION`, `ORGANIZATIONAL_AUTHORIZATION`, `FORTISIEM_DEPENDENCY_GAP`, `UNSUPPORTED_RULE_SEMANTICS`, `GROUND_TRUTH_CONFLICT`, `MISSING_AUTHORITATIVE_EVIDENCE`, `DEPLOYMENT_APPROVAL`) with tenant isolation, deduplication, and `AUTO_RESOLVED` state transitions.
+    - **Evidence Recovery, Dynamic Prompt `v4.2d` & Benchmark Parity (`agent_investigate.py`, `dynamic_prompt_engine.py`, `ais32_benchmark_service.py`, `modular_verdict_validator.py`, `verdict_governance_engine.py`, `organizational_context_service.py`):** Added `EvidencePreservationService.recover_cohort_evidence`, blocked uncorroborated auto-discovered `EXPLICIT_AUTHORIZATION` approvals, integrated `AIS42D-CANDIDATE` profile & `MODE_C` trace persistence, and fixed `/runs/{run_key}/status` live state reporting.
+    - **Frontend (`RuleContractManagementPanel.tsx`, `ManualActionCenterPanel.tsx`, `Ais32IntelligencePanel.tsx`, `agent-intelligence-studio/page.tsx`, `lib/api.ts`):** Server-side paginated contract workbench defaulting to actionable pending items, batch certification group inspector, incident coverage analytics, CSV/JSON export, and Manual Action Center landing tabs.
+
 ## AIS 4.2c: Investigation-Centric Four-Agent Architecture Consolidation, Dynamic Prompt Engine & Immediate Evidence Preservation (2026-12-11)
 
 - **Status:** `INTENTIONAL_ARCHITECTURE_CONSOLIDATION — IMPLEMENTED_AND_TESTED_LOCALLY` (Supersedes prior `NO ARCHITECTURAL CHANGE` entries; live Server 1 deployment via UPLA Gate 1/2 and Mode A/B/C comparative GPU benchmarks pending).

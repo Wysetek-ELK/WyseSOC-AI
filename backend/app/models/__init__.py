@@ -48,6 +48,8 @@ from app.models.ais32_intelligence import (
     OrganizationalContextRecord,
     IntelligenceExecutionRecord,
     GovernanceDecisionRecord,
+    ContractBatchCertification,
+    ManualActionItem,
 )
 from app.models.chat import SentinelConversation, SentinelMessage
 from app.models.rule_versioning import (

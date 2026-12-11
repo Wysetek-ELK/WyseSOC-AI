@@ -713,6 +713,7 @@ def test_alembic_025_upgrade_downgrade_non_destructive(tmp_path, monkeypatch):
     backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     cfg = Config(os.path.join(backend_dir, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(backend_dir, "alembic"))
+    cfg.set_main_option("version_locations", os.path.join(backend_dir, "alembic", "versions"))
     cfg.set_main_option("sqlalchemy.url", async_url)
 
     monkeypatch.setattr(settings, "DATABASE_URL", async_url)

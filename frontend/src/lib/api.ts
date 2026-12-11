@@ -5302,6 +5302,114 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  async listContractsPaginated(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: string;
+    archetype?: string;
+    riskTier?: string;
+    priorityTier?: string;
+    dependencyStatus?: string;
+    batchEligible?: boolean;
+    pendingOnly?: boolean;
+    sortBy?: string;
+    sortDir?: string;
+  } = {}): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    if (params.page) q.set("page", String(params.page));
+    if (params.pageSize) q.set("page_size", String(params.pageSize));
+    if (params.search) q.set("search", params.search);
+    if (params.status) q.set("status", params.status);
+    if (params.archetype) q.set("archetype", params.archetype);
+    if (params.riskTier) q.set("risk_tier", params.riskTier);
+    if (params.priorityTier) q.set("priority_tier", params.priorityTier);
+    if (params.dependencyStatus) q.set("dependency_status", params.dependencyStatus);
+    if (params.batchEligible !== undefined) q.set("batch_eligible", String(params.batchEligible));
+    if (params.pendingOnly !== undefined) q.set("pending_only", String(params.pendingOnly));
+    if (params.sortBy) q.set("sort_by", params.sortBy);
+    if (params.sortDir) q.set("sort_dir", params.sortDir);
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts?${q.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async reconcileContractsInventory(persist = true): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/reconcile-inventory?persist=${persist ? "true" : "false"}`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async getContractsCoverageReport(): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/coverage-report`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async getContractBatchGroups(onlyEligible = false): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/batch-groups?only_eligible=${onlyEligible ? "true" : "false"}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async executeContractBatchAction(payload: {
+    rule_ids: string[];
+    excluded_rule_ids?: string[];
+    expected_contract_hashes?: Record<string, string>;
+    action: "CERTIFY" | "REJECT";
+    review_notes?: string;
+    equivalence_group_key?: string | null;
+  }): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/batch-action`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async listBatchCertificationHistory(limit = 30): Promise<{ total: number; items: Array<Record<string, any>> }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/batch-history?limit=${limit}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async exportContractsInventory(format: "json" | "csv" = "json"): Promise<Blob> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/export?format=${format}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.blob();
+  },
+  async listManualActions(params: {
+    category?: string;
+    priority?: string;
+    status?: string;
+    customer?: string;
+  } = {}): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    if (params.category && params.category !== "ALL") q.set("category", params.category);
+    if (params.priority && params.priority !== "ALL") q.set("priority", params.priority);
+    if (params.status && params.status !== "ALL") q.set("status", params.status);
+    else if (params.status === "ALL") q.set("status", "ALL");
+    if (params.customer && params.customer !== "ALL") q.set("customer", params.customer);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async reconcileManualActions(): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/reconcile?persist=true`, { method: "POST" });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async resolveManualAction(
+    actionId: string,
+    payload: { resolution_status: "RESOLVED" | "DISMISSED"; notes: string }
+  ): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/${encodeURIComponent(actionId)}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
 };
 
 

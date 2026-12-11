@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { api, ais32Api, Ais32ContractSummary, Ais32OrgContextItem } from "@/lib/api";
 import { FourAgentTimelinePanel } from "@/components/compact/FourAgentTimelinePanel";
+import { RuleContractManagementPanel } from "@/components/compact/RuleContractManagementPanel";
 
 interface Ais32IntelligencePanelProps {
   variant: "overview" | "accuracy" | "org_registry";
@@ -941,7 +942,7 @@ export function Ais32IntelligencePanel({
             {/* AIS 4.2c Four-Agent Investigation Timeline */}
             <FourAgentTimelinePanel />
 
-            {/* Compact Rule Intelligence Table */}
+            {/* AIS 4.2d Centralized Rule Contract Management & Batch Certification */}
             <div className="border-t border-slate-800/80 pt-2">
               <button
                 type="button"
@@ -950,71 +951,19 @@ export function Ais32IntelligencePanel({
               >
                 <span className="flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-cyan-400" />
-                  Rule Intelligence &amp; Dynamic Contracts ({contracts.length} synchronized FortiSIEM rules)
+                  Rule Intelligence &amp; Dynamic Contracts ({overview?.total_rules ?? contracts.length} synchronized FortiSIEM rules)
                 </span>
                 {expandedRuleTable ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
 
               {expandedRuleTable && (
-                <div className="mt-2 overflow-x-auto max-h-72 overflow-y-auto rounded-lg border border-slate-800">
-                  <table className="w-full text-left text-[11px] border-collapse">
-                    <thead className="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="p-2">FortiSIEM Rule</th>
-                        <th className="p-2">Archetype</th>
-                        <th className="p-2">Contract</th>
-                        <th className="p-2">Mandatory Evidence</th>
-                        <th className="p-2">Org Context Needed</th>
-                        <th className="p-2">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                      {contracts.map((c) => {
-                        const isSelected = selectedRuleId && (c.fortisiem_rule_id === selectedRuleId || c.rule_db_id === selectedRuleId);
-                        return (
-                          <tr key={c.rule_db_id} className={isSelected ? "bg-cyan-950/30" : "hover:bg-slate-900/50"}>
-                            <td className="p-2 font-medium text-slate-200 max-w-xs truncate" title={c.fortisiem_rule_id}>
-                              {c.rule_name}
-                              <span className="block text-[10px] font-mono text-slate-500">{c.fortisiem_rule_id}</span>
-                            </td>
-                            <td className="p-2 font-mono">
-                              <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 text-[10px]">
-                                {c.rule_archetype}
-                              </span>
-                            </td>
-                            <td className="p-2 font-mono text-[10px]">
-                              <span
-                                className={`px-1.5 py-0.5 rounded border ${
-                                  c.approval_state === "APPROVED" || c.approval_state === "CERTIFIED"
-                                    ? "bg-emerald-950/70 border-emerald-800 text-emerald-300"
-                                    : c.approval_state === "HUMAN_APPROVAL_PENDING" || c.approval_state === "TECHNICALLY_VERIFIED"
-                                    ? "bg-cyan-950/70 border-cyan-800 text-cyan-300"
-                                    : "bg-amber-950/60 border-amber-800 text-amber-300"
-                                }`}
-                              >
-                                {c.approval_state} v{c.contract_version}
-                              </span>
-                            </td>
-                            <td className="p-2 font-mono text-[10px] text-slate-400 max-w-[180px] truncate">
-                              {(c.mandatory_evidence_fields || []).slice(0, 3).join(", ") || "None"}
-                            </td>
-                            <td className="p-2 font-mono text-[10px] text-slate-400 max-w-[180px] truncate">
-                              {(c.approved_organizational_context_types || []).slice(0, 2).join(", ") || "None"}
-                            </td>
-                            <td className="p-2">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenContract(c.fortisiem_rule_id)}
-                                className="px-2 py-0.5 rounded border border-cyan-800 bg-cyan-950/60 hover:bg-cyan-900 text-cyan-200 text-[10px] font-semibold"
-                              >
-                                Inspect Contract
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="mt-2">
+                  <RuleContractManagementPanel
+                    isAdmin={isAdmin}
+                    selectedRuleId={selectedRuleId}
+                    onInspectContract={handleOpenContract}
+                    onContractsChanged={loadAll}
+                  />
                 </div>
               )}
             </div>

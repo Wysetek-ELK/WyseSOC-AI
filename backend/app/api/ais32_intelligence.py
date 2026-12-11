@@ -112,6 +112,24 @@ class OrgContextBulkImportRequest(BaseModel):
     records: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class BatchContractActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_ids: List[str] = Field(..., min_length=1)
+    excluded_rule_ids: List[str] = Field(default_factory=list)
+    expected_contract_hashes: Dict[str, str] = Field(default_factory=dict)
+    action: str = Field("CERTIFY", pattern="^(CERTIFY|REJECT)$")
+    review_notes: str = Field("", max_length=1000)
+    equivalence_group_key: Optional[str] = Field(None, max_length=128)
+
+
+class ManualActionResolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resolution_status: str = Field("RESOLVED", pattern="^(RESOLVED|DISMISSED)$")
+    notes: str = Field(..., min_length=3, max_length=1000)
+
+
 @router.get("/overview")
 async def get_ais32_overview(
     db: AsyncSession = Depends(get_db),
@@ -143,9 +161,24 @@ async def get_ais32_overview(
     mapped_count = sum(1 for c, _ in contracts if c.rule_archetype != "GENERIC_UNKNOWN")
     approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state in ("APPROVED", "CERTIFIED"))
     technically_verified_count = sum(
-        1 for c, rec in contracts if rec and rec.approval_state in ("TECHNICALLY_VERIFIED", "HUMAN_APPROVAL_PENDING", "APPROVED", "CERTIFIED")
+        1
+        for c, rec in contracts
+        if rec
+        and (
+            rec.approval_state in ("TECHNICALLY_VERIFIED", "MACHINE_VERIFIED", "ELIGIBLE_MACHINE_VERIFIED", "HUMAN_APPROVAL_PENDING", "APPROVED", "CERTIFIED")
+            or getattr(rec, "lifecycle_state", None) in ("MACHINE_VERIFIED", "ELIGIBLE_MACHINE_VERIFIED", "HUMAN_APPROVAL_PENDING", "CERTIFIED")
+        )
     )
     provisional_count = len(contracts) - approved_count
+    blocked_contracts_count = sum(
+        1 for c, rec in contracts if rec and getattr(rec, "lifecycle_state", None) == "BLOCKED"
+    )
+    stale_contracts_count = sum(
+        1 for c, rec in contracts if rec and (getattr(rec, "lifecycle_state", None) == "STALE" or getattr(rec, "stale_reason", None))
+    )
+    batch_eligible_count = sum(
+        1 for c, rec in contracts if rec and bool(getattr(rec, "batch_eligible", False))
+    )
 
     exec_ast_count = 0
     metadata_only_count = 0
@@ -270,6 +303,16 @@ async def get_ais32_overview(
             "EMPIRICALLY_MEASURED_PENDING_SIGN_OFF" if latest_three_way else "NOT_MEASURED"
         ),
         "archetype_count": 11,
+        "normalized_archetype_count": 17,
+        "contract_lifecycle_summary": {
+            "total_rules": len(rules),
+            "certified": approved_count,
+            "technically_verified": technically_verified_count,
+            "provisional": provisional_count,
+            "blocked": blocked_contracts_count,
+            "stale": stale_contracts_count,
+            "batch_eligible": batch_eligible_count,
+        },
         "protected_cohorts": protected,
         "latest_three_way_summary": latest_three_way,
         "latest_run_summary": {
@@ -291,9 +334,12 @@ async def get_ais32_overview(
 async def list_universal_archetypes(
     current_user: User = Depends(get_current_active_user),
 ):
+    from app.services.rule_contract_intelligence_service import NORMALIZED_ARCHETYPE_CATALOG
+
     return {
         "registry_version": DetectionArchetypeRegistry.REGISTRY_VERSION,
         "canonical_archetypes": list(VerdictSemanticsEngine.list_semantic_mappings()),
+        "normalized_archetypes": NORMALIZED_ARCHETYPE_CATALOG,
         "validator_modules": ModularVerdictValidator.get_module_registry(),
     }
 
@@ -310,34 +356,162 @@ async def list_verdict_semantics(
 
 @router.get("/contracts")
 async def list_rule_contracts(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(200, ge=1, le=200),
+    search: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    archetype: Optional[str] = Query(None),
+    risk_tier: Optional[str] = Query(None),
+    priority_tier: Optional[str] = Query(None),
+    dependency_status: Optional[str] = Query(None),
+    batch_eligible: Optional[bool] = Query(None),
+    pending_only: bool = Query(False),
+    sort_by: str = Query("incident_count"),
+    sort_dir: str = Query("desc"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    rules = (
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.list_contracts_paginated(
+        db,
+        current_user=current_user,
+        page=page,
+        page_size=page_size,
+        search=search,
+        status_filter=status_filter,
+        archetype=archetype,
+        risk_tier=risk_tier,
+        priority_tier=priority_tier,
+        dependency_status=dependency_status,
+        batch_eligible=batch_eligible,
+        pending_only=pending_only,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+    )
+
+
+@router.post("/contracts/reconcile-inventory")
+async def reconcile_all_rule_contracts_endpoint(
+    persist: bool = Query(True),
+    limit: Optional[int] = Query(None, ge=1, le=10000),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """
+    Administrator-only: executes deterministic inventory, archetype classification,
+    P0-P3 incident-weighted prioritization, and 16-point technical verification across all rules.
+    Zero LLM calls. Preserves valid existing CERTIFIED contracts.
+    """
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.reconcile_all_rule_contracts(
+        db, actor_username=current_user.username, persist=persist, limit=limit
+    )
+
+
+@router.get("/contracts/coverage-report")
+async def get_rule_contract_coverage_report(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.get_incident_weighted_coverage_report(
+        db, current_user=current_user
+    )
+
+
+@router.get("/contracts/batch-groups")
+async def get_batch_certification_groups(
+    only_eligible: bool = Query(False),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.get_batch_certification_groups(
+        db, current_user=current_user, only_eligible=only_eligible
+    )
+
+
+@router.post("/contracts/batch-action")
+async def execute_batch_contract_certification(
+    req: BatchContractActionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    try:
+        return await RuleContractIntelligenceService.execute_batch_certification(
+            db,
+            rule_ids=req.rule_ids,
+            excluded_rule_ids=req.excluded_rule_ids,
+            expected_contract_hashes=req.expected_contract_hashes,
+            action=req.action,
+            review_notes=req.review_notes,
+            actor_username=current_user.username,
+            actor_user_id=getattr(current_user, "id", None),
+            equivalence_group_key=req.equivalence_group_key,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/contracts/batch-history")
+async def list_batch_certification_history(
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.models.ais32_intelligence import ContractBatchCertification
+
+    rows = (
         await db.execute(
-            apply_rule_org_filter(select(Rule), Rule.organization_scope, current_user).order_by(Rule.name.asc())
+            select(ContractBatchCertification).order_by(desc(ContractBatchCertification.created_at)).limit(limit)
         )
     ).scalars().all()
-    contracts = await RuleIntelligenceEngine.get_or_build_contracts_bulk(db, list(rules))
-    items: List[Dict[str, Any]] = []
-    for r, (contract, rec) in zip(rules, contracts):
-        items.append({
-            "rule_db_id": r.id,
-            "fortisiem_rule_id": contract.fortisiem_rule_id,
-            "rule_name": contract.rule_name,
-            "source_vendor": contract.source_vendor,
-            "rule_archetype": contract.rule_archetype,
-            "secondary_archetype": contract.secondary_archetype,
-            "contract_id": contract.contract_id,
-            "contract_version": contract.contract_version,
-            "approval_state": contract.approval_state.value,
-            "mandatory_evidence_fields": contract.mandatory_evidence_fields,
-            "approved_organizational_context_types": contract.approved_organizational_context_types,
-            "is_supported_rule": contract.is_supported_rule,
-            "contract_hash": contract.contract_hash,
-            "persisted": rec is not None,
-        })
-    return {"total": len(items), "items": items}
+    return {
+        "total": len(rows),
+        "items": [
+            {
+                "batch_id": r.batch_id,
+                "archetype": r.archetype,
+                "equivalence_group_key": r.equivalence_group_key,
+                "actor_username": r.actor_username,
+                "action": r.action,
+                "selected_count": r.selected_count,
+                "certified_count": r.certified_count,
+                "excluded_count": r.excluded_count,
+                "rule_ids": r.rule_ids_json,
+                "excluded_rule_ids": r.excluded_rule_ids_json,
+                "review_notes": r.review_notes,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/contracts/export")
+async def export_rule_contracts_inventory(
+    format: str = Query("json", pattern="^(json|csv)$"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from fastapi.responses import Response
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    content, media_type = await RuleContractIntelligenceService.export_inventory(
+        db, current_user=current_user, fmt=format
+    )
+    ext = "csv" if format.lower() == "csv" else "json"
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="verdictum_rule_contracts.{ext}"'},
+    )
 
 
 @router.get("/contracts/{rule_identifier}")
@@ -869,7 +1043,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE|AIS42B-EXP1|AIS42B-CANDIDATE|AIS42C-EQUIV|AIS42C-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE|AIS42B-EXP1|AIS42B-CANDIDATE|AIS42C-EQUIV|AIS42C-CANDIDATE|AIS42D-EQUIV|AIS42D-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),
@@ -1003,9 +1177,17 @@ async def get_ais32_run_status(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
+    mode_norm_chk = None
+    if mode is not None:
+        ms = str(mode).upper().strip()
+        mode_norm_chk = (
+            "MODE_A"
+            if ms in ("A", "MODE_A")
+            else ("MODE_C" if ms in ("C", "MODE_C", "FOUR_AGENT") else "MODE_B")
+        )
     is_bg = any(
         meta.get("run_key") == run_key
-        and (mode is None or meta.get("mode") == ("MODE_A" if str(mode).upper().strip() in ("A", "MODE_A") else "MODE_B"))
+        and (mode_norm_chk is None or meta.get("mode") == mode_norm_chk)
         and meta.get("task") is not None
         and not meta["task"].done()
         for meta in _ACTIVE_RUN_TASKS.values()
@@ -1415,3 +1597,91 @@ async def get_preserved_evidence_snapshot(
         "provenance": snap.provenance_json,
         "created_at": snap.created_at.isoformat() if snap.created_at else None,
     }
+
+
+@router.post("/evidence-preservation/recover")
+async def recover_preserved_evidence_cohort(
+    cohort_key: Optional[str] = Query(None),
+    incident_ids: Optional[str] = Query(None),
+    allow_live_siem_query: bool = Query(False),
+    max_incidents: int = Query(100, ge=1, le=300),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Recovers and classifies historical evidence availability into immutable snapshots without fabricating telemetry."""
+    from app.services.agents.agent_investigate import EvidencePreservationService
+
+    fids = [x.strip() for x in incident_ids.split(",") if x.strip()] if incident_ids else None
+    try:
+        return await EvidencePreservationService.recover_cohort_evidence(
+            db,
+            cohort_key=cohort_key,
+            incident_ids=fids,
+            allow_live_siem_query=allow_live_siem_query,
+            max_incidents=max_incidents,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+
+@router.get("/manual-actions")
+async def list_centralized_manual_actions(
+    category: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query("OPEN", alias="status"),
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Returns tenant-isolated consolidated Manual Action Center queue."""
+    from app.services.manual_action_center_service import ManualActionCenterService
+
+    try:
+        return await ManualActionCenterService.list_actions(
+            db,
+            current_user=current_user,
+            category=category,
+            priority=priority,
+            status_filter=status_filter,
+            customer=customer,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.post("/manual-actions/reconcile")
+async def reconcile_centralized_manual_actions(
+    persist: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Reconciles all 7 manual decision domains and auto-resolves machine-verifiable items."""
+    from app.services.manual_action_center_service import ManualActionCenterService
+
+    return await ManualActionCenterService.reconcile_actions(
+        db, actor_username=current_user.username, persist=persist
+    )
+
+
+@router.post("/manual-actions/{action_id}/resolve")
+async def resolve_centralized_manual_action(
+    action_id: str,
+    req: ManualActionResolveRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Marks a manual action RESOLVED or DISMISSED with explicit evidence/audit notes."""
+    from app.services.manual_action_center_service import ManualActionCenterService
+
+    try:
+        return await ManualActionCenterService.resolve_action(
+            db,
+            action_id=action_id,
+            current_user=current_user,
+            resolution_status=req.resolution_status,
+            notes=req.notes,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))

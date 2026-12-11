@@ -43,6 +43,8 @@ import {
   Trash2,
   Archive,
   Building2,
+  ClipboardList,
+  ShieldCheck,
 } from "lucide-react";
 import { ActualPromptInspectorModal } from "@/components/prompt-inspector/ActualPromptInspectorModal";
 import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
@@ -75,6 +77,7 @@ import { ReviewIncidentsWorkbench } from "@/components/compact/ReviewIncidentsWo
 import { AiTestWorkbench } from "@/components/compact/AiTestWorkbench";
 import { AccuracyLearningSummary } from "@/components/compact/AccuracyLearningSummary";
 import { Ais32IntelligencePanel } from "@/components/compact/Ais32IntelligencePanel";
+import { ManualActionCenterPanel } from "@/components/compact/ManualActionCenterPanel";
 import { AcceptanceThresholdsModal } from "@/components/compact/AcceptanceThresholdsModal";
 import { ManageVersionHistory } from "@/components/compact/ManageVersionHistory";
 import { GroundTruthCertificationPanel } from "@/components/review/GroundTruthCertificationPanel";
@@ -84,7 +87,9 @@ import { copyToClipboard as copyTextToClipboard } from "@/lib/clipboard";
 function AgentIntelligenceStudioContent() {
   // Navigation / View mode
   const [viewMode, setViewMode] = useState<"table" | "studio">("table");
-  const [landingTab, setLandingTab] = useState<"rules" | "organizational_intelligence">("rules");
+  const [landingTab, setLandingTab] = useState<
+    "rules" | "contracts" | "manual_actions" | "organizational_intelligence"
+  >("rules");
   const [orgRegistrySummary, setOrgRegistrySummary] = useState<{ total: number; approved: number; pending: number } | null>(null);
   const [studioTab, setStudioTab] = useState<"editor" | "intelligence" | "contract" | "quality" | "simulation" | "drift" | "learning" | "history">("editor");
 
@@ -418,6 +423,19 @@ function AgentIntelligenceStudioContent() {
         ) {
           setViewMode("table");
           setLandingTab("organizational_intelligence");
+        } else if (
+          tabParam === "contracts" ||
+          tabParam === "rule_contracts" ||
+          tabParam === "batch_certification"
+        ) {
+          setViewMode("table");
+          setLandingTab("contracts");
+        } else if (
+          tabParam === "manual_actions" ||
+          tabParam === "manual_action_center"
+        ) {
+          setViewMode("table");
+          setLandingTab("manual_actions");
         }
 
         if (tabParam) {
@@ -896,14 +914,16 @@ function AgentIntelligenceStudioContent() {
     loadSummaries();
   };
 
-  const handleSelectLandingTab = (tab: "rules" | "organizational_intelligence") => {
+  const handleSelectLandingTab = (
+    tab: "rules" | "contracts" | "manual_actions" | "organizational_intelligence"
+  ) => {
     setLandingTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      if (tab === "organizational_intelligence") {
-        url.searchParams.set("tab", "organizational_intelligence");
-      } else {
+      if (tab === "rules") {
         url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", tab);
       }
       window.history.pushState({}, "", url.toString());
     }
@@ -1461,6 +1481,32 @@ function AgentIntelligenceStudioContent() {
             </button>
             <button
               type="button"
+              data-testid="landing-tab-contracts"
+              onClick={() => handleSelectLandingTab("contracts")}
+              className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
+                landingTab === "contracts"
+                  ? "border-cyan-400 text-cyan-200 bg-slate-900/60"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Contracts &amp; Batch Cert</span>
+            </button>
+            <button
+              type="button"
+              data-testid="landing-tab-manual-actions"
+              onClick={() => handleSelectLandingTab("manual_actions")}
+              className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
+                landingTab === "manual_actions"
+                  ? "border-amber-400 text-amber-200 bg-slate-900/60"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30"
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
+              <span>Manual Action Center</span>
+            </button>
+            <button
+              type="button"
               data-testid="landing-tab-org-intelligence"
               onClick={() => handleSelectLandingTab("organizational_intelligence")}
               className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
@@ -1482,6 +1528,10 @@ function AgentIntelligenceStudioContent() {
           <span className="text-[10px] text-slate-500 hidden sm:inline pr-1">
             {landingTab === "organizational_intelligence"
               ? "Tenant-level organizational intelligence (applies across rules per tenant)"
+              : landingTab === "contracts"
+              ? "Automated rule contract lifecycle, deterministic verification & risk-based batch certification"
+              : landingTab === "manual_actions"
+              ? "Centralized prioritized queue of unresolved human & dependency actions"
               : "Rule-level policies, quality gates & contracts"}
           </span>
         </div>
@@ -1493,6 +1543,19 @@ function AgentIntelligenceStudioContent() {
             isViewer={isViewer}
             userCustomer={currentUser?.customer}
             onOrgSummaryChange={setOrgRegistrySummary}
+          />
+        ) : landingTab === "contracts" ? (
+          <Ais32IntelligencePanel
+            variant="overview"
+            isAdmin={isAdmin}
+            isViewer={isViewer}
+            userCustomer={currentUser?.customer}
+            onOpenOrgRegistry={handleOpenOrgRegistry}
+          />
+        ) : landingTab === "manual_actions" ? (
+          <ManualActionCenterPanel
+            isAdmin={isAdmin}
+            userCustomer={currentUser?.customer}
           />
         ) : (
           <>

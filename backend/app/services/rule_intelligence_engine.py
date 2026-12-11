@@ -902,6 +902,18 @@ class RuleIntelligenceEngine:
         if review_notes and str(review_notes).strip():
             merged_overrides["review_notes"] = str(review_notes).strip()
 
+        prev_active = next((r for r in existing if r.is_active), existing[0] if existing else None)
+        if target_state in ("APPROVED", "CERTIFIED"):
+            target_lifecycle = "CERTIFIED"
+        elif target_state == "VERIFICATION_PENDING":
+            target_lifecycle = "BLOCKED"
+        elif target_state in ("HUMAN_APPROVAL_PENDING", "TECHNICALLY_VERIFIED", "MACHINE_VERIFIED", "ELIGIBLE_MACHINE_VERIFIED"):
+            target_lifecycle = target_state if target_state != "TECHNICALLY_VERIFIED" else "MACHINE_VERIFIED"
+        elif target_state in ("EXPIRED", "STALE"):
+            target_lifecycle = "STALE"
+        else:
+            target_lifecycle = target_state
+
         # Validate contract schema + safety overrides BEFORE persisting
         temp_rec = RuleContractRecord(
             contract_id=f"DRC-{rule.rule_id}-V{next_ver}",
@@ -911,6 +923,18 @@ class RuleIntelligenceEngine:
             rule_name=rule.name,
             primary_archetype="GENERIC_UNKNOWN",
             approval_state=target_state,
+            lifecycle_state=target_lifecycle,
+            risk_tier=(getattr(prev_active, "risk_tier", None) or "MEDIUM"),
+            priority_tier=(getattr(prev_active, "priority_tier", None) or "P3"),
+            incident_count=int(getattr(prev_active, "incident_count", 0) or 0),
+            dependency_status=(getattr(prev_active, "dependency_status", None) or "UNKNOWN"),
+            batch_eligible=bool(getattr(prev_active, "batch_eligible", False)) if target_lifecycle not in ("CERTIFIED", "BLOCKED", "REJECTED") else False,
+            equivalence_group_key=getattr(prev_active, "equivalence_group_key", None),
+            verification_summary_json=(
+                dict(merged_overrides["technical_verification"])
+                if isinstance(merged_overrides.get("technical_verification"), dict)
+                else dict(getattr(prev_active, "verification_summary_json", None) or {})
+            ),
             overrides_json=merged_overrides,
             reviewer=reviewer if target_state in ("APPROVED", "CERTIFIED", "REJECTED", "CORRECTION_REQUESTED") else None,
             approved_at=utc_now() if target_state in ("APPROVED", "CERTIFIED") else None,

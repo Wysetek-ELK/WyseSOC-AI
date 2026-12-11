@@ -264,6 +264,144 @@ class EvidencePreservationService:
             await db.commit()
         return snap
 
+    @classmethod
+    async def recover_cohort_evidence(
+        cls,
+        db: AsyncSession,
+        *,
+        cohort_key: Optional[str] = None,
+        incident_ids: Optional[List[str]] = None,
+        allow_live_siem_query: bool = False,
+        max_incidents: int = 100,
+    ) -> Dict[str, Any]:
+        """
+        Audits and recovers historical evidence completeness into immutable EvidencePreservationSnapshot
+        records without modifying frozen Incident/IncidentEvent rows or fabricating telemetry.
+        """
+        from collections import Counter
+        from sqlalchemy.orm import selectinload
+        from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+
+        target_incidents: List[Incident] = []
+        if incident_ids:
+            clean_ids = [str(x).strip() for x in incident_ids if str(x).strip()]
+            target_incidents = list(
+                (
+                    await db.execute(
+                        select(Incident)
+                        .where(Incident.incident_id.in_(clean_ids))
+                        .options(selectinload(Incident.events), selectinload(Incident.rule))
+                        .limit(max_incidents)
+                    )
+                ).scalars().all()
+            )
+        elif cohort_key:
+            cohort = (
+                await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key == cohort_key))
+            ).scalar_one_or_none()
+            if not cohort:
+                raise ValueError(f"Cohort '{cohort_key}' not found.")
+            c_items = (
+                await db.execute(
+                    select(BenchmarkCohortItem)
+                    .where(BenchmarkCohortItem.cohort_id == cohort.id)
+                    .limit(max_incidents)
+                )
+            ).scalars().all()
+            fids = [str(it.fortisiem_incident_id) for it in c_items if it.fortisiem_incident_id]
+            if fids:
+                target_incidents = list(
+                    (
+                        await db.execute(
+                            select(Incident)
+                            .where(Incident.incident_id.in_(fids))
+                            .options(selectinload(Incident.events), selectinload(Incident.rule))
+                        )
+                    ).scalars().all()
+                )
+        else:
+            # Target incidents with 0 local events first
+            all_incs = (
+                await db.execute(
+                    select(Incident)
+                    .options(selectinload(Incident.events), selectinload(Incident.rule))
+                    .order_by(desc(Incident.created_at))
+                    .limit(max_incidents)
+                )
+            ).scalars().all()
+            target_incidents = [i for i in all_incs if len(i.events or []) == 0] or list(all_incs[:max_incidents])
+
+        status_counts: Counter[str] = Counter()
+        recovered_count = 0
+        details: List[Dict[str, Any]] = []
+
+        for inc in target_incidents:
+            local_db_cnt = len(inc.events or [])
+            raw_events, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(inc)
+            siem_probe: Optional[Dict[str, Any]] = None
+            if allow_live_siem_query and local_db_cnt == 0:
+                try:
+                    from app.services.fortisiem_service import FortiSIEMService
+                    fsi = FortiSIEMService(db)
+                    snap_res = await fsi.acquire_complete_incident_events_snapshot(inc.incident_id, include_events=True)
+                    siem_probe = {
+                        "siem_reachable": snap_res.get("siem_reachable", False),
+                        "http_status": snap_res.get("http_status"),
+                        "error": snap_res.get("error"),
+                        "source_reported_count": snap_res.get("source_reported_count"),
+                        "event_query_succeeded": snap_res.get("siem_reachable") and not snap_res.get("error"),
+                        "retention_horizon_confirmed": bool(snap_res.get("retention_horizon_confirmed")),
+                        "invalid_query_scope": bool(snap_res.get("invalid_query_scope")),
+                    }
+                    if snap_res.get("events"):
+                        raw_events = list(snap_res["events"])
+                        recovered_count += 1
+                except Exception as exc:
+                    siem_probe = {"siem_reachable": False, "error": str(exc)[:200]}
+            elif local_db_cnt == 0 and len(raw_events) > 0:
+                recovered_count += 1
+
+            inc_ts_iso = None
+            fs_ep = getattr(inc, "first_seen_epoch", None)
+            if isinstance(fs_ep, (int, float)) and fs_ep > 0:
+                from datetime import datetime, timezone
+                sec = fs_ep / 1000.0 if fs_ep > 1e12 else float(fs_ep)
+                inc_ts_iso = datetime.fromtimestamp(sec, tz=timezone.utc).isoformat()
+
+            avail_cls, avail_detail = classify_historical_evidence_availability(
+                raw_event_count=len(raw_events),
+                local_db_event_count=local_db_cnt,
+                siem_probe_result=siem_probe,
+                incident_timestamp_utc=inc_ts_iso,
+            )
+            snap = await cls.preserve_incident_evidence(
+                db,
+                incident=inc,
+                rule=inc.rule,
+                raw_events=raw_events,
+                availability_status=avail_cls,
+                commit=False,
+            )
+            status_counts[snap.evidence_availability_status] += 1
+            details.append({
+                "incident_id": inc.incident_id,
+                "customer": snap.customer,
+                "local_db_event_count": local_db_cnt,
+                "preserved_event_count": snap.raw_event_count,
+                "availability_status": snap.evidence_availability_status,
+                "snapshot_sha256": snap.snapshot_sha256,
+                "detail": avail_detail,
+            })
+
+        await db.commit()
+        return {
+            "cohort_key": cohort_key,
+            "total_evaluated": len(target_incidents),
+            "recovered_or_enriched_count": recovered_count,
+            "availability_breakdown": dict(status_counts),
+            "items": details,
+        }
+
 
 class AgentInvestigate:
     """

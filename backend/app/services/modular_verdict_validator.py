@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42c = bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
+        use_ais42d = bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
+        use_ais42c = use_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
         use_ais42b = use_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
         use_ais42 = use_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
         use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))

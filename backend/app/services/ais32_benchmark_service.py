@@ -684,6 +684,7 @@ class AIS32BenchmarkService:
             if isinstance(fs_ep, (int, float)) and fs_ep > 0:
                 sec = fs_ep / 1000.0 if fs_ep > 1e12 else float(fs_ep)
                 inc_ts = datetime.fromtimestamp(sec, tz=timezone.utc).replace(tzinfo=None)
+            reqs_c = bundle_c = vctx_c = pkg_c = None
             if mode_u == "MODE_C":
                 from app.services.agents.agent_investigate import AgentInvestigate
                 from app.services.agents.agent_understand import AgentUnderstand
@@ -691,7 +692,7 @@ class AIS32BenchmarkService:
                 from app.services.agents.dynamic_prompt_engine import DynamicPromptEngine
                 from app.schemas.intelligence_package import VerifiedIntelligencePackage
 
-                eff_prof = candidate_profile or "AIS42C-CANDIDATE"
+                eff_prof = candidate_profile or "AIS42D-CANDIDATE"
                 reqs_c = await AgentUnderstand.run(db, incident=inc, rule=rule, candidate_profile=eff_prof)
                 bundle_c = await AgentInvestigate.run(
                     db,
@@ -1089,6 +1090,16 @@ class AIS32BenchmarkService:
 
             parsed_obj = struct_chk.get("parsed") or {}
             raw_verdict = struct_chk.get("norm_verdict") or "REQUIRES_ATTENTION"
+            if mode_u == "MODE_C" and pkg_c is not None:
+                from app.services.agents.agent_analyze import _derive_supporting_claims_if_missing
+
+                parsed_obj = _derive_supporting_claims_if_missing(
+                    raw_parsed=parsed_obj,
+                    intel_pkg=pkg_c,
+                    rule_id=dyn_contract.fortisiem_rule_id,
+                    norm_result=composed["norm_result"],
+                )
+                grounding = None  # Re-extract claims using derived canonical claims if applicable
             preflight = EvidencePreflightValidator.validate_preflight(
                 incident_id=fid,
                 contract=legacy_contract,
@@ -1311,6 +1322,57 @@ class AIS32BenchmarkService:
                 raw_response_text=str(raw_env.get("raw_response_text") or ""),
             )
             db.add(rec)
+            if mode_u == "MODE_C" and reqs_c is not None and bundle_c is not None and vctx_c is not None:
+                from app.models.four_agent import FourAgentInvestigationTrace
+
+                db.add(
+                    FourAgentInvestigationTrace(
+                        id=str(uuid.uuid4()),
+                        trace_id=f"4AGT-{run_id[:8]}-{fid}-{uuid.uuid4().hex[:6]}",
+                        incident_db_id=inc.id,
+                        fortisiem_incident_id=fid,
+                        customer=reqs_c.tenant_scope,
+                        workflow_state="COMPLETED" if val_res.final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") else "ESCALATED",
+                        execution_status="COMPLETED",
+                        mode=mode_u,
+                        candidate_profile=candidate_profile or "AIS42D-CANDIDATE",
+                        dynamic_prompt_version=str(composed.get("dynamic_prompt_version") or "v4.2d-four-agent"),
+                        retry_count=retry_count,
+                        query_count=bundle_c.queries_executed,
+                        total_duration_ms=float(total_latency or 0.0),
+                        final_verdict=val_res.final_verdict,
+                        publication_status="NOT_ISSUED",
+                        stage_traces_json=[
+                            {"stage": "UNDERSTAND", "status": "COMPLETED", "final_stage_decision": "REQUIREMENTS_CONTRACT_ISSUED"},
+                            {"stage": "INVESTIGATE", "status": "COMPLETED", "final_stage_decision": f"EVIDENCE_BUNDLE_{bundle_c.evidence_availability_class.value}"},
+                            {"stage": "VERIFY", "status": "COMPLETED", "final_stage_decision": vctx_c.sufficiency_state},
+                            {"stage": "ANALYZE", "status": "COMPLETED", "final_stage_decision": f"PROPOSED_{raw_verdict}"},
+                            {"stage": "VERDICT_GOVERNANCE", "status": "COMPLETED", "final_stage_decision": f"{(gov_audit_dict or {}).get('governance_action', 'EVALUATED')}->{val_res.final_verdict}"},
+                        ],
+                        understand_contract_json=reqs_c.model_dump(mode="json"),
+                        investigate_bundle_json={
+                            "evidence_availability_class": bundle_c.evidence_availability_class.value,
+                            "raw_event_count": len(bundle_c.raw_events),
+                            "preservation_snapshot_id": bundle_c.preservation_snapshot_id,
+                            "preservation_snapshot_sha256": bundle_c.preservation_snapshot_sha256,
+                        },
+                        verify_context_json={
+                            "verification_passed": vctx_c.verification_passed,
+                            "sufficiency_state": vctx_c.sufficiency_state,
+                            "authorization_state": vctx_c.authorization_state,
+                            "material_gaps": list(vctx_c.material_gaps),
+                        },
+                        analyze_output_json=parsed_obj,
+                        governance_output_json={
+                            "governance_decision": gov_audit_dict,
+                            "validator_summary": {
+                                "validation_status": val_res.validation_status,
+                                "final_verdict": val_res.final_verdict,
+                                "grounding_ratio": val_res.grounding_ratio,
+                            },
+                        },
+                    )
+                )
             await db.commit()
             # Release per-incident ORM objects and large prompt/event payloads immediately
             # so long sequential DEV20 runs maintain bounded Server 1 memory.
@@ -1748,6 +1810,11 @@ class AIS32BenchmarkService:
             "mean_latency_ms": round(statistics.mean(latencies), 2) if latencies else None,
             "median_latency_ms": round(statistics.median(latencies), 2) if latencies else None,
             "p95_latency_ms": p95,
+            "estimated_daily_throughput": (
+                round(86400.0 / (statistics.mean(latencies) / 1000.0), 1)
+                if latencies and statistics.mean(latencies) > 0
+                else None
+            ),
             "retry_rate_pct": _pct(retries, total_gpu_requests if total_gpu_requests > 0 else len(completed)),
             "total_gpu_requests": total_gpu_requests,
             "failed_gpu_requests": failed_gpu_requests,
@@ -2278,25 +2345,33 @@ class AIS32BenchmarkService:
         *,
         run_key_a: str,
         run_key_b: Optional[str] = None,
+        run_key_c: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Computes matched Mode A (Standalone) vs Mode B (Hybrid LLM) vs Mode C (Governed Hybrid) comparison."""
+        """Computes matched Mode A (Baseline) vs Mode B (Four-Agent Equiv) vs Mode C (Full Four-Agent) comparison."""
         rk_b = run_key_b or run_key_a
         eval_a = await cls.evaluate_run(db, run_key=run_key_a, mode="MODE_A")
         eval_b = await cls.evaluate_run(db, run_key=rk_b, mode="MODE_B")
-        gov_eff = cls.compute_governance_effectiveness(eval_b["incident_results"])
+        eval_c = (
+            await cls.evaluate_run(db, run_key=run_key_c, mode="MODE_C")
+            if run_key_c
+            else None
+        )
+        gov_eff = cls.compute_governance_effectiveness((eval_c or eval_b)["incident_results"])
         return {
             "run_key_mode_a": run_key_a,
             "run_key_mode_b": rk_b,
-            "cohort_key": eval_b["cohort_key"],
-            "mode_c_derived_from_mode_b": True,
-            "mode_c_extra_llm_executions": 0,
-            "gt_provenance_breakdown": eval_b.get("gt_provenance_breakdown", {}),
+            "run_key_mode_c": run_key_c,
+            "cohort_key": (eval_c or eval_b)["cohort_key"],
+            "mode_c_derived_from_mode_b": eval_c is None,
+            "mode_c_extra_llm_executions": len((eval_c or {}).get("incident_results") or []) if eval_c else 0,
+            "gt_provenance_breakdown": (eval_c or eval_b).get("gt_provenance_breakdown", {}),
             "mode_a_standalone": eval_a["raw_llm_metrics"],
             "mode_b_hybrid_llm": eval_b["raw_llm_metrics"],
             "mode_b_validated_app": eval_b["validated_app_metrics"],
-            "mode_c_governed_hybrid": eval_b["effective_operational_metrics"],
+            "mode_c_validated_app": eval_c["validated_app_metrics"] if eval_c else eval_b["validated_app_metrics"],
+            "mode_c_governed_hybrid": (eval_c or eval_b)["effective_operational_metrics"],
             "governance_effectiveness": gov_eff,
-            "baselines": eval_b["baselines"],
+            "baselines": (eval_c or eval_b)["baselines"],
         }
 
     @classmethod

@@ -31,6 +31,7 @@ from app.services.universal_prompt_engine import (
 )
 
 DYNAMIC_PROMPT_ENGINE_VERSION = "v4.2c-four-agent"
+DYNAMIC_PROMPT_ENGINE_VERSION_42D = "v4.2d-four-agent"
 
 _CORE_POLICY_AIS42C = (
     _CORE_POLICY_AIS42
@@ -73,6 +74,20 @@ _ARCHETYPE_GUIDANCE_AIS42C: Dict[str, str] = {
         "ARCHETYPE (THREAT_INTELLIGENCE): Active corroborated IOC/malicious feed rule match (`PH_Rule_MISP_MalwareIP_*` matching traffic or IPsec/VPN contact with a MISP-listed Malware IP without verified `CUSTOMER_EXCEPTION`/allowlist in `Section 5`) -> `TRUE_POSITIVE` (`SUSPICIOUS` or `MALICIOUS`, `CONFIRMED`). "
         "ALWAYS include at least 1 grounded entry in `supporting_claims` citing `security.event_type`, `network.source_ip`, or `security.action` (never leave `supporting_claims` empty). "
         "Expired/reclaimed indicator or verified authorized exclusion -> `FALSE_POSITIVE`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers source/target -> `FALSE_POSITIVE`. "
+        "Denied outbound IPS signature (`PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY`) without confirmed exploit payload, target compromise, or external malicious TI -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`) rather than guessing TP or FP. "
+        "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
+    ),
+    "WEB_FILTER_POLICY": (
+        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`action=blocked`, `bytes_received_total=0`) to ordinary benign categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Business, Streaming) without threat-intel or bypass -> `FALSE_POSITIVE`. "
+        "Permitted (`allowed`/`pass`) high-risk/malicious category, active proxy bypass, or corroborated TI match -> `TRUE_POSITIVE`. Cite `website_category_distribution`, `firewall_action_distribution`, and `bytes_received_total`."
+    ),
+    "DATA_TRANSFER": (
+        "ARCHETYPE (DATA_TRANSFER): Volume alone NEVER proves exfiltration (`TRUE_POSITIVE`); absence of TI alone NEVER proves authorization (`FALSE_POSITIVE`). "
+        "Classify `TRUE_POSITIVE` with affirmative TI/C2/tunneling/prohibited policy evidence or confirmed unauthorized external egress; "
+        "`FALSE_POSITIVE` ONLY with verified `AUTHORIZED_DATA_TRANSFER`/`APPROVED_EXTERNAL_DESTINATION`/`BACKUP_MONITORING_SYSTEM`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`); otherwise `REQUIRES_ATTENTION`."
     ),
 }
 
@@ -190,6 +205,11 @@ class DynamicPromptEngine:
         Reuses UniversalPromptEngine for canonical payload preparation, remote /tokenize parity,
         and deterministic multi-step compaction.
         """
+        eff_prompt_ver = (
+            DYNAMIC_PROMPT_ENGINE_VERSION_42D
+            if str(candidate_profile or "").startswith("AIS42D-")
+            else cls.VERSION
+        )
         cache_key, rule_instructions = cls.get_or_build_rule_instructions(requirements=requirements)
 
         composed = await UniversalPromptEngine.compose_prompt(
@@ -217,7 +237,7 @@ class DynamicPromptEngine:
             for d in verified_context.dimension_results
         ]
         four_agent_header = (
-            f"# DYNAMIC PROMPT ENGINE ({cls.VERSION}) | rule_cache_key={cache_key}\n"
+            f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
             f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
             f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
             f"Agent 3 Verification Ledger: {'; '.join(verify_dims)}\n"
@@ -248,9 +268,13 @@ class DynamicPromptEngine:
         composed["system_prompt"] = composed_sys
         composed["user_content"] = user_msg
         composed["user_message"] = user_msg
-        composed["dynamic_prompt_version"] = cls.VERSION
+        composed["dynamic_prompt_version"] = eff_prompt_ver
         composed["rule_instruction_cache_key"] = cache_key
-        composed["prompt_version"] = f"AIS42C_DYNAMIC_{cls.VERSION}"
+        composed["prompt_version"] = (
+            f"AIS42D_DYNAMIC_{eff_prompt_ver}"
+            if str(candidate_profile or "").startswith("AIS42D-")
+            else f"AIS42C_DYNAMIC_{eff_prompt_ver}"
+        )
         if isinstance(composed.get("wire_token_audit"), dict):
             composed["wire_token_audit"]["local_estimate_with_dynamic_header"] = tok_count
             composed["wire_token_audit"]["token_count"] = tok_count

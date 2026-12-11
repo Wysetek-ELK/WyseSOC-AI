@@ -47,7 +47,17 @@ class RuleContractRecord(Base):
     secondary_archetype: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     mapping_rationale: Mapped[str] = mapped_column(Text, default="", nullable=False)
     approval_state: Mapped[str] = mapped_column(String(32), default="PROVISIONAL", index=True, nullable=False)
-    # PROVISIONAL, APPROVED, DRAFT, REVOKED
+    # PROVISIONAL, VERIFICATION_PENDING, HUMAN_APPROVAL_PENDING, CERTIFIED, APPROVED, REJECTED, EXPIRED, SUPERSEDED
+    lifecycle_state: Mapped[str] = mapped_column(String(40), default="PROVISIONAL", index=True, nullable=False)
+    # PROVISIONAL, DETERMINISTIC_VERIFICATION, BLOCKED, MACHINE_VERIFIED, HUMAN_APPROVAL_PENDING, CERTIFIED, ELIGIBLE_MACHINE_VERIFIED, REJECTED, STALE, EXPIRED, SUPERSEDED
+    risk_tier: Mapped[str] = mapped_column(String(16), default="MEDIUM", index=True, nullable=False)
+    priority_tier: Mapped[str] = mapped_column(String(8), default="P3", index=True, nullable=False)
+    incident_count: Mapped[int] = mapped_column(Integer, default=0, index=True, nullable=False)
+    dependency_status: Mapped[str] = mapped_column(String(32), default="UNKNOWN", index=True, nullable=False)
+    batch_eligible: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    equivalence_group_key: Mapped[Optional[str]] = mapped_column(String(128), index=True, nullable=True)
+    verification_summary_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    stale_reason: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
     contract_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     policy_provenance: Mapped[str] = mapped_column(String(64), default="RULE_INTELLIGENCE_ENGINE_V3_2", nullable=False)
@@ -195,4 +205,69 @@ class GovernanceDecisionRecord(Base):
     validator_version: Mapped[str] = mapped_column(String(32), default="3.2a.1", nullable=False)
     governance_policy_version: Mapped[str] = mapped_column(String(32), default="3.2a.1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True, nullable=False)
+
+
+class ContractBatchCertification(Base):
+    """
+    AIS 4.2d — Immutable audit log for risk-based batch human certification / rejection actions.
+    """
+
+    __tablename__ = "contract_batch_certifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    batch_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    archetype: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    equivalence_group_key: Mapped[Optional[str]] = mapped_column(String(128), index=True, nullable=True)
+    actor_username: Mapped[str] = mapped_column(String(128), nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)  # CERTIFY | REJECT
+    selected_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    certified_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    excluded_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    rule_ids_json: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    excluded_rule_ids_json: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    contract_hashes_json: Mapped[Dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
+    review_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True, nullable=False)
+
+
+class ManualActionItem(Base):
+    """
+    AIS 4.2d — Centralized tenant-isolated Manual Action Center item.
+    Consolidates rule contract certifications, org authorizations, dependency gaps,
+    unsupported semantics, GT conflicts, missing evidence, and deployment gates.
+    """
+
+    __tablename__ = "manual_action_items"
+    __table_args__ = (
+        UniqueConstraint("customer", "dedup_key", name="uq_manual_action_tenant_dedup"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    action_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    priority: Mapped[str] = mapped_column(String(8), default="P1", index=True, nullable=False)
+    customer: Mapped[str] = mapped_column(String(128), default="GLOBAL", index=True, nullable=False)
+    dedup_key: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    blocking_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    required_evidence: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    recommended_resolution: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    responsible_role: Mapped[str] = mapped_column(String(128), default="SOC Administrator", nullable=False)
+    navigation_path: Mapped[str] = mapped_column(String(256), default="/agent-intelligence-studio", nullable=False)
+
+    affected_rules_json: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    affected_incidents_json: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    incident_coverage_impact: Mapped[int] = mapped_column(Integer, default=0, index=True, nullable=False)
+    metadata_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+    status: Mapped[str] = mapped_column(String(32), default="OPEN", index=True, nullable=False)
+    # OPEN | AUTO_RESOLVED | RESOLVED | DISMISSED
+    resolved_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    resolution_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    audit_history_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 

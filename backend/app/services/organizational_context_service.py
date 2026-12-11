@@ -385,6 +385,15 @@ class OrganizationalContextService:
         if act == "APPROVE":
             if bool(meta_cur.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED"):
                 raise ValueError("Cannot approve organizational context record with ambiguous tenant ownership; assign a verified tenant first.")
+            auth_cls = cls.classify_authorization_classification(rec.context_type, meta_cur)
+            has_ev = bool(
+                str(reason or "").strip()
+                or str(meta_cur.get("supporting_evidence") or "").strip()
+                or str(meta_cur.get("evidence_reference") or "").strip()
+                or str(meta_cur.get("authoritative_evidence_source") or "").strip()
+            )
+            if auth_cls == "EXPLICIT_AUTHORIZATION" and str(rec.source_system or "").upper().startswith("AUTO_DISCOVERY") and not has_ev:
+                raise ValueError("Approving auto-discovered EXPLICIT_AUTHORIZATION requires authoritative supporting evidence or justification.")
             rec.approval_status = "APPROVED"
             rec.verification_status = "VERIFIED"
             rec.approved_by = actor_username
