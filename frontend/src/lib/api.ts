@@ -5208,11 +5208,12 @@ export const ais32Api = {
   },
   async executeRun(params: {
     cohortKey?: string;
-    mode?: "MODE_A" | "MODE_B";
+    mode?: "MODE_A" | "MODE_B" | "MODE_C" | "FOUR_AGENT";
     runKey?: string;
     incidentIds?: string;
     maxIncidents?: number;
     allowProvisionalGt2?: boolean;
+    candidateProfile?: string;
     background?: boolean;
   }): Promise<Record<string, any>> {
     const q = new URLSearchParams();
@@ -5222,8 +5223,25 @@ export const ais32Api = {
     if (params.incidentIds) q.set("incident_ids", params.incidentIds);
     if (params.maxIncidents) q.set("max_incidents", String(params.maxIncidents));
     if (params.allowProvisionalGt2) q.set("allow_provisional_gt2", "true");
+    if (params.candidateProfile) q.set("candidate_profile", params.candidateProfile);
     if (params.background !== false) q.set("background", "true");
     const res = await fetchWithAuth(`${API_BASE}/ais32/runs/execute?${q.toString()}`, { method: "POST" });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async recoverCohortEvidence(
+    cohortKey: string,
+    allowLiveSiemQuery = true,
+    maxIncidents = 100
+  ): Promise<Record<string, any>> {
+    const q = new URLSearchParams({
+      cohort_key: cohortKey,
+      allow_live_siem_query: allowLiveSiemQuery ? "true" : "false",
+      max_incidents: String(maxIncidents),
+    });
+    const res = await fetchWithAuth(`${API_BASE}/ais32/evidence-preservation/recover?${q.toString()}`, {
+      method: "POST",
+    });
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },

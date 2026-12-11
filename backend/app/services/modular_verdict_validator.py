@@ -1040,15 +1040,31 @@ class ModularVerdictValidator:
                             # Strict C3 non-auth FP validation: never accept normalized field names or internal scope alone.
                             if canon_arch == "WEB_FILTER_POLICY":
                                 has_web_cat = any(
-                                    str(c.field or "").lower() in ("webcategory", "website_category_distribution", "network.destination_domain", "destination_hostname_distribution")
+                                    str(c.field or "").lower() in (
+                                        "webcategory", "website_category_distribution",
+                                        "network.destination_domain", "destination_hostname_distribution",
+                                        "destination_domain_distribution", "http.url",
+                                    )
                                     for c in grounded_claims
                                 )
-                                has_zero_recv = any(
-                                    str(c.field or "").lower() in ("network.bytes_in", "bytes_received", "bytes_received_total", "network.bytes_in_total")
-                                    and str(c.asserted_value).strip() in ("0", "0 bytes", "0b")
-                                    for c in grounded_claims
-                                ) or (isinstance(facts_map.get("FACT-DIST-BYTES-RECV"), (int, float)) and facts_map["FACT-DIST-BYTES-RECV"] == 0)
-                                has_specific_benign_evidence = bool(has_web_cat and has_zero_recv)
+                                fw_fact_web = facts_map.get("FACT-DIST-FW-ACTIONS")
+                                is_blocked_web = (
+                                    isinstance(fw_fact_web, dict)
+                                    and bool(fw_fact_web)
+                                    and all(str(k).lower() in ("block", "blocked", "deny", "denied", "drop", "dropped") for k in fw_fact_web.keys())
+                                )
+                                has_zero_recv = (
+                                    any(
+                                        str(c.field or "").lower() in ("network.bytes_in", "bytes_received", "bytes_received_total", "network.bytes_in_total")
+                                        and str(c.asserted_value).strip() in ("0", "0 bytes", "0b")
+                                        for c in grounded_claims
+                                    )
+                                    or (isinstance(facts_map.get("FACT-DIST-BYTES-RECV"), (int, float)) and facts_map["FACT-DIST-BYTES-RECV"] == 0)
+                                )
+                                has_specific_benign_evidence = bool(
+                                    (has_web_cat and has_zero_recv)
+                                    or (use_ais42d and has_web_cat and is_blocked_web)
+                                )
                             elif canon_arch == "AUTHENTICATION_SECURITY":
                                 has_specific_benign_evidence = any(
                                     str(c.field or "").lower() in (
@@ -1199,6 +1215,12 @@ class ModularVerdictValidator:
                                 dst_ips_fact = facts_map.get("FACT-DIST-DEST-IP-TOP")
                                 ports_fact_dns = facts_map.get("FACT-DIST-DEST-PORTS")
                                 public_dns_set = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112"}
+                                if use_ais42d:
+                                    public_dns_set = public_dns_set | {
+                                        "208.67.222.222", "208.67.220.220", "208.67.222.220", "208.67.220.222",
+                                        "4.2.2.1", "4.2.2.2", "4.2.2.3", "4.2.2.4", "4.2.2.5", "4.2.2.6",
+                                        "9.9.9.10", "149.112.112.10", "77.88.8.8", "64.6.64.6", "64.6.65.6",
+                                    }
 
                                 def _is_priv_or_pub_dns(ip_s: str) -> bool:
                                     if ip_s in public_dns_set:
@@ -1213,8 +1235,15 @@ class ModularVerdictValidator:
 
                                 only_public_dns = (
                                     isinstance(dst_ips_fact, dict)
-                                    and (1 <= len(dst_ips_fact) <= (6 if use_ais42b else 2))
+                                    and (1 <= len(dst_ips_fact) <= (8 if use_ais42d else (6 if use_ais42b else 2)))
                                     and all(_is_priv_or_pub_dns(str(ip).strip()) for ip in dst_ips_fact.keys())
+                                )
+                                domestic_dns_variance = (
+                                    use_ais42d
+                                    and ("excess_dns_query" in rule_id_l or "anomaly_dns_dest" in rule_id_l)
+                                    and isinstance(facts_map.get("FACT-DIST-SRC-COUNTRIES"), dict)
+                                    and isinstance(facts_map.get("FACT-DIST-DEST-COUNTRIES"), dict)
+                                    and set(facts_map["FACT-DIST-SRC-COUNTRIES"].keys()) == set(facts_map["FACT-DIST-DEST-COUNTRIES"].keys())
                                 )
                                 dns_port_ok = (
                                     ports_fact_dns is None
@@ -1236,7 +1265,7 @@ class ModularVerdictValidator:
                                     str(c.field or "").lower() in ("destination_ip_distribution", "network.destination_ip", "destination_port_distribution", "network.destination_port", "bytes_sent_total", "bytes_received_total")
                                     for c in grounded_claims
                                 )
-                                if only_public_dns and dns_port_ok and not has_dns_ti and cites_public_dns:
+                                if (only_public_dns or domestic_dns_variance) and dns_port_ok and not has_dns_ti and cites_public_dns:
                                     has_specific_benign_evidence = True
                             elif use_c4 and canon_arch == "NETWORK_RECONNAISSANCE":
                                 ports_fact = facts_map.get("FACT-DIST-DEST-PORTS")
@@ -1244,9 +1273,10 @@ class ModularVerdictValidator:
                                 br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
                                 svc_fact = facts_map.get("FACT-DIST-SERVICES")
                                 restricted_scan_ports = {"21", "22", "23", "25", "110", "111", "135", "137", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                                benign_web_ports = ("80", "443", "53", "8080", "8443") if use_ais42d else ("80", "443", "53")
                                 if use_ais42b and isinstance(ports_fact, dict) and ports_fact:
                                     tot_p_val = sum(int(v or 0) for v in ports_fact.values())
-                                    web_p_val = sum(int(v or 0) for p, v in ports_fact.items() if str(p).strip() in ("80", "443", "53"))
+                                    web_p_val = sum(int(v or 0) for p, v in ports_fact.items() if str(p).strip() in benign_web_ports)
                                     web_ports_only = (
                                         not (set(str(p).strip() for p in ports_fact.keys()) & restricted_scan_ports)
                                         and tot_p_val > 0
@@ -1256,7 +1286,7 @@ class ModularVerdictValidator:
                                     web_ports_only = (
                                         isinstance(ports_fact, dict)
                                         and bool(ports_fact)
-                                        and all(str(p).strip() in ("80", "443", "53") for p in ports_fact.keys())
+                                        and all(str(p).strip() in benign_web_ports for p in ports_fact.keys())
                                     )
                                 no_deny = (
                                     isinstance(fw_fact, dict)
@@ -1271,7 +1301,8 @@ class ModularVerdictValidator:
                                     no_deny = (deny_fw == 0) and (timeout_fw / max(1, tot_fw) <= max_teardown_ratio)
                                 if use_ais42b and isinstance(svc_fact, dict) and svc_fact:
                                     tot_svc = sum(int(v or 0) for v in svc_fact.values())
-                                    web_svc = sum(int(v or 0) for k, v in svc_fact.items() if str(k).strip().lower() in ("browsing", "browser", "https", "http", "ssl", "dns"))
+                                    web_svc_names = ("browsing", "browser", "https", "http", "ssl", "tls", "web", "dns") if use_ais42d else ("browsing", "browser", "https", "http", "ssl", "dns")
+                                    web_svc = sum(int(v or 0) for k, v in svc_fact.items() if str(k).strip().lower() in web_svc_names)
                                     browsing_svc = tot_svc > 0 and (web_svc / tot_svc) >= 0.90
                                 else:
                                     browsing_svc = (

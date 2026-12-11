@@ -641,6 +641,8 @@ async def test_evidence_recovery_and_ais42d_four_agent_trace_persistence():
         await db.commit()
 
         assert fake_backend.calls == 1
+        assert "AIS42" in fake_backend.last_system_prompt or DYNAMIC_PROMPT_ENGINE_VERSION_42D in fake_backend.last_system_prompt
+        assert "FACT-DIST-" in fake_backend.last_system_prompt or "DYNAMIC PROMPT ENGINE (v4.2d-four-agent)" in fake_backend.last_system_prompt
         assert res.analyze_output is not None
         assert res.analyze_output.dynamic_prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42D
         assert res.operational_publication_enabled is False

@@ -547,40 +547,41 @@ class AisEvaluationService:
         all_ids = list(set(incident_ids + incident_siem_ids))
 
         # 4. Batch fetch prompt captures, trust assessments, queued tasks, and analyst reviews
+        # Chunk all `.in_(all_ids)` queries to stay safely below asyncpg's 32,767 bind-parameter ceiling.
+        chunk_size = 5000
         captures_by_inc: Dict[str, List[ActualLLMPromptCapture]] = {iid: [] for iid in all_ids}
-        if all_ids:
+        trust_by_inc: Dict[str, List[VerdictTrustAssessmentRecord]] = {iid: [] for iid in all_ids}
+        tasks_by_inc: Dict[str, QueuedTask] = {}
+        reviews_by_inc: Dict[str, AnalystVerdictReview] = {}
+        user_reviewed_inc_ids: Set[str] = set()
+
+        for i in range(0, len(all_ids), chunk_size):
+            id_chunk = all_ids[i : i + chunk_size]
             cap_stmt = select(ActualLLMPromptCapture).where(
-                ActualLLMPromptCapture.incident_id.in_(all_ids)
+                ActualLLMPromptCapture.incident_id.in_(id_chunk)
             ).order_by(desc(ActualLLMPromptCapture.captured_at))
             for cap in (await db.execute(cap_stmt)).scalars().all():
                 if cap.incident_id in captures_by_inc:
                     captures_by_inc[cap.incident_id].append(cap)
 
-        trust_by_inc: Dict[str, List[VerdictTrustAssessmentRecord]] = {iid: [] for iid in all_ids}
-        if all_ids:
             trust_stmt = select(VerdictTrustAssessmentRecord).where(
-                VerdictTrustAssessmentRecord.incident_id.in_(all_ids)
+                VerdictTrustAssessmentRecord.incident_id.in_(id_chunk)
             ).order_by(desc(VerdictTrustAssessmentRecord.evaluated_at))
             for tr in (await db.execute(trust_stmt)).scalars().all():
                 if tr.incident_id in trust_by_inc:
                     trust_by_inc[tr.incident_id].append(tr)
 
-        tasks_by_inc: Dict[str, QueuedTask] = {}
-        if all_ids:
             task_stmt = select(QueuedTask).where(
                 QueuedTask.task_name == "triage_incident",
-                QueuedTask.entity_id.in_(all_ids),
+                QueuedTask.entity_id.in_(id_chunk),
                 QueuedTask.status.in_(["QUEUED", "PROCESSING"])
             ).order_by(desc(QueuedTask.created_at))
             for tsk in (await db.execute(task_stmt)).scalars().all():
                 if tsk.entity_id not in tasks_by_inc:
                     tasks_by_inc[tsk.entity_id] = tsk
 
-        reviews_by_inc: Dict[str, AnalystVerdictReview] = {}
-        user_reviewed_inc_ids: Set[str] = set()
-        if all_ids:
             rev_stmt = select(AnalystVerdictReview).where(
-                AnalystVerdictReview.incident_id.in_(all_ids)
+                AnalystVerdictReview.incident_id.in_(id_chunk)
             ).order_by(desc(AnalystVerdictReview.created_at))
             for rev in (await db.execute(rev_stmt)).scalars().all():
                 if rev.incident_id not in reviews_by_inc:

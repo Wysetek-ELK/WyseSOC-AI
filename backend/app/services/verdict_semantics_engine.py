@@ -464,7 +464,7 @@ class VerdictSemanticsEngine:
     ) -> str:
         raw = str(archetype or "GENERIC_UNKNOWN").upper().strip()
         rid_l = str(rule_id or "").lower()
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-")):
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-")):
             if raw in ("POLICY_VIOLATION", "WEB_FILTER_POLICY") or "web_pol" in rid_l:
                 return "WEB_FILTER_POLICY"
             return CANONICAL_ARCHETYPE_MAP.get(raw, "GENERIC_UNKNOWN")
@@ -481,7 +481,7 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
             return AIS41_C4_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
             return AIS41_C3_SEMANTIC_OVERRIDES[canon]
@@ -538,7 +538,7 @@ class VerdictSemanticsEngine:
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        is_ais42b = bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
+        is_ais42b = bool(candidate_profile and str(candidate_profile).startswith(("AIS42B-", "AIS42C-", "AIS42D-")))
         is_c4 = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
         is_c4d = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
         is_c2_or_c3 = is_c2 or is_c3 or is_c4

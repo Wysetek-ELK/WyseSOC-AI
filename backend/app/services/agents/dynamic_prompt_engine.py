@@ -91,6 +91,38 @@ _ARCHETYPE_GUIDANCE_AIS42C: Dict[str, str] = {
     ),
 }
 
+_ARCHETYPE_GUIDANCE_AIS42D: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42C,
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count alone NEVER proves `TRUE_POSITIVE`. "
+        "Check `Deterministic Semantics` in Section 2 first: "
+        "(a) `Section 5` verified `grants_auth=True, in_scope=True` -> `FALSE_POSITIVE`; "
+        "(b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit (including port 7680 Delivery Optimization or UDP/137-138 NetBIOS noise) -> `FALSE_POSITIVE`; "
+        "(c) `perimeter_probe=DOMESTIC_INFRA_DENIED_NOISE` with zero restricted ports (21,22,23,135,445,1433,3306,3389,5900) and zero TI -> `FALSE_POSITIVE`; "
+        "(d) RFC 5737 / RFC 6890 bogon/special-use (`192.0.0.*`/`192.0.2.*`/`198.51.100.*`/`203.0.113.*`) with `bytes_received_total=0` and `timeout`/`deny` (or small port-53/browsing) and zero TI -> `FALSE_POSITIVE`; "
+        "(e) `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` OR `EXTERNAL_TO_INTERNAL` / perimeter denied probe targeting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked; do NOT abstain on external restricted-port inbound probes solely for missing org context); "
+        "(f) `INTERNAL_TO_EXTERNAL` single non-restricted outbound port (`443,5228,8801,5004,853`) with `0` bytes, zero TI, and `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION`."
+    ),
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) `Section 5` authorizes the scanner (`AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`, `grants_auth=True, in_scope=True`); OR "
+        "(b) `Deterministic Browsing Telemetry Profile: VERIFIED` OR traffic targets standard web/DNS/CDN/app ports (`80,443,53,8080,8443`) with bidirectional bytes (`bytes_received_total > 0`), zero restricted admin ports (`21,22,23,135,445,1433,3306,3389,5900`), teardown/deny rate `<=20%`, and zero TI. "
+        "Classify `TRUE_POSITIVE` (`SUSPICIOUS`, `CONFIRMED`) for sustained external (`EXTERNAL_TO_INTERNAL`) multi-port or horizontal scans hitting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) without `AUTHORIZED_SCANNER`, or corroborated malicious TI. "
+        "Ambiguous internal-only denied scans without restricted targets or authorization -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+    "DNS_SECURITY": (
+        "ARCHETYPE (DNS_SECURITY): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) `Section 5` authorizes the DNS server (`AUTHORIZED_DNS_SERVER`, `grants_auth=True, in_scope=True`); OR "
+        "(b) `PH_RULE_EXCESS_DNS_QUERY` / `PH_RULE_ANOMALY_DNS_DEST` targets private RFC1918 DNS servers, standard public recursive resolvers (`8.8.8.8`/`8.8.4.4`/`1.1.1.1`/`1.0.0.1`/`9.9.9.9`/`208.67.222.222`/`208.67.220.220`/`4.2.2.*`), or domestic UDP/53 resolvers with normal query-response flows and ZERO DGA, high-entropy tunneling, or TI IOCs. "
+        "Classify `TRUE_POSITIVE` (`CONFIRMED`) when affirmative DGA/tunneling/TI IOC exists or `PH_RULE_UNAUTH_DNS_QUERY` indicates unapproved external DNS resolver bypass (`VERIFIED_UNAUTHORIZED`); otherwise `REQUIRES_ATTENTION`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers source/target -> `FALSE_POSITIVE`. "
+        "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`. "
+        "Denied outbound IPS signature (`PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY`) without confirmed exploit payload, target compromise, or external malicious TI -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`) rather than guessing TP or FP."
+    ),
+}
+
 _FOUR_AGENT_OUTPUT_EXTENSION = """
 Return ONLY valid JSON with all required fields:
 {
@@ -143,6 +175,7 @@ class DynamicPromptEngine:
         cls,
         *,
         requirements: InvestigationRequirementsContract,
+        prompt_version: str = DYNAMIC_PROMPT_ENGINE_VERSION,
     ) -> Tuple[str, str]:
         """
         Builds and caches reusable rule-level investigation instructions keyed strictly by
@@ -153,15 +186,20 @@ class DynamicPromptEngine:
             rule_id=requirements.rule_id,
             rule_version=requirements.rule_version_number,
             contract_hash=requirements.contract_hash,
-            prompt_version=cls.VERSION,
+            prompt_version=prompt_version,
         )
         cached = cls._RULE_INSTRUCTION_CACHE.get(cache_key)
         if cached is not None:
             return cache_key, cached
 
-        arch_guide = _ARCHETYPE_GUIDANCE_AIS42C.get(
+        guide_map = (
+            _ARCHETYPE_GUIDANCE_AIS42D
+            if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42D
+            else _ARCHETYPE_GUIDANCE_AIS42C
+        )
+        arch_guide = guide_map.get(
             requirements.archetype,
-            _ARCHETYPE_GUIDANCE_AIS42C["FIREWALL_SECURITY"],
+            guide_map["FIREWALL_SECURITY"],
         )
         cond_lines = [
             f"- [{ 'MANDATORY' if c.mandatory else 'OPTIONAL' }] {c.attribute} {c.operator} {','.join(c.expected_values[:4])}"
@@ -210,7 +248,28 @@ class DynamicPromptEngine:
             if str(candidate_profile or "").startswith("AIS42D-")
             else cls.VERSION
         )
-        cache_key, rule_instructions = cls.get_or_build_rule_instructions(requirements=requirements)
+        cache_key, rule_instructions = cls.get_or_build_rule_instructions(
+            requirements=requirements,
+            prompt_version=eff_prompt_ver,
+        )
+
+        # Build reusable rule instructions + lightweight Four-Agent header without duplicating archetype text
+        from app.config import settings
+        from app.services.tokenizer_service import ModelTokenizerService
+
+        model_name_cfg = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
+        verify_dims = [
+            f"{d.dimension}={d.state.value}"
+            for d in verified_context.dimension_results
+        ]
+        four_agent_header = (
+            f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
+            f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
+            f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
+            f"Agent 3 Verification Ledger: {'; '.join(verify_dims)}\n"
+            f"{rule_instructions}\n\n"
+        )
+        eff_budget = int(target_input_budget or 7424)
 
         composed = await UniversalPromptEngine.compose_prompt(
             mode="MODE_B",
@@ -231,38 +290,35 @@ class DynamicPromptEngine:
             candidate_profile=candidate_profile,
         )
 
-        # Inject the Agent 1/3 verified investigation context summary cleanly without exceeding budget
-        verify_dims = [
-            f"{d.dimension}={d.state.value}"
-            for d in verified_context.dimension_results
-        ]
-        four_agent_header = (
-            f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
-            f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
-            f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
-            f"Agent 3 Verification Ledger: {'; '.join(verify_dims)}\n"
-            f"{rule_instructions}\n\n"
-        )
-
         base_sys = str(composed.get("sys_prompt") or composed.get("system_prompt") or "")
-        # Replace legacy policy header prefix if needed while preserving all compacted sections
-        composed_sys = four_agent_header + base_sys
-        # Re-check token budget after adding four_agent_header; keep compact if tight
-        from app.config import settings
-        from app.services.tokenizer_service import ModelTokenizerService
-
-        model_name_cfg = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
+        # Replace legacy ARCHETYPE (...) paragraph in base_sys when rule_instructions already supplies the versioned archetype guidance
+        import re as _re
+        dedup_base_sys = _re.sub(r"\n*ARCHETYPE\s*\([^)]+\):[^\n]*", "", base_sys, count=1).lstrip()
+        composed_sys = four_agent_header + dedup_base_sys
         user_msg = str(composed.get("user_content") or composed.get("user_message") or "")
-        eff_budget = int(target_input_budget or 7424)
         tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)
         if tok_count > eff_budget:
-            # Fall back to compact header preserving exact token ceiling
-            compact_hdr = (
-                f"# DYNAMIC PROMPT ({cls.VERSION}) | rule_cache={cache_key} | "
-                f"tenant={requirements.tenant_scope} | avail={evidence_bundle.evidence_availability_class.value}\n"
+            # Preserve exact versioned header + archetype guidance while trimming redundant condition lines
+            guide_map = (
+                _ARCHETYPE_GUIDANCE_AIS42D
+                if eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42D
+                else _ARCHETYPE_GUIDANCE_AIS42C
             )
-            composed_sys = compact_hdr + base_sys
+            arch_only = guide_map.get(requirements.archetype, guide_map["FIREWALL_SECURITY"])
+            compact_hdr = (
+                f"# DYNAMIC PROMPT ({eff_prompt_ver}) | rule_cache={cache_key} | "
+                f"tenant={requirements.tenant_scope} | avail={evidence_bundle.evidence_availability_class.value}\n"
+                f"{arch_only}\n\n"
+            )
+            composed_sys = compact_hdr + dedup_base_sys
             tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)
+            if tok_count > eff_budget:
+                minimal_hdr = (
+                    f"# DYNAMIC PROMPT ({eff_prompt_ver}) | rule_cache={cache_key} | "
+                    f"tenant={requirements.tenant_scope} | avail={evidence_bundle.evidence_availability_class.value}\n"
+                )
+                composed_sys = minimal_hdr + base_sys
+                tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)
 
         composed["sys_prompt"] = composed_sys
         composed["system_prompt"] = composed_sys

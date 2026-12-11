@@ -69,6 +69,13 @@ export function Ais32IntelligencePanel({
     organizational_context?: { approved_verified_records?: number };
   } | null>(null);
   const [runKeyInput, setRunKeyInput] = useState("");
+  const [benchCohort, setBenchCohort] = useState("AIS_4_1_DEV20");
+  const [benchMode, setBenchMode] = useState<"MODE_A" | "MODE_B" | "MODE_C">("MODE_C");
+  const [benchProfile, setBenchProfile] = useState("AIS42D-CANDIDATE");
+  const [recoveringEvidence, setRecoveringEvidence] = useState(false);
+  const [recoveryResult, setRecoveryResult] = useState<Record<string, any> | null>(null);
+  const [runningBenchmark, setRunningBenchmark] = useState(false);
+  const [benchRunStatus, setBenchRunStatus] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -440,6 +447,66 @@ export function Ais32IntelligencePanel({
       await loadAll();
     } catch (err: any) {
       setErrorMsg(err?.message || `Threshold ${decision.toLowerCase()} failed`);
+    }
+  };
+
+  const handleRecoverCohortEvidence = async () => {
+    setRecoveringEvidence(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await ais32Api.recoverCohortEvidence(benchCohort, true, 120);
+      setRecoveryResult(res);
+      setStatusMsg(
+        `Evidence recovery (${benchCohort}): evaluated=${res.total_evaluated ?? 0}, recovered=${res.recovered_or_enriched_count ?? 0}.`
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Cohort evidence recovery failed");
+    } finally {
+      setRecoveringEvidence(false);
+    }
+  };
+
+  const handleLaunchBenchmarkRun = async () => {
+    setRunningBenchmark(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+      const rk = `AIS42D-${benchCohort}-${benchMode}-${stamp}`;
+      const res = await ais32Api.executeRun({
+        cohortKey: benchCohort,
+        mode: benchMode,
+        runKey: rk,
+        candidateProfile: benchMode === "MODE_A" ? undefined : benchProfile,
+        allowProvisionalGt2: true,
+        background: true,
+      });
+      setRunKeyInput(rk);
+      const st = await ais32Api.getRunStatus(rk, benchCohort, benchMode).catch(() => res);
+      setBenchRunStatus({ ...res, ...st, run_key: rk, mode: benchMode, cohort_key: benchCohort });
+      setStatusMsg(`Sequential GPU benchmark launched: ${rk} (${benchMode}, ${benchCohort}).`);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Benchmark run launch failed");
+    } finally {
+      setRunningBenchmark(false);
+    }
+  };
+
+  const handleCheckBenchmarkRunStatus = async () => {
+    const rk = (benchRunStatus?.run_key || runKeyInput || "").trim();
+    if (!rk) return;
+    try {
+      const st = await ais32Api.getRunStatus(rk, benchCohort, benchMode);
+      setBenchRunStatus((prev) => ({ ...(prev || {}), ...st, run_key: rk, mode: benchMode }));
+      if (st.status === "COMPLETED" || (st.total_records > 0 && st.completed_or_failed >= st.total_records)) {
+        const ev = await ais32Api.evaluateRun(rk, benchMode).catch(() => null);
+        if (ev) {
+          setBenchRunStatus((prev) => ({ ...(prev || {}), evaluation: ev }));
+        }
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Run status refresh failed");
     }
   };
 
@@ -941,6 +1008,91 @@ export function Ais32IntelligencePanel({
 
             {/* AIS 4.2c Four-Agent Investigation Timeline */}
             <FourAgentTimelinePanel />
+
+            {/* AIS 4.2d Evidence Recovery & Sequential GPU Benchmark Controls (Admin) */}
+            {isAdmin && (
+              <div
+                className="p-3 rounded-lg border border-slate-800 bg-slate-900/50 space-y-2 text-[11px]"
+                data-testid="ais42d-benchmark-recovery-controls"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-cyan-300 flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5" />
+                    Four-Agent Evidence Recovery &amp; Sequential Live GPU Benchmark
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      value={benchCohort}
+                      onChange={(e) => setBenchCohort(e.target.value)}
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono"
+                    >
+                      <option value="AIS_4_1_DEV20">AIS_4_1_DEV20 (N=20)</option>
+                      <option value="AIS_3_0_INDEPENDENT_HOLDOUT_100">AIS_3_0_INDEPENDENT_HOLDOUT_100 (N=100)</option>
+                      <option value="AIS_3_2_DEVELOPMENT">AIS_3_2_DEVELOPMENT</option>
+                      <option value="AIS_2_6E_FROZEN_20">AIS_2_6E_FROZEN_20 (N=20)</option>
+                    </select>
+                    <select
+                      value={benchMode}
+                      onChange={(e) => setBenchMode(e.target.value as "MODE_A" | "MODE_B" | "MODE_C")}
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono"
+                    >
+                      <option value="MODE_C">MODE_C (Four-Agent)</option>
+                      <option value="MODE_B">MODE_B (Hybrid)</option>
+                      <option value="MODE_A">MODE_A (Baseline)</option>
+                    </select>
+                    <select
+                      value={benchProfile}
+                      onChange={(e) => setBenchProfile(e.target.value)}
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono"
+                    >
+                      <option value="AIS42D-CANDIDATE">AIS42D-CANDIDATE</option>
+                      <option value="AIS42C-CANDIDATE">AIS42C-CANDIDATE</option>
+                      <option value="AIS42B-CANDIDATE">AIS42B-CANDIDATE</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleRecoverCohortEvidence}
+                      disabled={recoveringEvidence}
+                      className="px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 text-white font-semibold"
+                    >
+                      {recoveringEvidence ? "Recovering..." : "Recover Cohort Evidence"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLaunchBenchmarkRun}
+                      disabled={runningBenchmark}
+                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold"
+                    >
+                      {runningBenchmark ? "Launching..." : "Run Sequential GPU Benchmark"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCheckBenchmarkRunStatus}
+                      className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                    >
+                      Refresh Run Status
+                    </button>
+                  </div>
+                </div>
+                {recoveryResult && (
+                  <div className="p-2 rounded bg-slate-950/70 border border-indigo-900/60 font-mono text-[10px] text-indigo-200">
+                    Cohort: {recoveryResult.cohort_key} | Evaluated: {recoveryResult.total_evaluated} | Enriched: {recoveryResult.recovered_or_enriched_count} | Breakdown: {JSON.stringify(recoveryResult.availability_breakdown || {})}
+                  </div>
+                )}
+                {benchRunStatus && (
+                  <div className="p-2 rounded bg-slate-950/70 border border-emerald-900/60 font-mono text-[10px] text-emerald-200 space-y-1">
+                    <div>
+                      Run: {benchRunStatus.run_key} | Mode: {benchRunStatus.mode} | Status: {benchRunStatus.status || benchRunStatus.queue_status} | Records: {benchRunStatus.completed_or_failed ?? 0}/{benchRunStatus.total_records ?? "?"}
+                    </div>
+                    {benchRunStatus.evaluation?.validated_app_metrics && (
+                      <div className="text-cyan-200">
+                        Val Sel Acc: {benchRunStatus.evaluation.validated_app_metrics.selective_binary_accuracy_pct ?? "N/A"}% | Cov: {benchRunStatus.evaluation.validated_app_metrics.decision_coverage_pct ?? "N/A"}% | Yield: {benchRunStatus.evaluation.validated_app_metrics.binary_label_correct_decision_yield_pct ?? "N/A"}% | TP Rec: {benchRunStatus.evaluation.validated_app_metrics.tp_recall_all_tps_pct ?? "N/A"}% | FP Rec: {benchRunStatus.evaluation.validated_app_metrics.fp_recall_all_fps_pct ?? "N/A"}%
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* AIS 4.2d Centralized Rule Contract Management & Batch Certification */}
             <div className="border-t border-slate-800/80 pt-2">
