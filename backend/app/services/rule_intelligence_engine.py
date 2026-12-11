@@ -972,7 +972,11 @@ class RuleIntelligenceEngine:
             allow_statistical_evaluation=True,
         ) if rtxt else None
 
-        dep_refs = list(sup.get("dependency_refs") or [])
+        dep_refs = [
+            str(d.get("identifier") if isinstance(d, dict) else d)
+            for d in (sup.get("dependency_refs") or [])
+            if (d.get("identifier") if isinstance(d, dict) else d)
+        ]
         ev_groups = [d for d in dep_refs if classify_dependency_identifier(d) == "EVENT_GROUP"]
         dev_groups = [d for d in dep_refs if classify_dependency_identifier(d) == "DEVICE_GROUP"]
         ref_lists = [d for d in dep_refs if classify_dependency_identifier(d) not in ("EVENT_GROUP", "DEVICE_GROUP")]

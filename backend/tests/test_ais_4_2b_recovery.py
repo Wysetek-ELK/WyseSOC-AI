@@ -248,7 +248,7 @@ async def test_phase_d_rule_contract_certification_and_cross_subpattern():
             name="Excessive DNS Queries",
             event_type="PH_RULE_EXCESS_DNS_QUERY",
             pattern_logic=(
-                'SubPattern SubA: IF (eventType = "PH_DEV_DNS")\n'
+                'SubPattern SubA: IF (eventType IN Group@PH_SYS_EVENT_DNS)\n'
                 'WHERE COUNT(Matched Events) >= 50 GROUP BY srcIpAddr\n'
                 'OPERATOR AND\n'
                 'SubPattern SubB: IF (destIpPort = 53)\n'
@@ -261,6 +261,24 @@ async def test_phase_d_rule_contract_certification_and_cross_subpattern():
             current_version_number=1,
         )
         db.add(rule)
+        await db.commit()
+
+        # Verify unresolved Group@ dependency produces structured blockers (never 500s on dict dependency_refs)
+        v_blocked = await RuleIntelligenceEngine.verify_contract_technically(
+            db, rule=rule, actor_username="verifier", persist=False
+        )
+        assert v_blocked["technically_verified"] is False
+        assert "Group@PH_SYS_EVENT_DNS" in v_blocked["missing_dependencies"]
+
+        # Without unresolved dependencies, cross-subpattern rule passes verification
+        rule.pattern_logic = (
+            'SubPattern SubA: IF (eventType = "PH_DEV_DNS")\n'
+            'WHERE COUNT(Matched Events) >= 50 GROUP BY srcIpAddr\n'
+            'OPERATOR AND\n'
+            'SubPattern SubB: IF (destIpPort = 53)\n'
+            'GlobalConstr: SubA.srcIpAddr = SubB.srcIpAddr\n'
+            'Time window: 300 seconds'
+        )
         await db.commit()
 
         sup = classify_rule_support(rule, contract_approval_state="PROVISIONAL", resolved_dependencies={})
