@@ -2,7 +2,7 @@
   "source": "OFFLINE_DETERMINISTIC_TEST_FIXTURE",
   "warning": "NOT_LIVE_SERVER1_OR_SERVER2_INFERENCE",
   "trace": {
-    "trace_id": "4AGT-9ca11383fa46",
+    "trace_id": "4AGT-237c65dc7782",
     "incident_id": "OFFLINE-TRACE-SAMPLE-01",
     "tenant_scope": "Demo-SOC",
     "workflow_state": "ESCALATED",
@@ -11,13 +11,13 @@
     "candidate_profile": "AIS42C-CANDIDATE",
     "retry_count": 0,
     "query_count": 5,
-    "total_duration_ms": 58.18,
+    "total_duration_ms": 43.4,
     "requirements_contract": {
       "incident_id": "OFFLINE-TRACE-SAMPLE-01",
-      "incident_db_id": "4ea48e03-44e6-4ea0-a895-7e22f788ec62",
+      "incident_db_id": "d7308b3b-b396-4e05-8315-c4926b42a243",
       "tenant_scope": "Demo-SOC",
       "tenant_valid": true,
-      "incident_timestamp_utc": "2026-12-11T08:48:55.990173",
+      "incident_timestamp_utc": "2026-12-11T09:08:54.231316",
       "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
       "rule_name": "Heavy TCP Host Scan",
       "rule_version_number": 0,
@@ -105,7 +105,7 @@
     "evidence_bundle": {
       "incident_id": "OFFLINE-TRACE-SAMPLE-01",
       "tenant_scope": "Demo-SOC",
-      "preservation_snapshot_id": "e52284d1-80d9-499a-8567-ee90d03f8c87",
+      "preservation_snapshot_id": "1c09d97d-0acc-4ffc-a23f-212f95cf5f90",
       "preservation_snapshot_sha256": "1bdc5e7d6f76e4a0ee3fade46a0db3ab24604405788651056906772b1cd0cdac",
       "evidence_availability_class": "EVIDENCE_PRESENT",
       "availability_detail": "Acquired 1 event/telemetry record(s) for investigation.",
@@ -536,7 +536,7 @@
         "context_status": "UNKNOWN",
         "authorization_state": "UNKNOWN",
         "context_version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "evaluated_at": "2026-12-11T08:48:55.990173",
+        "evaluated_at": "2026-12-11T09:08:54.231316",
         "matched_records": [],
         "authorization_records": [],
         "supporting_asset_records": [],
@@ -571,9 +571,9 @@
           "category": "ORG_CONTEXT",
           "tenant_scope": "Demo-SOC",
           "source": "OrganizationalContextService",
-          "collection_time_utc": "2026-12-11T08:48:56.009195",
-          "applicable_event_time_utc": "2026-12-11T08:48:55.990173",
-          "integrity_sha256": "c85cdde278448ef70d0f9088a39d92ab3d9966183e53aeab98a4b9b7df2fd87c",
+          "collection_time_utc": "2026-12-11T09:08:54.244525",
+          "applicable_event_time_utc": "2026-12-11T09:08:54.231316",
+          "integrity_sha256": "bd205018d9dd1dc98246f8e6e0640a8eb52a362c57448362096189f358a3d18d",
           "reliability_limitations": [
             "NO_AUTHORIZING_RECORDS_APPROVED"
           ],
@@ -584,8 +584,8 @@
           "category": "RAW_EVENT",
           "tenant_scope": "Demo-SOC",
           "source": "EvidencePreservationSnapshot",
-          "collection_time_utc": "2026-12-11T08:48:56.009195",
-          "applicable_event_time_utc": "2026-12-11T08:48:55.990173",
+          "collection_time_utc": "2026-12-11T09:08:54.244525",
+          "applicable_event_time_utc": "2026-12-11T09:08:54.231316",
           "integrity_sha256": "4b034e7d8900eecc59fe3d7aedac8b79bc398205057c8fad046f3a3cc4e89366",
           "reliability_limitations": [],
           "summary": "events=1, availability=EVIDENCE_PRESENT"
@@ -644,7 +644,7 @@
           "dimension": "TEMPORAL_RELEVANCE",
           "state": "VERIFIED",
           "material": true,
-          "detail": "Incident timestamp bound at 2026-12-11T08:48:55.990173; org context evaluated at event time.",
+          "detail": "Incident timestamp bound at 2026-12-11T09:08:54.231316; org context evaluated at event time.",
           "evidence_refs": []
         },
         {
@@ -1638,7 +1638,7 @@
           "context_status": "UNKNOWN",
           "authorization_state": "UNKNOWN",
           "context_version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-          "evaluated_at": "2026-12-11T08:48:55.990173",
+          "evaluated_at": "2026-12-11T09:08:54.231316",
           "matched_records": [],
           "authorization_records": [],
           "supporting_asset_records": [],
@@ -1682,17 +1682,17 @@
           }
         },
         "package_integrity": {
-          "authoritative_facts_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
-          "package_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+          "authoritative_facts_sha256": "9c73ff4d2d16313e9907a2b92f7c30c34807e6d838be5b53ba8fc7d6db6002e7",
+          "package_sha256": "9c73ff4d2d16313e9907a2b92f7c30c34807e6d838be5b53ba8fc7d6db6002e7",
           "immutable": true,
           "prompt_injection_signals_detected": 0
         }
       },
-      "intelligence_package_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+      "intelligence_package_sha256": "9c73ff4d2d16313e9907a2b92f7c30c34807e6d838be5b53ba8fc7d6db6002e7",
       "sufficiency_state": "INSUFFICIENT",
       "supports_definitive_verdict": false,
       "authorization_state": "UNKNOWN",
-      "context_sha256": "dc2cdb27199cb07ae48e615e524949ba5767d58ec557a1f78dc9b7ed287949a2"
+      "context_sha256": "06df637b19416918c8c74f4c1020b81a7b11a683d4b44d6df613cdd536529eb0"
     },
     "analyze_output": {
       "proposed_verdict": "FALSE_POSITIVE",
@@ -1764,7 +1764,7 @@
     },
     "governance_decision": {
       "incident_id": "OFFLINE-TRACE-SAMPLE-01",
-      "evaluation_id": "GOV-b79c7b609dad",
+      "evaluation_id": "GOV-dca1b2add44a",
       "raw_llm_verdict": "FALSE_POSITIVE",
       "raw_llm_response_reference": "",
       "governance_action": "HOLD",
@@ -1786,12 +1786,12 @@
       "repaired_explanation": "Governed Classification: NOT_ISSUED. Observed 1 supplied event(s), 1 distinct source(s), across 0 destination group(s). Supplied-event correlation reproduction: UNKNOWN; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: UNSUPPORTED_RULE_SEMANTICS.",
       "correlation_result_reference": "PH_RULE_HEAVY_TCP_HOST_SCAN:5ba62b44f774",
       "rule_contract_version": "1",
-      "intelligence_package_hash": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+      "intelligence_package_hash": "9c73ff4d2d16313e9907a2b92f7c30c34807e6d838be5b53ba8fc7d6db6002e7",
       "model_identifier": "Qwen/Qwen3-14B-AWQ",
       "prompt_version": "v4.2c-four-agent",
       "validator_version": "3.5.0",
       "governance_policy_version": "3.5.0",
-      "created_at": "2026-12-11T08:48:56.050756"
+      "created_at": "2026-12-11T09:08:54.276103"
     },
     "validator_summary": {
       "validation_status": "REJECTED",
@@ -1809,8 +1809,8 @@
       {
         "stage": "INCIDENT_RECEIVED",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:55.996263",
-        "completed_at_utc": "2026-12-11T08:48:55.996263",
+        "started_at_utc": "2026-12-11T09:08:54.235503",
+        "completed_at_utc": "2026-12-11T09:08:54.235503",
         "duration_ms": 0.0,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
@@ -1831,9 +1831,9 @@
       {
         "stage": "UNDERSTAND",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:55.996301",
-        "completed_at_utc": "2026-12-11T08:48:56.007058",
-        "duration_ms": 10.76,
+        "started_at_utc": "2026-12-11T09:08:54.235534",
+        "completed_at_utc": "2026-12-11T09:08:54.243205",
+        "duration_ms": 7.68,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
         "inputs_summary": {
@@ -1857,9 +1857,9 @@
       {
         "stage": "INVESTIGATE",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:56.009188",
-        "completed_at_utc": "2026-12-11T08:48:56.029158",
-        "duration_ms": 19.98,
+        "started_at_utc": "2026-12-11T09:08:54.244520",
+        "completed_at_utc": "2026-12-11T09:08:54.259834",
+        "duration_ms": 15.32,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
         "inputs_summary": {
@@ -1879,7 +1879,7 @@
           "raw_events": 1,
           "resolved_dependencies": 0,
           "unresolved_dependencies": [],
-          "preservation_snapshot_id": "e52284d1-80d9-499a-8567-ee90d03f8c87"
+          "preservation_snapshot_id": "1c09d97d-0acc-4ffc-a23f-212f95cf5f90"
         },
         "evidence_acquired_count": 3,
         "evidence_gaps": [],
@@ -1890,9 +1890,9 @@
       {
         "stage": "VERIFY",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:56.029188",
-        "completed_at_utc": "2026-12-11T08:48:56.032174",
-        "duration_ms": 2.99,
+        "started_at_utc": "2026-12-11T09:08:54.259856",
+        "completed_at_utc": "2026-12-11T09:08:54.261794",
+        "duration_ms": 1.94,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
         "inputs_summary": {
@@ -1930,9 +1930,9 @@
       {
         "stage": "ANALYZE",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:56.032200",
-        "completed_at_utc": "2026-12-11T08:48:56.047962",
-        "duration_ms": 15.77,
+        "started_at_utc": "2026-12-11T09:08:54.261810",
+        "completed_at_utc": "2026-12-11T09:08:54.274116",
+        "duration_ms": 12.31,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
         "inputs_summary": {
@@ -1955,9 +1955,9 @@
       {
         "stage": "VERDICT_GOVERNANCE",
         "status": "COMPLETED",
-        "started_at_utc": "2026-12-11T08:48:56.047985",
-        "completed_at_utc": "2026-12-11T08:48:56.050771",
-        "duration_ms": 2.79,
+        "started_at_utc": "2026-12-11T09:08:54.274133",
+        "completed_at_utc": "2026-12-11T09:08:54.276115",
+        "duration_ms": 1.98,
         "tenant_scope": "Demo-SOC",
         "retry_count": 0,
         "inputs_summary": {

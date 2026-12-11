@@ -558,7 +558,7 @@ async def test_bounded_feedback_loop_and_rollback_parity():
 
 
 @pytest.mark.asyncio
-async def test_ais42c_api_endpoints_and_cross_tenant_isolation(client, db_session: AsyncSession):
+async def test_ais42c_api_endpoints_and_cross_tenant_isolation(client, db_session: AsyncSession, admin_token: str):
     from app.utils.security import create_access_token, get_password_hash
 
     r = Rule(
@@ -690,6 +690,13 @@ async def test_ais42c_api_endpoints_and_cross_tenant_isolation(client, db_sessio
         headers={"Authorization": f"Bearer {tok_gdc}"},
     )
     assert run_forbidden.status_code == 403
+
+    # Benchmark /runs/execute endpoint accepts MODE_C + AIS42C-CANDIDATE without HTTP 422 validation errors
+    bench_mode_c = await client.post(
+        "/api/ais32/runs/execute?cohort_key=NON_EXISTENT_COHORT&mode=MODE_C&candidate_profile=AIS42C-CANDIDATE",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert bench_mode_c.status_code == 404, bench_mode_c.text
 
 
 def test_alembic_025_upgrade_downgrade_non_destructive(tmp_path, monkeypatch):
