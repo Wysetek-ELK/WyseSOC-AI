@@ -5043,6 +5043,7 @@ export interface Ais32OrgContextItem {
   source_system: string;
   verification_status: string;
   approval_status: string;
+  authorization_classification?: string;
   approved_by?: string | null;
   approved_at?: string | null;
   valid_from?: string | null;
@@ -5087,13 +5088,21 @@ export const ais32Api = {
   },
   async saveContract(
     ruleIdentifier: string,
-    payload: { overrides: Record<string, any>; approve: boolean; action?: "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "SAVE"; review_notes?: string }
+    payload: { overrides: Record<string, any>; approve: boolean; action?: "APPROVE" | "CERTIFY" | "VERIFY" | "TECHNICALLY_VERIFY" | "REJECT" | "REQUEST_CORRECTION" | "SAVE"; review_notes?: string }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/${encodeURIComponent(ruleIdentifier)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async verifyContract(ruleIdentifier: string, persist = true): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(
+      `${API_BASE}/ais32/contracts/${encodeURIComponent(ruleIdentifier)}/verify?persist=${persist ? "true" : "false"}`,
+      { method: "POST" }
+    );
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },

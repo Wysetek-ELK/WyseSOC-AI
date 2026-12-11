@@ -132,7 +132,13 @@ class IntelligencePackageBuilder:
                         hist_ver_status = "VERIFIED_EFFECTIVE"
                     elif inc_ts_dyn and rv_obj.import_timestamp and inc_ts_dyn >= rv_obj.import_timestamp:
                         hist_ver_status = "VERIFIED_EFFECTIVE"
+                    elif str(getattr(rule, "source_type", "") or "").upper() == "AUTHORITATIVE_XML":
+                        hist_ver_status = "HISTORICAL_RULE_VERSION_UNVERIFIED"
                 rule_provenance = cls.build_rule_provenance_dict(rule, rv_obj)
+                if rv_obj is not None:
+                    rule_provenance["historical_applicability_status"] = hist_ver_status or "HISTORICAL_RULE_VERSION_UNVERIFIED"
+                    rule_provenance["rule_import_timestamp"] = rv_obj.import_timestamp.isoformat() if getattr(rv_obj, "import_timestamp", None) else None
+                    rule_provenance["verified_effective_timestamp"] = rv_obj.verified_effective_timestamp.isoformat() if getattr(rv_obj, "verified_effective_timestamp", None) else None
                 dep_res = await load_tenant_dependency_resolution(
                     db,
                     siem_instance_id=getattr(rule, "siem_instance_id", "default"),

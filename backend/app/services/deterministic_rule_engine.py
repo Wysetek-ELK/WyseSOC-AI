@@ -2957,15 +2957,20 @@ def classify_rule_support(
     )
 
     ast = (
-        RuleExpressionParser.parse(rid, rtxt, resolved_dependencies=resolved_dependencies)
+        RuleExpressionParser.parse(
+            rid,
+            rtxt,
+            resolved_dependencies=resolved_dependencies,
+            allow_cross_subpattern=True,
+        )
         if rtxt
         else ExecutableRuleAST(rule_id=rid, parse_errors=["EMPTY_RULE_DEFINITION"])
     )
-    parsed_ok = bool(has_exec_text and not ast.parse_errors and (ast.if_root is not None or ast.where_aggs))
+    parsed_ok = bool(has_exec_text and not ast.parse_errors and (ast.if_root is not None or ast.where_aggs or ast.subpatterns))
     has_unsupported_ops = bool(ast.unsupported_operators)
     executable = bool(parsed_ok and ast.semantic_support == SemanticSupportStatus.SUPPORTED)
     retrieved = bool(has_exec_text or (meta.get("source") in ("AUTHORITATIVE_XML_IMPORT", "FORTISIEM_LIVE_RULE_API") and meta.get("definition_status") == "VERIFIED"))
-    approved = str(contract_approval_state or "").upper() == "APPROVED"
+    approved = str(contract_approval_state or "").upper() in ("APPROVED", "CERTIFIED")
 
     if is_synthetic:
         classification = "SYNTHETIC_TEST"
@@ -2979,7 +2984,7 @@ def classify_rule_support(
     elif is_stub:
         classification = "METADATA_ONLY"
         parse_status = "METADATA_ONLY"
-    elif retrieved and has_unsupported_ops and (ast.if_root is not None or ast.where_aggs):
+    elif retrieved and has_unsupported_ops and (ast.if_root is not None or ast.where_aggs or ast.subpatterns):
         classification = "COMPLETE_PARTIALLY_SUPPORTED"
         parse_status = "PARTIALLY_SUPPORTED"
     elif retrieved and (has_unsupported_ops or ast.parse_errors):

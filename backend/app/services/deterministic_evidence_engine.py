@@ -256,8 +256,10 @@ class DeterministicEvidenceNormalizer:
                 raw_evt.get("rawMessage")
                 or raw_evt.get("raw_log")
                 or raw_evt.get("rawEventLog")
+                or raw_evt.get("Raw Event Log")
                 or attrs.get("rawMessage")
                 or attrs.get("raw_log")
+                or attrs.get("Raw Event Log")
                 or ""
             )
             kv_parsed = parse_key_value_string(raw_msg) if raw_msg else {}
@@ -312,21 +314,21 @@ class DeterministicEvidenceNormalizer:
                     f"Raw event type '{raw_ev_type}' has no verified normalized FortiSIEM event-type mapping."
                 )
 
-            src_ip = _get(("source_ip", "srcip", "srcIpAddr", "src", "sourceIp"), "source_ip")
-            dst_ip = _get(("destination_ip", "dstip", "destIpAddr", "dst", "destIp", "destinationIp"), "destination_ip")
-            src_port = _get(("source_port", "srcport", "srcIpPort", "srcPort"), "source_port", kind="int")
-            dst_port = _get(("destination_port", "dstport", "destIpPort", "destPort"), "destination_port", kind="int")
-            proto = _get(("protocol", "proto", "ipProtocol"), "protocol")
-            dst_country = _get(("destination_country", "dstcountry", "destCountry", "country"), "destination_country")
-            dst_host = _get(("destination_hostname", "hostname", "destName", "destDomain", "domain"), "destination_hostname")
+            src_ip = _get(("source_ip", "srcip", "srcIpAddr", "src", "sourceIp", "Source IP"), "source_ip")
+            dst_ip = _get(("destination_ip", "dstip", "destIpAddr", "dst", "destIp", "destinationIp", "Destination IP"), "destination_ip")
+            src_port = _get(("source_port", "srcport", "srcIpPort", "srcPort", "Source TCP/UDP Port", "Source Port"), "source_port", kind="int")
+            dst_port = _get(("destination_port", "dstport", "destIpPort", "destPort", "Destination TCP/UDP Port", "Destination Port"), "destination_port", kind="int")
+            proto = _get(("protocol", "proto", "ipProtocol", "IP Protocol"), "protocol")
+            dst_country = _get(("destination_country", "dstcountry", "destCountry", "country", "Destination Country"), "destination_country")
+            dst_host = _get(("destination_hostname", "hostname", "destName", "destDomain", "domain", "Destination Host Name", "Domain Name"), "destination_hostname")
             web_cat = _get(("website_category", "webCategory", "catdesc", "category_name"), "website_category")
             web_cat_id = _get(("website_category_id", "cat", "webCategoryId"), "website_category_id")
-            fw_action = _get(("action", "firewall_action", "firewallAction"), "firewall_action")
+            fw_action = _get(("action", "firewall_action", "firewallAction", "fwAction", "Firewall Action"), "firewall_action")
             direction = _get(("direction", "trafficDirection"), "direction")
-            policy_id = _get(("firewall_policy_id", "policyid", "policyId"), "firewall_policy_id")
-            profile = _get(("profile", "utmprofile", "securityProfile"), "profile")
-            bytes_sent = _get(("bytes_sent", "sent_bytes", "sentbyte", "sentBytes64", "sentBytes"), "bytes_sent", kind="int")
-            bytes_recv = _get(("bytes_received", "received_bytes", "rcvdbyte", "recvBytes64", "rcvdBytes"), "bytes_received", kind="int")
+            policy_id = _get(("firewall_policy_id", "policyid", "policyId", "Firewall Rule"), "firewall_policy_id")
+            profile = _get(("profile", "utmprofile", "securityProfile", "Profile Details"), "profile")
+            bytes_sent = _get(("bytes_sent", "sent_bytes", "sentbyte", "sentBytes64", "sentBytes", "Sent Bytes64", "Sent Bytes"), "bytes_sent", kind="int")
+            bytes_recv = _get(("bytes_received", "received_bytes", "rcvdbyte", "recvBytes64", "rcvdBytes", "recvBytes", "Received Bytes64", "Received Bytes"), "bytes_received", kind="int")
 
             # Timestamps
             tz_val = _get(("timezone", "tz"), "timezone")
@@ -736,22 +738,22 @@ class DeterministicMathEngine:
             if ev.bytes_received is not None:
                 recv_vals.append(ev.bytes_received)
 
-            sc = _attr_val(ev, ("srccountry", "source_country", "srcGeoCountry", "sourceCountry"))
+            sc = _attr_val(ev, ("srccountry", "source_country", "srcGeoCountry", "sourceCountry", "Source Country"))
             if sc:
                 src_countries[sc] += 1
-            svc = _attr_val(ev, ("service", "network.service", "app"))
+            svc = _attr_val(ev, ("service", "serviceName", "Service Name", "service_name", "network.service", "app", "appcat"))
             if svc:
                 services[svc] += 1
-            esv = _attr_val(ev, ("eventSeverity", "event_severity", "severity"))
+            esv = _attr_val(ev, ("eventSeverity", "Event Severity", "event_severity", "severity"))
             if esv:
                 severities[esv] += 1
-            u = _attr_val(ev, ("user", "srcuser", "username", "xauthuser", "userName"))
+            u = _attr_val(ev, ("user", "srcuser", "username", "xauthuser", "userName", "User"))
             if u:
                 users[u] += 1
-            pol = _attr_val(ev, ("policyname", "policy_name", "policyid", "policyId"))
+            pol = _attr_val(ev, ("policyname", "policy_name", "policyid", "policyId", "Firewall Rule"))
             if pol:
                 policies[pol] += 1
-            dorg = _attr_val(ev, ("dstorg", "destOrg", "destination_org", "dstOwner", "org"))
+            dorg = _attr_val(ev, ("dstorg", "destOrg", "destination_org", "dstOwner", "org", "Destination Organization"))
             if dorg:
                 dst_orgs[dorg] += 1
 
@@ -821,6 +823,21 @@ class DeterministicMathEngine:
         total_sent = sum(sent_vals) if sent_vals else 0
         total_recv = sum(recv_vals) if recv_vals else 0
         bidirectional_confirmed = bool(total_sent > 0 and total_recv > 0 and fw_semantics != "ALL_BLOCKED_OR_DENIED")
+        has_restricted_ports = bool(obs_ports_set & _RESTRICTED_SVC_PORTS)
+        total_port_evts = sum(int(v) for v in dst_ports.values())
+        web_port_evts = sum(int(v) for p, v in dst_ports.items() if str(p).strip() in ("80", "443", "53"))
+        dominant_web_port_pct = round((100.0 * web_port_evts) / max(1, total_port_evts), 2) if total_port_evts > 0 else 0.0
+
+        src_c_clean = {str(k).strip().lower() for k in src_countries.keys() if str(k).strip().lower() not in ("", "reserved", "unknown", "n/a")}
+        dst_c_clean = {str(k).strip().lower() for k in dst_countries.keys() if str(k).strip().lower() not in ("", "reserved", "unknown", "n/a")}
+        foreign_to_perimeter = bool(src_c_clean and dst_c_clean and not (src_c_clean & dst_c_clean))
+        domestic_only_countries = bool(src_c_clean and dst_c_clean and src_c_clean == dst_c_clean)
+        if fw_semantics == "ALL_BLOCKED_OR_DENIED" and total_recv == 0 and len(obs_ports_set) >= 15 and foreign_to_perimeter:
+            perimeter_probe_profile = "FOREIGN_MULTI_PORT_DENIED_PROBE"
+        elif fw_semantics == "ALL_BLOCKED_OR_DENIED" and total_recv == 0 and domestic_only_countries and len(obs_ports_set) <= 10:
+            perimeter_probe_profile = "DOMESTIC_INFRA_DENIED_NOISE"
+        else:
+            perimeter_probe_profile = "STANDARD"
 
         summary: Dict[str, Any] = {
             "total_observed_events": observed_count,
@@ -840,6 +857,9 @@ class DeterministicMathEngine:
             "firewall_action_distribution": _top_map(actions, 8),
             "firewall_action_semantics": fw_semantics,
             "port_profile": port_profile,
+            "has_restricted_ports": has_restricted_ports,
+            "dominant_web_port_pct": dominant_web_port_pct,
+            "perimeter_probe_profile": perimeter_probe_profile,
             "bogon_destination_present": bogon_dst_present,
             "bidirectional_session_established": bidirectional_confirmed,
             "ip_boundary_distribution": _top_map(ip_spaces, 8),
@@ -1069,7 +1089,12 @@ class EvidenceCompletenessEngine:
             )
 
         if verified_complete_flag is True or (pagination_complete is True and not truncated and not missing_pages and not retrieval_errors):
-            notes.append("Full correlation window population independently verified complete without truncation.")
+            if supplied_cnt == 0 and bool(rm.get("confirmed_non_occurrence")):
+                notes.append("Evidence confirms the target event did not occur within the verified window (CONFIRMED_NON_OCCURRENCE).")
+            elif supplied_cnt == 0:
+                notes.append("Complete query window returned zero observed events (ZERO_OBSERVED_EVENTS).")
+            else:
+                notes.append("Full correlation window population independently verified complete without truncation.")
             return PopulationCompletenessResult(
                 status=PopulationStatus.COMPLETE,
                 supplied_raw_event_count=supplied_cnt,
@@ -1083,9 +1108,25 @@ class EvidenceCompletenessEngine:
                 provenance_notes=notes,
             )
 
-        limitations.append(
-            "No authoritative retrieval pagination or full-window completeness proof supplied; original FortiSIEM triggering population completeness is UNKNOWN."
-        )
+        upstream_empty = bool(rm.get("upstream_retention_expired") or rm.get("completeness_status") == "EMPTY_UPSTREAM")
+        if supplied_cnt == 0 and upstream_empty:
+            limitations.append(
+                "EVIDENCE_UNAVAILABLE_RETENTION: Zero events in local store and upstream SIEM returned empty due to retention expiry."
+            )
+            prov_note = "Evidence unavailable because of upstream retention expiry (EVIDENCE_UNAVAILABLE_RETENTION)."
+        elif supplied_cnt == 0 and retrieved_cnt is None:
+            limitations.append(
+                "EVIDENCE_NOT_RETRIEVED: Raw contributing events were not retrieved into the local evidence store."
+            )
+            prov_note = "Raw contributing events not retrieved (EVIDENCE_NOT_RETRIEVED); evaluate summary metadata or acquire events."
+        elif supplied_cnt == 0:
+            limitations.append("ZERO_OBSERVED_EVENTS: Zero raw contributing events supplied.")
+            prov_note = "Zero observed events supplied (ZERO_OBSERVED_EVENTS)."
+        else:
+            limitations.append(
+                "No authoritative retrieval pagination or full-window completeness proof supplied; original FortiSIEM triggering population completeness is UNKNOWN."
+            )
+            prov_note = "Do not infer population completeness from fixed event count alone (INSUFFICIENT_EVIDENCE)."
         return PopulationCompletenessResult(
             status=PopulationStatus.UNKNOWN,
             supplied_raw_event_count=supplied_cnt,
@@ -1096,5 +1137,5 @@ class EvidenceCompletenessEngine:
             missing_pages=missing_pages,
             retrieval_errors=retrieval_errors,
             limitations=limitations,
-            provenance_notes=["Do not infer population completeness from fixed event count alone."],
+            provenance_notes=[prov_note],
         )

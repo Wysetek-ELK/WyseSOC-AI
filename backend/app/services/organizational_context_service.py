@@ -56,6 +56,8 @@ SUPPORTED_CONTEXT_TYPES = (
     "NETWORK_ZONE",
     "APPROVED_EXTERNAL_DESTINATION",
     "AUTHORIZED_DATA_TRANSFER",
+    "AUTHORIZED_APPLICATION",
+    "AUTHORIZED_SERVICE",
     "DEVICE_OWNERSHIP",
 )
 
@@ -83,6 +85,8 @@ _AUTH_ELIGIBLE_CONTEXT_TYPES = frozenset({
     "APPROVED_CONFIG_CHANGE",
     "APPROVED_EXTERNAL_DESTINATION",
     "AUTHORIZED_DATA_TRANSFER",
+    "AUTHORIZED_APPLICATION",
+    "AUTHORIZED_SERVICE",
 })
 
 # Context types that represent infrastructure/ownership only (never authorize security activity on their own)
@@ -377,7 +381,10 @@ class OrganizationalContextService:
             raise PermissionError("Cross-tenant organizational context modification denied.")
 
         act = str(action or "").upper().strip()
+        meta_cur = dict(rec.metadata_json or {})
         if act == "APPROVE":
+            if bool(meta_cur.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED"):
+                raise ValueError("Cannot approve organizational context record with ambiguous tenant ownership; assign a verified tenant first.")
             rec.approval_status = "APPROVED"
             rec.verification_status = "VERIFIED"
             rec.approved_by = actor_username
@@ -570,6 +577,35 @@ class OrganizationalContextService:
             tenants.add("DEFAULT")
         return sorted(tenants)
 
+    @staticmethod
+    def classify_authorization_classification(
+        context_type: str,
+        metadata_json: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """
+        Maintains a strict distinction between:
+        - VERIFIED_INVENTORY (asset/subnet/device ownership facts — never authorize activity)
+        - DESCRIPTIVE_INTELLIGENCE (policies, threat context, identity metadata)
+        - EXPLICIT_AUTHORIZATION (explicitly approved activity/tool/scanner/transfer authorization)
+        """
+        ctype_u = str(context_type or "").upper().strip()
+        meta = metadata_json if isinstance(metadata_json, dict) else {}
+        if ctype_u in (
+            "INTERNAL_IP_RANGE", "ASSET_INVENTORY", "CRITICAL_ASSET",
+            "SERVER_CLASSIFICATION", "NETWORK_ZONE", "DEVICE_OWNERSHIP", "ISP_TELECOM_INFRASTRUCTURE",
+        ):
+            return "VERIFIED_INVENTORY"
+        if ctype_u in ("IDENTITY_INFO", "SECURITY_POLICY", "PROHIBITED_SOFTWARE", "THREAT_CONTEXT"):
+            return "DESCRIPTIVE_INTELLIGENCE"
+        if meta.get("grants_authorization") is False:
+            return "VERIFIED_INVENTORY"
+        if ctype_u in _AUTH_ELIGIBLE_CONTEXT_TYPES or (
+            ctype_u in ("SERVICE_ACCOUNT", "AUTOMATED_PROCESS")
+            and bool(meta.get("allowed_rules") or meta.get("allowed_activities"))
+        ):
+            return "EXPLICIT_AUTHORIZATION"
+        return "DESCRIPTIVE_INTELLIGENCE"
+
     @classmethod
     async def resolve_relevant_context(
         cls,
@@ -583,9 +619,26 @@ class OrganizationalContextService:
         """
         Queries verified, approved, non-expired organizational context strictly scoped to `customer`
         (plus global 'DEFAULT' ONLY if customer itself is 'DEFAULT' — never cross-tenant).
+        Fails closed on ambiguous or invalid tenant identifiers.
         Returns `context_status: "VERIFIED_MATCH"` or `"UNKNOWN"`.
         """
-        tenant = str(customer or "DEFAULT").strip() or "DEFAULT"
+        from app.services.dependency_resolution_service import is_valid_tenant_scope
+
+        raw_cust = str(customer or "").strip()
+        if raw_cust:
+            norm_scope, scope_ok = is_valid_tenant_scope(raw_cust)
+            if not scope_ok or norm_scope.upper() in ("AMBIGUOUS_OWNERSHIP", "UNASSIGNED"):
+                return {
+                    "tenant": raw_cust,
+                    "context_status": "AMBIGUOUS_TENANT_QUARANTINED",
+                    "authorization_state": "UNKNOWN",
+                    "matched_records": [],
+                    "authorization_records": [],
+                    "supporting_asset_records": [],
+                    "authorizes_activity": False,
+                    "summary": f"Ambiguous or invalid tenant scope '{raw_cust}'; quarantined from authorization use.",
+                }
+        tenant = raw_cust or "DEFAULT"
         now = incident_timestamp or utc_now()
 
         if db is None:
@@ -698,8 +751,10 @@ class OrganizationalContextService:
                     incident_timestamp_utc=now_cmp,
                 )
                 # Infrastructure / ownership / ISP / policy / prohibitive entries NEVER grant activity authorization!
+                # Quarantine records with ambiguous ownership from granting authorization.
                 # SERVICE_ACCOUNT & AUTOMATED_PROCESS grant authorization ONLY if explicitly scoped to allowed_rules/allowed_activities.
                 requires_ticket = bool(rec_meta.get("requires_change_ticket"))
+                ownership_ambiguous = bool(rec_meta.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED")
                 ctype_u = str(rec.context_type or "").upper()
                 service_acct_scoped = bool(
                     ctype_u in ("SERVICE_ACCOUNT", "AUTOMATED_PROCESS")
@@ -711,6 +766,7 @@ class OrganizationalContextService:
                     and ctype_u not in _NON_AUTHORIZING_INFRA_TYPES
                     and in_scope
                     and not requires_ticket
+                    and not ownership_ambiguous
                 )
                 if grants_auth:
                     authorizes_activity = True
@@ -720,6 +776,7 @@ class OrganizationalContextService:
                 if not rule_scope_list and rec_meta.get("rule_id"):
                     rule_scope_list = [str(rec_meta["rule_id"]).strip()]
                 applicability_scope = "RULE_SPECIFIC" if rule_scope_list else "TENANT_WIDE"
+                auth_class = cls.classify_authorization_classification(rec.context_type, rec_meta)
 
                 matched.append(
                     {
@@ -729,7 +786,9 @@ class OrganizationalContextService:
                         "context_value": rec.context_value,
                         "source_system": rec.source_system,
                         "authoritative_evidence_source": rec_meta.get("authoritative_evidence_source") or rec.source_system,
+                        "evidence_reference": rec_meta.get("evidence_reference") or rec_meta.get("supporting_evidence") or rec.source_system,
                         "approving_authority": rec_meta.get("approving_authority") or rec.approved_by,
+                        "approval_owner": rec_meta.get("approval_owner") or rec_meta.get("approving_authority") or rec.approved_by,
                         "verification_status": rec.verification_status,
                         "approval_status": rec.approval_status,
                         "revocation_status": "REVOKED" if rec.approval_status == "REVOKED" else "ACTIVE",
@@ -737,8 +796,11 @@ class OrganizationalContextService:
                         "applicability_scope": applicability_scope,
                         "applicable_rules": rule_scope_list,
                         "in_scope": in_scope,
-                        "scope_limitation": scope_msg or ("Requires verified change ticket" if requires_ticket else None),
+                        "scope_limitation": scope_msg or ("Ambiguous ownership quarantined" if ownership_ambiguous else ("Requires verified change ticket" if requires_ticket else None)),
                         "grants_authorization": grants_auth,
+                        "authorization_classification": auth_class,
+                        "historical_applicability": bool(rec_meta.get("historical_applicability", True)),
+                        "verification_timestamp": rec.approved_at.isoformat() if rec.approved_at else (rec.updated_at.isoformat() if rec.updated_at else None),
                         "match_reason": hit_reason,
                         "effective_date": rec.valid_from.isoformat() if rec.valid_from else None,
                         "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
@@ -928,19 +990,21 @@ class OrganizationalContextService:
             except ValueError:
                 return False
 
-        # Aggregate verified observed inventory & LAN subnets per customer
+        # Aggregate verified observed inventory, LAN subnets, and manual authorization requirements strictly per tenant
         assets_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
         lan_nets_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
-        manual_candidates: Dict[str, Dict[str, Any]] = {
-            "AUTHORIZED_DNS_SERVER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "AUTHORIZED_SCANNER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "APPROVED_EXTERNAL_DESTINATION": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "AUTHORIZED_DATA_TRANSFER": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "APPROVED_CONFIG_CHANGE": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "MAINTENANCE_WINDOW": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "CUSTOMER_EXCEPTION": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-            "SECURITY_POLICY": {"customers": set(), "incidents": set(), "observed_candidates": set()},
-        }
+        manual_candidates: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+        def _add_manual_candidate(cust_val: str, ctype_val: str, fid_val: str, rule_val: str, entity: str = "") -> None:
+            bucket = manual_candidates.setdefault(
+                (cust_val, ctype_val),
+                {"customer": cust_val, "context_type": ctype_val, "incidents": set(), "rules": set(), "observed_candidates": set()},
+            )
+            bucket["incidents"].add(fid_val)
+            if rule_val:
+                bucket["rules"].add(rule_val)
+            if entity:
+                bucket["observed_candidates"].add(entity)
 
         cohort_customers: set = set()
         for it in items:
@@ -1016,58 +1080,43 @@ class OrganizationalContextService:
                     nrec["incidents"].add(fid)
                     nrec["sources"].add("FIREWALL_LAN_INTERFACE_TELEMETRY")
 
-                # Collect observed candidates for manual authorization questions (never auto-approved)
+                # Collect tenant-isolated observed candidates for manual authorization questions (never auto-approved or cross-tenant)
+                rule_raw = str(it.rule_id or "").strip()
                 if "DNS" in rule_u or dst_port == "53":
-                    manual_candidates["AUTHORIZED_DNS_SERVER"]["customers"].add(cust)
-                    manual_candidates["AUTHORIZED_DNS_SERVER"]["incidents"].add(fid)
-                    if src_ip:
-                        manual_candidates["AUTHORIZED_DNS_SERVER"]["observed_candidates"].add(src_ip)
+                    _add_manual_candidate(cust, "AUTHORIZED_DNS_SERVER", fid, rule_raw, src_ip)
                 if "SCAN" in rule_u:
-                    manual_candidates["AUTHORIZED_SCANNER"]["customers"].add(cust)
-                    manual_candidates["AUTHORIZED_SCANNER"]["incidents"].add(fid)
-                    if src_ip:
-                        manual_candidates["AUTHORIZED_SCANNER"]["observed_candidates"].add(src_ip)
+                    _add_manual_candidate(cust, "AUTHORIZED_SCANNER", fid, rule_raw, src_ip)
                 if "OUTBOUND_XFER" in rule_u or "LARGE_OUTBOUND" in rule_u:
-                    manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["customers"].add(cust)
-                    manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["incidents"].add(fid)
-                    manual_candidates["AUTHORIZED_DATA_TRANSFER"]["customers"].add(cust)
-                    manual_candidates["AUTHORIZED_DATA_TRANSFER"]["incidents"].add(fid)
-                    if dst_ip:
-                        manual_candidates["APPROVED_EXTERNAL_DESTINATION"]["observed_candidates"].add(dst_ip)
-                        manual_candidates["AUTHORIZED_DATA_TRANSFER"]["observed_candidates"].add(dst_ip)
+                    _add_manual_candidate(cust, "APPROVED_EXTERNAL_DESTINATION", fid, rule_raw, dst_ip)
+                    _add_manual_candidate(cust, "AUTHORIZED_DATA_TRANSFER", fid, rule_raw, dst_ip)
                 if "CONFIG_CHANGE" in rule_u:
-                    manual_candidates["APPROVED_CONFIG_CHANGE"]["customers"].add(cust)
-                    manual_candidates["APPROVED_CONFIG_CHANGE"]["incidents"].add(fid)
-                    manual_candidates["MAINTENANCE_WINDOW"]["customers"].add(cust)
-                    manual_candidates["MAINTENANCE_WINDOW"]["incidents"].add(fid)
                     usr = str(attrs.get("user") or "").strip()
-                    if usr:
-                        manual_candidates["APPROVED_CONFIG_CHANGE"]["observed_candidates"].add(usr)
+                    _add_manual_candidate(cust, "APPROVED_CONFIG_CHANGE", fid, rule_raw, usr)
+                    _add_manual_candidate(cust, "MAINTENANCE_WINDOW", fid, rule_raw)
                 if "VPN" in rule_u:
-                    manual_candidates["MAINTENANCE_WINDOW"]["customers"].add(cust)
-                    manual_candidates["MAINTENANCE_WINDOW"]["incidents"].add(fid)
-                    manual_candidates["CUSTOMER_EXCEPTION"]["customers"].add(cust)
-                    manual_candidates["CUSTOMER_EXCEPTION"]["incidents"].add(fid)
+                    _add_manual_candidate(cust, "MAINTENANCE_WINDOW", fid, rule_raw)
+                    _add_manual_candidate(cust, "CUSTOMER_EXCEPTION", fid, rule_raw)
                 if "DENY" in rule_u:
-                    manual_candidates["SECURITY_POLICY"]["customers"].add(cust)
-                    manual_candidates["SECURITY_POLICY"]["incidents"].add(fid)
+                    _add_manual_candidate(cust, "SECURITY_POLICY", fid, rule_raw)
 
-        # Incorporate FortiSIEM CMDB devices & Domain includeRanges (if provided)
+        # Incorporate FortiSIEM CMDB devices & Domain includeRanges (strictly matching explicit org; quarantine ambiguous/unowned)
+        ambiguous_cmdb_devices: List[Dict[str, Any]] = []
         for dev in (cmdb_devices or []):
             ip = str(dev.get("ip") or "").strip()
             org = str(dev.get("organization") or "").strip()
             if not ip:
                 continue
-            target_custs = [org] if (org and org in cohort_customers) else (sorted(cohort_customers) if org in ("", "GLOBAL", "DEFAULT") else [])
-            for cust in target_custs:
-                ak = (cust, ip)
+            if org and org in cohort_customers:
+                ak = (org, ip)
                 rec_a = assets_by_key.setdefault(
                     ak,
-                    {"customer": cust, "ip": ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                    {"customer": org, "ip": ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set(), "ownership_ambiguous": False},
                 )
                 if dev.get("name"):
                     rec_a["devnames"].add(str(dev["name"]))
                 rec_a["sources"].add("FORTISIEM_CMDB_DEVICE_INVENTORY")
+            elif org in ("", "GLOBAL", "DEFAULT", "UNKNOWN"):
+                ambiguous_cmdb_devices.append({"ip": ip, "name": dev.get("name"), "raw_organization": org or "<UNSPECIFIED>"})
 
         for dom in (domain_records or []):
             dname = str(dom.get("name") or "").strip()
@@ -1170,12 +1219,14 @@ class OrganizationalContextService:
                         errors.append(str(ve))
 
         missing_manual = []
-        for ctype, info in manual_candidates.items():
+        for (cust_k, ctype_k), info in sorted(manual_candidates.items()):
             if info["incidents"]:
                 missing_manual.append({
-                    "context_type": ctype,
-                    "customers": sorted(info["customers"]),
+                    "customer": cust_k,
+                    "context_type": ctype_k,
+                    "customers": [cust_k],
                     "needed_for_incidents": sorted(info["incidents"]),
+                    "affected_rules": sorted(info["rules"]),
                     "observed_candidates_requiring_human_confirmation": sorted(info["observed_candidates"])[:15],
                     "auto_discovery_possible": False,
                 })
@@ -1188,6 +1239,7 @@ class OrganizationalContextService:
             "skipped_duplicates": skipped_duplicates,
             "proposals": proposals,
             "created_records": created_records,
+            "ambiguous_ownership_quarantined": ambiguous_cmdb_devices,
             "missing_manual_context_required": missing_manual,
             "errors": errors,
         }
@@ -1244,11 +1296,16 @@ class OrganizationalContextService:
             approved_by_cust_type.setdefault((r.customer, r.context_type), []).append(r.match_pattern or r.context_value)
 
         checklist: List[Dict[str, Any]] = []
+        seen_pairs: set = set()
         for item in discovery.get("missing_manual_context_required") or []:
             ctype = str(item.get("context_type") or "")
-            for cust in (item.get("customers") or []):
-                if customer and cust != customer:
+            item_custs = item.get("customers") or ([item.get("customer")] if item.get("customer") else [])
+            for cust in item_custs:
+                if not cust or (customer and cust != customer):
                     continue
+                if (cust, ctype) in seen_pairs:
+                    continue
+                seen_pairs.add((cust, ctype))
                 existing_patterns = approved_by_cust_type.get((cust, ctype), [])
                 checklist.append({
                     "tenant": cust,
@@ -1257,6 +1314,7 @@ class OrganizationalContextService:
                     "existing_approved_count": len(existing_patterns),
                     "affected_incident_count": len(item.get("needed_for_incidents") or []),
                     "sample_incidents": (item.get("needed_for_incidents") or [])[:10],
+                    "affected_rules": (item.get("affected_rules") or [])[:15],
                     "observed_entities_to_verify": (item.get("observed_candidates_requiring_human_confirmation") or [])[:15],
                     "verification_questions": [
                         f"Confirm whether the observed entities are explicitly authorized under tenant '{cust}' for '{ctype}'.",

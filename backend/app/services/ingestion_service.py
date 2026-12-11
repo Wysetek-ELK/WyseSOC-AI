@@ -554,7 +554,7 @@ class IngestionService:
             event_type=event_type,
             title=str(raw_data.get("title") or raw_data.get("eventName") or raw_data.get("incidentTitle") or f"Incident {incident_id}"),
             description=str(raw_data.get("description") or ""),
-            detail=str(raw_data.get("detail") or ""),
+            detail=str(raw_data.get("detail") or raw_data.get("incidentDetail") or ""),
             severity=severity,
             event_severity=str(raw_data.get("eventSeverity") or ""),
             status_code=status_code,

@@ -520,20 +520,57 @@ class EvidenceSufficiencyEngine:
             and not is_log_stoppage_rule
             and (bool(eps_vals) or ("avg=" in eps_str.lower() and "avg=0.0" not in eps_str.lower()))
         )
+        dst_port_counts: Dict[int, int] = {}
+        for pk, pv_cnt in (dist_ports_val.items() if isinstance(dist_ports_val, dict) else []):
+            p_int = _parse_int(pk)
+            c_int = _parse_int(pv_cnt)
+            if p_int is not None and c_int is not None:
+                dst_port_counts[p_int] = c_int
+        svc_counts: Dict[str, int] = {}
+        if isinstance(svc_fact, dict):
+            for sk, sv_cnt in svc_fact.items():
+                c_int = _parse_int(sv_cnt)
+                if sk and c_int is not None:
+                    svc_counts[str(sk).strip().lower()] = c_int
+
+        _RESTRICTED_PORTS = frozenset({21, 22, 23, 25, 110, 111, 135, 137, 139, 143, 445, 1433, 3306, 3389, 5900})
+        _WEB_SVC_TOKENS = ("browsing", "browser", "https", "http", "ssl", "dns")
+        total_port_obs = sum(dst_port_counts.values())
+        web_port_obs = sum(c for p, c in dst_port_counts.items() if p in (80, 443, 53))
+        web_port_pct = (web_port_obs / max(1, total_port_obs)) if total_port_obs > 0 else (1.0 if dst_ports and dst_ports.issubset({80, 443, 53}) else 0.0)
+        total_svc_obs = sum(svc_counts.values())
+        web_svc_obs = sum(c for s, c in svc_counts.items() if any(tok in s for tok in _WEB_SVC_TOKENS))
+        web_svc_present = (
+            (total_svc_obs > 0 and (web_svc_obs / total_svc_obs) >= 0.90)
+            or (total_svc_obs == 0 and any(any(tok in s for tok in _WEB_SVC_TOKENS) for s in services))
+        )
+
         is_browsing_fp = (
             canon_arch == "NETWORK_RECONNAISSANCE"
-            and any("browsing" in s for s in services)
+            and web_svc_present
             and bool(dst_ports)
-            and dst_ports.issubset({80, 443, 53})
+            and not (dst_ports & _RESTRICTED_PORTS)
+            and web_port_pct >= 0.90
             and non_timeout_deny == 0
-            and total_in > max(total_out, 1024)
-            and (total_act_cnt == 0 or (teardown_cnt / max(1, total_act_cnt)) <= 0.15)
+            and total_in >= 1024
+            and (total_in > total_out or (443 in dst_ports and total_out >= 1024))
+            and (total_act_cnt == 0 or (teardown_cnt / max(1, total_act_cnt)) <= 0.20)
         )
+
+        def _is_private_or_public_dns_ip(ip_s: str) -> bool:
+            if ip_s in _PUBLIC_RECURSIVE_DNS_IPS:
+                return True
+            try:
+                import ipaddress as _ipaddr
+                return bool(_ipaddr.ip_address(ip_s.strip()).is_private)
+            except ValueError:
+                return False
+
         is_public_dns_only = (
             canon_arch == "DNS_SECURITY"
             and 53 in dst_ports
             and bool(dst_ips)
-            and dst_ips.issubset(_PUBLIC_RECURSIVE_DNS_IPS)
+            and all(_is_private_or_public_dns_ip(ip) for ip in dst_ips)
             and not ti_vals
         )
         is_internal_denied_fw = (
@@ -548,12 +585,23 @@ class EvidenceSufficiencyEngine:
             (getattr(getattr(intel_package, "correlation_execution", None), "deterministic_summary", None) or {}).get("multi_event_distribution_summary")
             or {}
         )
+        perimeter_probe_profile = str(dist_sum_pkg.get("perimeter_probe_profile") or "STANDARD")
+        is_foreign_perimeter_probe = (
+            canon_arch == "FIREWALL_SECURITY"
+            and perimeter_probe_profile == "FOREIGN_MULTI_PORT_DENIED_PROBE"
+        )
+        is_domestic_infra_noise = (
+            canon_arch == "FIREWALL_SECURITY"
+            and perimeter_probe_profile == "DOMESTIC_INFRA_DENIED_NOISE"
+        )
         is_bogon_unanswered = (
             canon_arch == "FIREWALL_SECURITY"
             and ("bogon" in rid_l or bool(dist_sum_pkg.get("bogon_destination_present")))
-            and total_in == 0
             and not ti_vals
-            and (not has_deny_action or "timeout" in actions or "close" in actions or "deny" in actions or "INTERNAL_TO_INTERNAL" in ip_dir)
+            and (
+                (total_in == 0 and (not has_deny_action or "timeout" in actions or "close" in actions or "deny" in actions or "INTERNAL_TO_INTERNAL" in ip_dir))
+                or (bool(dst_ports) and dst_ports.issubset({53, 80, 443}) and web_svc_present)
+            )
         )
         is_tunnel_vpn_mismatch = (
             canon_arch == "AUTHENTICATION_SECURITY"
@@ -577,7 +625,7 @@ class EvidenceSufficiencyEngine:
         elif canon_arch == "AUTHENTICATION_SECURITY":
             auth_material = not is_tunnel_vpn_mismatch
         elif canon_arch == "FIREWALL_SECURITY":
-            auth_material = not (is_internal_denied_fw or is_bogon_unanswered)
+            auth_material = not (is_internal_denied_fw or is_bogon_unanswered or is_foreign_perimeter_probe or is_domestic_infra_noise)
         elif canon_arch == "NETWORK_RECONNAISSANCE":
             auth_material = not is_browsing_fp
         elif canon_arch == "DNS_SECURITY":
@@ -609,7 +657,7 @@ class EvidenceSufficiencyEngine:
             if "HISTORICAL_RULE_VERSION_UNVERIFIED" in unk_u or "RULE_PROVENANCE" in unk_u:
                 missing_non_material.append(f"{unk} (publication-only governance check)")
             elif "STATISTICAL_BASELINE" in unk_u or "BASELINE_UNAVAILABLE" in unk_u or "RULE_CANNOT_BE_REPRODUCED" in unk_u:
-                if is_info_op or has_active_eps or is_internal_denied_fw or is_public_dns_only or is_bogon_unanswered:
+                if is_info_op or has_active_eps or is_internal_denied_fw or is_public_dns_only or is_bogon_unanswered or is_foreign_perimeter_probe or is_domestic_infra_noise:
                     missing_non_material.append(f"{unk} (telemetry facts independently sufficient)")
                 else:
                     missing_non_material.append(f"{unk} (historical baseline unavailable; rely on observed flow behavior)")
@@ -705,6 +753,9 @@ class EvidenceSufficiencyEngine:
                 "is_browsing_fp": is_browsing_fp,
                 "is_public_dns_only": is_public_dns_only,
                 "is_internal_denied_fw": is_internal_denied_fw,
+                "is_foreign_perimeter_probe": is_foreign_perimeter_probe,
+                "is_domestic_infra_noise": is_domestic_infra_noise,
+                "perimeter_probe_profile": perimeter_probe_profile,
                 "is_bogon_unanswered": is_bogon_unanswered,
                 "is_tunnel_vpn_mismatch": is_tunnel_vpn_mismatch,
                 "has_security_ctrl_disable": has_security_ctrl_disable,

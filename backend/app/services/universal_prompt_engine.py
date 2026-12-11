@@ -52,6 +52,7 @@ PROMPT_ENGINE_VERSION_C4D = "v4.1-c4d-sufficiency"
 PROMPT_ENGINE_VERSION_C4E = "v4.1-c4e-trustworthy"
 PROMPT_ENGINE_VERSION_C4F = "v4.1-c4f-trustworthy"
 PROMPT_ENGINE_VERSION_AIS42 = "v4.2-generalized"
+PROMPT_ENGINE_VERSION_AIS42B = "v4.2b-generalized"
 
 _CORE_POLICY_AIS42 = """# VERDICTUM AI — GENERALIZED EVIDENCE & CONTEXT SOC POLICY (v4.2)
 You are a senior SOC Analyst & Detection Engineer. Separate these analytical observations strictly:
@@ -144,6 +145,47 @@ _ARCHETYPE_GUIDANCE_AIS42A: Dict[str, str] = {
     ),
     "THREAT_INTELLIGENCE": (
         "ARCHETYPE (THREAT_INTELLIGENCE): Active corroborated IOC/malicious feed rule match (such as `PH_Rule_MISP_MalwareIP_*` matching traffic from a MISP-listed Malware IP without verified `CUSTOMER_EXCEPTION`/allowlist in `Section 5`) -> `TRUE_POSITIVE` (`SUSPICIOUS` or `MALICIOUS`, `CONFIRMED`; cite `security.event_type`, `network.source_ip`, `security.action`); expired/reclaimed indicator or verified authorized exclusion -> `FALSE_POSITIVE`."
+    ),
+}
+
+_ARCHETYPE_GUIDANCE_AIS42B: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42A,
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) EPS variance (`PH_SYSTEM_IP_EVENTS_PER_SEC`) shows `events_per_sec` remains active (`avg > 0`, e.g. `5.59`) with continuous ingestion (write 'EPS decreased from X to Y', cite `telemetry.events_per_sec` or `FACT-DIST-EPS`); OR "
+        "(b) verified `MAINTENANCE_WINDOW` or explicit telemetry recovery (`resumed`/`recovered`) is present in `Section 5` or telemetry. "
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) for persistent collector/agent outage or non-informational collector delay (`PH_RULE_ACCELOPS_COLLECTOR_DELAY` with severity `Medium`/`High` and no `MAINTENANCE_WINDOW`). "
+        "Single-event `PHL_INFO` log-delay notices (`PH_DEV_MON_LOG_*_DELAY_HIGH`) WITHOUT `MAINTENANCE_WINDOW` or recovery proof -> `REQUIRES_ATTENTION` (do NOT guess `FALSE_POSITIVE` without maintenance/recovery)."
+    ),
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Denied traffic or port count alone NEVER proves `TRUE_POSITIVE`. "
+        "Check `Deterministic Semantics` in Section 2 first: "
+        "(a) if `Section 5` has verified `grants_auth=True, in_scope=True` -> `FALSE_POSITIVE`; "
+        "(b) if `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit -> `FALSE_POSITIVE`; "
+        "(c) if `perimeter_probe=DOMESTIC_INFRA_DENIED_NOISE` (same source/dest country domestic PING/SNMP/infra denies with zero bytes and no TI) -> `FALSE_POSITIVE`; "
+        "(d) if `bogon_dst=True` (RFC 5737 / RFC 6890 special-use IP like `192.0.0.*` / `192.0.2.*`) with `bytes_received_total=0` OR small port-53/browsing queries and zero TI -> `FALSE_POSITIVE` (never claim 'traffic is internal' or 'zero bytes' if bytes > 0); "
+        "(e) if `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` (sustained foreign-country multi-port `>=15` denied probing against perimeter WAN) OR `CONTAINS_RESTRICTED_SERVICE_PORTS` (21,22,23,135,445,3389) from external untrusted sources OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked). "
+        "Single-port denied outbound application traffic (`INTERNAL_TO_EXTERNAL` on ports like `443`, `5228`, `8801`, `5004`, `853`, `7680` with `0` bytes and zero TI) and `authorization_status=UNKNOWN` -> MUST be `REQUIRES_ATTENTION` (NEVER guess `TRUE_POSITIVE`)."
+    ),
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) if `Section 5` authorizes the scanner (`grants_auth=True, in_scope=True`), "
+        "OR if Section 2 confirms `Deterministic Browsing Telemetry Profile: VERIFIED` (dominant web/DNS services `Browsing`/`Browser`/`HTTPS`/`SSL`/`DNS`, `>=90%` ports in `{80,443,53}`, zero restricted ports, `denied_flows=0`, bidirectional bytes exchanged, teardown `<=20%`). Do NOT abstain for missing scanner org context when `Deterministic Browsing Telemetry Profile` is `VERIFIED`. "
+        "Multi-port restricted-service scanning WITHOUT verified scanner authorization or TI -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+    "DNS_SECURITY": (
+        "ARCHETYPE (DNS_SECURITY): Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`) if `Section 5` authorizes the DNS server (`AUTHORIZED_DNS_SERVER`, `grants_auth=True, in_scope=True`), "
+        "OR if port-53 traffic targets only private RFC1918 DNS servers and/or standard public recursive resolvers (`8.8.8.8`/`8.8.4.4`/`1.1.1.1`/`9.9.9.9`) with zero DGA/tunneling/TI (`authorization_status=NOT_APPLICABLE`). "
+        "Classify `TRUE_POSITIVE` ONLY with affirmative malicious DNS indicators (DGA, tunneling, TI IOC) or `VERIFIED_UNAUTHORIZED`; otherwise `REQUIRES_ATTENTION`."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "Repeated authentication failures (`PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_AUDIT_ACCOUNT_LOCKED`, `PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE` (`activity_characterization=SUSPICIOUS`, `CONFIRMED`); permitted outbound cleartext credentials (21/23/110/143 from LAN with bytes exchanged) without exemption -> `TRUE_POSITIVE`. "
+        "High-volume successful logon anomalies (`PH_RULE_ANOMALY_SUCCESSFUL_LOGON`) without failures, lockouts, TI, or `VERIFIED_UNAUTHORIZED` -> MUST be `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
+    "THREAT_INTELLIGENCE": (
+        "ARCHETYPE (THREAT_INTELLIGENCE): Active corroborated IOC/malicious feed rule match (`PH_Rule_MISP_MalwareIP_*` matching traffic or IPsec/VPN contact with a MISP-listed Malware IP without verified `CUSTOMER_EXCEPTION`/allowlist in `Section 5`) -> `TRUE_POSITIVE` (`SUSPICIOUS` or `MALICIOUS`, `CONFIRMED`; cite `security.event_type`, `network.source_ip`, `security.action`); expired/reclaimed indicator or verified authorized exclusion -> `FALSE_POSITIVE`."
     ),
 }
 
@@ -533,10 +575,29 @@ class UniversalPromptEngine:
                     attrs_src = clean_raw.get("attribute") or clean_raw.get("attributes") or clean_raw
                     attrs_flat = dict(attrs_src) if isinstance(attrs_src, dict) else {}
                     det_json = attrs_flat.get("incidentDetailJson")
+                    if not isinstance(det_json, dict) and isinstance(attrs_flat.get("incidentDetail"), str):
+                        det_txt = attrs_flat["incidentDetail"].strip()
+                        if det_txt.startswith("{"):
+                            try:
+                                parsed_det = json.loads(det_txt)
+                                if isinstance(parsed_det, dict):
+                                    det_json = parsed_det
+                            except Exception:
+                                pass
                     if isinstance(det_json, dict):
                         for dk, dv in det_json.items():
                             if dk not in attrs_flat and dv is not None and dv != "":
                                 attrs_flat[dk] = dv
+                    for pair_field in ("incidentSrc", "incidentTarget"):
+                        pf_val = str(attrs_flat.get(pair_field) or "").strip()
+                        if pf_val:
+                            for seg in pf_val.split(","):
+                                if ":" in seg:
+                                    pk, pv = seg.split(":", 1)
+                                    pk = pk.strip()
+                                    pv = pv.strip()
+                                    if pk and pv and pk not in attrs_flat:
+                                        attrs_flat[pk] = pv
                     raw_events.append({
                         "eventId": str(clean_raw.get("eventId") or clean_raw.get("id") or f"raw-{idx}"),
                         "eventType": clean_raw.get("eventType") or inc.event_type,
@@ -713,8 +774,9 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
+        is_ais42b = bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
         is_ais42a = bool(candidate_profile and str(candidate_profile).startswith("AIS42A-"))
-        is_ais42 = is_ais42a or bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
+        is_ais42 = is_ais42b or is_ais42a or bool(candidate_profile and str(candidate_profile).startswith("AIS42-"))
         is_ablation_raw = candidate_profile == "AIS42-ABLATION-A-RAW"
         is_ablation_det = candidate_profile == "AIS42-ABLATION-B-DET"
         is_ablation_org = candidate_profile == "AIS42-ABLATION-C-ORG"
@@ -810,7 +872,11 @@ class UniversalPromptEngine:
             }
         else:
             if use_prompt_ais42:
-                prompt_version_tag = f"AIS42_GENERALIZED_{PROMPT_ENGINE_VERSION_AIS42}"
+                prompt_version_tag = (
+                    f"AIS42B_GENERALIZED_{PROMPT_ENGINE_VERSION_AIS42B}"
+                    if is_ais42b
+                    else f"AIS42_GENERALIZED_{PROMPT_ENGINE_VERSION_AIS42}"
+                )
             elif use_prompt_c4f:
                 prompt_version_tag = f"AIS41_C4F_TRUSTWORTHY_{PROMPT_ENGINE_VERSION_C4F}"
             elif use_prompt_c4e:
@@ -996,7 +1062,11 @@ class UniversalPromptEngine:
                 )
 
             if use_prompt_ais42 and not is_ablation_org:
-                guide_map = _ARCHETYPE_GUIDANCE_AIS42A if is_ais42a else _ARCHETYPE_GUIDANCE_AIS42
+                guide_map = (
+                    _ARCHETYPE_GUIDANCE_AIS42B
+                    if is_ais42b
+                    else (_ARCHETYPE_GUIDANCE_AIS42A if is_ais42a else _ARCHETYPE_GUIDANCE_AIS42)
+                )
                 arch_guide_42 = guide_map.get(eff_arch_label, guide_map["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS42}\n\n{arch_guide_42}"
             elif is_ablation_org:
@@ -1107,9 +1177,13 @@ class UniversalPromptEngine:
                     browsing_profile_line = (
                         f"- Deterministic Browsing Telemetry Profile: VERIFIED (services={sig.get('services')}, "
                         f"ports={sig.get('dst_ports')}, denied_flows={sig.get('denied_flow_count', 0)}, "
-                        f"bytes_in={sig.get('total_in_bytes')} > bytes_out={sig.get('total_out_bytes')}, "
-                        f"transient_teardown_pct={sig.get('transient_teardown_pct', 0.0)}% <= 15%). "
-                        "Org authorization and count/sample caps are NON-BLOCKING."
+                        f"bytes_in={sig.get('total_in_bytes')}, bytes_out={sig.get('total_out_bytes')}, "
+                        f"transient_teardown_pct={sig.get('transient_teardown_pct', 0.0)}% <= 20%). "
+                        + (
+                            "Benign web/HTTPS/DNS browsing confirmed — NOT port/host scanning; classify FALSE_POSITIVE (BENIGN_AUTHORIZED, authorization_status=NOT_APPLICABLE)."
+                            if is_ais42b
+                            else "Org authorization and count/sample caps are NON-BLOCKING."
+                        )
                     )
                 bounds_note = ""
                 if (
@@ -1129,9 +1203,15 @@ class UniversalPromptEngine:
                     dist_m = (corr_exec.deterministic_summary or {}).get("multi_event_distribution_summary") or {}
                     stages_m = intel_pkg.analytical_stage_assessment or {}
                     if dist_m or stages_m:
+                        probe_str = (
+                            f", perimeter_probe={dist_m.get('perimeter_probe_profile', 'STANDARD')}, "
+                            f"distinct_dst_ports={dist_m.get('distinct_destination_port_count', 0)}"
+                            if is_ais42b
+                            else ""
+                        )
                         det_sem_line = (
                             f"- Deterministic Semantics: fw_semantics={dist_m.get('firewall_action_semantics', 'UNKNOWN')}, "
-                            f"port_profile={dist_m.get('port_profile', 'UNKNOWN')}, "
+                            f"port_profile={dist_m.get('port_profile', 'UNKNOWN')}{probe_str}, "
                             f"bogon_dst={dist_m.get('bogon_destination_present', False)}, "
                             f"bidirectional={dist_m.get('bidirectional_session_established', False)}, "
                             f"stages=(rule_match={stages_m.get('correlation_rule_matched')}, "

@@ -409,7 +409,7 @@ class VerdictGovernanceEngine:
                 package, model_identifier, prompt_version,
             )
 
-        if enforce_approved_contract and package.rule_reference.get("approval_state") != "APPROVED":
+        if enforce_approved_contract and str(package.rule_reference.get("approval_state") or "").upper() not in ("APPROVED", "CERTIFIED"):
             reason_codes.append("UNAPPROVED_RULE_CONTRACT_FOR_AUTOMATION")
             return cls._hold_record(
                 inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,

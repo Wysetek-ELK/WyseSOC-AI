@@ -24,6 +24,7 @@ from app.schemas.dynamic_rule_contract import (
     DetectionVerificationLevel,
     DynamicRuleContract,
     RuleConditionClause,
+    is_certified_contract_state,
 )
 from app.schemas.evidence_contract import EvidenceFieldRequirement, RuleEvidenceContract
 from app.schemas.rule_intelligence import ArchetypeId, DetectionSemantics
@@ -560,11 +561,11 @@ class RuleIntelligenceEngine:
                 approval_state = ContractApprovalState.PROVISIONAL
             persisted_def_hash = str(getattr(persisted_record, "rule_definition_hash", "") or "")
             if (
-                approval_state == ContractApprovalState.APPROVED
+                is_certified_contract_state(approval_state)
                 and persisted_def_hash
                 and persisted_def_hash != rule_def_hash
             ):
-                approval_state = ContractApprovalState.PROVISIONAL
+                approval_state = ContractApprovalState.EXPIRED
                 reviewer = None
                 definition_drift_detected = True
         elif prompt_version and getattr(prompt_version, "status", "") == "APPROVED":
@@ -723,7 +724,7 @@ class RuleIntelligenceEngine:
                 )
 
         status_str = "APPROVED" if (
-            force_approved_for_eval or dynamic_contract.approval_state == ContractApprovalState.APPROVED
+            force_approved_for_eval or is_certified_contract_state(dynamic_contract.approval_state)
         ) else "UNVERIFIED"
 
         return RuleEvidenceContract(
@@ -878,6 +879,18 @@ class RuleIntelligenceEngine:
         act = str(action or ("APPROVE" if approve else "SAVE")).upper().strip()
         if act == "APPROVE":
             target_state = "APPROVED"
+        elif act == "CERTIFY":
+            target_state = "CERTIFIED"
+        elif act in ("TECHNICALLY_VERIFY", "VERIFY"):
+            target_state = "HUMAN_APPROVAL_PENDING"
+        elif act == "TECHNICALLY_VERIFIED":
+            target_state = "TECHNICALLY_VERIFIED"
+        elif act == "VERIFICATION_PENDING":
+            target_state = "VERIFICATION_PENDING"
+        elif act == "EXPIRE":
+            target_state = "EXPIRED"
+        elif act == "SUPERSEDE":
+            target_state = "SUPERSEDED"
         elif act == "REJECT":
             target_state = "REJECTED"
         elif act in ("REQUEST_CORRECTION", "CORRECTION_REQUESTED"):
@@ -899,8 +912,8 @@ class RuleIntelligenceEngine:
             primary_archetype="GENERIC_UNKNOWN",
             approval_state=target_state,
             overrides_json=merged_overrides,
-            reviewer=reviewer if target_state in ("APPROVED", "REJECTED", "CORRECTION_REQUESTED") else None,
-            approved_at=utc_now() if target_state == "APPROVED" else None,
+            reviewer=reviewer if target_state in ("APPROVED", "CERTIFIED", "REJECTED", "CORRECTION_REQUESTED") else None,
+            approved_at=utc_now() if target_state in ("APPROVED", "CERTIFIED") else None,
             created_by=created_by,
         )
         contract = cls.build_dynamic_contract(rule=rule, persisted_record=temp_rec)
@@ -916,3 +929,135 @@ class RuleIntelligenceEngine:
         await db.commit()
         await db.refresh(temp_rec)
         return contract, temp_rec
+
+    @classmethod
+    async def verify_contract_technically(
+        cls,
+        db: AsyncSession,
+        *,
+        rule: Rule,
+        actor_username: str = "system_verifier",
+        persist: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Executes the 16-point deterministic technical verification audit on a rule contract.
+        Transitions technically sound contracts from PROVISIONAL -> HUMAN_APPROVAL_PENDING
+        (or VERIFICATION_PENDING with exact blockers). NEVER auto-certifies (CERTIFIED/APPROVED
+        requires explicit authorized human approval).
+        """
+        from app.services.dependency_resolution_service import load_tenant_dependency_resolution
+        from app.services.deterministic_rule_engine import (
+            RuleExpressionParser,
+            classify_dependency_identifier,
+            classify_rule_support,
+        )
+
+        contract, existing_rec = await cls.get_or_build_contract_for_rule(db, rule)
+        dep_res = await load_tenant_dependency_resolution(
+            db,
+            siem_instance_id=getattr(rule, "siem_instance_id", "default"),
+            tenant_scope=getattr(rule, "organization_scope", "GLOBAL"),
+        )
+        sup = classify_rule_support(
+            rule,
+            contract_approval_state=contract.approval_state.value,
+            resolved_dependencies=dep_res.resolved_map,
+        )
+        rtxt = str(getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or "").strip()
+        ast = RuleExpressionParser.parse(
+            contract.fortisiem_rule_id,
+            rtxt,
+            resolved_dependencies=dep_res.resolved_map,
+            allow_cross_subpattern=True,
+            allow_statistical_evaluation=True,
+        ) if rtxt else None
+
+        dep_refs = list(sup.get("dependency_refs") or [])
+        ev_groups = [d for d in dep_refs if classify_dependency_identifier(d) == "EVENT_GROUP"]
+        dev_groups = [d for d in dep_refs if classify_dependency_identifier(d) == "DEVICE_GROUP"]
+        ref_lists = [d for d in dep_refs if classify_dependency_identifier(d) not in ("EVENT_GROUP", "DEVICE_GROUP")]
+        unresolved = list(sup.get("unresolved_dependencies") or [])
+
+        checks = {
+            "1_authoritative_xml_definition": str(getattr(rule, "source_type", "") or "").upper() == "AUTHORITATIVE_XML" and bool(sup.get("original_definition_retrieved")),
+            "2_rule_version_recorded": int(getattr(rule, "current_version_number", 0) or 0) >= 1,
+            "3_mandatory_where_conditions": bool(ast and (ast.where_aggs or ast.if_root is not None)),
+            "4_event_filters_parsed": bool(ast and ast.if_root is not None),
+            "5_event_group_membership": all(g not in unresolved for g in ev_groups),
+            "6_device_group_membership": all(g not in unresolved for g in dev_groups),
+            "7_network_app_reference_lists": all(g not in unresolved for g in ref_lists),
+            "8_aggregation_conditions": bool(contract.aggregation_logic),
+            "9_grouping_attributes": bool(contract.group_by_fields) or not bool(ast and ast.where_aggs),
+            "10_event_count_thresholds": bool(contract.thresholds and (contract.thresholds.get("value") is not None or contract.thresholds.get("raw") or not (ast and ast.where_aggs))),
+            "11_correlation_time_windows": bool(contract.time_window or (ast and ast.time_window_seconds is not None)),
+            "12_multi_event_sequences": "FOLLOWED_BY" not in (sup.get("unsupported_operators") or []),
+            "13_required_evidence_populated": bool(contract.mandatory_evidence_fields),
+            "14_trigger_condition_resolution": bool(sup.get("successfully_parsed")),
+            "15_verdict_semantics_defined": contract.rule_archetype != "GENERIC_UNKNOWN" and bool(contract.tp_criteria and contract.fp_criteria),
+            "16_deterministic_execution_correctness": bool(sup.get("executable")) or sup.get("classification") in ("COMPLETE_AND_EXECUTABLE", "COMPLETE_PARTIALLY_SUPPORTED"),
+        }
+
+        blockers: List[str] = []
+        if not checks["1_authoritative_xml_definition"]:
+            blockers.append("MISSING_AUTHORITATIVE_XML")
+        if unresolved:
+            blockers.append(f"UNRESOLVED_DEPENDENCIES:{','.join(unresolved)}")
+        if not checks["14_trigger_condition_resolution"]:
+            blockers.append("PARSE_FAILURE_OR_EMPTY_LOGIC")
+        if not checks["15_verdict_semantics_defined"]:
+            blockers.append("GENERIC_OR_MISSING_SEMANTICS")
+        if "STATISTICAL_BASELINE_FUNCTION" in (sup.get("unsupported_operators") or []):
+            blockers.append("STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW")
+
+        technically_verified = (
+            checks["1_authoritative_xml_definition"]
+            and not unresolved
+            and checks["14_trigger_condition_resolution"]
+            and checks["15_verdict_semantics_defined"]
+            and checks["16_deterministic_execution_correctness"]
+        )
+        recommended_state = (
+            "CERTIFIED"
+            if is_certified_contract_state(contract.approval_state)
+            else ("HUMAN_APPROVAL_PENDING" if technically_verified else "VERIFICATION_PENDING")
+        )
+
+        persisted_state = contract.approval_state.value
+        if persist and not is_certified_contract_state(contract.approval_state):
+            new_overrides = dict(existing_rec.overrides_json or {}) if existing_rec else {}
+            new_overrides["technical_verification"] = {
+                "technically_verified": technically_verified,
+                "checks": checks,
+                "blockers": blockers,
+                "support_classification": sup.get("classification"),
+                "verified_at": utc_now().isoformat(),
+                "verified_by": actor_username,
+            }
+            updated_contract, _ = await cls.save_contract_version(
+                db,
+                rule=rule,
+                overrides=new_overrides,
+                created_by=actor_username,
+                action="VERIFY" if technically_verified else "VERIFICATION_PENDING",
+                review_notes=(
+                    "16-point deterministic verification passed; awaiting authorized human certification."
+                    if technically_verified
+                    else f"Verification pending: {'; '.join(blockers)}"
+                ),
+            )
+            persisted_state = updated_contract.approval_state.value
+
+        return {
+            "rule_id": contract.fortisiem_rule_id,
+            "rule_name": contract.rule_name,
+            "rule_version": getattr(rule, "current_version_number", 0),
+            "tenant": getattr(rule, "organization_scope", "GLOBAL") or "GLOBAL",
+            "archetype": contract.rule_archetype,
+            "support_classification": sup.get("classification"),
+            "technically_verified": technically_verified,
+            "checks": checks,
+            "missing_dependencies": unresolved,
+            "blockers": blockers,
+            "approval_state": persisted_state,
+            "recommended_state": recommended_state,
+        }

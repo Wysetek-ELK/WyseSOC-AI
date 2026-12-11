@@ -21,11 +21,22 @@ from app.utils.datetime_utils import utc_now
 
 class ContractApprovalState(str, Enum):
     PROVISIONAL = "PROVISIONAL"
+    VERIFICATION_PENDING = "VERIFICATION_PENDING"
+    TECHNICALLY_VERIFIED = "TECHNICALLY_VERIFIED"
+    HUMAN_APPROVAL_PENDING = "HUMAN_APPROVAL_PENDING"
+    CERTIFIED = "CERTIFIED"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
     CORRECTION_REQUESTED = "CORRECTION_REQUESTED"
     DRAFT = "DRAFT"
     REVOKED = "REVOKED"
+    EXPIRED = "EXPIRED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+def is_certified_contract_state(state: Any) -> bool:
+    val = str(getattr(state, "value", state) or "").upper().strip()
+    return val in ("APPROVED", "CERTIFIED")
 
 
 class DetectionVerificationLevel(str, Enum):

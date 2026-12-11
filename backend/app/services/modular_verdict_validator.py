@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42 = bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
+        use_ais42b = bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
+        use_ais42 = use_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
         use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
         use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
         use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
@@ -722,11 +723,35 @@ class ModularVerdictValidator:
                         "Internal-to-internal unanswered port scan without verified scanner prohibition or threat intelligence "
                         "cannot substantiate TRUE_POSITIVE; requires scanner authorization verification."
                     )
+            elif use_c3 and canon_arch == "AUTHENTICATION_SECURITY" and use_ais42b:
+                # Successful-logon anomaly rules without failures, lockouts, cleartext ports, TI, or prohibition require authorization verification
+                au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                if "anomaly_successful_logon" in rule_id_l:
+                    has_auth_risk_signal = any(
+                        any(
+                            tok in str(r.observed_value or "").lower()
+                            for tok in ("failure", "failed", "locked", "lockout", "brute", "misp", "malicious")
+                        )
+                        or str(r.source_field or "").lower().startswith(("threat_intel.", "ioc."))
+                        for r in normalization_result.records
+                    )
+                    if au_raw != "VERIFIED_UNAUTHORIZED" and not has_org_prohibition and not has_auth_risk_signal:
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "INSUFFICIENT_EVIDENCE"
+                        reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                        failed_check = "AUTH_SUCCESSFUL_LOGON_CHECK"
+                        failure_severity = "MEDIUM"
+                        failure_classification = "EVIDENCE_INSUFFICIENCY"
+                        action_directive = (
+                            "Successful-logon volume anomaly without authentication failures, lockouts, threat intelligence, "
+                            "or verified unauthorized context cannot substantiate TRUE_POSITIVE."
+                        )
             elif use_c3 and canon_arch == "FIREWALL_SECURITY":
                 scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                 bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
                 br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
                 fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
+                ports_fact_fw = facts_map.get("FACT-DIST-DEST-PORTS")
                 strictly_int_zero_deny = (
                     isinstance(scope_fact, dict)
                     and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
@@ -736,7 +761,32 @@ class ModularVerdictValidator:
                     and bool(fw_fact)
                     and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
                 )
-                if strictly_int_zero_deny:
+                has_ti_fw = any(
+                    str(r.source_field or "").lower().startswith(("threat_intel.", "ioc.", "reputation."))
+                    for r in normalization_result.records
+                ) or any(
+                    any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                    and not any(neg in str(c.claim_text or "").lower() for neg in ("no ", "not ", "without ", "zero "))
+                    for c in grounded_claims
+                )
+                restricted_ports_fw = {"21", "22", "23", "25", "110", "135", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                is_single_non_restricted_out_deny = (
+                    use_ais42b
+                    and "anomaly_traffic_denied_outbound_port" in rule_id_l
+                    and isinstance(scope_fact, dict)
+                    and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_EXTERNAL"}
+                    and (bs_fact is None or bs_fact == 0)
+                    and (br_fact is None or br_fact == 0)
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
+                    and isinstance(ports_fact_fw, dict)
+                    and len(ports_fact_fw) == 1
+                    and not (set(str(p).strip() for p in ports_fact_fw.keys()) & restricted_ports_fw)
+                    and not has_ti_fw
+                    and not has_org_prohibition
+                )
+                if strictly_int_zero_deny or is_single_non_restricted_out_deny:
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
                     reason_codes.append("TP_CRITERIA_UNSATISFIED")
@@ -744,7 +794,10 @@ class ModularVerdictValidator:
                     failure_severity = "HIGH"
                     failure_classification = "CONTRADICTION"
                     action_directive = (
-                        "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                        "Denied zero-byte outbound traffic on a single non-restricted application port without threat intelligence "
+                        "or policy prohibition cannot substantiate TRUE_POSITIVE."
+                        if is_single_non_restricted_out_deny
+                        else "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
                         "cannot substantiate TRUE_POSITIVE."
                     )
 
@@ -811,6 +864,18 @@ class ModularVerdictValidator:
                             "active ingestion", "non-zero", "fluctuation",
                         )
                     )
+                    if use_ais42b and not explains_non_outage:
+                        explains_non_outage = any(
+                            term in reason_l
+                            for term in (
+                                "operational variance", "normal variance", "remains active",
+                                "active eps", "still active", "continues", "decreasing_eps",
+                            )
+                        ) and any(
+                            tok in rule_id_l or tok in str(r.observed_value or "").lower()
+                            for r in normalization_result.records
+                            for tok in ("decreasing_eps", "events_per_sec")
+                        )
                     has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
                 if not (has_org_auth or has_telemetry_auth or has_recovery_signal or has_intermittent_collector_fp):
                     final_verdict = "REQUIRES_ATTENTION"
@@ -943,10 +1008,22 @@ class ModularVerdictValidator:
                                     and not any(neg in str(c.claim_text or "").lower() for neg in ("no ", "not ", "without ", "zero "))
                                     for c in grounded_claims
                                 ):
+                                    ports_fact_bogon = facts_map.get("FACT-DIST-DEST-PORTS")
+                                    svc_fact_bogon = facts_map.get("FACT-DIST-SERVICES")
+                                    bogon_dns_browsing = (
+                                        use_ais42b
+                                        and isinstance(ports_fact_bogon, dict)
+                                        and bool(ports_fact_bogon)
+                                        and all(str(p).strip() in ("53", "80", "443") for p in ports_fact_bogon.keys())
+                                        and (
+                                            svc_fact_bogon is None
+                                            or (isinstance(svc_fact_bogon, dict) and all(str(k).strip().lower() in ("browsing", "browser", "dns", "http", "https", "ssl") for k in svc_fact_bogon.keys()))
+                                        )
+                                    )
                                     bogon_zero_recv = (br_fact is None or br_fact == 0)
-                                    # Special-use / unroutable bogon traffic with zero received bytes and no TI cannot complete a bidirectional exchange even when permitted at firewall egress
+                                    # Special-use / unroutable bogon traffic with zero received bytes or benign special-use DNS query traffic without TI cannot establish maliciousness
                                     bogon_blocked_or_timeout = (
-                                        (use_ais42 and bogon_zero_recv)
+                                        (use_ais42 and (bogon_zero_recv or bogon_dns_browsing))
                                         or (
                                             isinstance(fw_fact, dict)
                                             and bool(fw_fact)
@@ -965,21 +1042,40 @@ class ModularVerdictValidator:
                                             "security.action", "firewall_action_distribution",
                                             "bytes_received_total", "network.bytes_in",
                                             "traffic_scope_distribution", "network.traffic_scope",
+                                            "network.destination_port", "destination_port_distribution",
                                         )
                                         for c in grounded_claims
                                     )
-                                    if bogon_zero_recv and bogon_blocked_or_timeout and cites_bogon_telemetry and any(
-                                        kw in reason_l for kw in ("bogon", "5737", "test-net", "192.0.2.", "192.0.0.", "unroutable", "timeout", "no response", "zero bytes", "internal")
+                                    if (bogon_zero_recv or bogon_dns_browsing) and bogon_blocked_or_timeout and cites_bogon_telemetry and any(
+                                        kw in reason_l for kw in ("bogon", "5737", "test-net", "192.0.2.", "192.0.0.", "unroutable", "timeout", "no response", "zero bytes", "internal", "special-use")
                                     ):
+                                        has_specific_benign_evidence = True
+                                elif use_ais42b and isinstance(facts_map.get("FACT-DIST-SRC-COUNTRIES"), dict) and isinstance(facts_map.get("FACT-DIST-DEST-COUNTRIES"), dict):
+                                    sc_keys_l = {str(k).strip().lower() for k in facts_map["FACT-DIST-SRC-COUNTRIES"].keys() if str(k).strip().lower() not in ("", "reserved", "unknown")}
+                                    dc_keys_l = {str(k).strip().lower() for k in facts_map["FACT-DIST-DEST-COUNTRIES"].keys() if str(k).strip().lower() not in ("", "reserved", "unknown")}
+                                    ports_fact_dom = facts_map.get("FACT-DIST-DEST-PORTS")
+                                    if sc_keys_l and dc_keys_l and sc_keys_l == dc_keys_l and (br_fact is None or br_fact == 0) and fw_is_denied and isinstance(ports_fact_dom, dict) and len(ports_fact_dom) <= 10 and any(kw in reason_l for kw in ("domestic", "same country", "internal", "snmp", "ping", "noise")):
                                         has_specific_benign_evidence = True
                             elif use_c4d and canon_arch == "DNS_SECURITY":
                                 dst_ips_fact = facts_map.get("FACT-DIST-DEST-IP-TOP")
                                 ports_fact_dns = facts_map.get("FACT-DIST-DEST-PORTS")
                                 public_dns_set = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112"}
+
+                                def _is_priv_or_pub_dns(ip_s: str) -> bool:
+                                    if ip_s in public_dns_set:
+                                        return True
+                                    if not use_ais42b:
+                                        return False
+                                    try:
+                                        import ipaddress as _ipaddr
+                                        return bool(_ipaddr.ip_address(ip_s.strip()).is_private)
+                                    except ValueError:
+                                        return False
+
                                 only_public_dns = (
                                     isinstance(dst_ips_fact, dict)
-                                    and 1 <= len(dst_ips_fact) <= 2
-                                    and all(str(ip).strip() in public_dns_set for ip in dst_ips_fact.keys())
+                                    and (1 <= len(dst_ips_fact) <= (6 if use_ais42b else 2))
+                                    and all(_is_priv_or_pub_dns(str(ip).strip()) for ip in dst_ips_fact.keys())
                                 )
                                 dns_port_ok = (
                                     ports_fact_dns is None
@@ -1008,11 +1104,21 @@ class ModularVerdictValidator:
                                 fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
                                 br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
                                 svc_fact = facts_map.get("FACT-DIST-SERVICES")
-                                web_ports_only = (
-                                    isinstance(ports_fact, dict)
-                                    and bool(ports_fact)
-                                    and all(str(p).strip() in ("80", "443", "53") for p in ports_fact.keys())
-                                )
+                                restricted_scan_ports = {"21", "22", "23", "25", "110", "111", "135", "137", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                                if use_ais42b and isinstance(ports_fact, dict) and ports_fact:
+                                    tot_p_val = sum(int(v or 0) for v in ports_fact.values())
+                                    web_p_val = sum(int(v or 0) for p, v in ports_fact.items() if str(p).strip() in ("80", "443", "53"))
+                                    web_ports_only = (
+                                        not (set(str(p).strip() for p in ports_fact.keys()) & restricted_scan_ports)
+                                        and tot_p_val > 0
+                                        and (web_p_val / tot_p_val) >= 0.90
+                                    )
+                                else:
+                                    web_ports_only = (
+                                        isinstance(ports_fact, dict)
+                                        and bool(ports_fact)
+                                        and all(str(p).strip() in ("80", "443", "53") for p in ports_fact.keys())
+                                    )
                                 no_deny = (
                                     isinstance(fw_fact, dict)
                                     and bool(fw_fact)
@@ -1022,12 +1128,18 @@ class ModularVerdictValidator:
                                     tot_fw = sum(int(v or 0) for v in fw_fact.values())
                                     timeout_fw = sum(int(v or 0) for k, v in fw_fact.items() if "timeout" in str(k).lower())
                                     deny_fw = sum(int(v or 0) for k, v in fw_fact.items() if str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped"))
-                                    no_deny = (deny_fw == 0) and (timeout_fw / max(1, tot_fw) <= 0.15)
-                                browsing_svc = (
-                                    isinstance(svc_fact, dict)
-                                    and bool(svc_fact)
-                                    and all(str(k).strip().lower() in ("browsing", "https", "http", "dns") for k in svc_fact.keys())
-                                )
+                                    max_teardown_ratio = 0.20 if use_ais42b else 0.15
+                                    no_deny = (deny_fw == 0) and (timeout_fw / max(1, tot_fw) <= max_teardown_ratio)
+                                if use_ais42b and isinstance(svc_fact, dict) and svc_fact:
+                                    tot_svc = sum(int(v or 0) for v in svc_fact.values())
+                                    web_svc = sum(int(v or 0) for k, v in svc_fact.items() if str(k).strip().lower() in ("browsing", "browser", "https", "http", "ssl", "dns"))
+                                    browsing_svc = tot_svc > 0 and (web_svc / tot_svc) >= 0.90
+                                else:
+                                    browsing_svc = (
+                                        isinstance(svc_fact, dict)
+                                        and bool(svc_fact)
+                                        and all(str(k).strip().lower() in ("browsing", "https", "http", "dns") for k in svc_fact.keys())
+                                    )
                                 has_web_scan_claim = any(
                                     str(c.field or "").lower() in (
                                         "destination_port_distribution", "network.destination_port",

@@ -9,7 +9,7 @@ import asyncio
 import logging
 from datetime import datetime
 from app.utils.datetime_utils import utc_now
-from typing import Dict, Any, Tuple, List, Optional
+from typing import Dict, Any, Tuple, List, Optional, Set
 import httpx
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -4037,20 +4037,35 @@ class FortiSIEMService:
                 serialized = json.dumps(acq_events, sort_keys=True, default=str)
                 snapshot_sha256 = _hashlib.sha256(serialized.encode("utf-8")).hexdigest()
                 unique_cnt = len(acq_events)
+                raw_inc_obj = inc.raw_payload if isinstance(inc.raw_payload, dict) else {}
+                db_reported_count: Optional[int] = None
+                try:
+                    if raw_inc_obj.get("count") is not None:
+                        db_reported_count = int(raw_inc_obj["count"])
+                except (ValueError, TypeError):
+                    db_reported_count = None
                 if unique_cnt == 0:
                     comp_status = "EMPTY_UPSTREAM"
+                    avail_class = (
+                        "EVIDENCE_UNAVAILABLE_RETENTION"
+                        if (frozen_db_count == 0 and should_run_event_query)
+                        else "ZERO_OBSERVED_EVENTS"
+                    )
                     retention_reason = (
                         "Triggering events cache and bounded eventQuery over the historical incident "
                         "correlation window both returned 0 events (upstream retention window likely expired)."
                     )
                 elif source_count is not None and unique_cnt >= source_count:
                     comp_status = "COMPLETE"
+                    avail_class = "COMPLETE"
                     retention_reason = "Retrieved event count satisfies reported upstream incident count."
                 elif source_count is not None and unique_cnt < source_count:
                     comp_status = f"PARTIAL_{unique_cnt}_OF_{source_count}"
+                    avail_class = "EVIDENCE_NOT_RETRIEVED" if frozen_db_count < unique_cnt else "PARTIAL_SAMPLE"
                     retention_reason = f"Upstream returned {unique_cnt} of {source_count} reported events."
                 else:
                     comp_status = "RETRIEVED_UNKNOWN_TOTAL"
+                    avail_class = "EVIDENCE_NOT_RETRIEVED" if frozen_db_count < unique_cnt else "RETRIEVED_UNKNOWN_TOTAL"
                     retention_reason = (
                         f"Retrieved {unique_cnt} events via {acq_method}; authoritative total count not exposed by pub/incident."
                     )
@@ -4058,6 +4073,7 @@ class FortiSIEMService:
                 result: Dict[str, Any] = {
                     "incident_id": clean_id,
                     "frozen_db_event_count": frozen_db_count,
+                    "db_reported_trigger_count": db_reported_count,
                     "frozen_db_mutated": False,
                     "siem_reachable": True,
                     "acquisition_method": acq_method,
@@ -4069,6 +4085,7 @@ class FortiSIEMService:
                         round(unique_cnt / source_count, 4) if source_count and source_count > 0 else None
                     ),
                     "completeness_status": comp_status,
+                    "evidence_availability_classification": avail_class,
                     "completeness_reason": retention_reason,
                     "pagination_meta": pag_meta,
                     "snapshot_sha256": snapshot_sha256,

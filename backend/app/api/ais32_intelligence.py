@@ -73,7 +73,10 @@ class ThresholdDecisionRequest(BaseModel):
 class ContractOverrideRequest(BaseModel):
     overrides: Dict[str, Any] = Field(default_factory=dict)
     approve: bool = False
-    action: Optional[str] = Field(None, pattern="^(APPROVE|REJECT|REQUEST_CORRECTION|SAVE)$")
+    action: Optional[str] = Field(
+        None,
+        pattern="^(APPROVE|CERTIFY|VERIFY|TECHNICALLY_VERIFY|REJECT|REQUEST_CORRECTION|SAVE)$",
+    )
     review_notes: str = ""
 
 
@@ -138,7 +141,10 @@ async def get_ais32_overview(
 
     contracts = await RuleIntelligenceEngine.get_or_build_contracts_bulk(db, list(rules))
     mapped_count = sum(1 for c, _ in contracts if c.rule_archetype != "GENERIC_UNKNOWN")
-    approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state == "APPROVED")
+    approved_count = sum(1 for c, rec in contracts if rec and rec.approval_state in ("APPROVED", "CERTIFIED"))
+    technically_verified_count = sum(
+        1 for c, rec in contracts if rec and rec.approval_state in ("TECHNICALLY_VERIFIED", "HUMAN_APPROVAL_PENDING", "APPROVED", "CERTIFIED")
+    )
     provisional_count = len(contracts) - approved_count
 
     exec_ast_count = 0
@@ -234,6 +240,7 @@ async def get_ais32_overview(
         "total_rules": len(rules),
         "mapped_rules": mapped_count,
         "approved_contracts": approved_count,
+        "technically_verified_contracts": technically_verified_count,
         "provisional_contracts": provisional_count,
         "rule_contract_readiness": {
             "total": len(rules),
@@ -348,7 +355,7 @@ async def get_rule_contract_detail(
     rule_scope = getattr(rule, "organization_scope", None)
     if rule_scope and rule_scope not in ("GLOBAL", "DEFAULT", ""):
         enforce_customer_access(current_user, rule_scope, resource_label="rule contract")
-    contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
+    contract, existing_rec = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
     dep_res = await load_tenant_dependency_resolution(
         db,
         siem_instance_id=getattr(rule, "siem_instance_id", "default"),
@@ -360,6 +367,13 @@ async def get_rule_contract_detail(
         resolved_dependencies=dep_res.resolved_map,
     )
     payload = contract.model_dump(mode="json")
+    tech_ver = (
+        dict(existing_rec.overrides_json.get("technical_verification") or {})
+        if existing_rec and isinstance(existing_rec.overrides_json, dict) and existing_rec.overrides_json.get("technical_verification")
+        else None
+    )
+    if tech_ver:
+        payload["technical_verification"] = tech_ver
     payload["authoritative_definition"] = {
         "pattern_logic": rule.pattern_logic or "",
         "raw_rule_text": rule.raw_rule_text or "",
@@ -429,6 +443,59 @@ async def update_or_approve_rule_contract(
         raise HTTPException(status_code=400, detail=str(ve))
 
 
+@router.post("/contracts/{rule_identifier}/verify")
+async def verify_rule_contract_technically(
+    rule_identifier: str,
+    persist: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Runs the 16-point deterministic technical verification audit on a rule contract without auto-certifying."""
+    rule = await resolve_canonical_rule(db, rule_identifier)
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"Rule '{rule_identifier}' not found.")
+    res = await RuleIntelligenceEngine.verify_contract_technically(
+        db, rule=rule, actor_username=current_user.username, persist=persist
+    )
+    if persist:
+        CacheService.invalidate_rule_intelligence_caches()
+    return res
+
+
+@router.post("/contracts/verify-prioritized")
+async def verify_prioritized_rule_contracts(
+    cohort_keys: str = Query("AIS_4_1_DEV20,AIS_3_0_INDEPENDENT_HOLDOUT_100"),
+    persist: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Runs 16-point deterministic technical verification for distinct rules in prioritized cohorts (never auto-certifies)."""
+    from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+
+    keys = [k.strip() for k in cohort_keys.split(",") if k.strip()]
+    cohorts = (await db.execute(select(BenchmarkCohort).where(BenchmarkCohort.cohort_key.in_(keys)))).scalars().all()
+    cids = [c.id for c in cohorts]
+    items = (await db.execute(select(BenchmarkCohortItem).where(BenchmarkCohortItem.cohort_id.in_(cids)))).scalars().all() if cids else []
+    rule_ids = sorted({str(it.rule_id) for it in items if it.rule_id})
+    rules = (await db.execute(select(Rule).where(or_(Rule.rule_id.in_(rule_ids), Rule.event_type.in_(rule_ids))))).scalars().all() if rule_ids else []
+    results = []
+    for r in rules:
+        results.append(
+            await RuleIntelligenceEngine.verify_contract_technically(
+                db, rule=r, actor_username=current_user.username, persist=persist
+            )
+        )
+    if persist:
+        CacheService.invalidate_rule_intelligence_caches()
+    return {
+        "cohort_keys": keys,
+        "total_verified_rules": len(results),
+        "technically_verified_count": sum(1 for x in results if x["technically_verified"]),
+        "verification_pending_count": sum(1 for x in results if not x["technically_verified"]),
+        "items": results,
+    }
+
+
 @router.get("/org-context/types")
 async def list_org_context_types(
     current_user: User = Depends(get_current_active_user),
@@ -478,6 +545,17 @@ async def list_org_context(
                 "valid_until": r.valid_until.isoformat() if r.valid_until else None,
                 "record_version": r.record_version,
                 "metadata_json": r.metadata_json or {},
+                "authorization_classification": OrganizationalContextService.classify_authorization_classification(
+                    r.context_type, r.metadata_json
+                ),
+                "evidence_reference": (r.metadata_json or {}).get("evidence_reference")
+                or (r.metadata_json or {}).get("supporting_evidence")
+                or r.source_system,
+                "approval_owner": (r.metadata_json or {}).get("approval_owner")
+                or (r.metadata_json or {}).get("approving_authority")
+                or r.approved_by,
+                "historical_applicability": bool((r.metadata_json or {}).get("historical_applicability", True)),
+                "verification_timestamp": r.approved_at.isoformat() if getattr(r, "approved_at", None) else (r.updated_at.isoformat() if getattr(r, "updated_at", None) else None),
                 "created_by": getattr(r, "created_by", None),
                 "created_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
                 "updated_at": r.updated_at.isoformat() if getattr(r, "updated_at", None) else None,
@@ -507,7 +585,7 @@ async def discover_org_context_proposals(
     if include_fortisiem_cmdb:
         try:
             fsi_res = await FortiSIEMService(db).acquire_dependencies_from_siem(
-                customers=["Demo-SOC", "GDC_NOC"],
+                customers=["Demo-SOC", "GDC_NOC", "Super"],
             )
             cmdb_devices = list(fsi_res.get("cmdb_devices") or [])
             domain_records = list(fsi_res.get("domain_records") or [])
@@ -791,7 +869,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE|AIS42B-EXP1|AIS42B-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),

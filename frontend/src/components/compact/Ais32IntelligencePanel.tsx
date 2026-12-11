@@ -243,13 +243,13 @@ export function Ais32IntelligencePanel({
 
   const handleContractAction = async (
     ruleId: string,
-    action: "APPROVE" | "REJECT" | "REQUEST_CORRECTION"
+    action: "APPROVE" | "CERTIFY" | "REJECT" | "REQUEST_CORRECTION"
   ) => {
     setApprovingContract(true);
     try {
       const updated = await ais32Api.saveContract(ruleId, {
         overrides: {},
-        approve: action === "APPROVE",
+        approve: action === "APPROVE" || action === "CERTIFY",
         action,
         review_notes: contractReviewNote.trim(),
       });
@@ -259,6 +259,30 @@ export function Ais32IntelligencePanel({
       await loadAll();
     } catch (err: any) {
       setErrorMsg(err?.message || `Contract ${action.toLowerCase()} failed`);
+    } finally {
+      setApprovingContract(false);
+    }
+  };
+
+  const handleVerifyContract = async (ruleId: string) => {
+    setApprovingContract(true);
+    try {
+      const res = await ais32Api.verifyContract(ruleId, true);
+      setDrawerDetail((prev) => ({
+        ...(prev || {}),
+        approval_state: res.approval_state ?? prev?.approval_state,
+        technical_verification: {
+          technically_verified: res.technically_verified,
+          checks: res.checks,
+          blockers: res.blockers,
+          support_classification: res.support_classification,
+        },
+      }));
+      const h = await ais32Api.getContractHistory(ruleId).catch(() => ({ history: [] }));
+      setDrawerHistory(h.history || []);
+      await loadAll();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Contract technical verification failed");
     } finally {
       setApprovingContract(false);
     }
@@ -645,7 +669,7 @@ export function Ais32IntelligencePanel({
                   {overview?.rule_contract_readiness?.executable_ast_supported ?? overview?.mapped_rules ?? 0} / {overview?.total_rules ?? 0}
                 </strong>
                 <span className="text-[10px] text-slate-500 block">
-                  {overview?.approved_contracts ?? 0} Appr / {overview?.provisional_contracts ?? 0} Prov
+                  {overview?.approved_contracts ?? 0} Cert • {overview?.technically_verified_contracts ?? 0} Verif • {overview?.provisional_contracts ?? 0} Prov
                 </span>
               </div>
               <div className="p-2 rounded-lg bg-slate-900/80 border border-slate-800">
@@ -957,8 +981,10 @@ export function Ais32IntelligencePanel({
                             <td className="p-2 font-mono text-[10px]">
                               <span
                                 className={`px-1.5 py-0.5 rounded border ${
-                                  c.approval_state === "APPROVED"
+                                  c.approval_state === "APPROVED" || c.approval_state === "CERTIFIED"
                                     ? "bg-emerald-950/70 border-emerald-800 text-emerald-300"
+                                    : c.approval_state === "HUMAN_APPROVAL_PENDING" || c.approval_state === "TECHNICALLY_VERIFIED"
+                                    ? "bg-cyan-950/70 border-cyan-800 text-cyan-300"
                                     : "bg-amber-950/60 border-amber-800 text-amber-300"
                                 }`}
                               >
@@ -1252,24 +1278,56 @@ export function Ais32IntelligencePanel({
                   </div>
                 </div>
 
+                {drawerDetail.technical_verification && (
+                  <details className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800" open={!drawerDetail.technical_verification.technically_verified}>
+                    <summary className="cursor-pointer font-semibold text-slate-300">
+                      16-Point Deterministic Verification:{" "}
+                      <span className={drawerDetail.technical_verification.technically_verified ? "text-emerald-300" : "text-amber-300"}>
+                        {drawerDetail.technical_verification.technically_verified ? "PASSED" : "BLOCKED"}
+                      </span>
+                    </summary>
+                    <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] font-mono">
+                      {Object.entries(drawerDetail.technical_verification.checks || {}).map(([k, v]) => (
+                        <div key={k} className="flex justify-between gap-1 border-b border-slate-800/60 pb-0.5">
+                          <span className="text-slate-400 truncate">{k}</span>
+                          <span className={v ? "text-emerald-400" : "text-amber-400"}>{v ? "PASS" : "BLOCKED"}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {Array.isArray(drawerDetail.technical_verification.blockers) && drawerDetail.technical_verification.blockers.length > 0 && (
+                      <div className="mt-1.5 text-[10px] text-amber-300 font-mono">
+                        Blockers: {drawerDetail.technical_verification.blockers.join("; ")}
+                      </div>
+                    )}
+                  </details>
+                )}
+
                 {isAdmin && !isViewer && (
                   <div className="space-y-2 pt-1 border-t border-slate-800">
                     <input
                       type="text"
                       value={contractReviewNote}
                       onChange={(e) => setContractReviewNote(e.target.value)}
-                      placeholder="Reviewer note (optional for approve, recommended for reject/correction)"
+                      placeholder="Reviewer note (optional for certify, recommended for reject/correction)"
                       className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-[11px] text-slate-200"
                     />
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-4 gap-2">
                       <button
                         type="button"
-                        disabled={approvingContract || drawerDetail.approval_state === "APPROVED"}
-                        onClick={() => handleContractAction(drawerDetail.fortisiem_rule_id, "APPROVE")}
+                        disabled={approvingContract}
+                        onClick={() => handleVerifyContract(drawerDetail.fortisiem_rule_id)}
+                        className="py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-40 text-white font-semibold"
+                      >
+                        Tech Verify
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvingContract || drawerDetail.approval_state === "APPROVED" || drawerDetail.approval_state === "CERTIFIED"}
+                        onClick={() => handleContractAction(drawerDetail.fortisiem_rule_id, "CERTIFY")}
                         className="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-slate-950 font-bold flex items-center justify-center gap-1"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        Approve
+                        Certify
                       </button>
                       <button
                         type="button"
@@ -1631,6 +1689,17 @@ export function Ais32IntelligencePanel({
                                   <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-slate-300">
                                     {expired ? "EXPIRED" : item.verification_status}
                                   </span>
+                                  {item.authorization_classification && (
+                                    <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] border ${
+                                      item.authorization_classification === "EXPLICIT_AUTHORIZATION"
+                                        ? "bg-indigo-950/60 border-indigo-800 text-indigo-300"
+                                        : item.authorization_classification === "AMBIGUOUS_OWNERSHIP"
+                                        ? "bg-rose-950/60 border-rose-800 text-rose-300"
+                                        : "bg-slate-900 border-slate-700 text-slate-400"
+                                    }`}>
+                                      {item.authorization_classification}
+                                    </span>
+                                  )}
                                 </div>
                                 {item.approved_by && (
                                   <span className="block text-[9px] text-slate-400 mt-0.5">
