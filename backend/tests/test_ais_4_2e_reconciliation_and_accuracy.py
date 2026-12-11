@@ -474,3 +474,151 @@ async def test_dynamic_prompt_42e_and_mode_c_run_status():
         assert len(left) == 0
     finally:
         await db.close()
+
+
+def test_dns_negation_window_fp_validation():
+    from app.services.evidence_preflight_validator import EvidencePreflightValidator
+    from app.schemas.intelligence_package import VerifiedTechnicalFact
+
+    recs = [
+        CanonicalEvidenceRecord(
+            evidence_id="EV-12440-1-et",
+            incident_id="12440",
+            source_event_id="1",
+            source_field="security.event_type",
+            observed_value="FortiGate-traffic-end-forward",
+            evidence_type="SECURITY_EVENT",
+            availability_status="AVAILABLE",
+            integrity_digest="digest-12440-et",
+        ),
+        CanonicalEvidenceRecord(
+            evidence_id="EV-12440-1-src",
+            incident_id="12440",
+            source_event_id="1",
+            source_field="network.source_ip",
+            observed_value="172.25.25.45",
+            evidence_type="NETWORK_CONNECTION",
+            availability_status="AVAILABLE",
+            integrity_digest="digest-12440-src",
+        ),
+        CanonicalEvidenceRecord(
+            evidence_id="EV-12440-1-ts",
+            incident_id="12440",
+            source_event_id="1",
+            source_field="event.timestamp",
+            observed_value="2026-11-24T15:05:49Z",
+            evidence_type="TIMESTAMP",
+            availability_status="AVAILABLE",
+            integrity_digest="digest-12440-ts",
+        ),
+        CanonicalEvidenceRecord(
+            evidence_id="EV-12440-1-dst_ip",
+            incident_id="12440",
+            source_event_id="1",
+            source_field="network.destination_ip",
+            observed_value="8.8.8.8",
+            evidence_type="NETWORK_CONNECTION",
+            availability_status="AVAILABLE",
+            integrity_digest="digest-12440-dst",
+        ),
+        CanonicalEvidenceRecord(
+            evidence_id="EV-12440-1-dst_port",
+            incident_id="12440",
+            source_event_id="1",
+            source_field="network.destination_port",
+            observed_value="53",
+            evidence_type="NETWORK_CONNECTION",
+            availability_status="AVAILABLE",
+            integrity_digest="digest-12440-port",
+        ),
+    ]
+    norm = EvidenceNormalizationResult(
+        incident_id="12440",
+        total_evidence_count=5,
+        available_evidence_count=5,
+        records=recs,
+        field_status={r.source_field: "AVAILABLE" for r in recs},
+        evidence_by_field={r.source_field: [r] for r in recs},
+    )
+    contract = RuleIntelligenceEngine.build_dynamic_contract(
+        rule=SimpleNamespace(
+            rule_id="PH_RULE_ANOMALY_DNS_DEST",
+            name="Sudden Increase In DNS Requests From A Specific Host",
+            event_type="PH_RULE_ANOMALY_DNS_DEST",
+            severity="LOW",
+            pattern_logic="IF Event Type IN (FortiGate-traffic-end-forward) AND Destination Port = 53 GROUP BY Source IP",
+        )
+    )
+    legacy_contract = RuleIntelligenceEngine.to_legacy_evidence_contract(contract, force_approved_for_eval=True)
+    preflight = EvidencePreflightValidator.validate_preflight("12440", legacy_contract, norm, allow_simulation=True)
+    det_facts = [
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-IP-TOP",
+            fact_type="destination_ip_distribution",
+            fact_value={"8.8.8.8": 34},
+            derivation_method="test_distribution",
+            source_evidence_ids=["EV-12440-1-dst_ip"],
+        ),
+        VerifiedTechnicalFact(
+            fact_id="FACT-DIST-DEST-PORTS",
+            fact_type="destination_port_distribution",
+            fact_value={"53": 34},
+            derivation_method="test_distribution",
+            source_evidence_ids=["EV-12440-1-dst_port"],
+        ),
+    ]
+    benign_payload = {
+        "proposed_verdict": "FALSE_POSITIVE",
+        "detection_validity": "NOT_CONFIRMED",
+        "activity_characterization": "BENIGN_AUTHORIZED",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "NOT_DETECTED",
+        "reason": "DNS traffic to Google resolver 8.8.8.8 on UDP/53 with no tunneling or DGA.",
+        "supporting_claims": [
+            {"field": "network.destination_ip", "asserted_value": "8.8.8.8", "claim_text": "Traffic directed to Google resolver.", "evidence_ids": ["EV-12440-1-dst_ip"]},
+            {"field": "network.destination_port", "asserted_value": "53", "claim_text": "DNS traffic on UDP/53 with no signs of tunneling or DGA.", "evidence_ids": ["EV-12440-1-dst_port"]},
+        ],
+    }
+    grounding = ModelClaimExtractor.extract_and_ground_claims("12440", benign_payload, norm, candidate_grounding=True, deterministic_facts=det_facts, resolve_canonical_fields=True)
+    res_fp = ModularVerdictValidator.validate(
+        incident_id="12440",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=95.0,
+        model_output=benign_payload,
+        preflight=preflight,
+        claim_grounding=grounding,
+        legacy_contract=legacy_contract,
+        dynamic_contract=contract,
+        normalization_result=norm,
+        allow_provisional_contracts=True,
+        candidate_profile="AIS42E-CANDIDATE",
+        deterministic_facts=det_facts,
+    )
+    assert res_fp.validation_status == "VALIDATED", f"status={res_fp.validation_status} dump={res_fp.model_dump()}"
+    assert res_fp.final_verdict == "FALSE_POSITIVE"
+
+    # Positive DGA mention must NOT be cleared by the negation guard
+    malicious_payload = {
+        **benign_payload,
+        "supporting_claims": [
+            {"field": "network.destination_ip", "asserted_value": "8.8.8.8", "claim_text": "Suspected DGA queries present.", "evidence_ids": ["EV-12440-1-dst_ip"]},
+            {"field": "network.destination_port", "asserted_value": "53", "claim_text": "Port 53 traffic.", "evidence_ids": ["EV-12440-1-dst_port"]},
+        ],
+    }
+    grounding_dga = ModelClaimExtractor.extract_and_ground_claims("12440", malicious_payload, norm, candidate_grounding=True, deterministic_facts=det_facts, resolve_canonical_fields=True)
+    res_dga = ModularVerdictValidator.validate(
+        incident_id="12440",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=95.0,
+        model_output=malicious_payload,
+        preflight=preflight,
+        claim_grounding=grounding_dga,
+        legacy_contract=legacy_contract,
+        dynamic_contract=contract,
+        normalization_result=norm,
+        allow_provisional_contracts=True,
+        candidate_profile="AIS42E-CANDIDATE",
+        deterministic_facts=det_facts,
+    )
+    assert res_dga.final_verdict == "REQUIRES_ATTENTION"
+    assert res_dga.failed_check == "FP_EVIDENCE_JUSTIFICATION"

@@ -1280,7 +1280,7 @@ class ModularVerdictValidator:
                                     c_blob = f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()}"
                                     for tok in ("threat_intel", "ioc.", "reputation.", "dga", "tunnel"):
                                         if tok in c_blob and not re.search(
-                                            rf"\b(?:no|not|without|zero|none|absent)\s+(?:\w+\s+){{0,3}}{re.escape(tok.rstrip('.'))}",
+                                            rf"\b(?:no|not|without|zero|none|absent)\b(?:\s+[\w,/()-]+){{0,8}}\s+{re.escape(tok.rstrip('.'))}",
                                             c_blob,
                                         ):
                                             has_dns_ti = True
