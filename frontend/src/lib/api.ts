@@ -5267,6 +5267,41 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  async listFourAgentTraces(limit = 20): Promise<{
+    total: number;
+    operational_publication_enabled: boolean;
+    items: Array<Record<string, any>>;
+  }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/investigations/traces?limit=${limit}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async getFourAgentTrace(incidentId: string): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/investigations/${encodeURIComponent(incidentId)}/trace`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async runFourAgentInvestigation(
+    incidentId: string,
+    providerType = "OPENAI_COMPATIBLE",
+    allowLiveSiemQuery = false
+  ): Promise<Record<string, any>> {
+    const q = new URLSearchParams({
+      provider_type: providerType,
+      allow_live_siem_query: String(allowLiveSiemQuery),
+    });
+    const res = await fetchWithAuth(
+      `${API_BASE}/ais32/investigations/${encodeURIComponent(incidentId)}/run-four-agent?${q.toString()}`,
+      { method: "POST" }
+    );
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async getPreservedEvidenceSnapshot(incidentId: string): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/evidence-preservation/${encodeURIComponent(incidentId)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
 };
 
 

@@ -1,0 +1,17 @@
+{
+  "phase": "AIS_4_2C",
+  "mode_a_baseline_reference": {
+    "source_file": "docs/AIS_4_2b/INCIDENT_LEVEL_RESULTS.json",
+    "h100_count": 100,
+    "dev20_count": 20,
+    "note": "Baseline Mode A results preserved on disk; live Mode B and Mode C per-incident runs require Gate 1/2 deployment to Server 1 + live GPU inference on Server 2."
+  },
+  "mode_b_live_results": {
+    "status": "NOT_YET_EXECUTED_AWAITING_SERVER1_DEPLOY",
+    "records": []
+  },
+  "mode_c_live_results": {
+    "status": "NOT_YET_EXECUTED_AWAITING_SERVER1_DEPLOY",
+    "records": []
+  }
+}

@@ -1244,3 +1244,169 @@ async def get_cohort_context_and_dependency_gaps(
             ],
         },
     }
+
+
+@router.get("/investigations/traces")
+async def list_four_agent_investigation_traces(
+    limit: int = Query(25, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Lists recent Four-Agent investigation traces strictly scoped by user tenant."""
+    from app.models.four_agent import FourAgentInvestigationTrace
+
+    stmt = select(FourAgentInvestigationTrace).order_by(desc(FourAgentInvestigationTrace.created_at)).limit(limit)
+    scope = effective_tenant_scope(current_user)
+    if scope is not None:
+        stmt = stmt.where(FourAgentInvestigationTrace.customer == scope)
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "total": len(rows),
+        "operational_publication_enabled": False,
+        "items": [
+            {
+                "trace_id": r.trace_id,
+                "incident_id": r.fortisiem_incident_id,
+                "customer": r.customer,
+                "workflow_state": r.workflow_state,
+                "execution_status": r.execution_status,
+                "mode": r.mode,
+                "candidate_profile": r.candidate_profile,
+                "dynamic_prompt_version": r.dynamic_prompt_version,
+                "retry_count": r.retry_count,
+                "query_count": r.query_count,
+                "total_duration_ms": r.total_duration_ms,
+                "final_verdict": r.final_verdict,
+                "publication_status": r.publication_status,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/investigations/{incident_id}/trace")
+async def get_four_agent_investigation_trace(
+    incident_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Returns full stage-by-stage Four-Agent investigation trace with backend tenant enforcement."""
+    from app.models.four_agent import FourAgentInvestigationTrace
+
+    clean_id = str(incident_id).strip()
+    row = (
+        await db.execute(
+            select(FourAgentInvestigationTrace)
+            .where(FourAgentInvestigationTrace.fortisiem_incident_id == clean_id)
+            .order_by(desc(FourAgentInvestigationTrace.created_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No four-agent trace found for incident '{clean_id}'.")
+    enforce_customer_access(current_user, row.customer)
+    return {
+        "trace_id": row.trace_id,
+        "incident_id": row.fortisiem_incident_id,
+        "customer": row.customer,
+        "workflow_state": row.workflow_state,
+        "execution_status": row.execution_status,
+        "mode": row.mode,
+        "candidate_profile": row.candidate_profile,
+        "dynamic_prompt_version": row.dynamic_prompt_version,
+        "retry_count": row.retry_count,
+        "query_count": row.query_count,
+        "total_duration_ms": row.total_duration_ms,
+        "final_verdict": row.final_verdict,
+        "publication_status": row.publication_status,
+        "operational_publication_enabled": False,
+        "error_summary": row.error_summary,
+        "stage_traces": row.stage_traces_json,
+        "understand_contract": row.understand_contract_json,
+        "investigate_bundle": row.investigate_bundle_json,
+        "verify_context": row.verify_context_json,
+        "analyze_output": row.analyze_output_json,
+        "governance_output": row.governance_output_json,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+@router.post("/investigations/{incident_id}/run-four-agent")
+async def run_four_agent_investigation_endpoint(
+    incident_id: str,
+    provider_type: str = Query("OPENAI_COMPATIBLE"),
+    allow_live_siem_query: bool = Query(False),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_analyst),
+):
+    """Triggers a tenant-isolated Four-Agent investigation (operational publication remains disabled)."""
+    from sqlalchemy.orm import selectinload
+    from app.models.incident import Incident
+    from app.services.agents.orchestrator import FourAgentOrchestrator
+
+    clean_id = str(incident_id).strip()
+    inc = (
+        await db.execute(
+            select(Incident)
+            .where(or_(Incident.incident_id == clean_id, Incident.id == clean_id))
+            .options(selectinload(Incident.events), selectinload(Incident.rule))
+        )
+    ).scalar_one_or_none()
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident '{clean_id}' not found.")
+    enforce_customer_access(current_user, getattr(inc, "customer", None))
+
+    res = await FourAgentOrchestrator.execute(
+        db,
+        incident=inc,
+        rule=inc.rule,
+        mode="MODE_C",
+        candidate_profile="AIS42C-CANDIDATE",
+        provider_type=provider_type,
+        allow_live_siem_query=allow_live_siem_query,
+        verify_remote_tokenize=(provider_type == "OPENAI_COMPATIBLE"),
+        persist_trace=True,
+    )
+    await db.commit()
+    return res.model_dump(mode="json")
+
+
+@router.get("/evidence-preservation/{incident_id}")
+async def get_preserved_evidence_snapshot(
+    incident_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Returns immediate post-ingestion preserved evidence snapshot metadata (tenant-isolated)."""
+    from app.models.four_agent import EvidencePreservationSnapshot
+
+    clean_id = str(incident_id).strip()
+    snap = (
+        await db.execute(
+            select(EvidencePreservationSnapshot)
+            .where(EvidencePreservationSnapshot.fortisiem_incident_id == clean_id)
+            .order_by(desc(EvidencePreservationSnapshot.created_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if snap is None:
+        raise HTTPException(status_code=404, detail=f"No preserved evidence snapshot for incident '{clean_id}'.")
+    enforce_customer_access(current_user, snap.customer)
+    return {
+        "id": snap.id,
+        "incident_id": snap.fortisiem_incident_id,
+        "customer": snap.customer,
+        "snapshot_sha256": snap.snapshot_sha256,
+        "raw_events_sha256": snap.raw_events_sha256,
+        "rule_id": snap.rule_id,
+        "rule_version_number": snap.rule_version_number,
+        "rule_definition_sha256": snap.rule_definition_sha256,
+        "dependency_snapshot_sha256": snap.dependency_snapshot_sha256,
+        "evidence_availability_status": snap.evidence_availability_status,
+        "preservation_status": snap.preservation_status,
+        "raw_event_count": snap.raw_event_count,
+        "correlation_window": snap.correlation_window_json,
+        "provenance": snap.provenance_json,
+        "created_at": snap.created_at.isoformat() if snap.created_at else None,
+    }

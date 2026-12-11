@@ -452,7 +452,11 @@ class AIS32BenchmarkService:
         across the specified development cohort with per-incident checkpointing.
         Uses shared LLMConfigService.resolve_runtime_token_budget() for production parity.
         """
-        mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B"
+        mode_u = (
+            "MODE_A"
+            if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL")
+            else ("MODE_C" if str(mode).upper().strip() in ("C", "MODE_C", "FOUR_AGENT") else "MODE_B")
+        )
         model_name = str(getattr(settings, "LOCAL_LLM_MODEL_NAME", "Qwen/Qwen3-14B-AWQ") or "Qwen/Qwen3-14B-AWQ")
         shared_budget = LLMConfigService.resolve_runtime_token_budget(
             model_name=model_name,
@@ -680,44 +684,85 @@ class AIS32BenchmarkService:
             if isinstance(fs_ep, (int, float)) and fs_ep > 0:
                 sec = fs_ep / 1000.0 if fs_ep > 1e12 else float(fs_ep)
                 inc_ts = datetime.fromtimestamp(sec, tz=timezone.utc).replace(tzinfo=None)
-            org_ctx = (
-                await OrganizationalContextService.resolve_relevant_context(
-                    db,
-                    customer=inc.customer or it_meta["customer"] or "DEFAULT",
-                    allowed_context_types=dyn_contract.approved_organizational_context_types,
-                    observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
-                    incident_timestamp=inc_ts,
-                )
-                if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-B-DET")
-                else {
-                    "context_status": "DISABLED_IN_ABLATION_B_DET" if candidate_profile == "AIS42-ABLATION-B-DET" else "DISABLED_IN_MODE_A",
-                    "matched_records": [],
-                    "authorizes_activity": False,
-                }
-            )
+            if mode_u == "MODE_C":
+                from app.services.agents.agent_investigate import AgentInvestigate
+                from app.services.agents.agent_understand import AgentUnderstand
+                from app.services.agents.agent_verify import AgentVerify
+                from app.services.agents.dynamic_prompt_engine import DynamicPromptEngine
+                from app.schemas.intelligence_package import VerifiedIntelligencePackage
 
-            fsi_deps, fsi_hist_ver_status, fsi_rule_prov = (
-                await IntelligencePackageBuilder.load_fsi_rule_context(db, inc, rule)
-                if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-C-ORG")
-                else ({}, None, None)
-            )
-            composed = await UniversalPromptEngine.compose_prompt(
-                mode=mode_u,
-                incident=inc,
-                rule=rule,
-                contract=dyn_contract,
-                org_context=org_ctx,
-                fortisiem_incident_id=fid,
-                max_context_tokens=eff_max_context,
-                max_completion_tokens=eff_max_completion,
-                target_input_budget=eff_target_input,
-                verify_remote_tokenize=(transport_override is None),
-                timeout_seconds=timeout_seconds,
-                resolved_dependencies=fsi_deps,
-                historical_version_status=fsi_hist_ver_status,
-                rule_provenance=fsi_rule_prov,
-                candidate_profile=candidate_profile,
-            )
+                eff_prof = candidate_profile or "AIS42C-CANDIDATE"
+                reqs_c = await AgentUnderstand.run(db, incident=inc, rule=rule, candidate_profile=eff_prof)
+                bundle_c = await AgentInvestigate.run(
+                    db,
+                    incident=inc,
+                    rule=rule,
+                    requirements=reqs_c,
+                    allow_live_siem_query=False,
+                )
+                vctx_c = AgentVerify.run(
+                    incident=inc,
+                    rule=rule,
+                    contract=dyn_contract,
+                    requirements=reqs_c,
+                    bundle=bundle_c,
+                    allow_reinvestigation_request=False,
+                )
+                org_ctx = bundle_c.organizational_context
+                pkg_c = VerifiedIntelligencePackage.model_validate(vctx_c.intelligence_package_dict)
+                composed = await DynamicPromptEngine.assemble_prompt(
+                    incident=inc,
+                    rule=rule,
+                    contract=dyn_contract,
+                    requirements=reqs_c,
+                    evidence_bundle=bundle_c,
+                    verified_context=vctx_c,
+                    prebuilt_intel_package=pkg_c,
+                    max_context_tokens=eff_max_context,
+                    max_completion_tokens=eff_max_completion,
+                    target_input_budget=eff_target_input,
+                    verify_remote_tokenize=(transport_override is None),
+                    candidate_profile=eff_prof,
+                )
+            else:
+                org_ctx = (
+                    await OrganizationalContextService.resolve_relevant_context(
+                        db,
+                        customer=inc.customer or it_meta["customer"] or "DEFAULT",
+                        allowed_context_types=dyn_contract.approved_organizational_context_types,
+                        observed_entities=UniversalPromptEngine.extract_observed_entities(norm_tmp, rule),
+                        incident_timestamp=inc_ts,
+                    )
+                    if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-B-DET")
+                    else {
+                        "context_status": "DISABLED_IN_ABLATION_B_DET" if candidate_profile == "AIS42-ABLATION-B-DET" else "DISABLED_IN_MODE_A",
+                        "matched_records": [],
+                        "authorizes_activity": False,
+                    }
+                )
+
+                fsi_deps, fsi_hist_ver_status, fsi_rule_prov = (
+                    await IntelligencePackageBuilder.load_fsi_rule_context(db, inc, rule)
+                    if (mode_u == "MODE_B" and candidate_profile != "AIS42-ABLATION-C-ORG")
+                    else ({}, None, None)
+                )
+                composed = await UniversalPromptEngine.compose_prompt(
+                    mode=mode_u,
+                    incident=inc,
+                    rule=rule,
+                    contract=dyn_contract,
+                    org_context=org_ctx,
+                    fortisiem_incident_id=fid,
+                    max_context_tokens=eff_max_context,
+                    max_completion_tokens=eff_max_completion,
+                    target_input_budget=eff_target_input,
+                    verify_remote_tokenize=(transport_override is None),
+                    timeout_seconds=timeout_seconds,
+                    resolved_dependencies=fsi_deps,
+                    historical_version_status=fsi_hist_ver_status,
+                    rule_provenance=fsi_rule_prov,
+                    candidate_profile=candidate_profile,
+                )
 
             if composed["overflow_error"]:
                 rec = IntelligenceExecutionRecord(
@@ -2627,7 +2672,11 @@ class AIS32BenchmarkService:
         """Returns durable per-incident execution progress for an AIS 3.2/3.3 run so callers can poll & resume safely."""
         stmt = select(IntelligenceExecutionRecord).where(IntelligenceExecutionRecord.run_key == run_key)
         if mode:
-            mode_u = "MODE_A" if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL") else "MODE_B"
+            mode_u = (
+            "MODE_A"
+            if str(mode).upper().strip() in ("A", "MODE_A", "NEUTRAL")
+            else ("MODE_C" if str(mode).upper().strip() in ("C", "MODE_C", "FOUR_AGENT") else "MODE_B")
+        )
             stmt = stmt.where(IntelligenceExecutionRecord.mode == mode_u)
         rows = (await db.execute(stmt)).scalars().all()
         eff_cohort_key = cohort_key or (rows[0].cohort_key if rows else None)

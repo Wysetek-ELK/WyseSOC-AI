@@ -396,11 +396,21 @@ class VerdictGovernanceEngine:
             )
 
         if package.input_conflicts or pop.status == PopulationStatus.CONFLICTING:
-            reason_codes.append("AUTHORITATIVE_INPUT_CONFLICT")
-            return cls._hold_record(
-                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
-                package, model_identifier, prompt_version,
-            )
+            is_ais42c_gov = bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
+            non_benign_conflicts = [
+                c
+                for c in (package.input_conflicts or [])
+                if "CROSS_INCIDENT" in str(c)
+                or "conflicts with" in str(c).lower()
+                or "contradict" in str(c).lower()
+                or not is_ais42c_gov
+            ]
+            if non_benign_conflicts or pop.status == PopulationStatus.CONFLICTING:
+                reason_codes.append("AUTHORITATIVE_INPUT_CONFLICT")
+                return cls._hold_record(
+                    inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                    package, model_identifier, prompt_version,
+                )
 
         if corr.rule_semantic_support == SemanticSupportStatus.UNSUPPORTED or package.unsupported_semantics:
             reason_codes.append("UNSUPPORTED_RULE_SEMANTICS")
@@ -741,3 +751,68 @@ class VerdictGovernanceEngine:
             governance_policy_version=GOVERNANCE_POLICY_VERSION,
             created_at=utc_now().isoformat(),
         )
+
+
+class ValidatorTransitionTracker:
+    """
+    AIS 4.2c Phase G — Tracks beneficial vs harmful validator transitions and
+    severity-weighted security impact separately from overall coverage.
+    """
+
+    SEVERITY_WEIGHTS: Dict[str, float] = {
+        "CRITICAL": 4.0,
+        "HIGH": 3.0,
+        "MEDIUM": 2.0,
+        "LOW": 1.0,
+    }
+
+    @classmethod
+    def summarize_transitions(cls, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+        beneficial_caught = 0
+        harmful_rejected = 0
+        neutral_kept = 0
+        fn_security_impact_weight = 0.0
+        fp_operational_impact_weight = 0.0
+        details: List[Dict[str, Any]] = []
+
+        for r in records:
+            gt = str(r.get("human_gt_verdict") or "").upper().strip()
+            raw_v = str(r.get("raw_verdict") or "").upper().strip()
+            val_v = str(r.get("validated_verdict") or "").upper().strip()
+            sev_u = str(r.get("severity") or "MEDIUM").upper().strip()
+            w = cls.SEVERITY_WEIGHTS.get(sev_u, 2.0)
+
+            if gt not in ("TRUE_POSITIVE", "FALSE_POSITIVE"):
+                if raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE") and val_v == "REQUIRES_ATTENTION":
+                    beneficial_caught += 1
+                    details.append({"incident_id": r.get("incident_id"), "effect": "BENEFICIAL_INCONCLUSIVE_CATCH"})
+                continue
+
+            raw_ok = raw_v == gt
+            val_ok = val_v == gt
+            raw_def = raw_v in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+            val_def = val_v in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+
+            if raw_def and not raw_ok and not val_def:
+                beneficial_caught += 1
+                details.append({"incident_id": r.get("incident_id"), "effect": "BENEFICIAL_ERROR_BLOCKED", "severity": sev_u})
+            elif raw_ok and not val_def:
+                harmful_rejected += 1
+                details.append({"incident_id": r.get("incident_id"), "effect": "HARMFUL_CORRECT_REJECTED", "severity": sev_u})
+            else:
+                neutral_kept += 1
+
+            if val_v == "FALSE_POSITIVE" and gt == "TRUE_POSITIVE":
+                fn_security_impact_weight += w
+            elif val_v == "TRUE_POSITIVE" and gt == "FALSE_POSITIVE":
+                fp_operational_impact_weight += w
+
+        return {
+            "beneficial_caught": beneficial_caught,
+            "harmful_rejected": harmful_rejected,
+            "net_validator_contribution": beneficial_caught - harmful_rejected,
+            "neutral_unchanged": neutral_kept,
+            "fn_security_impact_weight": round(fn_security_impact_weight, 2),
+            "fp_operational_impact_weight": round(fp_operational_impact_weight, 2),
+            "transitions": details,
+        }

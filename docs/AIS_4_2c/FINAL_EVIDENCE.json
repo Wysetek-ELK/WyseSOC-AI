@@ -1,0 +1,39 @@
+{
+  "phase": "AIS_4_2C",
+  "final_execution_status": "AIS_4_2C_BLOCKED_BY_AUTHORITATIVE_EVIDENCE_OR_HUMAN_APPROVAL",
+  "architecture_status": "INTENTIONALLY_UPDATED_FOUR_AGENT_ARCHITECTURE_VERIFIED",
+  "canonical_architecture_manifest_sha256": "91adfba56404b353da2aae8471b465293e30cff1da609d0859d5c518f0235b3a",
+  "server1_currently_deployed_sha": "f7620078dc9902c13f973044ffd953ddd4c00790",
+  "model_identifier": "Qwen/Qwen3-14B-AWQ",
+  "gpu_infrastructure": "Server 2 Tesla T4 (unchanged)",
+  "operational_publication_enabled": false,
+  "local_verification_summary": {
+    "backend_pytest": "48 passed, 0 failed across 8 suites (including 9 AIS 4.2c tests and Alembic 025 upgrade/downgrade)",
+    "frontend_test": "PASSED (exit 0)",
+    "frontend_build": "PASSED (21/21 Next.js routes)",
+    "architecture_validator": "PASSED (exit 0)"
+  },
+  "ais42b_baseline_h100": {
+    "selective_accuracy_pct": 82.93,
+    "binary_decision_coverage_pct": 43.62,
+    "correct_verdict_yield_pct": 36.17,
+    "tp_recall_pct": 31.03,
+    "fp_recall_pct": 38.46,
+    "inconclusive_definitive_rate_pct": 0.0,
+    "calibration_oof_ece_pct": 5.5,
+    "correct_definitive": 34,
+    "incorrect_definitive": 7
+  },
+  "ais42c_live_benchmark_status": "PENDING_UPLA_GATE1_GATE2_DEPLOYMENT_AND_HUMAN_APPROVALS",
+  "human_blockers_remaining": {
+    "h100_tenant_authorization_buckets": 13,
+    "dev20_tenant_authorization_buckets": 12,
+    "total_tenant_authorization_buckets": 25,
+    "rules_human_approval_pending": 21,
+    "rules_verification_pending_blocked": 9,
+    "unresolved_fortisiem_dependencies": 6,
+    "h100_archived_zero_event_incidents": 38,
+    "optional_gt_clarifications": 2,
+    "upla_deployment_gates": 2
+  }
+}

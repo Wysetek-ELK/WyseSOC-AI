@@ -1,0 +1,1995 @@
+{
+  "source": "OFFLINE_DETERMINISTIC_TEST_FIXTURE",
+  "warning": "NOT_LIVE_SERVER1_OR_SERVER2_INFERENCE",
+  "trace": {
+    "trace_id": "4AGT-9ca11383fa46",
+    "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+    "tenant_scope": "Demo-SOC",
+    "workflow_state": "ESCALATED",
+    "execution_status": "ESCALATED",
+    "mode": "MODE_C",
+    "candidate_profile": "AIS42C-CANDIDATE",
+    "retry_count": 0,
+    "query_count": 5,
+    "total_duration_ms": 58.18,
+    "requirements_contract": {
+      "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+      "incident_db_id": "4ea48e03-44e6-4ea0-a895-7e22f788ec62",
+      "tenant_scope": "Demo-SOC",
+      "tenant_valid": true,
+      "incident_timestamp_utc": "2026-12-11T08:48:55.990173",
+      "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+      "rule_name": "Heavy TCP Host Scan",
+      "rule_version_number": 0,
+      "rule_definition_sha256": "5ba62b44f7740e50555a648a50790845d15ac423f522a775ccd3e3fbdf302e2d",
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "certification_status": "PROVISIONAL",
+      "archetype": "NETWORK_RECONNAISSANCE",
+      "incident_category": "SECURITY",
+      "detection_objective": "Detect unauthorized or anomalous network scanning, host reconnaissance, or port sweeps attempting to map internal or perimeter attack surface (Heavy TCP Host Scan).",
+      "detection_validity_vs_maliciousness_note": "Rule trigger confirms detection pattern match only; maliciousness, policy violation, or operational failure must be established independently from verified evidence and authorization.",
+      "mandatory_conditions": [],
+      "optional_conditions": [],
+      "subpatterns": [],
+      "subpattern_operator": null,
+      "aggregation_grouping": [],
+      "threshold_requirements": {
+        "aggregations": [],
+        "statistical_baselines": [],
+        "global_joins": []
+      },
+      "correlation_window_seconds": null,
+      "mandatory_evidence_requirements": [
+        "security.event_type",
+        "event.timestamp",
+        "network.source_ip",
+        "network.destination_port"
+      ],
+      "optional_evidence_requirements": [
+        "network.destination_ip",
+        "network.destination_ip_list",
+        "network.protocol",
+        "scan.rate_per_second",
+        "scan.connection_count",
+        "network.tcp_flags",
+        "scan.raw_events_count",
+        "scan.unique_destination_hosts",
+        "scan.destination_scope",
+        "scan.tcp_behavior_summary",
+        "scan.firewall_action_summary",
+        "scan.window_seconds",
+        "scan.policy_and_service"
+      ],
+      "required_dependencies": [],
+      "organizational_context_requirements": [
+        "AUTHORIZED_SCANNER",
+        "SECURITY_ASSESSMENT_SYSTEM",
+        "INTERNAL_IP_RANGE",
+        "ASSET_INVENTORY",
+        "NETWORK_ZONE",
+        "MAINTENANCE_WINDOW",
+        "CUSTOMER_EXCEPTION",
+        "SECURITY_POLICY"
+      ],
+      "relevant_investigation_tools": [
+        "incident_attribute_extractor",
+        "local_event_store_reader",
+        "evidence_preservation_store",
+        "organizational_context_registry",
+        "cmdb_asset_ownership_lookup",
+        "threat_intel_and_rag_retriever",
+        "related_incident_correlator"
+      ],
+      "applicable_verdict_criteria": {
+        "true_positive_criteria": [
+          "High-rate or high-breadth sequential port/host scanning attempts from an unverified source without scanner authorization.",
+          "Scanning targeting sensitive internal subnets or perimeter infrastructure with unanswered/RST/denied probes."
+        ],
+        "false_positive_criteria": [
+          "Source IP is verified in organizational context as AUTHORIZED_SCANNER or SECURITY_ASSESSMENT_SYSTEM or active MAINTENANCE_WINDOW.",
+          "Confirmed legitimate bidirectional application/CDN/load-balancer health probe with verified asset context."
+        ],
+        "inconclusive_criteria": [
+          "Source IP, target port/host scope, or scan connection metrics are absent or conflicting."
+        ],
+        "detection_objective_type": "SECURITY_THREAT",
+        "requires_authorization_for_fp": true,
+        "blocked_traffic_can_still_be_tp": true
+      },
+      "known_uncertainties_and_limitations": [
+        "HISTORICAL_RULE_VERSION_STATUS:HISTORICAL_RULE_VERSION_UNVERIFIED"
+      ],
+      "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN-V1",
+      "contract_hash": "f73ff349fe67ecd35728784ec023c462555bfbfa39a3470b41a9010e3f8ba614"
+    },
+    "evidence_bundle": {
+      "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+      "tenant_scope": "Demo-SOC",
+      "preservation_snapshot_id": "e52284d1-80d9-499a-8567-ee90d03f8c87",
+      "preservation_snapshot_sha256": "1bdc5e7d6f76e4a0ee3fade46a0db3ab24604405788651056906772b1cd0cdac",
+      "evidence_availability_class": "EVIDENCE_PRESENT",
+      "availability_detail": "Acquired 1 event/telemetry record(s) for investigation.",
+      "raw_events": [
+        {
+          "eventId": "ev-offline-1",
+          "eventType": "Firewall-Allow",
+          "receiveTime": null,
+          "rawMessage": "{\"eventType\":\"Firewall-Allow\",\"srcIpAddr\":\"10.10.20.5\",\"destIpAddr\":\"8.8.8.8\",\"destIpPort\":\"443\",\"sentBytes\":\"1200\",\"recvBytes\":\"4800\"}",
+          "attribute": {
+            "srcIpAddr": "10.10.20.5",
+            "destIpAddr": "8.8.8.8",
+            "destIpPort": "443",
+            "sentBytes64": "1200",
+            "recvBytes64": "4800"
+          }
+        }
+      ],
+      "incident_attributes": {
+        "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+        "customer": "Demo-SOC",
+        "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "severity": "MEDIUM",
+        "title": "Heavy TCP Host Scan",
+        "source_ip": "",
+        "destination_ip": null,
+        "reporting_ip": "",
+        "reporting_device": "",
+        "extracted_summary": {},
+        "canonical_payload": {
+          "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "title": "Heavy TCP Host Scan",
+          "description": "",
+          "detail": "",
+          "severity": "5",
+          "category": "",
+          "subcategory": "",
+          "source_ip": "",
+          "reporting_device": "",
+          "reporting_ip": "",
+          "first_seen_epoch": null,
+          "last_seen_epoch": null,
+          "created_at_epoch": null,
+          "events": [
+            {
+              "event_id": "ev-offline-1",
+              "event_type": "Firewall-Allow",
+              "event_receive_time": null,
+              "attributes": {
+                "srcIpAddr": "10.10.20.5",
+                "destIpAddr": "8.8.8.8",
+                "destIpPort": "443",
+                "sentBytes64": "1200",
+                "recvBytes64": "4800",
+                "eventId": "ev-offline-1",
+                "eventType": "Firewall-Allow",
+                "rawMessage": "{\"eventType\":\"Firewall-Allow\",\"srcIpAddr\":\"10.10.20.5\",\"destIpAddr\":\"8.8.8.8\",\"destIpPort\":\"443\",\"sentBytes\":\"1200\",\"recvBytes\":\"4800\"}"
+              }
+            }
+          ],
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "rule_name": "Heavy TCP Host Scan",
+          "rule_pattern": "Event Type = Firewall-Deny AND COUNT(DISTINCT Dest Port) >= 20",
+          "canonical_evidence": [
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-TOP-security_event_type",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "TOP",
+              "source_field": "security.event_type",
+              "observed_value": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "abd0c84479bf9564c6ef369d08b0e24aca9203db6320c9f69b0a21ea7e99cf30",
+              "raw_field_name": "event_type",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-TOP-security_alert_title",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "TOP",
+              "source_field": "security.alert_title",
+              "observed_value": "Heavy TCP Host Scan",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6d3c3b1a3c7330bd485b2edf7e92a0748d48874db30ea19ca15bfe5dbc156218",
+              "raw_field_name": "title",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-security_event_type",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "security.event_type",
+              "observed_value": "Firewall-Allow",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6b262de16705ab11d6ee26a84a285436680a86c87424b5555e67d39c0fe371ce",
+              "raw_field_name": "event_type",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-security_raw_log",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "security.raw_log",
+              "observed_value": "{\"eventType\":\"Firewall-Allow\",\"srcIpAddr\":\"10.10.20.5\",\"destIpAddr\":\"8.8.8.8\",\"destIpPort\":\"443\",\"sentBytes\":\"1200\",\"recvBytes\":\"4800\"}",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6ac2a2d352c822ecc41faed107832b1715bc0dc37e51068594ea9375f4fc99cd",
+              "raw_field_name": "raw_log",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_source_ip",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.source_ip",
+              "observed_value": "10.10.20.5",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "60a6605011728853231b69d7ef7f7364e168ce7987d1fa190b831931e48e82c0",
+              "raw_field_name": "srcIpAddr",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_destination_ip",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.destination_ip",
+              "observed_value": "8.8.8.8",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "c76c76d6f68eb344aa4bc9ecc5afa12fbf3a252b01ee83352796342e6708538f",
+              "raw_field_name": "destIpAddr",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_destination_port",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.destination_port",
+              "observed_value": "443",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "19231cf291c2af90d680596cb5c578d7a9d379dd528e5686d49b8102439abf83",
+              "raw_field_name": "destIpPort",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_bytes_out",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.bytes_out",
+              "observed_value": "1200",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "df7407cacf8e440493f353c5607d73cc277570eb1f37a396ad90a6fa97f5157c",
+              "raw_field_name": "sentBytes64",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_bytes_in",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.bytes_in",
+              "observed_value": "4800",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "2e1efe448d306f364103ae49434e19b7d12d35e8825de9a06039b0773e019ced",
+              "raw_field_name": "recvBytes64",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_raw_events_count",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.raw_events_count",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "90a9bafa6c6e9f96d116a2705a3e5af6059a5b5ba07b957d5f37b0023fd8dd38",
+              "raw_field_name": "events_count",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_connection_count",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.connection_count",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "f2d714f00e6da0cafd57ae5545ac6d8a50649f1ae5d6d30056d815c6c79a7f37",
+              "raw_field_name": "events_count",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_unique_destination_hosts",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.unique_destination_hosts",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "fac1adb8825195435b3357cf16f31cfa4a1ef0edce0939d6b1913e2987981c21",
+              "raw_field_name": "dstip_distinct",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_sample_context",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.sample_context",
+              "observed_value": "sampled_events=1, sample_unique_dst_hosts=1, trigger_count=1 (subset of SIEM trigger)",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "d50d6a9c4dae6d4e5661cd2f3f2027cc483a213e2af78aa6d6b4dac6586ee288",
+              "raw_field_name": "sample_scope",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-network_destination_ip_list",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "network.destination_ip_list",
+              "observed_value": "8.8.8.8",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "3f73708bcbbfe5c0fc59ac344b306b818a2c7bc4530433ef3a9dd0f7576ab4fc",
+              "raw_field_name": "dstip_list",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_destination_scope",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.destination_scope",
+              "observed_value": "internal=0, external=1, total_unique_hosts=1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "2c6f7e63fc0eef6ec7ab8a45f1e649d7641f37b181f3b55f841025274e5e9a7d",
+              "raw_field_name": "dstip_scope",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_tcp_behavior_summary",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.tcp_behavior_summary",
+              "observed_value": "bidirectional_sessions=0, unanswered_probes=0, denied_flows=0, sampled_events=1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "299803857195e3c9a0ee75fbe9c518b81ff9988d4104d5aa9e8e8c4e11de4737",
+              "raw_field_name": "tcp_behavior",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            }
+          ],
+          "evidence_intelligence": {
+            "network_classification": {
+              "source_ip": {
+                "ip": "10.10.20.5",
+                "version": 4,
+                "classification": "RFC1918_PRIVATE",
+                "is_public": false,
+                "is_rfc1918": true
+              },
+              "destination_ip": {
+                "ip": "8.8.8.8",
+                "version": 4,
+                "classification": "PUBLIC_ROUTABLE",
+                "is_public": true,
+                "is_rfc1918": false
+              },
+              "endpoint_ip": {
+                "ip": null,
+                "classification": "ABSENT",
+                "is_public": false,
+                "is_rfc1918": false
+              },
+              "nat_ip": {
+                "ip": null,
+                "classification": "ABSENT",
+                "is_public": false,
+                "is_rfc1918": false
+              },
+              "destination_port_service": "HTTPS",
+              "nat_or_proxy_translation_present": true
+            },
+            "endpoint_process_classification": {
+              "process_name": null,
+              "command_line_present": false,
+              "command_line": null,
+              "parent_process": null,
+              "parent_command_line": null,
+              "path_classification": {
+                "raw_path": null,
+                "path_zone": "NOT_PRESENT"
+              },
+              "execution_evidence_present": false,
+              "download_only_evidence_present": false,
+              "process_blocked": null,
+              "file_quarantined": null,
+              "digital_signature_status": "NOT_REPORTED_IN_TELEMETRY"
+            },
+            "file_and_web_context": {
+              "file_name": null,
+              "file_extension_class": "ABSENT",
+              "hashes": {},
+              "http_url": null,
+              "web_category": null,
+              "application_name": null
+            },
+            "telemetry_field_presence": {
+              "present_fields": [
+                "event_type",
+                "network.bytes_in",
+                "network.bytes_out",
+                "network.destination_ip",
+                "network.destination_ip_list",
+                "network.destination_port",
+                "network.source_ip",
+                "scan.connection_count",
+                "scan.destination_scope",
+                "scan.raw_events_count",
+                "scan.sample_context",
+                "scan.tcp_behavior_summary",
+                "scan.unique_destination_hosts",
+                "security.alert_title",
+                "security.event_type",
+                "security.raw_log",
+                "severity"
+              ],
+              "present_forensic_fields": [
+                "network.source_ip",
+                "network.destination_ip"
+              ],
+              "absent_forensic_fields": [
+                "endpoint.hostname",
+                "user.name",
+                "process.file_name",
+                "process.command_line",
+                "process.parent_name",
+                "file.name",
+                "file.hash",
+                "http.url",
+                "endpoint.process_blocked",
+                "endpoint.file_quarantined"
+              ],
+              "canonical_record_count": 16
+            }
+          }
+        }
+      },
+      "historical_query_results": [],
+      "related_incidents": [],
+      "assets_and_cmdb": [],
+      "resolved_dependencies": {},
+      "dependency_metadata": {},
+      "unresolved_dependencies": [],
+      "dependency_conflicts": {},
+      "organizational_context": {
+        "tenant": "Demo-SOC",
+        "context_status": "UNKNOWN",
+        "authorization_state": "UNKNOWN",
+        "context_version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "evaluated_at": "2026-12-11T08:48:55.990173",
+        "matched_records": [],
+        "authorization_records": [],
+        "supporting_asset_records": [],
+        "authorizes_activity": false,
+        "summary": "No verified organizational context matched for tenant 'Demo-SOC'; authorization context is UNKNOWN."
+      },
+      "security_policies": [],
+      "change_tickets_and_maintenance": [],
+      "threat_intelligence": [],
+      "historical_baselines": {},
+      "rule_provenance": {
+        "source_type": "UNKNOWN",
+        "version_number": 0,
+        "parse_status": "UNPARSED",
+        "dependency_status": "UNKNOWN",
+        "raw_artifact_sha256": null,
+        "canonical_definition_sha256": null,
+        "correlation_operators": [],
+        "global_constraints": null,
+        "description": "",
+        "remediation": "",
+        "dependency_tenant_scope": "Demo-SOC",
+        "dependency_snapshot_digest": "9b76b8244e3eb8e7ee2b9cb657f0bf5f8c7a417c68cf88157397335fd4a25483",
+        "dependency_provenance": {},
+        "dependency_metadata": {}
+      },
+      "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+      "rag_precedents_block": "",
+      "provenance_records": [
+        {
+          "evidence_item_id": "PROV-ORG-OFFLINE-TRACE-SAMPLE-01",
+          "category": "ORG_CONTEXT",
+          "tenant_scope": "Demo-SOC",
+          "source": "OrganizationalContextService",
+          "collection_time_utc": "2026-12-11T08:48:56.009195",
+          "applicable_event_time_utc": "2026-12-11T08:48:55.990173",
+          "integrity_sha256": "c85cdde278448ef70d0f9088a39d92ab3d9966183e53aeab98a4b9b7df2fd87c",
+          "reliability_limitations": [
+            "NO_AUTHORIZING_RECORDS_APPROVED"
+          ],
+          "summary": "status=UNKNOWN, matched=0, authorizes=False"
+        },
+        {
+          "evidence_item_id": "PROV-RAW-OFFLINE-TRACE-SAMPLE-01",
+          "category": "RAW_EVENT",
+          "tenant_scope": "Demo-SOC",
+          "source": "EvidencePreservationSnapshot",
+          "collection_time_utc": "2026-12-11T08:48:56.009195",
+          "applicable_event_time_utc": "2026-12-11T08:48:55.990173",
+          "integrity_sha256": "4b034e7d8900eecc59fe3d7aedac8b79bc398205057c8fad046f3a3cc4e89366",
+          "reliability_limitations": [],
+          "summary": "events=1, availability=EVIDENCE_PRESENT"
+        }
+      ],
+      "tools_invoked": [
+        "local_event_store_reader",
+        "fortisiem_dependency_resolver",
+        "organizational_context_registry",
+        "related_incident_correlator",
+        "threat_intel_and_rag_retriever",
+        "evidence_preservation_store"
+      ],
+      "queries_executed": 5,
+      "retrieval_metadata": {
+        "retrieved_event_count": 1,
+        "local_db_event_count": 1,
+        "evidence_availability_class": "EVIDENCE_PRESENT",
+        "upstream_retention_expired": false,
+        "completeness_status": null
+      },
+      "limitations": []
+    },
+    "verified_context": {
+      "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+      "tenant_scope": "Demo-SOC",
+      "verification_passed": true,
+      "requires_reinvestigation": false,
+      "targeted_requests": [],
+      "dimension_results": [
+        {
+          "dimension": "TENANT_ISOLATION",
+          "state": "VERIFIED",
+          "material": true,
+          "detail": "Strict tenant isolation verified for 'Demo-SOC'.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "EVIDENCE_PROVENANCE",
+          "state": "VERIFIED",
+          "material": true,
+          "detail": "2 provenance record(s) hashed (snapshot=1bdc5e7d6f76).",
+          "evidence_refs": [
+            "PROV-ORG-OFFLINE-TRACE-SAMPLE-01",
+            "PROV-RAW-OFFLINE-TRACE-SAMPLE-01"
+          ]
+        },
+        {
+          "dimension": "RULE_CONDITION_SATISFACTION",
+          "state": "PARTIALLY_VERIFIED",
+          "material": true,
+          "detail": "3VL reproduction=UNKNOWN, status=UNSUPPORTED_RULE, support=UNSUPPORTED.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "TEMPORAL_RELEVANCE",
+          "state": "VERIFIED",
+          "material": true,
+          "detail": "Incident timestamp bound at 2026-12-11T08:48:55.990173; org context evaluated at event time.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "ENTITY_IDENTITY",
+          "state": "MISSING",
+          "material": true,
+          "detail": "Missing primary source/destination/host entity.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "EVIDENCE_COMPLETENESS",
+          "state": "PARTIALLY_VERIFIED",
+          "material": true,
+          "detail": "availability=EVIDENCE_PRESENT, population=UNKNOWN, sufficiency=INSUFFICIENT.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "DEPENDENCY_RESOLUTION",
+          "state": "NOT_APPLICABLE",
+          "material": false,
+          "detail": "Rule requires no external FortiSIEM dependencies.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "HISTORICAL_RULE_CONSISTENCY",
+          "state": "PARTIALLY_VERIFIED",
+          "material": false,
+          "detail": "Historical rule applicability status: HISTORICAL_RULE_VERSION_UNVERIFIED.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "ORGANIZATIONAL_AUTHORIZATION",
+          "state": "MISSING",
+          "material": true,
+          "detail": "Authorization state UNKNOWN; inventory records (if any) do not grant authorization.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "CONFLICTING_AUTHORITATIVE_INFO",
+          "state": "VERIFIED",
+          "material": false,
+          "detail": "No authoritative input conflicts detected.",
+          "evidence_refs": []
+        },
+        {
+          "dimension": "UNSUPPORTED_ASSUMPTIONS",
+          "state": "VERIFIED",
+          "material": false,
+          "detail": "No unsupported assumption flags.",
+          "evidence_refs": []
+        }
+      ],
+      "verified_count": 5,
+      "partially_verified_count": 3,
+      "missing_count": 2,
+      "conflicting_count": 0,
+      "unavailable_count": 0,
+      "not_applicable_count": 1,
+      "material_gaps": [
+        "PRIMARY_ENTITY_IDENTITY_MISSING",
+        "organizational_authorization_context",
+        "AUTHORIZATION_GAP: Missing AUTHORIZED_SCANNER / SECURITY_ASSESSMENT_SYSTEM record for non-browsing multi-port probing."
+      ],
+      "non_material_gaps": [
+        "confirmed_normalized_event_filter",
+        "historical_rule_version_unverified (publication-only governance check)",
+        "normalized_fortisiem_event_type",
+        "original_fortisiem_trigger_population",
+        "ORG_AUTHORIZATION_UNKNOWN"
+      ],
+      "authoritative_conflicts": [],
+      "unsupported_assumptions_blocked": [],
+      "intelligence_package_dict": {
+        "schema_version": "3.2a.1",
+        "incident_reference": {
+          "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "title": "Heavy TCP Host Scan",
+          "description": "",
+          "detail": "",
+          "severity": "5",
+          "category": "",
+          "subcategory": "",
+          "source_ip": "",
+          "reporting_device": "",
+          "reporting_ip": "",
+          "first_seen_epoch": null,
+          "last_seen_epoch": null,
+          "created_at_epoch": null,
+          "events": [
+            {
+              "event_id": "ev-offline-1",
+              "event_type": "Firewall-Allow",
+              "event_receive_time": null,
+              "attributes": {
+                "srcIpAddr": "10.10.20.5",
+                "destIpAddr": "8.8.8.8",
+                "destIpPort": "443",
+                "sentBytes64": "1200",
+                "recvBytes64": "4800",
+                "eventId": "ev-offline-1",
+                "eventType": "Firewall-Allow",
+                "rawMessage": "{\"eventType\":\"Firewall-Allow\",\"srcIpAddr\":\"10.10.20.5\",\"destIpAddr\":\"8.8.8.8\",\"destIpPort\":\"443\",\"sentBytes\":\"1200\",\"recvBytes\":\"4800\"}"
+              }
+            }
+          ],
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "rule_name": "Heavy TCP Host Scan",
+          "rule_pattern": "Event Type = Firewall-Deny AND COUNT(DISTINCT Dest Port) >= 20",
+          "canonical_evidence": [
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_destination_port",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.destination_port",
+              "observed_value": "443",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "19231cf291c2af90d680596cb5c578d7a9d379dd528e5686d49b8102439abf83",
+              "raw_field_name": "destIpPort",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_source_ip",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.source_ip",
+              "observed_value": "10.10.20.5",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "60a6605011728853231b69d7ef7f7364e168ce7987d1fa190b831931e48e82c0",
+              "raw_field_name": "srcIpAddr",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-security_event_type",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "security.event_type",
+              "observed_value": "Firewall-Allow",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6b262de16705ab11d6ee26a84a285436680a86c87424b5555e67d39c0fe371ce",
+              "raw_field_name": "event_type",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-TOP-security_event_type",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "TOP",
+              "source_field": "security.event_type",
+              "observed_value": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "abd0c84479bf9564c6ef369d08b0e24aca9203db6320c9f69b0a21ea7e99cf30",
+              "raw_field_name": "event_type",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-network_destination_ip_list",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "network.destination_ip_list",
+              "observed_value": "8.8.8.8",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "3f73708bcbbfe5c0fc59ac344b306b818a2c7bc4530433ef3a9dd0f7576ab4fc",
+              "raw_field_name": "dstip_list",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_connection_count",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.connection_count",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "f2d714f00e6da0cafd57ae5545ac6d8a50649f1ae5d6d30056d815c6c79a7f37",
+              "raw_field_name": "events_count",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_destination_scope",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.destination_scope",
+              "observed_value": "internal=0, external=1, total_unique_hosts=1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "2c6f7e63fc0eef6ec7ab8a45f1e649d7641f37b181f3b55f841025274e5e9a7d",
+              "raw_field_name": "dstip_scope",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_raw_events_count",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.raw_events_count",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "90a9bafa6c6e9f96d116a2705a3e5af6059a5b5ba07b957d5f37b0023fd8dd38",
+              "raw_field_name": "events_count",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_sample_context",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.sample_context",
+              "observed_value": "sampled_events=1, sample_unique_dst_hosts=1, trigger_count=1 (subset of SIEM trigger)",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "d50d6a9c4dae6d4e5661cd2f3f2027cc483a213e2af78aa6d6b4dac6586ee288",
+              "raw_field_name": "sample_scope",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_tcp_behavior_summary",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.tcp_behavior_summary",
+              "observed_value": "bidirectional_sessions=0, unanswered_probes=0, denied_flows=0, sampled_events=1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "299803857195e3c9a0ee75fbe9c518b81ff9988d4104d5aa9e8e8c4e11de4737",
+              "raw_field_name": "tcp_behavior",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-SCAN_SUMMARY-scan_unique_destination_hosts",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "SCAN_SUMMARY",
+              "source_field": "scan.unique_destination_hosts",
+              "observed_value": "1",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "fac1adb8825195435b3357cf16f31cfa4a1ef0edce0939d6b1913e2987981c21",
+              "raw_field_name": "dstip_distinct",
+              "transformation": "AGGREGATED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_bytes_in",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.bytes_in",
+              "observed_value": "4800",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "2e1efe448d306f364103ae49434e19b7d12d35e8825de9a06039b0773e019ced",
+              "raw_field_name": "recvBytes64",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_bytes_out",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.bytes_out",
+              "observed_value": "1200",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "df7407cacf8e440493f353c5607d73cc277570eb1f37a396ad90a6fa97f5157c",
+              "raw_field_name": "sentBytes64",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-network_destination_ip",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "network.destination_ip",
+              "observed_value": "8.8.8.8",
+              "observed_at": null,
+              "evidence_type": "NETWORK_CONNECTION",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "c76c76d6f68eb344aa4bc9ecc5afa12fbf3a252b01ee83352796342e6708538f",
+              "raw_field_name": "destIpAddr",
+              "transformation": "ALIASED",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-TOP-security_alert_title",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "TOP",
+              "source_field": "security.alert_title",
+              "observed_value": "Heavy TCP Host Scan",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6d3c3b1a3c7330bd485b2edf7e92a0748d48874db30ea19ca15bfe5dbc156218",
+              "raw_field_name": "title",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            },
+            {
+              "evidence_id": "EV-OFFLINE-TRACE-SAMPLE-01-ev-offline-1-security_raw_log",
+              "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+              "source_system": "FortiSIEM",
+              "source_event_id": "ev-offline-1",
+              "source_field": "security.raw_log",
+              "observed_value": "{\"eventType\":\"Firewall-Allow\",\"srcIpAddr\":\"10.10.20.5\",\"destIpAddr\":\"8.8.8.8\",\"destIpPort\":\"443\",\"sentBytes\":\"1200\",\"recvBytes\":\"4800\"}",
+              "observed_at": null,
+              "evidence_type": "SECURITY_EVENT",
+              "availability": "AVAILABLE",
+              "provenance_status": "SOURCE_RECORDED",
+              "integrity_digest": "6ac2a2d352c822ecc41faed107832b1715bc0dc37e51068594ea9375f4fc99cd",
+              "raw_field_name": "raw_log",
+              "transformation": "DIRECT",
+              "validation_status": "PRESENT_VALID"
+            }
+          ],
+          "evidence_intelligence": {
+            "network_classification": {
+              "source_ip": {
+                "ip": "10.10.20.5",
+                "version": 4,
+                "classification": "RFC1918_PRIVATE",
+                "is_public": false,
+                "is_rfc1918": true
+              },
+              "destination_ip": {
+                "ip": "8.8.8.8",
+                "version": 4,
+                "classification": "PUBLIC_ROUTABLE",
+                "is_public": true,
+                "is_rfc1918": false
+              },
+              "endpoint_ip": {
+                "ip": null,
+                "classification": "ABSENT",
+                "is_public": false,
+                "is_rfc1918": false
+              },
+              "nat_ip": {
+                "ip": null,
+                "classification": "ABSENT",
+                "is_public": false,
+                "is_rfc1918": false
+              },
+              "destination_port_service": "HTTPS",
+              "nat_or_proxy_translation_present": true
+            },
+            "endpoint_process_classification": {
+              "process_name": null,
+              "command_line_present": false,
+              "command_line": null,
+              "parent_process": null,
+              "parent_command_line": null,
+              "path_classification": {
+                "raw_path": null,
+                "path_zone": "NOT_PRESENT"
+              },
+              "execution_evidence_present": false,
+              "download_only_evidence_present": false,
+              "process_blocked": null,
+              "file_quarantined": null,
+              "digital_signature_status": "NOT_REPORTED_IN_TELEMETRY"
+            },
+            "file_and_web_context": {
+              "file_name": null,
+              "file_extension_class": "ABSENT",
+              "hashes": {},
+              "http_url": null,
+              "web_category": null,
+              "application_name": null
+            },
+            "telemetry_field_presence": {
+              "present_fields": [
+                "event_type",
+                "network.bytes_in",
+                "network.bytes_out",
+                "network.destination_ip",
+                "network.destination_ip_list",
+                "network.destination_port",
+                "network.source_ip",
+                "scan.connection_count",
+                "scan.destination_scope",
+                "scan.raw_events_count",
+                "scan.sample_context",
+                "scan.tcp_behavior_summary",
+                "scan.unique_destination_hosts",
+                "security.alert_title",
+                "security.event_type",
+                "security.raw_log",
+                "severity"
+              ],
+              "present_forensic_fields": [
+                "network.source_ip",
+                "network.destination_ip"
+              ],
+              "absent_forensic_fields": [
+                "endpoint.hostname",
+                "user.name",
+                "process.file_name",
+                "process.command_line",
+                "process.parent_name",
+                "file.name",
+                "file.hash",
+                "http.url",
+                "endpoint.process_blocked",
+                "endpoint.file_quarantined"
+              ],
+              "canonical_record_count": 16
+            }
+          }
+        },
+        "rule_reference": {
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "rule_name": "Heavy TCP Host Scan",
+          "rule_version": "1",
+          "rule_definition_hash": "5ba62b44f7740e50555a648a50790845d15ac423f522a775ccd3e3fbdf302e2d",
+          "contract_id": "DRC-PH_RULE_HEAVY_TCP_HOST_SCAN-V1",
+          "contract_version": 1,
+          "approval_state": "PROVISIONAL",
+          "archetype": "NETWORK_RECONNAISSANCE",
+          "detection_objective": "Detect unauthorized or anomalous network scanning, host reconnaissance, or port sweeps attempting to map internal or perimeter attack surface (Heavy TCP Host Scan).",
+          "semantic_support": "UNSUPPORTED",
+          "deterministic_status": "UNSUPPORTED_RULE",
+          "unresolved_dependencies": [],
+          "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "rule_provenance": {
+            "source_type": "UNKNOWN",
+            "version_number": 0,
+            "parse_status": "UNPARSED",
+            "dependency_status": "UNKNOWN",
+            "raw_artifact_sha256": null,
+            "canonical_definition_sha256": null,
+            "correlation_operators": [],
+            "global_constraints": null,
+            "description": "",
+            "remediation": "",
+            "dependency_tenant_scope": "Demo-SOC",
+            "dependency_snapshot_digest": "9b76b8244e3eb8e7ee2b9cb657f0bf5f8c7a417c68cf88157397335fd4a25483",
+            "dependency_provenance": {},
+            "dependency_metadata": {}
+          }
+        },
+        "evidence_manifest": {
+          "supplied_event_count": 1,
+          "raw_event_hashes": {
+            "ev-offline-1": "45284fee18737cae0fcb0ca8c519670249f64eea8ca978a74a0d72858a9e6789"
+          },
+          "all_raw_events_sha256": "3e35d046d7786ac48ded7878aec625666dfa987c333a1aa5b8001873ec53e6bd",
+          "prompt_injection_signals_detected": []
+        },
+        "normalized_evidence": [
+          {
+            "evidence_id": "ev-offline-1",
+            "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+            "raw_event_ref": "raw:OFFLINE-TRACE-SAMPLE-01:ev-offline-1",
+            "raw_event_hash": "45284fee18737cae0fcb0ca8c519670249f64eea8ca978a74a0d72858a9e6789",
+            "source_system": "FortiSIEM",
+            "device_identity": null,
+            "raw_event_type": "Firewall-Allow",
+            "normalized_event_type": null,
+            "normalization_mapping_provenance": "UNMAPPED_RAW_ONLY",
+            "source_ip": "10.10.20.5",
+            "destination_ip": "8.8.8.8",
+            "source_port": null,
+            "destination_port": 443,
+            "protocol": null,
+            "destination_country": null,
+            "destination_hostname": null,
+            "website_category": null,
+            "website_category_id": null,
+            "firewall_action": null,
+            "direction": null,
+            "firewall_policy_id": null,
+            "profile": null,
+            "bytes_sent": 1200,
+            "bytes_received": 4800,
+            "device_timestamp": null,
+            "device_timestamp_epoch_ns": null,
+            "original_eventtime_ns": null,
+            "event_receive_timestamp_ms": null,
+            "timezone": null,
+            "parsing_status": "PARTIAL",
+            "field_availability": {
+              "device_identity": "MISSING",
+              "raw_event_type": "VERIFIED",
+              "normalized_event_type": "UNVERIFIED",
+              "source_ip": "VERIFIED",
+              "destination_ip": "VERIFIED",
+              "source_port": "MISSING",
+              "destination_port": "VERIFIED",
+              "protocol": "MISSING",
+              "destination_country": "MISSING",
+              "destination_hostname": "MISSING",
+              "website_category": "MISSING",
+              "website_category_id": "MISSING",
+              "firewall_action": "MISSING",
+              "direction": "MISSING",
+              "firewall_policy_id": "MISSING",
+              "profile": "MISSING",
+              "bytes_sent": "VERIFIED",
+              "bytes_received": "VERIFIED",
+              "timezone": "MISSING",
+              "device_timestamp": "MISSING",
+              "original_eventtime": "MISSING",
+              "event_receive_timestamp": "EXPLICIT_NULL"
+            },
+            "evidence_provenance": "SOURCE_RECORDED",
+            "evidence_limitations": [
+              "Raw event type 'Firewall-Allow' has no verified normalized FortiSIEM event-type mapping."
+            ],
+            "raw_attributes": {
+              "srcIpAddr": "10.10.20.5",
+              "destIpAddr": "8.8.8.8",
+              "destIpPort": "443",
+              "sentBytes64": "1200",
+              "recvBytes64": "4800"
+            }
+          }
+        ],
+        "verified_technical_facts": [
+          {
+            "fact_id": "FACT-SUPPLIED-EVENT-COUNT",
+            "fact_type": "supplied_event_count",
+            "fact_value": 1,
+            "unit": "events",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "len(normalized_events)",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-OBSERVED-DISTINCT-SRC",
+            "fact_type": "observed_distinct_source_count",
+            "fact_value": 1,
+            "unit": "distinct_ips",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "count(distinct non-null source_ip)",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-TOTAL-SENT-BYTES",
+            "fact_type": "total_sent_bytes",
+            "fact_value": 1200,
+            "unit": "bytes",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "sum(non-null bytes_sent)",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-TOTAL-RECEIVED-BYTES",
+            "fact_type": "total_received_bytes",
+            "fact_value": 4800,
+            "unit": "bytes",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "sum(non-null bytes_received)",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-POPULATION-STATUS",
+            "fact_type": "population_completeness_classification",
+            "fact_value": "SOURCE_POPULATION_UNKNOWN",
+            "unit": "status",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "completeness_classification | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-OBSERVED-EVENTS",
+            "fact_type": "total_observed_events",
+            "fact_value": 1,
+            "unit": "events",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "count(events) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-SRC-IPS",
+            "fact_type": "distinct_source_ip_count",
+            "fact_value": 1,
+            "unit": "distinct_ips",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "count_distinct(source_ip) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-SRC-IP-TOP",
+            "fact_type": "source_ip_distribution",
+            "fact_value": {
+              "10.10.20.5": 1
+            },
+            "unit": "events_by_src_ip",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "value_counts(source_ip) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-DEST-IPS",
+            "fact_type": "distinct_destination_ip_count",
+            "fact_value": 1,
+            "unit": "distinct_ips",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "count_distinct(destination_ip) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-DEST-IP-TOP",
+            "fact_type": "destination_ip_distribution",
+            "fact_value": {
+              "8.8.8.8": 1
+            },
+            "unit": "events_by_dst_ip",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "value_counts(destination_ip) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-DEST-PORT-COUNT",
+            "fact_type": "distinct_destination_port_count",
+            "fact_value": 1,
+            "unit": "distinct_ports",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "count_distinct(destination_port) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-DEST-PORTS",
+            "fact_type": "destination_port_distribution",
+            "fact_value": {
+              "443": 1
+            },
+            "unit": "events_by_port",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "value_counts(destination_port) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-TRAFFIC-SCOPE",
+            "fact_type": "traffic_scope_distribution",
+            "fact_value": {
+              "INTERNAL_TO_EXTERNAL": 1
+            },
+            "unit": "events_by_scope",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "classify_rfc1918_scope(source_ip,destination_ip) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-EVENT-TYPES",
+            "fact_type": "event_type_distribution",
+            "fact_value": {
+              "Firewall-Allow": 1
+            },
+            "unit": "events_by_type",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "value_counts(event_type) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-BYTES-SENT",
+            "fact_type": "network.bytes_out_total",
+            "fact_value": 1200,
+            "unit": "bytes",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "sum(bytes_sent) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-DIST-BYTES-RECV",
+            "fact_type": "network.bytes_in_total",
+            "fact_value": 4800,
+            "unit": "bytes",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "sum(bytes_received) | pop_n=1 | status=SOURCE_POPULATION_UNKNOWN | window=None..None",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-OBSERVED-DEST-GROUPS",
+            "fact_type": "observed_destination_groups",
+            "fact_value": 0,
+            "unit": "groups",
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "deterministic_group_by",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-SUPPLIED-REPRODUCTION",
+            "fact_type": "supplied_event_rule_reproduction",
+            "fact_value": "UNKNOWN",
+            "unit": null,
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "deterministic_3vl_correlation_engine",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          },
+          {
+            "fact_id": "FACT-POPULATION-COMPLETENESS",
+            "fact_type": "evidence_population_completeness",
+            "fact_value": "UNKNOWN",
+            "unit": null,
+            "evidence_references": [
+              "ev-offline-1"
+            ],
+            "derivation_method": "evidence_completeness_engine",
+            "verification_status": "VERIFIED",
+            "parser_version": "3.2a.1",
+            "rule_version": "1"
+          }
+        ],
+        "correlation_execution": {
+          "evaluator_version": "3.6.1",
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+          "rule_version": "1",
+          "rule_definition_hash": "5ba62b44f7740e50555a648a50790845d15ac423f522a775ccd3e3fbdf302e2d",
+          "rule_semantic_support": "UNSUPPORTED",
+          "contract_approval_status": "PROVISIONAL",
+          "unsupported_operators": [],
+          "unresolved_dependencies": [],
+          "deterministic_status": "UNSUPPORTED_RULE",
+          "historical_version_status": "HISTORICAL_RULE_VERSION_UNVERIFIED",
+          "branch_evaluations": {},
+          "raw_compatibility_evaluations": {},
+          "confirmed_normalized_event_filter": "UNKNOWN",
+          "supplied_event_rule_reproduction": "UNKNOWN",
+          "original_fortisiem_trigger_validity": "UNKNOWN",
+          "detection_objective_assessment": "UNSUPPORTED_RULE_SEMANTICS",
+          "evidence_population_completeness": "UNKNOWN",
+          "qualifying_bounds": {
+            "observed_event_count": 1,
+            "observed_distinct_source_count": 1,
+            "confirmed_qualifying_event_count": null,
+            "confirmed_qualifying_source_count": null,
+            "potentially_qualifying_event_count": 0,
+            "minimum_possible_qualifying_sources": 0,
+            "maximum_possible_qualifying_sources": 0,
+            "required_threshold": null,
+            "threshold_operator": null,
+            "minimum_threshold_deficit": null
+          },
+          "observed_destination_groups": 0,
+          "group_results": [],
+          "aggregation_results": {},
+          "time_window_seconds": null,
+          "deterministic_summary": {
+            "supplied_event_count": 1,
+            "observed_distinct_source_count": 1,
+            "distinct_sources": [
+              "10.10.20.5"
+            ],
+            "total_sent_bytes": 1200,
+            "total_received_bytes": 4800,
+            "min_sent_bytes": 1200,
+            "max_sent_bytes": 1200,
+            "avg_sent_bytes": 1200.0,
+            "device_timestamp_duration_seconds": null,
+            "eventtime_difference_nanoseconds": null,
+            "eventtime_duration_seconds": null,
+            "multi_event_distribution_summary": {
+              "total_observed_events": 1,
+              "supplied_input_events": 1,
+              "original_trigger_count": null,
+              "completeness_status": "SOURCE_POPULATION_UNKNOWN",
+              "sample_cap_100_detected": false,
+              "distinct_source_ip_count": 1,
+              "source_ip_distribution": {
+                "10.10.20.5": 1
+              },
+              "distinct_destination_ip_count": 1,
+              "destination_ip_distribution": {
+                "8.8.8.8": 1
+              },
+              "distinct_source_port_count": 0,
+              "source_port_distribution": {},
+              "distinct_destination_port_count": 1,
+              "destination_port_distribution": {
+                "443": 1
+              },
+              "protocol_distribution": {},
+              "firewall_action_distribution": {},
+              "firewall_action_semantics": "UNKNOWN",
+              "port_profile": "WEB_DNS_ONLY",
+              "has_restricted_ports": false,
+              "dominant_web_port_pct": 100.0,
+              "perimeter_probe_profile": "STANDARD",
+              "bogon_destination_present": false,
+              "bidirectional_session_established": true,
+              "ip_boundary_distribution": {
+                "src:RFC1918_PRIVATE": 1,
+                "dst:PUBLIC_ROUTABLE": 1
+              },
+              "event_type_distribution": {
+                "Firewall-Allow": 1
+              },
+              "destination_hostname_distribution": {},
+              "website_category_distribution": {},
+              "source_country_distribution": {},
+              "destination_country_distribution": {},
+              "destination_org_distribution": {},
+              "service_distribution": {},
+              "event_severity_distribution": {},
+              "user_distribution": {},
+              "policy_distribution": {},
+              "transfer_direction_distribution": {},
+              "traffic_scope_distribution": {
+                "INTERNAL_TO_EXTERNAL": 1
+              },
+              "events_per_sec_metrics": null,
+              "bytes_sent": {
+                "total": 1200,
+                "min": 1200,
+                "max": 1200,
+                "events_with_bytes_sent": 1
+              },
+              "bytes_received": {
+                "total": 4800,
+                "min": 4800,
+                "max": 4800,
+                "events_with_bytes_received": 1
+              },
+              "time_window": {
+                "earliest": null,
+                "latest": null,
+                "observed_span_seconds": null
+              },
+              "verified_fact_ids": {
+                "completeness_status": "FACT-DIST-POPULATION-STATUS",
+                "total_observed_events": "FACT-DIST-OBSERVED-EVENTS",
+                "distinct_source_ip_count": "FACT-DIST-SRC-IPS",
+                "source_ip_distribution": "FACT-DIST-SRC-IP-TOP",
+                "distinct_destination_ip_count": "FACT-DIST-DEST-IPS",
+                "destination_ip_distribution": "FACT-DIST-DEST-IP-TOP",
+                "distinct_destination_port_count": "FACT-DIST-DEST-PORT-COUNT",
+                "destination_port_distribution": "FACT-DIST-DEST-PORTS",
+                "protocol_distribution": "FACT-DIST-PROTOCOLS",
+                "firewall_action_distribution": "FACT-DIST-FW-ACTIONS",
+                "traffic_scope_distribution": "FACT-DIST-TRAFFIC-SCOPE",
+                "event_type_distribution": "FACT-DIST-EVENT-TYPES",
+                "destination_hostname_distribution": "FACT-DIST-DEST-DOMAINS",
+                "website_category_distribution": "FACT-DIST-WEB-CATEGORIES",
+                "source_country_distribution": "FACT-DIST-SRC-COUNTRIES",
+                "destination_country_distribution": "FACT-DIST-DEST-COUNTRIES",
+                "destination_org_distribution": "FACT-DIST-DEST-ORGS",
+                "service_distribution": "FACT-DIST-SERVICES",
+                "policy_distribution": "FACT-DIST-POLICIES",
+                "event_severity_distribution": "FACT-DIST-SEVERITIES",
+                "events_per_sec_metrics": "FACT-DIST-EPS",
+                "bytes_sent_total": "FACT-DIST-BYTES-SENT",
+                "bytes_received_total": "FACT-DIST-BYTES-RECV"
+              }
+            }
+          }
+        },
+        "population_completeness": {
+          "status": "UNKNOWN",
+          "supplied_raw_event_count": 1,
+          "retrieved_investigation_event_count": 1,
+          "original_triggering_count": null,
+          "pagination_complete": null,
+          "truncated": false,
+          "missing_pages": [],
+          "retrieval_errors": [],
+          "limitations": [
+            "No authoritative retrieval pagination or full-window completeness proof supplied; original FortiSIEM triggering population completeness is UNKNOWN."
+          ],
+          "provenance_notes": [
+            "Do not infer population completeness from fixed event count alone (INSUFFICIENT_EVIDENCE)."
+          ]
+        },
+        "verified_organizational_context": {
+          "tenant": "Demo-SOC",
+          "context_status": "UNKNOWN",
+          "authorization_state": "UNKNOWN",
+          "context_version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "evaluated_at": "2026-12-11T08:48:55.990173",
+          "matched_records": [],
+          "authorization_records": [],
+          "supporting_asset_records": [],
+          "authorizes_activity": false,
+          "summary": "No verified organizational context matched for tenant 'Demo-SOC'; authorization context is UNKNOWN."
+        },
+        "verified_security_intelligence": {
+          "general_technical_knowledge": [],
+          "verified_current_threat_intel": [],
+          "incident_specific_observed_evidence": [
+            "ev-offline-1"
+          ],
+          "historical_reputation": [],
+          "unverified_inference": []
+        },
+        "material_unknowns": [
+          "confirmed_normalized_event_filter",
+          "historical_rule_version_unverified",
+          "normalized_fortisiem_event_type",
+          "organizational_authorization_context",
+          "original_fortisiem_trigger_population"
+        ],
+        "input_conflicts": [],
+        "unsupported_semantics": [],
+        "analytical_stage_assessment": {
+          "correlation_rule_matched": "UNKNOWN",
+          "security_relevant_activity_occurred": "ESTABLISHED",
+          "organizational_policy_violation_established": "UNKNOWN",
+          "malicious_activity_established": "UNKNOWN",
+          "successful_compromise_established": "UNKNOWN",
+          "authorized_or_benign_activity_established": "UNKNOWN",
+          "evidence_insufficient_for_definitive_verdict": false,
+          "rule_validation_summary": {
+            "where_conditions_status": "UNKNOWN",
+            "boolean_logic_status": "UNSUPPORTED_RULE",
+            "thresholds_status": "UNKNOWN",
+            "aggregation_grouping_status": "0 groups",
+            "time_window_status": "UNSPECIFIED",
+            "sequence_requirements_status": "STANDARD",
+            "archetype": "NETWORK_RECONNAISSANCE"
+          }
+        },
+        "package_integrity": {
+          "authoritative_facts_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+          "package_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+          "immutable": true,
+          "prompt_injection_signals_detected": 0
+        }
+      },
+      "intelligence_package_sha256": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+      "sufficiency_state": "INSUFFICIENT",
+      "supports_definitive_verdict": false,
+      "authorization_state": "UNKNOWN",
+      "context_sha256": "dc2cdb27199cb07ae48e615e524949ba5767d58ec557a1f78dc9b7ed287949a2"
+    },
+    "analyze_output": {
+      "proposed_verdict": "FALSE_POSITIVE",
+      "incident_classification": "SECURITY_EVENT",
+      "detection_validity": "UNVERIFIED",
+      "security_significance": "MEDIUM",
+      "supporting_evidence_references": [
+        "EV-1"
+      ],
+      "contradictory_evidence": [],
+      "missing_material_evidence": [
+        "PRIMARY_ENTITY_IDENTITY_MISSING",
+        "organizational_authorization_context",
+        "AUTHORIZATION_GAP: Missing AUTHORIZED_SCANNER / SECURITY_ASSESSMENT_SYSTEM record for non-browsing multi-port probing."
+      ],
+      "authorization_assessment": "UNKNOWN",
+      "reasoning_summary": "Observed bidirectional HTTPS browsing telemetry on standard port 443; non-malicious host scan artifact.",
+      "proposed_confidence": 86.0,
+      "escalation_requirements": [],
+      "recommended_analyst_actions": [],
+      "supporting_claims": [
+        {
+          "claim_text": "Port 443 traffic allowed",
+          "evidence_id": "EV-1"
+        }
+      ],
+      "dynamic_prompt_version": "v4.2c-four-agent",
+      "rule_instruction_cache_key": "76c3858f61da549545165116",
+      "raw_llm_payload": {
+        "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "verdict": "FALSE_POSITIVE",
+        "confidence": 86.0,
+        "confidence_scale": null,
+        "confidence_interpretation": null,
+        "normalized_confidence_percent": null,
+        "reason": "Observed bidirectional HTTPS browsing telemetry on standard port 443; non-malicious host scan artifact.",
+        "supporting_evidence": [
+          "EV-1"
+        ],
+        "supporting_claims": [
+          {
+            "claim_text": "Port 443 traffic allowed",
+            "evidence_id": "EV-1"
+          }
+        ],
+        "missing_evidence": [],
+        "contradictory_evidence": [],
+        "analyst_questions": [],
+        "recommended_action": null,
+        "latency_ms": 0,
+        "model_identifier": "default-model",
+        "prompt_version_number": 1,
+        "validation_status": "VALID",
+        "is_simulated": true,
+        "prompt_tokens": 420,
+        "completion_tokens": 180,
+        "total_tokens": 600,
+        "finish_reason": null,
+        "requested_max_tokens": null,
+        "prompt_capture_id": null,
+        "prompt_request_sha256": null,
+        "prompt_integrity_status": null,
+        "raw_model_response": null,
+        "outbound_payload": null,
+        "dispatch_attempt": 1,
+        "proposed_verdict": "FALSE_POSITIVE"
+      }
+    },
+    "governance_decision": {
+      "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+      "evaluation_id": "GOV-b79c7b609dad",
+      "raw_llm_verdict": "FALSE_POSITIVE",
+      "raw_llm_response_reference": "",
+      "governance_action": "HOLD",
+      "governed_verdict": "NOT_ISSUED",
+      "verdict_changed": true,
+      "publication_status": "NOT_ISSUED",
+      "governance_reason_codes": [
+        "UNSUPPORTED_RULE_SEMANTICS"
+      ],
+      "unsupported_claims": [],
+      "corrected_claims": [],
+      "material_missing_evidence": [
+        "confirmed_normalized_event_filter",
+        "historical_rule_version_unverified",
+        "normalized_fortisiem_event_type",
+        "organizational_authorization_context",
+        "original_fortisiem_trigger_population"
+      ],
+      "repaired_explanation": "Governed Classification: NOT_ISSUED. Observed 1 supplied event(s), 1 distinct source(s), across 0 destination group(s). Supplied-event correlation reproduction: UNKNOWN; population completeness: UNKNOWN; original trigger validity: UNKNOWN. Governance reason codes: UNSUPPORTED_RULE_SEMANTICS.",
+      "correlation_result_reference": "PH_RULE_HEAVY_TCP_HOST_SCAN:5ba62b44f774",
+      "rule_contract_version": "1",
+      "intelligence_package_hash": "cb301c550955892a1a62676f1c1e6f5efc3a4058ebe494a1ee06d61e7d134775",
+      "model_identifier": "Qwen/Qwen3-14B-AWQ",
+      "prompt_version": "v4.2c-four-agent",
+      "validator_version": "3.5.0",
+      "governance_policy_version": "3.5.0",
+      "created_at": "2026-12-11T08:48:56.050756"
+    },
+    "validator_summary": {
+      "validation_status": "REJECTED",
+      "final_verdict": "REQUIRES_ATTENTION",
+      "grounding_ratio": 0.0,
+      "reason_codes": [
+        "EVIDENCE_VALUE_MISMATCH",
+        "UNSUPPORTED_CLAIM"
+      ],
+      "failed_check": "CLAIM_GROUNDING",
+      "failure_classification": "UNSUPPORTED_CLAIM",
+      "validator_module": "NetworkReconnaissanceValidator"
+    },
+    "stage_traces": [
+      {
+        "stage": "INCIDENT_RECEIVED",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:55.996263",
+        "completed_at_utc": "2026-12-11T08:48:55.996263",
+        "duration_ms": 0.0,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "incident_id": "OFFLINE-TRACE-SAMPLE-01",
+          "event_type": "PH_RULE_HEAVY_TCP_HOST_SCAN"
+        },
+        "outputs_summary": {
+          "mode": "MODE_C",
+          "candidate_profile": "AIS42C-CANDIDATE"
+        },
+        "evidence_acquired_count": 0,
+        "evidence_gaps": [],
+        "verification_results": {},
+        "errors_and_recovery": [],
+        "final_stage_decision": "ACCEPTED_FOR_INVESTIGATION"
+      },
+      {
+        "stage": "UNDERSTAND",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:55.996301",
+        "completed_at_utc": "2026-12-11T08:48:56.007058",
+        "duration_ms": 10.76,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN"
+        },
+        "outputs_summary": {
+          "archetype": "NETWORK_RECONNAISSANCE",
+          "incident_category": "SECURITY",
+          "mandatory_conditions": 0,
+          "required_dependencies": [],
+          "certification_status": "PROVISIONAL"
+        },
+        "evidence_acquired_count": 0,
+        "evidence_gaps": [
+          "HISTORICAL_RULE_VERSION_STATUS:HISTORICAL_RULE_VERSION_UNVERIFIED"
+        ],
+        "verification_results": {},
+        "errors_and_recovery": [],
+        "final_stage_decision": "REQUIREMENTS_CONTRACT_ISSUED"
+      },
+      {
+        "stage": "INVESTIGATE",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:56.009188",
+        "completed_at_utc": "2026-12-11T08:48:56.029158",
+        "duration_ms": 19.98,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "targeted_requests": 0,
+          "tools_planned": [
+            "incident_attribute_extractor",
+            "local_event_store_reader",
+            "evidence_preservation_store",
+            "organizational_context_registry",
+            "cmdb_asset_ownership_lookup",
+            "threat_intel_and_rag_retriever",
+            "related_incident_correlator"
+          ]
+        },
+        "outputs_summary": {
+          "availability_class": "EVIDENCE_PRESENT",
+          "raw_events": 1,
+          "resolved_dependencies": 0,
+          "unresolved_dependencies": [],
+          "preservation_snapshot_id": "e52284d1-80d9-499a-8567-ee90d03f8c87"
+        },
+        "evidence_acquired_count": 3,
+        "evidence_gaps": [],
+        "verification_results": {},
+        "errors_and_recovery": [],
+        "final_stage_decision": "EVIDENCE_BUNDLE_EVIDENCE_PRESENT"
+      },
+      {
+        "stage": "VERIFY",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:56.029188",
+        "completed_at_utc": "2026-12-11T08:48:56.032174",
+        "duration_ms": 2.99,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "provenance_count": 2
+        },
+        "outputs_summary": {
+          "sufficiency_state": "INSUFFICIENT",
+          "supports_definitive": false,
+          "authorization_state": "UNKNOWN",
+          "verified_dimensions": 5,
+          "conflicting_dimensions": 0
+        },
+        "evidence_acquired_count": 0,
+        "evidence_gaps": [
+          "PRIMARY_ENTITY_IDENTITY_MISSING",
+          "organizational_authorization_context",
+          "AUTHORIZATION_GAP: Missing AUTHORIZED_SCANNER / SECURITY_ASSESSMENT_SYSTEM record for non-browsing multi-port probing."
+        ],
+        "verification_results": {
+          "TENANT_ISOLATION": "VERIFIED",
+          "EVIDENCE_PROVENANCE": "VERIFIED",
+          "RULE_CONDITION_SATISFACTION": "PARTIALLY_VERIFIED",
+          "TEMPORAL_RELEVANCE": "VERIFIED",
+          "ENTITY_IDENTITY": "MISSING",
+          "EVIDENCE_COMPLETENESS": "PARTIALLY_VERIFIED",
+          "DEPENDENCY_RESOLUTION": "NOT_APPLICABLE",
+          "HISTORICAL_RULE_CONSISTENCY": "PARTIALLY_VERIFIED",
+          "ORGANIZATIONAL_AUTHORIZATION": "MISSING",
+          "CONFLICTING_AUTHORITATIVE_INFO": "VERIFIED",
+          "UNSUPPORTED_ASSUMPTIONS": "VERIFIED"
+        },
+        "errors_and_recovery": [],
+        "final_stage_decision": "VERIFIED_CONTEXT_ISSUED"
+      },
+      {
+        "stage": "ANALYZE",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:56.032200",
+        "completed_at_utc": "2026-12-11T08:48:56.047962",
+        "duration_ms": 15.77,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "dynamic_prompt_version": "v4.2c-four-agent",
+          "rule_instruction_cache_key": "76c3858f61da549545165116"
+        },
+        "outputs_summary": {
+          "proposed_verdict": "FALSE_POSITIVE",
+          "proposed_confidence": 86.0,
+          "claims_count": 1,
+          "prompt_tokens": 420,
+          "completion_tokens": 180
+        },
+        "evidence_acquired_count": 0,
+        "evidence_gaps": [],
+        "verification_results": {},
+        "errors_and_recovery": [],
+        "final_stage_decision": "PROPOSED_FALSE_POSITIVE"
+      },
+      {
+        "stage": "VERDICT_GOVERNANCE",
+        "status": "COMPLETED",
+        "started_at_utc": "2026-12-11T08:48:56.047985",
+        "completed_at_utc": "2026-12-11T08:48:56.050771",
+        "duration_ms": 2.79,
+        "tenant_scope": "Demo-SOC",
+        "retry_count": 0,
+        "inputs_summary": {
+          "proposed_verdict": "FALSE_POSITIVE",
+          "validator_status": "REJECTED",
+          "grounding_ratio": 0.0
+        },
+        "outputs_summary": {
+          "governance_action": "HOLD",
+          "governed_verdict": "NOT_ISSUED",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "publication_status": "NOT_ISSUED",
+          "operational_publication_enabled": false
+        },
+        "evidence_acquired_count": 0,
+        "evidence_gaps": [],
+        "verification_results": {
+          "validator_reason_codes": [
+            "EVIDENCE_VALUE_MISMATCH",
+            "UNSUPPORTED_CLAIM"
+          ],
+          "governance_reason_codes": [
+            "UNSUPPORTED_RULE_SEMANTICS"
+          ]
+        },
+        "errors_and_recovery": [],
+        "final_stage_decision": "HOLD->REQUIRES_ATTENTION"
+      }
+    ],
+    "final_verdict": "REQUIRES_ATTENTION",
+    "publication_status": "NOT_ISSUED",
+    "operational_publication_enabled": false,
+    "error_summary": null
+  }
+}

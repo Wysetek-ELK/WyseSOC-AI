@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { api, ais32Api, Ais32ContractSummary, Ais32OrgContextItem } from "@/lib/api";
+import { FourAgentTimelinePanel } from "@/components/compact/FourAgentTimelinePanel";
 
 interface Ais32IntelligencePanelProps {
   variant: "overview" | "accuracy" | "org_registry";
@@ -936,6 +937,9 @@ export function Ais32IntelligencePanel({
                 )}
               </div>
             )}
+
+            {/* AIS 4.2c Four-Agent Investigation Timeline */}
+            <FourAgentTimelinePanel />
 
             {/* Compact Rule Intelligence Table */}
             <div className="border-t border-slate-800/80 pt-2">

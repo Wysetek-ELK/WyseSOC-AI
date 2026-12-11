@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42b = bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
+        use_ais42c = bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
+        use_ais42b = use_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
         use_ais42 = use_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
         use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
         use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
@@ -375,12 +376,18 @@ class ModularVerdictValidator:
                 if not c.is_grounded:
                     c_field_l = str(getattr(c, "field", "") or "").lower()
                     c_stat = str(getattr(c, "grounding_status", "") or "").upper()
+                    _non_mat_tokens = ("rule.threshold", "rule_version", "historical")
+                    if use_ais42c:
+                        _non_mat_tokens = _non_mat_tokens + (
+                            "scan.connection_count", "scan.policy", "scan.tcp", "destination_ports",
+                            "rule.description", "telemetry.population", "network.destination_ip_count",
+                        )
                     is_non_material = bool(
                         use_ais42
                         and claim_grounding.grounded_claims >= 1
                         and not claim_grounding.has_hallucinations
                         and c_stat not in ("UNSUPPORTED_PREDICATE", "INCOMPATIBLE_EVIDENCE_TYPE", "EVIDENCE_VALUE_MISMATCH")
-                        and any(tok in c_field_l for tok in ("rule.threshold", "rule_version", "historical"))
+                        and any(tok in c_field_l for tok in _non_mat_tokens)
                     )
                     if is_non_material:
                         non_material_unsup.append(c)
@@ -554,7 +561,18 @@ class ModularVerdictValidator:
                 failure_severity = "MEDIUM"
                 failure_classification = "EVIDENCE_INSUFFICIENCY"
                 action_directive = "Unclassified rule requires grounded supporting evidence or manual review."
-            elif len(grounded_claims) < profile.min_grounded_claims_for_decisive:
+            elif len(grounded_claims) < profile.min_grounded_claims_for_decisive and not (
+                use_ais42c
+                and canon_arch == "THREAT_INTELLIGENCE"
+                and claim_grounding.total_claims == 0
+                and claim_grounding.unsupported_claims == 0
+                and len(normalization_result.records) > 0
+                and any(
+                    "misp" in str(r.observed_value or "").lower()
+                    or str(r.source_field or "").lower().startswith(("threat_intel.", "ioc."))
+                    for r in normalization_result.records
+                )
+            ):
                 final_verdict = "REQUIRES_ATTENTION"
                 validation_status = "INSUFFICIENT_EVIDENCE"
                 reason_codes.append("TP_CRITERIA_UNSATISFIED")
@@ -746,6 +764,27 @@ class ModularVerdictValidator:
                             "Successful-logon volume anomaly without authentication failures, lockouts, threat intelligence, "
                             "or verified unauthorized context cannot substantiate TRUE_POSITIVE."
                         )
+                elif use_ais42c and "cleartext" in rule_id_l:
+                    scope_fact_auth = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
+                    ports_fact_auth = facts_map.get("FACT-DIST-DEST-PORTS")
+                    is_internal_mail_cleartext = (
+                        isinstance(scope_fact_auth, dict)
+                        and set(str(k).upper() for k in scope_fact_auth.keys()) == {"INTERNAL_TO_INTERNAL"}
+                        and isinstance(ports_fact_auth, dict)
+                        and bool(ports_fact_auth)
+                        and set(str(p).strip() for p in ports_fact_auth.keys()).issubset({"110", "143"})
+                    )
+                    if is_internal_mail_cleartext and au_raw != "VERIFIED_UNAUTHORIZED" and not has_org_prohibition:
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "INSUFFICIENT_EVIDENCE"
+                        reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                        failed_check = "CLEARTEXT_POP3_IMAP_AUTH_CHECK"
+                        failure_severity = "MEDIUM"
+                        failure_classification = "EVIDENCE_INSUFFICIENCY"
+                        action_directive = (
+                            "Internal POP3/IMAP (110/143) traffic without external exposure or verified unauthorized "
+                            "status requires organizational mail-server authorization check."
+                        )
             elif use_c3 and canon_arch == "FIREWALL_SECURITY":
                 scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                 bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
@@ -796,7 +835,19 @@ class ModularVerdictValidator:
                     and bool(fw_fact)
                     and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout", "close", "client-rst", "server-rst") for k in fw_fact.keys())
                 )
-                if strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp:
+                is_netbios_137_noise_tp = (
+                    use_ais42c
+                    and "excess_deny_src" in rule_id_l
+                    and (br_fact is None or br_fact == 0)
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
+                    and isinstance(ports_fact_fw, dict)
+                    and set(str(p).strip() for p in ports_fact_fw.keys()) == {"137"}
+                    and not has_ti_fw
+                    and not has_org_prohibition
+                )
+                if strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp or is_netbios_137_noise_tp:
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
                     reason_codes.append("TP_CRITERIA_UNSATISFIED")
@@ -862,7 +913,18 @@ class ModularVerdictValidator:
                 failure_severity = "HIGH"
                 failure_classification = "UNSUPPORTED_CLAIM"
                 action_directive = f"Rejected unverified ticket reference(s): {', '.join(invented_tickets)}."
-            elif len(grounded_claims) < profile.min_grounded_claims_for_decisive:
+            elif len(grounded_claims) < profile.min_grounded_claims_for_decisive and not (
+                use_ais42c
+                and canon_arch == "THREAT_INTELLIGENCE"
+                and claim_grounding.total_claims == 0
+                and claim_grounding.unsupported_claims == 0
+                and len(normalization_result.records) > 0
+                and any(
+                    "misp" in str(r.observed_value or "").lower()
+                    or str(r.source_field or "").lower().startswith(("threat_intel.", "ioc."))
+                    for r in normalization_result.records
+                )
+            ):
                 final_verdict = "REQUIRES_ATTENTION"
                 validation_status = "INSUFFICIENT_EVIDENCE"
                 reason_codes.append("FP_CRITERIA_UNSATISFIED")
@@ -918,6 +980,9 @@ class ModularVerdictValidator:
                             for tok in ("decreasing_eps", "events_per_sec")
                         )
                     has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
+                    if use_ais42c and ("no_logs_from_device" in rule_id_l or "no_logs_via_ao" in rule_id_l):
+                        # Actual log-stoppage rules require verified maintenance/org auth or explicit telemetry recovery
+                        has_intermittent_collector_fp = False
                 if not (has_org_auth or has_telemetry_auth or has_recovery_signal or has_intermittent_collector_fp):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
@@ -1095,7 +1160,39 @@ class ModularVerdictValidator:
                                     sc_keys_l = {str(k).strip().lower() for k in facts_map["FACT-DIST-SRC-COUNTRIES"].keys() if str(k).strip().lower() not in ("", "reserved", "unknown")}
                                     dc_keys_l = {str(k).strip().lower() for k in facts_map["FACT-DIST-DEST-COUNTRIES"].keys() if str(k).strip().lower() not in ("", "reserved", "unknown")}
                                     ports_fact_dom = facts_map.get("FACT-DIST-DEST-PORTS")
-                                    if sc_keys_l and dc_keys_l and sc_keys_l == dc_keys_l and (br_fact is None or br_fact == 0) and fw_is_denied and isinstance(ports_fact_dom, dict) and len(ports_fact_dom) <= 10 and any(kw in reason_l for kw in ("domestic", "same country", "internal", "snmp", "ping", "noise")):
+                                    restricted_dom_ports = {"21", "22", "23", "135", "445", "1433", "3306", "3389", "5900"}
+                                    has_restricted_dom_port = isinstance(ports_fact_dom, dict) and bool(set(str(p).strip() for p in ports_fact_dom.keys()) & restricted_dom_ports)
+                                    if (
+                                        sc_keys_l and dc_keys_l and sc_keys_l == dc_keys_l
+                                        and (br_fact is None or br_fact == 0)
+                                        and fw_is_denied
+                                        and isinstance(ports_fact_dom, dict) and len(ports_fact_dom) <= 10
+                                        and (not use_ais42c or not has_restricted_dom_port)
+                                        and any(kw in reason_l for kw in ("domestic", "same country", "internal", "snmp", "ping", "noise"))
+                                    ):
+                                        has_specific_benign_evidence = True
+                                if not has_specific_benign_evidence and use_ais42c:
+                                    # Generalized single non-restricted outbound port zero-byte deny FP or UDP/137 NetBIOS noise FP
+                                    ports_fact_out = facts_map.get("FACT-DIST-DEST-PORTS")
+                                    restricted_ports_c = {"21", "22", "23", "25", "110", "135", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                                    is_non_restricted_out_fp = (
+                                        "anomaly_traffic_denied_outbound_port" in rule_id_l
+                                        and isinstance(scope_fact, dict)
+                                        and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_EXTERNAL"}
+                                        and bytes_are_zero
+                                        and fw_is_denied
+                                        and isinstance(ports_fact_out, dict)
+                                        and len(ports_fact_out) == 1
+                                        and not (set(str(p).strip() for p in ports_fact_out.keys()) & restricted_ports_c)
+                                    )
+                                    is_netbios_137_fp = (
+                                        "excess_deny_src" in rule_id_l
+                                        and (br_fact is None or br_fact == 0)
+                                        and fw_is_denied
+                                        and isinstance(ports_fact_out, dict)
+                                        and set(str(p).strip() for p in ports_fact_out.keys()) == {"137"}
+                                    )
+                                    if is_non_restricted_out_fp or is_netbios_137_fp:
                                         has_specific_benign_evidence = True
                             elif use_c4d and canon_arch == "DNS_SECURITY":
                                 dst_ips_fact = facts_map.get("FACT-DIST-DEST-IP-TOP")

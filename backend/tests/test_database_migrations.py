@@ -11,7 +11,7 @@ from app.services.migration_service import (
 async def test_get_head_revision_matches_current():
     """Verifies that the Alembic head revision matches the latest repository migration."""
     head = get_head_revision()
-    assert head == "024_ais40_perf_and_aaa_indexes"
+    assert head == "025_ais42c_four_agent_and_evidence_preservation"
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,380 @@
+"""
+AIS 4.2c Phase C — Agent 1: UNDERSTAND (Deterministic).
+
+Determines what the incident represents and what must be investigated by reusing:
+  - RuleIntelligenceEngine & DynamicRuleContract
+  - RuleExpressionParser (AST, WHERE conditions, subpatterns, joins, aggregations, thresholds, windows)
+  - DetectionArchetypeRegistry & VerdictSemanticsEngine
+  - RuleMappingService & RuleVersion historical applicability
+  - DependencyResolutionService tenant validation
+
+Strictly prohibits generating any preliminary verdict that could bias subsequent investigation.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.incident import Incident
+from app.models.rule import Rule
+from app.models.rule_versioning import IncidentRuleMapping, RuleVersion
+from app.schemas.four_agent import (
+    IncidentCategory,
+    InvestigationRequirementsContract,
+    RuleConditionSpec,
+)
+from app.schemas.intelligence_package import canonical_sha256
+from app.services.dependency_resolution_service import (
+    is_valid_tenant_scope,
+    normalize_tenant_scope,
+)
+from app.services.deterministic_rule_engine import (
+    BoolNode,
+    RuleExpressionParser,
+    extract_rule_dependencies,
+)
+from app.services.rule_intelligence_engine import (
+    ARCHETYPE_ORG_CONTEXT_MAP,
+    RuleIntelligenceEngine,
+)
+from app.services.rule_mapping_service import _incident_timestamp_utc
+from app.services.verdict_semantics_engine import VerdictSemanticsEngine
+
+
+_OPERATIONAL_ARCHETYPES = frozenset({"OPERATIONAL_MONITORING"})
+_POLICY_ARCHETYPES = frozenset({"WEB_FILTER_POLICY", "CONFIGURATION_MONITORING"})
+
+
+def _classify_incident_category(archetype: str, rule_id: str, rule_text: str) -> IncidentCategory:
+    arch_u = str(archetype or "").upper().strip()
+    rid_l = str(rule_id or "").lower()
+    txt_l = str(rule_text or "").lower()
+    if arch_u in _OPERATIONAL_ARCHETYPES or any(
+        tok in rid_l for tok in ("no_logs", "collector_delay", "decreasing_eps", "cpu_", "mem_", "disk_")
+    ):
+        if "no_logs" in rid_l or "down" in txt_l or "outage" in txt_l:
+            return IncidentCategory.AVAILABILITY
+        return IncidentCategory.OPERATIONAL
+    if arch_u in _POLICY_ARCHETYPES or "web_pol_violation" in rid_l or "config_change" in rid_l:
+        return IncidentCategory.POLICY
+    return IncidentCategory.SECURITY
+
+
+def _collect_clauses_from_ast(
+    node: Optional[BoolNode],
+    *,
+    subpattern_name: Optional[str] = None,
+    mandatory: bool = True,
+    out: Optional[List[RuleConditionSpec]] = None,
+) -> List[RuleConditionSpec]:
+    items = out if out is not None else []
+    if node is None:
+        return items
+    op_u = str(getattr(node, "op", "") or "").upper()
+    if op_u in ("AND", "OR"):
+        child_mandatory = mandatory and (op_u == "AND")
+        for child in getattr(node, "children", []) or []:
+            _collect_clauses_from_ast(
+                child,
+                subpattern_name=subpattern_name,
+                mandatory=child_mandatory,
+                out=items,
+            )
+        return items
+    if op_u == "NOT":
+        for child in getattr(node, "children", []) or []:
+            _collect_clauses_from_ast(
+                child,
+                subpattern_name=subpattern_name,
+                mandatory=mandatory,
+                out=items,
+            )
+        return items
+    pred = getattr(node, "predicate", None)
+    if pred is not None:
+        idx = len(items) + 1
+        items.append(
+            RuleConditionSpec(
+                clause_id=f"COND-{idx}",
+                attribute=str(getattr(pred, "attribute", "") or ""),
+                operator=str(getattr(pred, "operator", "") or ""),
+                expected_values=[str(v) for v in (getattr(pred, "values", None) or [])[:12]],
+                mandatory=mandatory,
+                subpattern_name=subpattern_name,
+                dependency_ref=getattr(pred, "dependency_ref", None),
+            )
+        )
+    return items
+
+
+class AgentUnderstand:
+    """Deterministic Agent 1: builds InvestigationRequirementsContract from incident & rule metadata."""
+
+    @classmethod
+    async def run(
+        cls,
+        db: AsyncSession,
+        *,
+        incident: Incident,
+        rule: Optional[Rule] = None,
+        candidate_profile: Optional[str] = None,
+    ) -> InvestigationRequirementsContract:
+        raw_customer = getattr(incident, "customer", None)
+        norm_tenant, tenant_ok = is_valid_tenant_scope(raw_customer)
+        if not tenant_ok:
+            norm_tenant = normalize_tenant_scope(raw_customer)
+
+        inc_ts = _incident_timestamp_utc(incident)
+        inc_ts_iso = inc_ts.isoformat() if inc_ts else None
+
+        # Resolve rule if not passed explicitly
+        if rule is None and getattr(incident, "rule_id", None):
+            rule = (await db.execute(select(Rule).where(Rule.id == incident.rule_id))).scalar_one_or_none()
+        if rule is None and getattr(incident, "event_type", None):
+            rule = (
+                await db.execute(select(Rule).where(Rule.event_type == incident.event_type).limit(1))
+            ).scalar_one_or_none()
+
+        # Resolve historical version & mapping status
+        hist_ver_status = "HISTORICAL_RULE_VERSION_UNVERIFIED"
+        rule_ver_num: Optional[int] = getattr(rule, "current_version_number", None) if rule else None
+        rule_def_sha = ""
+        inc_db_id = getattr(incident, "id", None)
+        if inc_db_id:
+            inc_map = (
+                await db.execute(
+                    select(IncidentRuleMapping).where(IncidentRuleMapping.incident_db_id == inc_db_id)
+                )
+            ).scalar_one_or_none()
+            if inc_map is not None:
+                hist_ver_status = inc_map.historical_version_status or hist_ver_status
+                if inc_map.resolved_rule_version_number is not None:
+                    rule_ver_num = inc_map.resolved_rule_version_number
+                if inc_map.resolved_rule_version_id:
+                    rv = (
+                        await db.execute(select(RuleVersion).where(RuleVersion.id == inc_map.resolved_rule_version_id))
+                    ).scalar_one_or_none()
+                    if rv is not None:
+                        rule_def_sha = rv.canonical_definition_sha256 or rv.raw_artifact_sha256 or ""
+
+        if rule is not None and not rule_def_sha:
+            rv_id = getattr(rule, "current_version_id", None)
+            if rv_id:
+                rv = (await db.execute(select(RuleVersion).where(RuleVersion.id == rv_id))).scalar_one_or_none()
+                if rv is not None:
+                    rule_def_sha = rv.canonical_definition_sha256 or rv.raw_artifact_sha256 or ""
+                    if rv.verified_effective_timestamp and inc_ts and inc_ts >= rv.verified_effective_timestamp:
+                        hist_ver_status = "VERIFIED_EFFECTIVE"
+                    elif inc_ts and rv.import_timestamp and inc_ts >= rv.import_timestamp:
+                        hist_ver_status = "VERIFIED_EFFECTIVE"
+
+        dyn_contract = None
+        cert_status = "PROVISIONAL"
+        if rule is not None:
+            dyn_contract, contract_rec = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
+            cert_status = (
+                str(contract_rec.approval_state)
+                if contract_rec is not None and getattr(contract_rec, "approval_state", None)
+                else str(dyn_contract.approval_state.value if hasattr(dyn_contract.approval_state, "value") else dyn_contract.approval_state)
+            )
+            if not rule_def_sha:
+                rule_def_sha = dyn_contract.rule_definition_hash
+
+        rule_id_str = (
+            dyn_contract.fortisiem_rule_id
+            if dyn_contract is not None
+            else str(getattr(rule, "rule_id", None) or getattr(rule, "event_type", None) or getattr(incident, "event_type", None) or "UNKNOWN_RULE")
+        )
+        rule_name_str = (
+            dyn_contract.rule_name
+            if dyn_contract is not None
+            else str(getattr(rule, "name", None) or getattr(incident, "title", None) or rule_id_str)
+        )
+
+        raw_rule_text = ""
+        if rule is not None:
+            raw_rule_text = str(getattr(rule, "pattern_logic", "") or getattr(rule, "raw_rule_text", "") or "")
+            full_raw = str(getattr(rule, "raw_rule_text", "") or "")
+            if raw_rule_text and full_raw and "time window" not in raw_rule_text.lower():
+                wm = re.search(
+                    r"in\s+any\s+\d+\s*(?:s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)\s+time\s+window",
+                    full_raw,
+                    re.IGNORECASE,
+                )
+                if wm:
+                    raw_rule_text = f"{raw_rule_text}\nTime window: {wm.group(0)}"
+        if not rule_def_sha:
+            rule_def_sha = canonical_sha256(raw_rule_text or rule_id_str)
+
+        ast = RuleExpressionParser.parse(
+            rule_id=rule_id_str,
+            rule_text=raw_rule_text,
+            allow_statistical_evaluation=True,
+            allow_cross_subpattern=True,
+        )
+
+        # Extract conditions across root + subpatterns
+        all_conds: List[RuleConditionSpec] = []
+        _collect_clauses_from_ast(ast.if_root, subpattern_name=None, mandatory=True, out=all_conds)
+        subpattern_names: List[str] = []
+        for sp in ast.subpatterns or []:
+            sp_name = str(getattr(sp, "name", "") or "")
+            if sp_name:
+                subpattern_names.append(sp_name)
+            _collect_clauses_from_ast(
+                getattr(sp, "if_root", None),
+                subpattern_name=sp_name or None,
+                mandatory=(str(ast.subpattern_operator or "AND").upper() == "AND"),
+                out=all_conds,
+            )
+
+        mandatory_conds = [c for c in all_conds if c.mandatory]
+        optional_conds = [c for c in all_conds if not c.mandatory]
+
+        # Threshold & aggregation summary
+        aggs = list(ast.where_aggs or [])
+        for sp in ast.subpatterns or []:
+            aggs.extend(getattr(sp, "where_aggs", []) or [])
+        stats_list = list(ast.where_stats or [])
+        for sp in ast.subpatterns or []:
+            stats_list.extend(getattr(sp, "where_stats", []) or [])
+
+        threshold_reqs: Dict[str, Any] = {
+            "aggregations": [
+                {
+                    "func": getattr(a, "func", ""),
+                    "attr": getattr(a, "attribute", ""),
+                    "operator": getattr(a, "operator", ""),
+                    "threshold": getattr(a, "threshold", None),
+                    "distinct": getattr(a, "distinct", False),
+                }
+                for a in aggs
+            ],
+            "statistical_baselines": [
+                {
+                    "kind": getattr(s, "kind", ""),
+                    "stat_func": getattr(s, "stat_func", ""),
+                    "stat_metric": getattr(s, "stat_metric", ""),
+                    "operator": getattr(s, "operator", ""),
+                    "threshold": getattr(s, "threshold", None),
+                }
+                for s in stats_list
+            ],
+            "global_joins": [
+                getattr(j, "raw_text", str(j)) for j in (ast.global_joins or [])
+            ],
+        }
+
+        archetype = dyn_contract.rule_archetype if dyn_contract is not None else "GENERIC_UNKNOWN"
+        sem_rule = VerdictSemanticsEngine.get_mapping_rule(
+            archetype,
+            rule_id=rule_id_str,
+            candidate_profile=candidate_profile,
+        )
+        eff_archetype = sem_rule.archetype or archetype
+
+        incident_category = _classify_incident_category(eff_archetype, rule_id_str, raw_rule_text)
+
+        dep_refs = extract_rule_dependencies(raw_rule_text)
+        req_deps = sorted({d["identifier"] for d in dep_refs if d.get("identifier")})
+
+        mand_ev = list(dyn_contract.mandatory_evidence_fields) if dyn_contract is not None else [
+            "security.event_type", "network.source_ip", "endpoint.hostname"
+        ]
+        opt_ev = list(dyn_contract.optional_evidence_fields) if dyn_contract is not None else []
+        org_reqs = list(ARCHETYPE_ORG_CONTEXT_MAP.get(eff_archetype, ["ASSET_INVENTORY", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]))
+
+        # Determine applicable investigation tools deterministically (avoid async lazy-load)
+        loaded_events = incident.__dict__.get("events")
+        if loaded_events is None and getattr(incident, "id", None) is not None:
+            try:
+                from sqlalchemy import inspect as sa_inspect
+                if "events" not in sa_inspect(incident).unloaded:
+                    loaded_events = getattr(incident, "events", None)
+            except Exception:
+                loaded_events = []
+        tools: List[str] = [
+            "incident_attribute_extractor",
+            "local_event_store_reader",
+            "evidence_preservation_store",
+        ]
+        if not loaded_events:
+            tools.append("fortisiem_paginated_event_connector")
+        if req_deps:
+            tools.append("fortisiem_dependency_resolver")
+        if org_reqs:
+            tools.append("organizational_context_registry")
+        if incident_category in (IncidentCategory.SECURITY, IncidentCategory.POLICY):
+            tools.extend(["cmdb_asset_ownership_lookup", "threat_intel_and_rag_retriever"])
+        if threshold_reqs["statistical_baselines"]:
+            tools.append("historical_baseline_lookup")
+        tools.append("related_incident_correlator")
+
+        verdict_criteria = {
+            "true_positive_criteria": list(dyn_contract.tp_criteria) if dyn_contract else [],
+            "false_positive_criteria": list(dyn_contract.fp_criteria) if dyn_contract else [],
+            "inconclusive_criteria": list(dyn_contract.inconclusive_criteria) if dyn_contract else [],
+            "detection_objective_type": sem_rule.detection_objective_type,
+            "requires_authorization_for_fp": sem_rule.requires_authorization_for_fp,
+            "blocked_traffic_can_still_be_tp": sem_rule.blocked_traffic_can_still_be_tp,
+        }
+
+        uncertainties: List[str] = []
+        if not tenant_ok:
+            uncertainties.append(f"TENANT_SCOPE_INVALID_OR_AMBIGUOUS:{raw_customer}")
+        if not raw_rule_text.strip():
+            uncertainties.append("RULE_DEFINITION_METADATA_ONLY_OR_EMPTY")
+        if ast.parse_errors:
+            uncertainties.extend(f"AST_PARSE_ERROR:{e}" for e in ast.parse_errors[:5])
+        if ast.unsupported_operators:
+            uncertainties.extend(f"UNSUPPORTED_OPERATOR:{u}" for u in ast.unsupported_operators[:5])
+        if hist_ver_status != "VERIFIED_EFFECTIVE":
+            uncertainties.append(f"HISTORICAL_RULE_VERSION_STATUS:{hist_ver_status}")
+        if threshold_reqs["statistical_baselines"]:
+            uncertainties.append("STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW")
+
+        detection_obj = (
+            dyn_contract.detection_objective
+            if (dyn_contract is not None and getattr(dyn_contract, "detection_objective", ""))
+            else (
+                getattr(rule, "description", "")
+                or f"Evaluate FortiSIEM rule {rule_id_str} ({eff_archetype}) under category {incident_category.value}."
+            )
+        )
+
+        return InvestigationRequirementsContract(
+            incident_id=str(getattr(incident, "incident_id", "") or ""),
+            incident_db_id=inc_db_id,
+            tenant_scope=norm_tenant,
+            tenant_valid=tenant_ok,
+            incident_timestamp_utc=inc_ts_iso,
+            rule_id=rule_id_str,
+            rule_name=rule_name_str,
+            rule_version_number=rule_ver_num,
+            rule_definition_sha256=rule_def_sha,
+            historical_version_status=hist_ver_status,
+            certification_status=cert_status,
+            archetype=eff_archetype,
+            incident_category=incident_category,
+            detection_objective=detection_obj,
+            mandatory_conditions=mandatory_conds,
+            optional_conditions=optional_conds,
+            subpatterns=subpattern_names,
+            subpattern_operator=ast.subpattern_operator if subpattern_names else None,
+            aggregation_grouping=list(ast.group_by or []),
+            threshold_requirements=threshold_reqs,
+            correlation_window_seconds=ast.time_window_seconds,
+            mandatory_evidence_requirements=mand_ev,
+            optional_evidence_requirements=opt_ev,
+            required_dependencies=req_deps,
+            organizational_context_requirements=org_reqs,
+            relevant_investigation_tools=tools,
+            applicable_verdict_criteria=verdict_criteria,
+            known_uncertainties_and_limitations=uncertainties,
+            contract_id=dyn_contract.contract_id if dyn_contract else None,
+            contract_hash=dyn_contract.contract_hash if dyn_contract else None,
+        )

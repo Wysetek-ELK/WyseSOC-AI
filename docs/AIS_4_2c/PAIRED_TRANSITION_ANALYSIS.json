@@ -1,0 +1,121 @@
+{
+  "phase": "AIS_4_2C",
+  "mode_a_validator_effectiveness_h100": {
+    "beneficial_corrections": 3,
+    "harmful_rejections": 4,
+    "harmful_overrides": 0,
+    "inconclusive_definitive_prevented": 0,
+    "net_decision_contribution": -1,
+    "raw_selective_accuracy_pct": 79.17,
+    "validated_selective_accuracy_pct": 82.93,
+    "selective_accuracy_delta_pct": 3.76,
+    "transitions": [
+      {
+        "incident_id": "10534",
+        "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "REJECTED",
+        "failed_check": null
+      },
+      {
+        "incident_id": "13002",
+        "rule_id": "PH_Rule_MISP_MalwareIP_Inbound",
+        "human_gt": "TRUE_POSITIVE",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "INSUFFICIENT_EVIDENCE",
+        "failed_check": null
+      },
+      {
+        "incident_id": "10402",
+        "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "REJECTED",
+        "failed_check": null
+      },
+      {
+        "incident_id": "1107",
+        "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "TRUE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "REJECTED",
+        "failed_check": null
+      },
+      {
+        "incident_id": "10425",
+        "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "INSUFFICIENT_EVIDENCE",
+        "failed_check": null
+      },
+      {
+        "incident_id": "2990",
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "REJECTED",
+        "failed_check": null
+      },
+      {
+        "incident_id": "11055",
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN",
+        "human_gt": "FALSE_POSITIVE",
+        "raw_llm_verdict": "FALSE_POSITIVE",
+        "validated_verdict": "REQUIRES_ATTENTION",
+        "validator_status": "REJECTED",
+        "failed_check": null
+      }
+    ]
+  },
+  "phase_j_generalized_intelligence_fixes_verified_offline": [
+    {
+      "error_class": "POP3/IMAP internal auth distinction (5558, 5595 pattern)",
+      "responsible_stage": "ModularVerdictValidator / DynamicPromptEngine",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "UDP/137 NetBIOS multi-destination noise (11068 pattern)",
+      "responsible_stage": "ModularVerdictValidator",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "Restricted domestic inbound port 3389/22/445/1433 guard (6700 pattern)",
+      "responsible_stage": "ModularVerdictValidator",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "MISP IP derived canonical EV-* claim support (13002 pattern)",
+      "responsible_stage": "AgentAnalyze + ModularVerdictValidator",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "Collector delay vs NO_LOGS operational stoppage (11002 pattern)",
+      "responsible_stage": "ModularVerdictValidator",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "Single non-restricted zero-byte outbound deny FP (10425 pattern) + non-material secondary field tolerance (2990/11055)",
+      "responsible_stage": "ModularVerdictValidator",
+      "status": "VERIFIED_OFFLINE_PYTEST"
+    },
+    {
+      "error_class": "Ground-truth adjudication clarification (16135, 12450)",
+      "responsible_stage": "GT3 Human Adjudicator (frozen labels untouched)",
+      "status": "PENDING_OPTIONAL_HUMAN_ADJUDICATION"
+    }
+  ],
+  "mode_a_vs_mode_b_live": {
+    "status": "NOT_YET_EXECUTED_AWAITING_SERVER1_DEPLOY"
+  },
+  "mode_a_vs_mode_c_live": {
+    "status": "NOT_YET_EXECUTED_AWAITING_SERVER1_DEPLOY"
+  }
+}

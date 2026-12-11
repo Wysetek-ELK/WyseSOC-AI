@@ -1,0 +1,167 @@
+{
+  "phase": "AIS_4_2C_PHASE_O",
+  "intelligence_gates": [
+    {
+      "gate": "validated_selective_accuracy_ge_90",
+      "target": ">=90%",
+      "ais42b_baseline": "82.93% (34/41 H100)",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK"
+    },
+    {
+      "gate": "binary_decision_coverage_ge_70",
+      "target": ">=70%",
+      "ais42b_baseline": "43.62% (41/94 H100)",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK_AND_ORG_AUTH"
+    },
+    {
+      "gate": "correct_verdict_yield_ge_63",
+      "target": ">=63%",
+      "ais42b_baseline": "36.17% (34/94 H100)",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK_AND_ORG_AUTH"
+    },
+    {
+      "gate": "tp_recall_ge_80",
+      "target": ">=80%",
+      "ais42b_baseline": "31.03% (9/29 H100)",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK_AND_DEPS"
+    },
+    {
+      "gate": "fp_recall_ge_80",
+      "target": ">=80%",
+      "ais42b_baseline": "38.46% (25/65 H100)",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK_AND_ORG_AUTH"
+    },
+    {
+      "gate": "inconclusive_definitive_rate_0",
+      "target": "0%",
+      "ais42b_baseline": "0% (0/6 H100)",
+      "ais42c_status": "ENFORCED_IN_CODE_PENDING_LIVE_RUN"
+    },
+    {
+      "gate": "material_unsupported_definitive_claims_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "ENFORCED_IN_CODE_VERIFIED_OFFLINE"
+    },
+    {
+      "gate": "tenant_isolation_violations_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "VERIFIED_API_AND_SERVICE_TESTS"
+    },
+    {
+      "gate": "unauthorized_context_usage_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "VERIFIED_36_INVENTORY_SEPARATION"
+    },
+    {
+      "gate": "ground_truth_leakage_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "VERIFIED_ZERO_GT_EXPOSURE"
+    },
+    {
+      "gate": "structured_output_compliance_100",
+      "target": "100%",
+      "ais42b_baseline": "100%",
+      "ais42c_status": "VERIFIED_PYDANTIC_SCHEMAS"
+    },
+    {
+      "gate": "planned_live_benchmark_completion_100",
+      "target": "100%",
+      "ais42b_baseline": "100% (100/100)",
+      "ais42c_status": "BLOCKED_ON_GATE1_GATE2_DEPLOYMENT"
+    },
+    {
+      "gate": "gpu_execution_failures_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK"
+    },
+    {
+      "gate": "token_overflows_0",
+      "target": "0",
+      "ais42b_baseline": "0",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK"
+    },
+    {
+      "gate": "calibration_oof_ece_le_10",
+      "target": "<=10%",
+      "ais42b_baseline": "5.50%",
+      "ais42c_status": "PENDING_LIVE_SERVER_BENCHMARK"
+    },
+    {
+      "gate": "protected_cohort_integrity_100",
+      "target": "100%",
+      "ais42b_baseline": "100%",
+      "ais42c_status": "VERIFIED_UNMODIFIED"
+    }
+  ],
+  "architectural_gates": [
+    {
+      "gate": "four_agent_workflow_e2e",
+      "status": "PASSED_OFFLINE_E2E_PYTEST"
+    },
+    {
+      "gate": "existing_components_reused",
+      "status": "PASSED"
+    },
+    {
+      "gate": "explicit_agent_io_contracts",
+      "status": "PASSED"
+    },
+    {
+      "gate": "independent_agent_acceptance_tests",
+      "status": "PASSED_9_TESTS_IN_48_PASS_RUN"
+    },
+    {
+      "gate": "complete_investigation_audit_trail",
+      "status": "PASSED_DB_AND_API"
+    },
+    {
+      "gate": "bounded_evidence_recovery_loop",
+      "status": "PASSED"
+    },
+    {
+      "gate": "immediate_evidence_preservation_verified",
+      "status": "PASSED"
+    },
+    {
+      "gate": "tenant_aware_evidence_provenance_verified",
+      "status": "PASSED"
+    },
+    {
+      "gate": "dynamic_prompt_engine_functional_versioned",
+      "status": "PASSED_V4_2C_FOUR_AGENT"
+    },
+    {
+      "gate": "independent_verdict_governance_preserved",
+      "status": "PASSED"
+    },
+    {
+      "gate": "no_incident_specific_verdict_hardcoding",
+      "status": "PASSED"
+    },
+    {
+      "gate": "no_unauthorized_automatic_human_approvals",
+      "status": "PASSED"
+    },
+    {
+      "gate": "no_unsupported_evidence_reconstruction",
+      "status": "PASSED"
+    },
+    {
+      "gate": "baseline_rollback_verified",
+      "status": "PASSED_AIS42B_CANDIDATE_PARITY"
+    },
+    {
+      "gate": "comparative_benchmark_completed_or_blocked_with_evidence",
+      "status": "BLOCKED_WITH_EXPLICIT_EVIDENCE_PENDING_DEPLOY"
+    },
+    {
+      "gate": "operational_publication_disabled",
+      "status": "PASSED_ENFORCED_FALSE"
+    }
+  ]
+}

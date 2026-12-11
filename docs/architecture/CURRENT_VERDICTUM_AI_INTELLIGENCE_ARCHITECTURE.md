@@ -4,12 +4,12 @@
 - **Document Type:** Living Architecture Document
 - **Project:** Verdictum AI (`SOC-AI-Agent`)
 - **Organization:** Wysetek Systems Technologists Pvt. Ltd.
-- **Revision:** FSD 1.1 — Authoritative FortiSIEM Dependency Integration, Compatibility Remediation & Deterministic Validation
+- **Revision:** AIS 4.2c — Investigation-Centric Four-Agent Intelligence Architecture (`Understand → Investigate → Verify → Analyze → Govern → Publish`), Dynamic Prompt Engine & Immediate Evidence Preservation
 - **Priority:** High
 - **Owner Role:** Architecture / Engineering
-- **Status:** Maintained (FSD 1.1 deployed at `dc3d420` on `verdictum-core-01` at Alembic `024_ais40_perf_and_aaa_indexes`; all `20/20` `AIS_4_1_DEV20` FortiSIEM dependencies authoritatively resolved & verified live on Server 1 UAT [`0` unresolved, `0` CMDB-inferred]; `26/26` FSD 1.1 & regression pytest tests pass; Server 2 `Qwen/Qwen3-14B-AWQ` `OFFLINE` & untouched)
+- **Status:** Maintained (AIS 4.2c Four-Agent architecture implemented & verified locally at Alembic `025_ais42c_four_agent_and_evidence_preservation`; Server 1 deployed baseline at `f7620078dc9902c13f973044ffd953ddd4c00790` [AIS 4.2b] preserved for rollback; live comparative Mode A/B/C Server 1/2 benchmarks awaiting UPLA Gate 1/2 deployment)
 - **Authoritative Source Path:** `docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md`
-- **Last Verified:** 2026-12-04T20:42:00+05:30
+- **Last Verified:** 2026-12-11T13:45:00+05:30
 
 > **Status Classification Legend:** `IMPLEMENTED_AND_VERIFIED` | `IMPLEMENTED_NOT_VERIFIED` | `PARTIALLY_IMPLEMENTED` | `PROPOSED` | `FUTURE` | `BLOCKED`
 
@@ -27,58 +27,29 @@ The platform operates across a two-server native Linux topology:
 
 ## 2. Current Intelligence Architecture
 
-The AIS 3.2a/3.2b hybrid intelligence architecture executes deterministic evidence processing and correlation *before* LLM inference, and applies independent verdict governance *after* LLM inference:
+The **AIS 4.2c** investigation-centric intelligence architecture consolidates Verdictum AI's deterministic, tool-driven, and LLM-assisted components into a modular **Four-Agent Intelligence Orchestrator** (`Understand → Investigate → Verify → Analyze → Govern → Publish`), while preserving the AIS 4.2b (`AIS42B-CANDIDATE`) single-pass hybrid path for baseline comparison and rollback:
 
 ```mermaid
 flowchart TD
-    A[FortiSIEM Incident] --> B[Incident Evidence Collection]
-    B --> C[Original Raw Events]
-    B --> D[Original Correlation Rule]
-    B --> E[Verified Organizational Context]
-
-    C --> F[Deterministic Evidence Engine]
-    D --> G[Correlation Execution Engine]
-    F --> G
-
-    F --> H[Verified Intelligence Package]
-    G --> H
-    E --> H
-
-    H --> I[Universal Prompt Engine]
-    I --> J[Verdictum Cortex - Qwen3 14B AWQ]
-
-    J --> K[Proposed LLM Assessment]
-    K --> L[Independent Verdict Governance]
-    H --> L
-
-    L --> M[ACCEPT]
-    L --> N[REPAIR]
-    L --> O[REPLACE]
-    L --> P[HOLD]
-
-    M --> Q[Governed Outcome]
-    N --> Q
-    O --> Q
-    P --> Q
-
-    Q --> R[True Positive]
-    Q --> S[False Positive]
-    Q --> T[Analyst Review]
-    Q --> U[Not Issued]
-
-    Q --> V[Verdict Persistence and Audit Trail]
-    V --> W[Verdictum AI Incident Interface]
-    V --> X[Independent Evaluation]
-
-    Y[Human Certified Ground Truth] --> X
+    A[FortiSIEM Incident Ingestion] --> B[Immediate Evidence Preservation]
+    B --> C[Intelligence Orchestrator - Bounded & Tenant-Isolated]
+    C --> D[Agent 1: UNDERSTAND - Deterministic Rule & Contract]
+    D --> E[Agent 2: INVESTIGATE - Tool-Driven Acquisition & Context]
+    E --> F[Agent 3: VERIFY - 11-Dimension Deterministic Verification]
+    F -->|Missing or Conflicting Evidence| E
+    F --> G[Agent 4: ANALYZE - Dynamic Prompt Engine + Qwen3 14B AWQ]
+    G --> H[Independent Verdict Governance + Modular Validator]
+    H --> I[Trustworthy Verdict - Operational Publication Disabled]
 ```
 
-### Verified Implementation Alignment & AIS 3.3 Production-Benchmark Unification
-- **Shared Production Path (`verdict_pipeline.py`)**: Live triage (`AIVerdictService`), Celery workers (`tasks.py`), FortiSIEM scheduler (`fortisiem_scheduler.py`), Dry-Run (`DryRunService`), and Policy Simulation (`PolicySimulationService`) all invoke `run_shared_verdict_pipeline()`, which builds `VerifiedIntelligencePackage`, checks `DeterministicCacheService`, invokes `Qwen/Qwen3-14B-AWQ`, and applies `VerdictGovernanceEngine.govern()`.
-- **Unified Prompt Construction & Validation Parity (AIS 3.3)**:
-  - **Production Live Triage (`verdict_pipeline.py`) & Benchmark Mode B (`ais32_benchmark_service.py`)** both construct hybrid prompts via `UniversalPromptEngine.compose_prompt(mode="MODE_B", ...)` (`AIS32A_HYBRID_v3.2a.1`), using identical `prioritize_evidence_records` ordering before `IntelligencePackageBuilder.build_package`, identical `ModularVerdictValidator.validate()` enforcement whenever `DynamicRuleContract` is active, and passthrough `OpenAICompatibleProvider.build_system_instruction()` (returning the pre-built canonical prompt verbatim without double-wrapping when Section 10 is present).
-  - **Fallback Compatibility**: Non-contract fallback paths continue using `PolicyCompilerService.compile_policy()` + `TokenBudgetService.budget_prompt()`.
-- **Strict Ground Truth Isolation**: `Human Certified Ground Truth` (`historical_ground_truth`, `analyst_verdict_reviews`, `benchmark_cohort_items.certified_verdict`) is structurally excluded from `build_model_facing_payload()`, `UniversalPromptEngine`, `IntelligencePackageBuilder`, and `VerdictGovernanceEngine`, and is joined exclusively inside `AIS32BenchmarkService.evaluate_run()` / `AIS31BenchmarkService.evaluate_run()`.
+### Verified Implementation Alignment & AIS 4.2c Four-Agent Consolidation
+- **Modular Four-Agent Services (`backend/app/services/agents/`)**:
+  - `AgentUnderstand` (`agent_understand.py`, deterministic): Reuses `RuleIntelligenceEngine`, `RuleExpressionParser`, `RuleMappingService`, and `VerdictSemanticsEngine` to emit `InvestigationRequirementsContract` (explicitly forbidding any preliminary verdict).
+  - `AgentInvestigate` (`agent_investigate.py`, tool-driven): Reuses `FortiSIEMService`, `DependencyResolutionService`, `OrganizationalContextService`, and `VerifiedSemanticRetrievalService`; executes `EvidencePreservationService.preserve_incident_evidence()` immediately after ingestion (`IngestionService`) and classifies historical availability using the 6-state taxonomy (`CONFIRMED_RETENTION_EXPIRY`, `INCORRECT_QUERY_SCOPE`, `CONNECTOR_OR_PERMISSION_FAILURE`, `EVIDENCE_NOT_RETRIEVED`, `GENUINE_ZERO_OBSERVED_EVENTS`, `CONFIRMED_NON_OCCURRENCE`).
+  - `AgentVerify` (`agent_verify.py`, deterministic): Verifies all 11 dimensions with 6-state outputs (`VERIFIED`, `PARTIALLY_VERIFIED`, `MISSING`, `CONFLICTING`, `UNAVAILABLE`, `NOT_APPLICABLE`), constructs `VerifiedIntelligencePackage`, and emits bounded `EvidenceAcquisitionRequest`s back to Agent 2.
+  - `DynamicPromptEngine` (`dynamic_prompt_engine.py`) & `AgentAnalyze` (`agent_analyze.py`, LLM-assisted): Caches rule-level instructions strictly by `(rule_id, rule_version, contract_hash, prompt_version)` without cross-tenant or cross-incident leakage, enforces `<UNTRUSTED_INCIDENT_DATA>` delimiters and `8,192`-token ceiling, and emits structured `AgentAnalyzeOutput`.
+  - `FourAgentOrchestrator` (`orchestrator.py`): Coordinates bounded concurrency (`Semaphore(4)`), bounded feedback loops (`max_retries=2`, `time_budget_seconds=120.0`, `query_budget=12`), durable `FourAgentInvestigationTrace` persistence, and independent governance (`VerdictGovernanceEngine`, `ModularVerdictValidator`, `ValidatorTransitionTracker`) with operational verdict publication disabled.
+- **Shared Production & Benchmark Parity (`verdict_pipeline.py`, `ais32_benchmark_service.py`)**: `AIS42C-*` / `MODE_C` routes through the Four-Agent pipeline, while `AIS42B-CANDIDATE` / `MODE_A` / `MODE_B` remain intact for reproducible baseline comparison and rollback.
 
 ---
 
@@ -193,7 +164,7 @@ Implemented in `backend/app/services/verdict_governance_engine.py` (`GOVERNANCE_
 
 - **Production Database**: PostgreSQL 16+ on Verdictum Core (`verdictum-core-01`, `pool_size=20`, `max_overflow=10`, `pool_recycle=1800s`).
 - **Local Development / Test Database**: SQLite (`aiosqlite` / `sqlite3` at `backend/ai_verdict.db`; tests use isolated temporary SQLite databases migrated via Alembic).
-- **Schema Management**: Alembic (`backend/alembic/versions/001` through `024_ais40_perf_and_aaa_indexes`). Runtime DDL is strictly forbidden (`main.py` legacy inline `ALTER TABLE users ADD COLUMN customer` removed cleanly in AIS 4.0). Migration `021` extends `rules` and adds versioning/mapping tables; Migration `022` widens `rules.data_source`; Migration `023` extends `rule_dependencies` with governance/provenance/policy/window fields; Migration `024_ais40_perf_and_aaa_indexes` non-destructively adds `revoked_tokens`, `users.token_invalid_before`, and 7 composite indexes (`incidents(customer, created_at)`, `incidents(rule_id, severity)`, `investigations(status, updated_at)`, `rules(organization_scope, parse_status)`, `audit_logs(created_at, action)`, `rule_dependencies(siem_instance_id, organization_scope, status)`, `ais32_execution_records(mode, gpu_provenance, execution_status, created_at)`) while preserving all operational rows, `rule_versions`, `AIS_3_3_PILOT_COHORT`, and `historical_ground_truth`.
+- **Schema Management**: Alembic (`backend/alembic/versions/001` through `025_ais42c_four_agent_and_evidence_preservation`). Runtime DDL is strictly forbidden (`main.py` legacy inline `ALTER TABLE users ADD COLUMN customer` removed cleanly in AIS 4.0). Migration `021` extends `rules` and adds versioning/mapping tables; Migration `022` widens `rules.data_source`; Migration `023` extends `rule_dependencies` with governance/provenance/policy/window fields; Migration `024_ais40_perf_and_aaa_indexes` non-destructively adds `revoked_tokens`, `users.token_invalid_before`, and 7 composite indexes; Migration `025_ais42c_four_agent_and_evidence_preservation` non-destructively adds `evidence_preservation_snapshots` and `four_agent_investigation_traces` while preserving all operational rows, `rule_versions`, `AIS_3_3_PILOT_COHORT`, and `historical_ground_truth`.
 - **Backup & Recovery**: `deployment/scripts/backup_db.sh` updated cleanly in AIS 4.0 to produce both compressed PostgreSQL custom-format archives (`pg_dump -Fc -Z 6`) and gzipped SQL portability dumps with `.sha256` verification manifests and optional replication to `EXTERNAL_BACKUP_DIR`; offline `create_backup` / `restore_backup` SHA-256 dry-run verification passes (`test_backup_restore.py`). Automated off-host cron scheduling / WAL archiving onto dedicated storage remains tracked under `VAI-6`.
 
 ```mermaid
@@ -301,7 +272,7 @@ flowchart LR
 Next.js 16.4.5 App Router (`frontend/src/app/`, 21 compiled App Router entries after AIS 4.0 `VAI-17` removal of 13 shadowed legacy wrapper pages while preserving all 15 Next.js `redirects()` in `next.config.ts`) with Tailwind CSS Obsidian/Classic theme and cookie-first sliding-refresh session client (`AppContext.tsx`, `lib/api.ts`):
 - **Role-Aware Navigation & Workspace Clarity (`Sidebar.tsx`, `Header.tsx`, `page.tsx`)**: SOC Analysts & Read-Only Viewers see streamlined operational navigation (`Agent Mission Control` with 4 SOC Quick Actions, `AI Triage Workbench`, `Telemetry Hub`, `Human Review Queue`, `Verdictum Sentinel`, `Detection Intelligence`, `Agent Memory`, `Verdict Intelligence`, and `Governance & Access`), while Administrators additionally access engineering/control consoles (`Agent Intelligence Studio`, `Agent Simulation Lab`, `Inference Control`, `Agent Configuration`, `Verdictum AI Admin Guide`, and `ServerInfrastructureMonitor`). Header surfaces authorized `Tenant Scope` badge (`user.customer || "GLOBAL"`).
 - **Copilot (`/soc-chatbot`)**: Verdictum Sentinel streaming copilot with context-aware token budgeting and AIS 4.0 smart scroll (`chatViewportRef`, `isNearBottomRef`, `Jump to latest` button respecting manual scroll-up during streaming).
-- **Agent Intelligence Studio (`/agent-intelligence-studio`), Blind Review (`/human-review-queue`), and Rule Management (`/detection-intelligence`)**: Preserved with full AIS 3.2/3.5/3.6a intelligence contracts, double-blind safeguards, and FSI 1.0 XML import/reparse workflows. Under AIS 4.1 Cycle 4c UI architecture correction, the main `/agent-intelligence-studio` landing page hosts two top-level tabs (**Detection Rules Directory** and **Organizational Intelligence** at `?tab=organizational_intelligence`) so tenant-level organizational context management (tenant selector, create/edit/discover, verification status, approval controls, and `AuditLog` audit history) is accessible without selecting any rule, while individual rule workspaces display only rule-relevant organizational context and a link back to the centralized registry.
+- **Agent Intelligence Studio (`/agent-intelligence-studio`), Blind Review (`/human-review-queue`), and Rule Management (`/detection-intelligence`)**: Preserved with full AIS 3.2/3.5/3.6a intelligence contracts, double-blind safeguards, and FSI 1.0 XML import/reparse workflows. Under AIS 4.1 Cycle 4c UI architecture correction, the main `/agent-intelligence-studio` landing page hosts two top-level tabs (**Detection Rules Directory** and **Organizational Intelligence** at `?tab=organizational_intelligence`) so tenant-level organizational context management is accessible without selecting any rule. Under **AIS 4.2c**, `FourAgentTimelinePanel.tsx` integrates cleanly inside `Ais32IntelligencePanel.tsx` to display the 7-step incident investigation timeline (`Incident Received → Understand → Investigate → Verify → Analyze → Verdict Governance → Completed/Escalated`), per-stage status/duration/gaps/retries, completeness, certification, dynamic prompt version, and backend-enforced tenant isolation.
 
 ---
 
@@ -415,6 +386,8 @@ flowchart LR
 | **AIS 4.1 C4d–C4f** | 2026-12-08 | `evidence_sufficiency_engine.py`, `universal_prompt_engine.py`, `modular_verdict_validator.py`, `verdict_semantics_engine.py`, `verdict_governance_engine.py`, `model_claim_extractor.py`, `intelligence_package_builder.py`, `verdict_pipeline.py`, `ground_truth_certification_service.py`, `ais32_benchmark_service.py`, `ais32_intelligence.py` (`VAI-59`) | Completed Cycle 4d–4e.1 blind GT-3 adjudication (`20/20` `GT3_CERTIFIED`, `0` conflicts: `18` FP, `2` TP) and Cycle 4f generalized fixes (`AIS41-C4F-CANDIDATE`): removed uncertified `external-resource` auto-tampering override (`11990`), fixed `NARR-BLOCKED-FALLACY` false positive on `"No threat intel matches"` and hyphenated event ID checks, added numeric+unit claim comparison (`"0 bytes"` == `"0"`), and wired live operational rule-version/dependency parity into `verdict_pipeline.py` (`NO ARCHITECTURAL CHANGE — VERIFIED`). |
 | **AIS 4.1 C4f.1** | 2026-12-09 | `ais32_benchmark_service.py`, `ais31_benchmark_service.py`, `ais32_intelligence.py`, `ground_truth.py`, `AcceptanceThresholdsModal.tsx`, `Ais32IntelligencePanel.tsx`, `agent-intelligence-studio/page.tsx`, `lib/api.ts` (`VAI-60`) | Enabled `Agent Intelligence Studio -> More Actions -> Acceptance Thresholds` modal exposing the 12 exact preregistered Cycle 5 thresholds, frozen `AIS41-C4F-CANDIDATE`/`Qwen3-14B-AWQ` `configuration_hash`, tenant-isolated DB GT-3 reconciliation for `AIS_3_0_INDEPENDENT_HOLDOUT_100`, Administrator/global `SOC_Manager` approval/revocation with persistent `AuditLog` binding, tamper rejection (`extra="forbid"` / RBAC), and Cycle 5 live execution gating across `AIS32`/`AIS31` runners (`NO ARCHITECTURAL CHANGE — VERIFIED`). |
 | **AIS 4.2** | 2026-12-09 | `organizational_context_service.py`, `deterministic_evidence_engine.py`, `intelligence_package.py`, `intelligence_package_builder.py`, `evidence_sufficiency_engine.py`, `universal_prompt_engine.py`, `model_claim_extractor.py`, `modular_verdict_validator.py`, `verdict_trustworthiness_engine.py`, `calibration_evaluation_service.py`, `verdict_semantics_engine.py`, `ais32_benchmark_service.py`, `ais32_intelligence.py`, `Ais32IntelligencePanel.tsx` (`VAI-62`) | Generalized Verdict Intelligence recovery (`AIS42-CANDIDATE`, `AIS42_GENERALIZED_v4.2-generalized`): B1/B2/B3 dataset governance & fresh holdout builder, 13-type org context with strict scope/schedule/revocation/checklist, 7-stage deterministic analytical separation & bogon/firewall/log-stoppage semantics, ablation modes A–E, validator precision fixes (negated TI, same-event TI, bogon FP, narrative guard), evidence-based `EvidenceConfidenceCalibrator` + `evaluate_calibration_suite()`, and Studio calibration/validator metrics [`IMPLEMENTED_AND_TESTED_LOCALLY`; live Server 1/2 benchmarks & blind GT-3 pending]. |
+| **AIS 4.2b** | 2026-12-11 | `organizational_context_service.py`, `rule_intelligence_engine.py`, `deterministic_evidence_engine.py`, `fortisiem_service.py`, `universal_prompt_engine.py`, `modular_verdict_validator.py`, `calibration_evaluation_service.py`, `ais32_benchmark_service.py` (`VAI-64`) | Deployed `f7620078dc9902c13f973044ffd953ddd4c00790`: tenant isolation quarantine, 16-point contract verification (`21` `HUMAN_APPROVAL_PENDING`), 5-state completeness taxonomy, browsing/bogon/EPS validator precision, OOF empirical calibration (`5.5%` ECE), H100 `82.93%` selective acc / `36.17%` yield (`NO ARCHITECTURAL CHANGE — VERIFIED`). |
+| **AIS 4.2c** | 2026-12-11 | `schemas/four_agent.py`, `models/four_agent.py`, Mig `025`, `services/agents/*` (`agent_understand.py`, `agent_investigate.py`, `agent_verify.py`, `dynamic_prompt_engine.py`, `agent_analyze.py`, `orchestrator.py`), `ingestion_service.py`, `fortisiem_service.py`, `verdict_pipeline.py`, `modular_verdict_validator.py`, `verdict_governance_engine.py`, `ais32_benchmark_service.py`, `api/ais32_intelligence.py`, `FourAgentTimelinePanel.tsx` (`VAI-65`) | **Intentional Architecture Consolidation (`Understand → Investigate → Verify → Analyze → Govern → Publish`)**: Consolidated existing services into modular Four-Agent Orchestrator with explicit I/O contracts, immediate post-ingestion evidence preservation (`EvidencePreservationSnapshot`), 6-state historical availability taxonomy, 11-dimension deterministic Agent 3 verification + bounded reinvestigation loop, `DynamicPromptEngine` (`v4.2c-four-agent`) with rule-level instruction caching, `ValidatorTransitionTracker`, generalized Phase J fixes, and Agent Intelligence Studio timeline [`IMPLEMENTED_AND_TESTED_LOCALLY`; UPLA Gate 1/2 deployment & live Mode A/B/C benchmarks pending]. |
 
 ---
 

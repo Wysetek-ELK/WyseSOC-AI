@@ -438,11 +438,67 @@ async def run_shared_verdict_pipeline(
     provider_factory: Optional[Callable[..., Any]] = None,
     simulated_output_fn: Optional[Callable[..., Dict[str, Any]]] = None,
     candidate_profile: Optional[str] = None,
+    use_four_agent: Optional[bool] = None,
 ) -> VerdictPipelineResult:
     """
-    Execute the complete AIS 2.1 policy compilation, evidence validation, inference,
+    Execute the complete AIS 2.1 / AIS 4.2c policy compilation, evidence validation, inference,
     claim grounding, and trustworthiness pipeline identically for Live Triage and Simulation.
     """
+    is_four_agent = (
+        bool(use_four_agent)
+        if use_four_agent is not None
+        else bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
+    )
+    if is_four_agent and db is not None:
+        from app.services.agents.orchestrator import FourAgentOrchestrator
+        chosen_p = str(model_provider_type or ("SIMULATED" if is_simulation else "OPENAI_COMPATIBLE")).upper().strip()
+        prov_inst = provider_factory() if provider_factory is not None else None
+        wf_res = await FourAgentOrchestrator.execute(
+            db,
+            incident=incident,
+            rule=rule,
+            mode="MODE_C",
+            candidate_profile=candidate_profile or "AIS42C-CANDIDATE",
+            provider_type=chosen_p,
+            provider_instance=prov_inst,
+            allow_live_siem_query=False,
+            verify_remote_tokenize=(chosen_p == "OPENAI_COMPATIBLE" and provider_factory is None),
+            enforce_approved_contract=False,
+            persist_trace=True,
+        )
+        analyze_out = wf_res.analyze_output
+        eff_v = wf_res.final_verdict
+        v_data = {
+            "incident_id": incident.incident_id,
+            "proposed_verdict": analyze_out.proposed_verdict if analyze_out else "REQUIRES_ATTENTION",
+            "verdict": eff_v,
+            "confidence": analyze_out.proposed_confidence if analyze_out else 0.0,
+            "reason": analyze_out.reasoning_summary if analyze_out else (wf_res.error_summary or ""),
+            "supporting_evidence": analyze_out.supporting_evidence_references if analyze_out else [],
+            "missing_evidence": analyze_out.missing_material_evidence if analyze_out else [],
+            "four_agent_trace_id": wf_res.trace_id,
+            "four_agent_workflow_state": wf_res.workflow_state.value,
+            "dynamic_prompt_version": analyze_out.dynamic_prompt_version if analyze_out else "",
+            "publication_status": wf_res.publication_status,
+            "operational_publication_enabled": wf_res.operational_publication_enabled,
+            "governance_decision": wf_res.governance_decision,
+            "validator_summary": wf_res.validator_summary,
+        }
+        return VerdictPipelineResult(
+            verdict_data=v_data,
+            early_exit=False,
+            provider_type_used=chosen_p,
+            is_abstained=(eff_v not in ("TRUE_POSITIVE", "FALSE_POSITIVE")),
+            effective_verdict=eff_v,
+            proposed_verdict=analyze_out.proposed_verdict if analyze_out else "REQUIRES_ATTENTION",
+            evidence_status=(wf_res.verified_context.sufficiency_state if wf_res.verified_context else "INSUFFICIENT"),
+            evidence_trace={
+                "four_agent_trace_id": wf_res.trace_id,
+                "workflow_state": wf_res.workflow_state.value,
+                "stage_count": len(wf_res.stage_traces),
+                "dynamic_prompt_version": analyze_out.dynamic_prompt_version if analyze_out else "",
+            },
+        )
     prov_factory = provider_factory or get_model_provider
     if db is not None:
         from sqlalchemy import inspect as sa_inspect

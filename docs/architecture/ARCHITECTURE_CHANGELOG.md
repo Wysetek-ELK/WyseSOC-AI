@@ -1,5 +1,18 @@
 # Verdictum AI — Architecture Changelog
 
+## AIS 4.2c: Investigation-Centric Four-Agent Architecture Consolidation, Dynamic Prompt Engine & Immediate Evidence Preservation (2026-12-11)
+
+- **Status:** `INTENTIONAL_ARCHITECTURE_CONSOLIDATION — IMPLEMENTED_AND_TESTED_LOCALLY` (Supersedes prior `NO ARCHITECTURAL CHANGE` entries; live Server 1 deployment via UPLA Gate 1/2 and Mode A/B/C comparative GPU benchmarks pending).
+- **Architecture Before & After:**
+  - **Before (AIS 4.2b, `f7620078`):** Single-pass hybrid pipeline (`verdict_pipeline.py` -> `IntelligencePackageBuilder` -> `UniversalPromptEngine` -> `Qwen/Qwen3-14B-AWQ` -> `ModularVerdictValidator` + `VerdictGovernanceEngine`) without explicit four-agent stage contracts, immediate post-ingestion preservation snapshots, bounded evidence-recovery feedback loop, or rule-level prompt instruction caching.
+  - **After (AIS 4.2c, `VAI-65`):** Consolidated existing working components into an investigation-centric **Four-Agent Intelligence Architecture** (`Understand → Investigate → Verify → Analyze → Govern → Publish`) while preserving the `AIS42B-CANDIDATE` baseline execution path for comparative benchmarking and rollback:
+    - **Database & Schema (`models/four_agent.py`, `schemas/four_agent.py`, Mig `025`):** Added non-destructive `evidence_preservation_snapshots` and `four_agent_investigation_traces` tables and strict Pydantic I/O contracts (`InvestigationRequirementsContract`, `InvestigationEvidenceBundle`, `VerifiedInvestigationContext`, `AgentAnalyzeOutput`, `FourAgentWorkflowResult`).
+    - **Agent 1 — `AgentUnderstand` (`services/agents/agent_understand.py`):** Deterministic incident/rule/AST/dependency/org-context requirements extraction explicitly forbidding any preliminary verdict.
+    - **Agent 2 — `AgentInvestigate` & `EvidencePreservationService` (`services/agents/agent_investigate.py`, `ingestion_service.py`, `fortisiem_service.py`):** Dynamic tool-driven acquisition with full provenance, immediate post-ingestion evidence preservation, and 6-state historical availability taxonomy preventing uncorroborated `EVIDENCE_UNAVAILABLE_RETENTION` assertions.
+    - **Agent 3 — `AgentVerify` (`services/agents/agent_verify.py`):** 11-dimension deterministic verifier emitting 6-state results and bounded `EvidenceAcquisitionRequest` items back to Agent 2.
+    - **Dynamic Prompt Engine & Agent 4 — `DynamicPromptEngine` & `AgentAnalyze` (`services/agents/dynamic_prompt_engine.py`, `agent_analyze.py`):** Refactored prompt assembly with rule-instruction caching keyed strictly by `(rule_id, rule_version, contract_hash, prompt_version)`, `<UNTRUSTED_INCIDENT_DATA>` delimiter isolation, and structured `AgentAnalyzeOutput`.
+    - **Orchestrator, Governance & Studio UI (`orchestrator.py`, `verdict_governance_engine.py`, `modular_verdict_validator.py`, `api/ais32_intelligence.py`, `FourAgentTimelinePanel.tsx`):** Bounded concurrency (`Semaphore(4)`), bounded feedback loops, `ValidatorTransitionTracker`, generalized Phase J refinements, tenant-isolated trace endpoints, and Studio timeline visualization with operational publication disabled.
+
 ## AIS 4.2: Generalized Verdict Intelligence, Verified Organizational Context, Deterministic Evidence Enhancement & Confidence Calibration (2026-12-09)
 
 - **Status:** `IMPLEMENTED_AND_TESTED_LOCALLY` (`NO ARCHITECTURAL TOPOLOGY OR DB SCHEMA CHANGE`; live Server 1 deployment via UPLA Gate 1/2, tenant-owner org context verification, Phase B2 fresh holdout blind GT-3 certification, and live Server 2 GPU benchmarks pending).

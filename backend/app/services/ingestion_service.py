@@ -716,6 +716,26 @@ class IngestionService:
         except Exception:
             pass
 
+        # AIS 4.2c Phase D: Immediate Evidence Preservation right after ingestion
+        try:
+            from app.services.agents.agent_investigate import EvidencePreservationService
+            from app.schemas.four_agent import EvidenceAvailabilityClass
+            avail = (
+                EvidenceAvailabilityClass.EVIDENCE_PRESENT
+                if len(raw_events) > 0
+                else EvidenceAvailabilityClass.EVIDENCE_NOT_RETRIEVED
+            )
+            await EvidencePreservationService.preserve_incident_evidence(
+                self.db,
+                incident=incident,
+                rule=rule,
+                raw_events=None,
+                availability_status=avail,
+                commit=True,
+            )
+        except Exception:
+            pass
+
         return "imported", f"Successfully imported incident {incident_id}"
 
     async def _auto_create_rule_from_incident(

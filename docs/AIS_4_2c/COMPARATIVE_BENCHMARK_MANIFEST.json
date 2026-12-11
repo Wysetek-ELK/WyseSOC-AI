@@ -1,0 +1,114 @@
+{
+  "phase": "AIS_4_2C",
+  "status": "NOT_YET_EXECUTED_AWAITING_GATE1_GATE2_DEPLOYMENT",
+  "baseline_manifest_ais42b": {
+    "phase": "AIS_4_2B",
+    "deployed_commit_sha": "f7620078dc9902c13f973044ffd953ddd4c00790",
+    "candidate_profile": "AIS42B-CANDIDATE",
+    "model": "Qwen/Qwen3-14B-AWQ",
+    "runs_executed": [
+      {
+        "run_key": "AIS42B-DEV20-CANDIDATE",
+        "cohort": "AIS_4_1_DEV20",
+        "role": "Pre-correction diagnostic DEV20 run",
+        "count": 20
+      },
+      {
+        "run_key": "AIS42B-DEV20-CANDIDATE-R2",
+        "cohort": "AIS_4_1_DEV20",
+        "role": "Frozen DEV20 bounded verification run",
+        "count": 20
+      },
+      {
+        "run_key": "AIS42B-H100-CANDIDATE",
+        "cohort": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+        "role": "Frozen Holdout100 sequential GPU regression run",
+        "count": 100
+      }
+    ],
+    "protected_cohorts": {
+      "protected_cohorts": {
+        "AIS_2_6E_FROZEN_20": {
+          "present": true,
+          "is_frozen": true,
+          "excluded_from_learning": true,
+          "item_count": 20,
+          "locked_reviews": 20,
+          "gt2_count": 20,
+          "gt3_count": 0
+        },
+        "AIS_3_0_INDEPENDENT_HOLDOUT_100": {
+          "present": true,
+          "is_frozen": true,
+          "excluded_from_learning": true,
+          "item_count": 100,
+          "locked_reviews": 245,
+          "gt2_count": 0,
+          "gt3_count": 100
+        },
+        "AIS_3_3_PILOT_COHORT": {
+          "present": true,
+          "is_frozen": true,
+          "excluded_from_learning": true,
+          "item_count": 40,
+          "locked_reviews": 0,
+          "gt2_count": 0,
+          "gt3_count": 0
+        }
+      },
+      "b1_dev_regression": {
+        "dev20_count": 20,
+        "holdout100_count": 100,
+        "combined_fids": 120
+      },
+      "b2_fresh_holdout": {
+        "cohort_key": "AIS_4_2_INDEPENDENT_HOLDOUT",
+        "present": false,
+        "is_frozen": false,
+        "count": 0,
+        "b1_fid_overlap": 0,
+        "b1_hash_overlap": 0,
+        "b3_fid_overlap": 0,
+        "b3_hash_overlap": 0
+      },
+      "b3_protected_pilot": {
+        "present": true,
+        "is_frozen": true,
+        "excluded_from_learning": true,
+        "item_count": 40,
+        "locked_reviews": 0,
+        "gt2_count": 0,
+        "gt3_count": 0
+      },
+      "isolation_verified": true
+    }
+  },
+  "modes": {
+    "MODE_A": {
+      "profile": "AIS42B-CANDIDATE",
+      "pipeline": "Existing AIS 4.2b pipeline (rollback baseline)",
+      "h100_status": "EXECUTED_IN_AIS_4_2B",
+      "dev20_status": "EXECUTED_IN_AIS_4_2B"
+    },
+    "MODE_B": {
+      "profile": "AIS42C-EQUIV",
+      "pipeline": "Four-agent architecture using equivalent baseline evidence & model parameters",
+      "h100_status": "PENDING_SERVER1_DEPLOYMENT",
+      "dev20_status": "PENDING_SERVER1_DEPLOYMENT"
+    },
+    "MODE_C": {
+      "profile": "AIS42C-CANDIDATE",
+      "pipeline": "Four-agent architecture + Dynamic Evidence Acquisition + Verification Feedback Loop + Dynamic Prompt Engine",
+      "h100_status": "PENDING_SERVER1_DEPLOYMENT",
+      "dev20_status": "PENDING_SERVER1_DEPLOYMENT"
+    }
+  },
+  "llm_identifier": "Qwen/Qwen3-14B-AWQ",
+  "gpu_host": "Server 2 Tesla T4",
+  "protected_cohorts_untouched": [
+    "AIS_2_6E_FROZEN_20",
+    "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "AIS_3_3_PILOT_COHORT",
+    "AIS_4_1_DEV20"
+  ]
+}

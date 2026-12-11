@@ -57,6 +57,10 @@ from app.models.rule_versioning import (
     RuleDependency,
     IncidentRuleMapping,
 )
+from app.models.four_agent import (
+    EvidencePreservationSnapshot,
+    FourAgentInvestigationTrace,
+)
 
 __all__ = [
     "Base",
@@ -119,4 +123,6 @@ __all__ = [
     "RuleImportStaging",
     "RuleDependency",
     "IncidentRuleMapping",
+    "EvidencePreservationSnapshot",
+    "FourAgentInvestigationTrace",
 ]

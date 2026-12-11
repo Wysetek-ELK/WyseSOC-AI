@@ -1327,7 +1327,13 @@ class FortiSIEMService:
             "duplicate_dropped_count": 0,
             "source_reported_total": None,
             "truncated_at_max": False,
+            "http_200_count": 0,
+            "http_error_statuses": [],
+            "probe_errors": [],
         }
+        http_200_count = 0
+        http_error_statuses: List[int] = []
+        probe_errors: List[str] = []
 
         for url, base_params, supports_paging in base_endpoints:
             collected: List[Dict[str, Any]] = []
@@ -1352,11 +1358,15 @@ class FortiSIEMService:
                         timeout=timeout,
                     )
                 except Exception as exc:
+                    probe_errors.append(str(exc)[:160])
                     logger.warning(f"Paginated triggeringEvents probe failed for {incident_id} on {url}: {exc}")
                     break
 
                 if res.status_code != 200:
+                    http_error_statuses.append(res.status_code)
                     break
+
+                http_200_count += 1
 
                 pages += 1
                 try:
@@ -1407,10 +1417,16 @@ class FortiSIEMService:
                     "duplicate_dropped_count": dup_dropped,
                     "source_reported_total": reported_total,
                     "truncated_at_max": len(collected) >= eff_max,
+                    "http_200_count": http_200_count,
+                    "http_error_statuses": http_error_statuses,
+                    "probe_errors": probe_errors,
                 }
             if best_events and (reported_total is None or len(best_events) >= reported_total):
                 break
 
+        best_meta["http_200_count"] = http_200_count
+        best_meta["http_error_statuses"] = http_error_statuses
+        best_meta["probe_errors"] = probe_errors
         return best_events, best_meta
 
     async def _enrich_triggering_events(
@@ -4045,16 +4061,33 @@ class FortiSIEMService:
                 except (ValueError, TypeError):
                     db_reported_count = None
                 if unique_cnt == 0:
-                    comp_status = "EMPTY_UPSTREAM"
-                    avail_class = (
-                        "EVIDENCE_UNAVAILABLE_RETENTION"
-                        if (frozen_db_count == 0 and should_run_event_query)
-                        else "ZERO_OBSERVED_EVENTS"
+                    from app.services.agents.agent_investigate import classify_historical_evidence_availability
+                    http_200_ok = int(pag_meta.get("http_200_count") or 0) > 0
+                    err_statuses = list(pag_meta.get("http_error_statuses") or [])
+                    probe_errs = list(pag_meta.get("probe_errors") or [])
+                    siem_ok = http_200_ok or (not probe_errs and not err_statuses and bool(detail_meta))
+                    probe_ctx = {
+                        "siem_reachable": siem_ok,
+                        "http_status": err_statuses[-1] if err_statuses else None,
+                        "error": probe_errs[-1] if probe_errs else None,
+                        "source_reported_count": source_count,
+                        "event_query_succeeded": bool(should_run_event_query and siem_ok),
+                        "retention_horizon_confirmed": False,
+                        "invalid_query_scope": False,
+                    }
+                    inc_ts_iso = None
+                    if inc.first_seen_epoch:
+                        from datetime import datetime, timezone
+                        ep_s = float(inc.first_seen_epoch) / (1000.0 if inc.first_seen_epoch > 1e11 else 1.0)
+                        inc_ts_iso = datetime.fromtimestamp(ep_s, tz=timezone.utc).isoformat()
+                    avail_enum, retention_reason = classify_historical_evidence_availability(
+                        raw_event_count=0,
+                        local_db_event_count=frozen_db_count,
+                        siem_probe_result=probe_ctx,
+                        incident_timestamp_utc=inc_ts_iso,
                     )
-                    retention_reason = (
-                        "Triggering events cache and bounded eventQuery over the historical incident "
-                        "correlation window both returned 0 events (upstream retention window likely expired)."
-                    )
+                    comp_status = "CONNECTOR_ERROR" if not siem_ok else "EMPTY_UPSTREAM"
+                    avail_class = avail_enum.value
                 elif source_count is not None and unique_cnt >= source_count:
                     comp_status = "COMPLETE"
                     avail_class = "COMPLETE"
@@ -4075,7 +4108,9 @@ class FortiSIEMService:
                     "frozen_db_event_count": frozen_db_count,
                     "db_reported_trigger_count": db_reported_count,
                     "frozen_db_mutated": False,
-                    "siem_reachable": True,
+                    "siem_reachable": bool(unique_cnt > 0 or int(pag_meta.get("http_200_count") or 0) > 0 or (not pag_meta.get("probe_errors") and not pag_meta.get("http_error_statuses"))),
+                    "http_status": (pag_meta.get("http_error_statuses") or [None])[-1],
+                    "error": (pag_meta.get("probe_errors") or [None])[-1],
                     "acquisition_method": acq_method,
                     "source_reported_count": source_count,
                     "retrieved_event_count": unique_cnt,

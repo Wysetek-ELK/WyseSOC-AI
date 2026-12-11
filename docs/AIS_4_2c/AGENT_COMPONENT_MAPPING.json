@@ -1,0 +1,103 @@
+{
+  "phase": "AIS_4_2C_PHASE_A",
+  "architecture_principle": "Understand -> Investigate -> Verify -> Analyze -> Govern -> Publish",
+  "server1_baseline_deployed_sha": "f7620078dc9902c13f973044ffd953ddd4c00790",
+  "components": [
+    {
+      "existing_module": "app/services/fortisiem_service.py",
+      "target_stage": "INGESTION_AND_AGENT_2_INVESTIGATE",
+      "action": "REUSE_AND_REFACTOR",
+      "notes": "Refactored empty-result probing to track HTTP 200 vs 403/404/406 vs DNS/network exceptions via 6-state taxonomy; zero fake EMPTY_UPSTREAM."
+    },
+    {
+      "existing_module": "app/services/ingestion_service.py",
+      "target_stage": "IMMEDIATE_EVIDENCE_PRESERVATION",
+      "action": "CONSOLIDATE_WITH_PRESERVATION",
+      "notes": "Triggers EvidencePreservationService.preserve_incident_evidence immediately post-ingestion & rule resolution."
+    },
+    {
+      "existing_module": "app/services/rule_intelligence_engine.py",
+      "target_stage": "AGENT_1_UNDERSTAND",
+      "action": "REUSE",
+      "notes": "Reused XML parser, AST extraction, DynamicRuleContract compilation, dependency extraction, without preliminary verdict."
+    },
+    {
+      "existing_module": "app/services/rule_mapping_service.py",
+      "target_stage": "AGENT_1_UNDERSTAND",
+      "action": "REUSE",
+      "notes": "Resolves authoritative rule_id and historical RuleVersion applicability cleanly."
+    },
+    {
+      "existing_module": "app/services/deterministic_evidence_engine.py",
+      "target_stage": "AGENT_2_AND_AGENT_3",
+      "action": "REUSE",
+      "notes": "Normalizes FortiSIEM UI/XML display names and canonical EV-* evidence records."
+    },
+    {
+      "existing_module": "app/services/dependency_resolution_service.py",
+      "target_stage": "AGENT_2_INVESTIGATE",
+      "action": "REUSE",
+      "notes": "Resolves Group@PH_SYS_* memberships and marks unresolved external groups honestly."
+    },
+    {
+      "existing_module": "app/services/organizational_context_service.py",
+      "target_stage": "AGENT_2_AND_AGENT_3",
+      "action": "REUSE",
+      "notes": "Strictly separates non-authorizing inventory (36 rows) from tenant-scoped EXPLICIT_AUTHORIZATION records."
+    },
+    {
+      "existing_module": "app/services/deterministic_rule_engine.py",
+      "target_stage": "AGENT_3_VERIFY",
+      "action": "REUSE",
+      "notes": "Verifies rule conditions, thresholds, correlation windows, and missing condition gaps deterministically."
+    },
+    {
+      "existing_module": "app/services/evidence_sufficiency_engine.py",
+      "target_stage": "AGENT_3_VERIFY",
+      "action": "CONSOLIDATE_INTO_AGENT_3",
+      "notes": "Feeds material vs immaterial completeness states into Agent 3 6-state verifier."
+    },
+    {
+      "existing_module": "app/services/universal_prompt_engine.py",
+      "target_stage": "AGENT_4_DYNAMIC_PROMPT_ENGINE",
+      "action": "REFACTOR_AND_WRAP",
+      "notes": "Preserves AIS42B-CANDIDATE path while exposing AIS42C-CANDIDATE DynamicPromptEngine integration & rule-instruction cache."
+    },
+    {
+      "existing_module": "app/services/model_provider/openai_compatible.py",
+      "target_stage": "AGENT_4_ANALYZE",
+      "action": "REUSE_UNCHANGED",
+      "notes": "Retains Qwen/Qwen3-14B-AWQ on Server 2 Tesla T4 and token overflow/lock controls."
+    },
+    {
+      "existing_module": "app/services/modular_verdict_validator.py",
+      "target_stage": "INDEPENDENT_VERDICT_GOVERNANCE",
+      "action": "REUSE_AND_REFINE",
+      "notes": "Adds use_ais42c precision fixes (non-material secondary field tolerance, POP3/IMAP auth, UDP/137 NetBIOS noise, domestic restricted ports, NO_LOGS operational stoppage, zero-byte deny) while preserving security controls."
+    },
+    {
+      "existing_module": "app/services/verdict_governance_engine.py",
+      "target_stage": "INDEPENDENT_VERDICT_GOVERNANCE",
+      "action": "REUSE_AND_INSTRUMENT",
+      "notes": "Adds non-benign conflict filter and ValidatorTransitionTracker."
+    },
+    {
+      "existing_module": "app/services/verdict_pipeline.py",
+      "target_stage": "INTELLIGENCE_ORCHESTRATOR",
+      "action": "CONSOLIDATE_ROUTING",
+      "notes": "Routes AIS42C-* profiles to FourAgentOrchestrator while keeping AIS42B-CANDIDATE reproducible rollback intact."
+    },
+    {
+      "existing_module": "app/services/ais32_benchmark_service.py",
+      "target_stage": "BENCHMARK_MODE_C",
+      "action": "EXTEND_REUSING_LOCK",
+      "notes": "Adds MODE_C (FOUR_AGENT) under existing sequential GPU execution lock."
+    },
+    {
+      "existing_module": "app/services/agents/*",
+      "target_stage": "FOUR_AGENT_ORCHESTRATION",
+      "action": "NEW_MODULAR_CONSOLIDATION",
+      "notes": "Thin modular orchestrator + 4 typed agents + DynamicPromptEngine within existing monolith (no separate microservices or LLMs)."
+    }
+  ]
+}

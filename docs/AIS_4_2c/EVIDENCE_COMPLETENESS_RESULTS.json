@@ -1,0 +1,51 @@
+{
+  "phase": "AIS_4_2C",
+  "baseline_ais42b_evidence_recovery": {
+    "phase": "AIS_4_2B_PHASE_E",
+    "h100_incidents_total": 100,
+    "h100_incidents_with_events": 62,
+    "h100_incidents_zero_events_retention_expired": 38,
+    "fortisiem_upstream_retention_probe_result": "EMPTY_UPSTREAM for Nov 18-26 2026 archived incidents; live acquisition verified on recent incident 31131 (100 events)",
+    "recoveries_implemented": [
+      "FortiSIEM UI/XML Display Name normalization added in DeterministicEvidenceNormalizer (Firewall Action, Sent Bytes64, Received Bytes64, Destination IP, Source IP, Destination TCP/UDP Port, Service Name, Raw Event Log)",
+      "incidentDetail JSON & incidentSrc/incidentTarget key-value parsing recovered for zero-event incidents in UniversalPromptEngine",
+      "5-state evidence availability taxonomy added (CONFIRMED_NON_OCCURRENCE, ZERO_OBSERVED_EVENTS, EVIDENCE_NOT_RETRIEVED, EVIDENCE_UNAVAILABLE_RETENTION, INSUFFICIENT_EVIDENCE)",
+      "Deterministic browsing telemetry profile generalized (>=90% {80,443,53}, zero restricted ports, bidirectional bytes, <=20% teardown) recovering 5/5 browsing scan FPs on H100",
+      "Perimeter probe classifier added (FOREIGN_MULTI_PORT_DENIED_PROBE vs DOMESTIC_INFRA_DENIED_NOISE)"
+    ]
+  },
+  "ais42c_6_state_taxonomy": [
+    "CONFIRMED_RETENTION_EXPIRY",
+    "INCORRECT_QUERY_SCOPE",
+    "CONNECTOR_OR_PERMISSION_FAILURE",
+    "EVIDENCE_NOT_RETRIEVED",
+    "GENUINE_ZERO_OBSERVED_EVENTS",
+    "CONFIRMED_NON_OCCURRENCE"
+  ],
+  "agent3_6_state_verification": [
+    "VERIFIED",
+    "PARTIALLY_VERIFIED",
+    "MISSING",
+    "CONFLICTING",
+    "UNAVAILABLE",
+    "NOT_APPLICABLE"
+  ],
+  "fortisiem_connector_fix": "Tracked http_200_count, http_error_statuses, and probe_errors in FortiSIEMService._fetch_paginated_triggering_events and acquire_complete_incident_events_snapshot so HTTP 403/404/406 or DNS/network errors no longer falsely report siem_reachable=True or EVIDENCE_UNAVAILABLE_RETENTION.",
+  "immediate_preservation": {
+    "table": "evidence_preservation_snapshots",
+    "dedup_unique_key": [
+      "customer",
+      "fortisiem_incident_id",
+      "snapshot_sha256"
+    ],
+    "verified_in_pytest": true
+  },
+  "unresolved_external_fortisiem_dependencies": [
+    "PH_SYS_DEVICE_Server",
+    "PH_SYS_EVENT_CodeInjectionExploit",
+    "PH_SYS_EVENT_HostLogonFailure",
+    "PH_SYS_EVENT_HostLogonSuccess",
+    "PH_SYS_EVENT_MultipleHostLogonFailure",
+    "PH_SYS_MAL_IP_MISP"
+  ]
+}
