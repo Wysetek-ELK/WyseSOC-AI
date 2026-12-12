@@ -1105,8 +1105,10 @@ class OrganizationalContextService:
                 if "VPN" in rule_u:
                     _add_manual_candidate(cust, "MAINTENANCE_WINDOW", fid, rule_raw)
                     _add_manual_candidate(cust, "CUSTOMER_EXCEPTION", fid, rule_raw)
-                if "DENY" in rule_u:
+                if "DENY" in rule_u or "DENIED" in rule_u:
                     _add_manual_candidate(cust, "SECURITY_POLICY", fid, rule_raw)
+                if "CLEARTEXT" in rule_u:
+                    _add_manual_candidate(cust, "SECURITY_POLICY", fid, rule_raw, dst_port)
 
         # Incorporate FortiSIEM CMDB devices & Domain includeRanges (strictly matching explicit org; quarantine ambiguous/unowned)
         ambiguous_cmdb_devices: List[Dict[str, Any]] = []

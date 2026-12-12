@@ -132,8 +132,25 @@ class ReasoningIntegrityEngine:
             r'without\s+bidirectional|failed\s+to\s+establish\s+bidirectional)\b',
             re.IGNORECASE,
         )
+        negated_unanswered_pattern = re.compile(
+            r'\b(?:no|zero|without|0|absence\s+of|not)\s+(?:\w+\s+){0,6}?'
+            r'(?:unanswered\s+probes|unanswered\s+rst)\b|'
+            r'\bunanswered_probes\s*=\s*0\b',
+            re.IGNORECASE,
+        )
 
-        has_unanswered_claim = bool(asserts_unanswered_pattern.search(narrative_lower))
+        has_unanswered_claim = False
+        for m_u in asserts_unanswered_pattern.finditer(narrative_lower):
+            phrase = m_u.group(0)
+            if "bidirectional" in phrase:
+                has_unanswered_claim = True
+                break
+            win_start = max(0, m_u.start() - 48)
+            win_end = min(len(narrative_lower), m_u.end() + 16)
+            if not negated_unanswered_pattern.search(narrative_lower[win_start:win_end]):
+                has_unanswered_claim = True
+                break
+
         if has_unanswered_claim and "scan.tcp_behavior_summary" in record_map:
             bidir = tcp_behavior["bidirectional_sessions"]
             unans = tcp_behavior["unanswered_probes"]
@@ -165,19 +182,27 @@ class ReasoningIntegrityEngine:
             r'denied\s+flows|traffic\s+was\s+denied|blocked\s+by\s+firewall\s+rules?)\b',
             re.IGNORECASE,
         )
-        if asserts_denied_pattern.search(narrative_lower) and "scan.tcp_behavior_summary" in record_map:
-            if not re.search(
-                r'\b(?:no|zero|without|0|absence\s+of)\s+(?:\w+\s+){0,2}(?:denied|blocked)\s+flows?\b',
-                narrative_lower,
-            ):
-                denied = tcp_behavior["denied_flows"]
-                if denied == 0:
-                    contradictions.append(
-                        "Contradiction: Model asserted traffic was denied or blocked flows, "
-                        "but observed telemetry confirms denied_flows=0."
-                    )
-                    if "REASONING_CONTRADICTION" not in reason_codes:
-                        reason_codes.append("REASONING_CONTRADICTION")
+        negated_denied_pattern = re.compile(
+            r'\b(?:no|zero|without|0|absence\s+of|not)\s+(?:\w+\s+){0,6}?(?:denied|blocked)\s+flows?\b|'
+            r'\bdenied_flows\s*=\s*0\b',
+            re.IGNORECASE,
+        )
+        has_denied_claim = False
+        for m_d in asserts_denied_pattern.finditer(narrative_lower):
+            win_start = max(0, m_d.start() - 48)
+            win_end = min(len(narrative_lower), m_d.end() + 16)
+            if not negated_denied_pattern.search(narrative_lower[win_start:win_end]):
+                has_denied_claim = True
+                break
+        if has_denied_claim and "scan.tcp_behavior_summary" in record_map:
+            denied = tcp_behavior["denied_flows"]
+            if denied == 0:
+                contradictions.append(
+                    "Contradiction: Model asserted traffic was denied or blocked flows, "
+                    "but observed telemetry confirms denied_flows=0."
+                )
+                if "REASONING_CONTRADICTION" not in reason_codes:
+                    reason_codes.append("REASONING_CONTRADICTION")
 
         # -------------------------------------------------------------
         # Check 3: Factual Inversion — Internal Scope vs External Targets

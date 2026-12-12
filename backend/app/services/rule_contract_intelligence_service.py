@@ -493,12 +493,14 @@ class RuleContractIntelligenceService:
             unsupported_ops=blocking_unsup_ops,
         )
 
-        # Detect staleness on existing certified contracts
+        # Detect staleness on existing certified contracts (never silently transfer approvals on definition or semantic drift)
         stale_reason: Optional[str] = None
         was_certified = existing_rec is not None and is_certified_contract_state(existing_rec.approval_state)
         if was_certified and existing_rec is not None:
             if existing_rec.rule_definition_hash and existing_rec.rule_definition_hash != contract.rule_definition_hash:
                 stale_reason = "RULE_DEFINITION_HASH_CHANGED"
+            elif existing_rec.contract_hash and existing_rec.contract_hash != contract.contract_hash:
+                stale_reason = "SEMANTIC_CONTRACT_HASH_CHANGED"
             elif not technically_verified:
                 stale_reason = f"VERIFICATION_FAILED:{','.join(blockers[:2]) or 'UNKNOWN'}"
 
@@ -575,13 +577,18 @@ class RuleContractIntelligenceService:
         actor_username: str = "system_inventory",
         persist: bool = True,
         limit: Optional[int] = None,
+        rule_ids: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Performs automated deterministic inventory, classification, incident-weighted prioritization,
-        and 16-point technical verification across ALL rules in PostgreSQL/SQLite.
-        Zero LLM calls. Preserves valid existing CERTIFIED contracts.
+        and 16-point technical verification across rules in PostgreSQL/SQLite.
+        Zero LLM calls. Preserves valid existing CERTIFIED contracts unless definition/semantics changed.
         """
         rules_stmt = select(Rule).order_by(Rule.name.asc())
+        if rule_ids:
+            clean_rids = [str(r).strip() for r in rule_ids if str(r).strip()]
+            if clean_rids:
+                rules_stmt = rules_stmt.where(or_(Rule.rule_id.in_(clean_rids), Rule.id.in_(clean_rids)))
         if limit is not None:
             rules_stmt = rules_stmt.limit(limit)
         rules = (await db.execute(rules_stmt)).scalars().all()
@@ -887,6 +894,8 @@ class RuleContractIntelligenceService:
                 "approved_organizational_context_types": org_types,
                 "is_supported_rule": arch_val != "GENERIC_UNKNOWN",
                 "contract_hash": c_hash,
+                "approved_by": rec.reviewer if rec else None,
+                "approved_at": rec.approved_at.isoformat() if (rec and rec.approved_at) else None,
                 "persisted": rec is not None,
                 "updated_at": rec.updated_at.isoformat() if (rec and rec.updated_at) else (rule.updated_at.isoformat() if rule.updated_at else None),
             }
@@ -1421,6 +1430,13 @@ class RuleContractIntelligenceService:
         db.add(batch_rec)
         await db.commit()
         CacheService.invalidate_rule_intelligence_caches()
+        try:
+            from app.services.manual_action_center_service import ManualActionCenterService
+            await ManualActionCenterService.reconcile_actions(
+                db, actor_username=actor_username, persist=True
+            )
+        except Exception:
+            pass
 
         return {
             "batch_id": batch_id,

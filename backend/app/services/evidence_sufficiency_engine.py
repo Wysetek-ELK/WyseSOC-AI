@@ -363,6 +363,7 @@ class EvidenceSufficiencyEngine:
         intel_package: Any = None,
         org_context: Optional[Dict[str, Any]] = None,
         contract: Optional[Any] = None,
+        candidate_profile: Optional[str] = None,
     ) -> PreLLMEvidenceSufficiencyResult:
         """
         Pre-LLM evidence sufficiency assessment separating material blockers from
@@ -585,6 +586,7 @@ class EvidenceSufficiencyEngine:
             (getattr(getattr(intel_package, "correlation_execution", None), "deterministic_summary", None) or {}).get("multi_event_distribution_summary")
             or {}
         )
+        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
         perimeter_probe_profile = str(dist_sum_pkg.get("perimeter_probe_profile") or "STANDARD")
         is_foreign_perimeter_probe = (
             canon_arch == "FIREWALL_SECURITY"
@@ -593,6 +595,12 @@ class EvidenceSufficiencyEngine:
         is_domestic_infra_noise = (
             canon_arch == "FIREWALL_SECURITY"
             and perimeter_probe_profile == "DOMESTIC_INFRA_DENIED_NOISE"
+            and (not is_ais42f or ("EXTERNAL" not in ip_dir and "INTERNAL_TO_INTERNAL" in ip_dir))
+        )
+        effective_probe_profile = (
+            "STANDARD_EXTERNAL_DENIED"
+            if (is_ais42f and perimeter_probe_profile == "DOMESTIC_INFRA_DENIED_NOISE" and not is_domestic_infra_noise)
+            else perimeter_probe_profile
         )
         is_bogon_unanswered = (
             canon_arch == "FIREWALL_SECURITY"
@@ -755,7 +763,7 @@ class EvidenceSufficiencyEngine:
                 "is_internal_denied_fw": is_internal_denied_fw,
                 "is_foreign_perimeter_probe": is_foreign_perimeter_probe,
                 "is_domestic_infra_noise": is_domestic_infra_noise,
-                "perimeter_probe_profile": perimeter_probe_profile,
+                "perimeter_probe_profile": effective_probe_profile,
                 "is_bogon_unanswered": is_bogon_unanswered,
                 "is_tunnel_vpn_mismatch": is_tunnel_vpn_mismatch,
                 "has_security_ctrl_disable": has_security_ctrl_disable,

@@ -50,8 +50,8 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         archetype="CONFIGURATION_MONITORING",
         detection_objective_type="CONFIGURATION_AUDIT",
         tp_semantics=(
-            "Confirmed configuration modification on firewall/network/security appliance that is "
-            "verified unauthorized or unapproved (lacks verified change ticket/approved config context)."
+            "Confirmed high-risk security-control tampering or verified unauthorized configuration modification "
+            "(absence of an ITSM change ticket alone establishes UNKNOWN authorization, not unauthorized intent)."
         ),
         fp_semantics=(
             "Configuration change is corroborated by an approved change ticket, maintenance window, "
@@ -68,8 +68,9 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         archetype="NETWORK_RECONNAISSANCE",
         detection_objective_type="SECURITY_THREAT",
         tp_semantics=(
-            "Confirmed horizontal host sweep or multi-port TCP scan from an unapproved/untrusted source "
-            "targeting internal or monitored assets without verified scanner authorization."
+            "Confirmed horizontal host sweep or multi-port TCP scan targeting restricted/sensitive ports "
+            "with unanswered/denied probes and verified unauthorized status or malicious threat intel "
+            "(unknown scanner authorization alone does not establish maliciousness)."
         ),
         fp_semantics=(
             "Source IP is verified in organizational context as an authorized vulnerability scanner, "
@@ -90,8 +91,9 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
             "or active policy-violating traffic matching rule criteria. Firewall deny/block does NOT automatically make a scan/probe FP."
         ),
         fp_semantics=(
-            "Traffic originates from verified authorized infrastructure, approved external service, or benign "
-            "enterprise web/application traffic with verified organizational/policy context."
+            "Traffic originates from verified explicitly authorized infrastructure, approved external service, "
+            "or benign enterprise web/application traffic with verified policy/telemetry context "
+            "(blocked action or internal IP alone does not establish FP)."
         ),
         inconclusive_semantics="Source/destination, firewall action, or authorization context is insufficient.",
         operational_is_tp_when_confirmed=False,
@@ -140,8 +142,8 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         archetype="DNS_SECURITY",
         detection_objective_type="SECURITY_THREAT",
         tp_semantics=(
-            "Confirmed anomalous/excessive DNS queries, DGA/tunneling indicators, or unauthorized DNS resolver usage "
-            "from non-resolver hosts without verified infrastructure authorization."
+            "Confirmed anomalous/excessive DNS queries with DGA/tunneling/threat-intel indicators, or verified "
+            "unauthorized external DNS resolver bypass (unknown authorization alone does not establish maliciousness)."
         ),
         fp_semantics=(
             "Source is a verified corporate DNS forwarder/resolver, authorized AD domain controller, or approved "
@@ -158,8 +160,8 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         archetype="DATA_TRANSFER",
         detection_objective_type="SECURITY_THREAT",
         tp_semantics=(
-            "Confirmed large or anomalous outbound transfer to an unapproved external destination, personal cloud, "
-            "or foreign endpoint without verified business authorization."
+            "Confirmed large or anomalous outbound transfer with corroborated threat-intel/C2/policy-prohibition "
+            "or verified unauthorized destination status (volume or unknown authorization alone does not prove exfiltration)."
         ),
         fp_semantics=(
             "Transfer matches verified authorized backup, corporate cloud destination, CDN, or approved data transfer "
@@ -176,8 +178,8 @@ DEFAULT_SEMANTIC_MAPPINGS: Dict[str, SemanticMappingRule] = {
         archetype="AUTHENTICATION_SECURITY",
         detection_objective_type="SECURITY_THREAT",
         tp_semantics=(
-            "Confirmed credential stuffing, brute force, account lockout storm, cleartext credential exposure, "
-            "or anomalous impossible-travel/foreign logon without verified user travel/VPN authorization."
+            "Confirmed credential stuffing, brute force, account lockout storm, confirmed permitted cleartext credential "
+            "exposure, or verified unauthorized impossible-travel logon (unknown authorization alone requires review)."
         ),
         fp_semantics=(
             "Verified authorized user/VPN travel, expired service account under documented rotation, or approved "
@@ -464,7 +466,7 @@ class VerdictSemanticsEngine:
     ) -> str:
         raw = str(archetype or "GENERIC_UNKNOWN").upper().strip()
         rid_l = str(rule_id or "").lower()
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-")):
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-")):
             if raw in ("POLICY_VIOLATION", "WEB_FILTER_POLICY") or "web_pol" in rid_l:
                 return "WEB_FILTER_POLICY"
             return CANONICAL_ARCHETYPE_MAP.get(raw, "GENERIC_UNKNOWN")
@@ -481,7 +483,7 @@ class VerdictSemanticsEngine:
         candidate_profile: Optional[str] = None,
     ) -> SemanticMappingRule:
         canon = cls.canonical_archetype(archetype, rule_id=rule_id, candidate_profile=candidate_profile)
-        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
+        if candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS42B-", "AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")) and canon in AIS41_C4_SEMANTIC_OVERRIDES:
             return AIS41_C4_SEMANTIC_OVERRIDES[canon]
         if candidate_profile and str(candidate_profile).startswith("AIS41-C3-") and canon in AIS41_C3_SEMANTIC_OVERRIDES:
             return AIS41_C3_SEMANTIC_OVERRIDES[canon]
@@ -538,7 +540,8 @@ class VerdictSemanticsEngine:
         issues: List[str] = []
         is_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
         is_c3 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        is_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
+        is_ais42e = is_ais42f or bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
         is_ais42b = is_ais42e or bool(candidate_profile and str(candidate_profile).startswith(("AIS42B-", "AIS42C-", "AIS42D-")))
         is_c4 = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
         is_c4d = is_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-")))
@@ -572,6 +575,10 @@ class VerdictSemanticsEngine:
                     issues.append(
                         f"Archetype {canon_arch} does not map purely benign OPERATIONAL_ISSUE to TRUE_POSITIVE."
                     )
+            if is_ais42f and mapping.archetype == "OPERATIONAL_MONITORING" and oi == OperationalImpact.NOT_DETECTED:
+                issues.append(
+                    "Proposed TRUE_POSITIVE for OPERATIONAL_MONITORING contradicts operational_impact=NOT_DETECTED."
+                )
 
         # Derive expected verdict from semantic dimensions when dimensions are explicitly populated
         derived = prop

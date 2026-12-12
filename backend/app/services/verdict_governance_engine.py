@@ -396,7 +396,7 @@ class VerdictGovernanceEngine:
             )
 
         if package.input_conflicts or pop.status == PopulationStatus.CONFLICTING:
-            is_ais42c_gov = bool(candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-")))
+            is_ais42c_gov = bool(candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-")))
             non_benign_conflicts = [
                 c
                 for c in (package.input_conflicts or [])

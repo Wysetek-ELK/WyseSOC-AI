@@ -33,6 +33,7 @@ from app.services.universal_prompt_engine import (
 DYNAMIC_PROMPT_ENGINE_VERSION = "v4.2c-four-agent"
 DYNAMIC_PROMPT_ENGINE_VERSION_42D = "v4.2d-four-agent"
 DYNAMIC_PROMPT_ENGINE_VERSION_42E = "v4.2e-four-agent"
+DYNAMIC_PROMPT_ENGINE_VERSION_42F = "v4.2f-four-agent"
 
 _CORE_POLICY_AIS42C = (
     _CORE_POLICY_AIS42
@@ -158,6 +159,44 @@ _ARCHETYPE_GUIDANCE_AIS42E: Dict[str, str] = {
     ),
 }
 
+_ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42E,
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "Classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`) when: "
+        "(a) `PH_RULE_ANOMALY_DECREASING_EPS` shows `events_per_sec > 0` (`avgEventsPerSec > 0`, even when raw_events=0 or incident header severity is MEDIUM) with no crash/stoppage — non-zero EPS is normal variance, NOT an outage, and does NOT require a maintenance window; OR "
+        "(b) verified `MAINTENANCE_WINDOW` or explicit telemetry recovery (`resumed`/`recovered`) is present. "
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`, `operational_impact=CONFIRMED`) for actual device/collector log stoppage (`PH_RULE_NO_LOGS_FROM_DEVICE`, `PH_RULE_NO_LOGS_VIA_AO`, `events_per_sec=0`, persistent collector crash) without verified `MAINTENANCE_WINDOW` or recovery proof. "
+        "Write 'EPS decreased from X to Y'."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified `AUTHORIZED_SCANNER`/`MAINTENANCE_WINDOW`/`CUSTOMER_EXCEPTION`/`AUTHORIZED_SERVICE` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "CRITICAL TUNNEL-MISFIRE RULE: If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` firing on `PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY` without TI/prohibition -> `FALSE_POSITIVE` (`detection_validity=NOT_CONFIRMED`, `activity_characterization='BENIGN_AUTHORIZED'`, `operational_impact='NOT_DETECTED'`, `authorization_status='NOT_APPLICABLE'`). "
+        "Repeated authentication failures (`PH_RULE_EXCESS_FAILED_LOGON_*`, `PH_AUDIT_USER_LOGIN_FAILURE`) or account lockouts (`PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE` with `activity_characterization='SUSPICIOUS'` (NEVER `OPERATIONAL_ISSUE` or `BENIGN_AUTHORIZED`). "
+        "Cleartext protocols (`PH_RULE_CLEARTEXT_PWD_OUTBOUND`): ONLY classify `TRUE_POSITIVE` (`activity_characterization='SUSPICIOUS'`, NEVER `BENIGN_AUTHORIZED`) for confirmed outbound FTP/Telnet (`21`/`23`) with `bytes_sent > 0` and `security.action` observed; for POP3/IMAP (`110`/`143`) or missing `security.action`/`bytes` (`raw_events=0`) without `VERIFIED_UNAUTHORIZED` -> `REQUIRES_ATTENTION`. "
+        "High-volume successful logons (`PH_RULE_ANOMALY_SUCCESSFUL_LOGON`) without failures, lockouts, TI, or `VERIFIED_UNAUTHORIZED` -> `REQUIRES_ATTENTION`."
+    ),
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Blocked traffic, internal IPs, or same-country IPs NEVER automatically mean `FALSE_POSITIVE`; port counts alone NEVER prove `TRUE_POSITIVE`. "
+        "Check `Section 2` & `Section 5`: "
+        "(a) `Section 5` verified `grants_auth=True, in_scope=True` -> `FALSE_POSITIVE`; "
+        "(b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit (including port 7680 or UDP/137 NetBIOS noise) -> `FALSE_POSITIVE`; "
+        "(c) RFC 5737 / RFC 6890 bogon/special-use (`192.0.0.*`/`192.0.2.*`/`198.51.100.*`/`203.0.113.*`) with `bytes_received_total=0` and `timeout`/`deny` (or port-53/browsing) and zero TI -> `FALSE_POSITIVE`; "
+        "(d) `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` OR `EXTERNAL_TO_INTERNAL` / perimeter denied probe targeting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked); "
+        "(e) `EXTERNAL_TO_EXTERNAL` / WAN-inbound or `INTERNAL_TO_EXTERNAL` denied traffic (e.g., port `443`, `9004`, `8801`, `5004`, `3481`, `5228`) WITHOUT verified `SECURITY_POLICY` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`). NEVER claim 'zero bytes' if `FACT-DIST-BYTES-RECV > 0` or 'internal-to-internal' if `EXTERNAL` is in `traffic_scope`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers source/target -> `FALSE_POSITIVE`. "
+        "Denied outbound IPS signature (`PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY`) with `action=dropped`/`blocked` and `bytes_received=0` NEVER establishes `operational_impact=CONFIRMED`; without corroborated external malicious TI or confirmed internal compromise -> MUST output `REQUIRES_ATTENTION` (`operational_impact='NOT_DETECTED'`, `authorization_status='UNKNOWN'`). "
+        "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
+    ),
+    "WEB_FILTER_POLICY": (
+        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`security.action=blocked`/`denied` present in telemetry, `bytes_received_total=0`) to ordinary benign categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Business, Streaming) without threat-intel or bypass -> `FALSE_POSITIVE`. "
+        "If `MISSING_CORE_FIELD:security.action` is flagged (e.g. `raw_events=0`), NEVER invent or claim 'Blocked request' -> output `REQUIRES_ATTENTION`. "
+        "Permitted (`allowed`/`pass`) high-risk/malicious category, active proxy bypass, or corroborated TI match -> `TRUE_POSITIVE`."
+    ),
+}
+
 _FOUR_AGENT_OUTPUT_EXTENSION = """
 Return ONLY valid JSON with all required fields:
 {
@@ -227,7 +266,9 @@ class DynamicPromptEngine:
         if cached is not None:
             return cache_key, cached
 
-        if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+        if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42F:
+            guide_map = _ARCHETYPE_GUIDANCE_AIS42F
+        elif prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
             guide_map = _ARCHETYPE_GUIDANCE_AIS42E
         elif prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42D:
             guide_map = _ARCHETYPE_GUIDANCE_AIS42D
@@ -237,18 +278,24 @@ class DynamicPromptEngine:
             requirements.archetype,
             guide_map["FIREWALL_SECURITY"],
         )
-        max_conds = 6 if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E else 8
+        max_conds = 6 if prompt_version in (DYNAMIC_PROMPT_ENGINE_VERSION_42E, DYNAMIC_PROMPT_ENGINE_VERSION_42F) else 8
         cond_lines = [
             f"- [{ 'MANDATORY' if c.mandatory else 'OPTIONAL' }] {c.attribute} {c.operator} {','.join(c.expected_values[:4])}"
             for c in (requirements.mandatory_conditions + requirements.optional_conditions)[:max_conds]
         ]
-        if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+        if prompt_version in (DYNAMIC_PROMPT_ENGINE_VERSION_42E, DYNAMIC_PROMPT_ENGINE_VERSION_42F):
             lines = [
                 f"## RULE INVESTIGATION REQUIREMENTS (rule={requirements.rule_id}, category={requirements.incident_category.value}, archetype={requirements.archetype})",
                 arch_guide,
                 *cond_lines,
                 f"Required Evidence Fields: {', '.join(requirements.mandatory_evidence_requirements[:10])}",
             ]
+            if prompt_version == DYNAMIC_PROMPT_ENGINE_VERSION_42F:
+                lines.append(
+                    "SEMANTIC CONSISTENCY: Independently establish (1) detection_validity, (2) activity_characterization, "
+                    "(3) security outcome, (4) authorization_status, (5) operational_impact. NEVER pair TRUE_POSITIVE with BENIGN_AUTHORIZED "
+                    "or UNKNOWN-auth OPERATIONAL_ISSUE in security rules; NEVER claim blocked/zero-bytes unless canonical evidence confirms it."
+                )
         else:
             lines = [
                 f"## RULE INVESTIGATION REQUIREMENTS (rule={requirements.rule_id}, category={requirements.incident_category.value}, archetype={requirements.archetype})",
@@ -288,12 +335,17 @@ class DynamicPromptEngine:
         Reuses UniversalPromptEngine for canonical payload preparation, remote /tokenize parity,
         and deterministic multi-step compaction.
         """
-        is_42e = str(candidate_profile or "").startswith("AIS42E-")
+        is_42f = str(candidate_profile or "").startswith("AIS42F-")
+        is_42e = is_42f or str(candidate_profile or "").startswith("AIS42E-")
         is_42d = str(candidate_profile or "").startswith("AIS42D-")
         eff_prompt_ver = (
-            DYNAMIC_PROMPT_ENGINE_VERSION_42E
-            if is_42e
-            else (DYNAMIC_PROMPT_ENGINE_VERSION_42D if is_42d else cls.VERSION)
+            DYNAMIC_PROMPT_ENGINE_VERSION_42F
+            if is_42f
+            else (
+                DYNAMIC_PROMPT_ENGINE_VERSION_42E
+                if is_42e
+                else (DYNAMIC_PROMPT_ENGINE_VERSION_42D if is_42d else cls.VERSION)
+            )
         )
         cache_key, rule_instructions = cls.get_or_build_rule_instructions(
             requirements=requirements,
@@ -357,7 +409,9 @@ class DynamicPromptEngine:
         tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)
         if tok_count > eff_budget:
             # Preserve exact versioned header + archetype guidance while trimming redundant condition lines
-            if eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
+            if eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42F:
+                guide_map = _ARCHETYPE_GUIDANCE_AIS42F
+            elif eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42E:
                 guide_map = _ARCHETYPE_GUIDANCE_AIS42E
             elif eff_prompt_ver == DYNAMIC_PROMPT_ENGINE_VERSION_42D:
                 guide_map = _ARCHETYPE_GUIDANCE_AIS42D
@@ -386,9 +440,13 @@ class DynamicPromptEngine:
         composed["dynamic_prompt_version"] = eff_prompt_ver
         composed["rule_instruction_cache_key"] = cache_key
         composed["prompt_version"] = (
-            f"AIS42E_DYNAMIC_{eff_prompt_ver}"
-            if is_42e
-            else (f"AIS42D_DYNAMIC_{eff_prompt_ver}" if is_42d else f"AIS42C_DYNAMIC_{eff_prompt_ver}")
+            f"AIS42F_DYNAMIC_{eff_prompt_ver}"
+            if is_42f
+            else (
+                f"AIS42E_DYNAMIC_{eff_prompt_ver}"
+                if is_42e
+                else (f"AIS42D_DYNAMIC_{eff_prompt_ver}" if is_42d else f"AIS42C_DYNAMIC_{eff_prompt_ver}")
+            )
         )
         if isinstance(composed.get("wire_token_audit"), dict):
             composed["wire_token_audit"]["local_estimate_with_dynamic_header"] = tok_count

@@ -395,18 +395,20 @@ async def list_rule_contracts(
 async def reconcile_all_rule_contracts_endpoint(
     persist: bool = Query(True),
     limit: Optional[int] = Query(None, ge=1, le=10000),
+    rule_ids: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
     """
     Administrator-only: executes deterministic inventory, archetype classification,
-    P0-P3 incident-weighted prioritization, and 16-point technical verification across all rules.
-    Zero LLM calls. Preserves valid existing CERTIFIED contracts.
+    P0-P3 incident-weighted prioritization, and 16-point technical verification across rules.
+    Zero LLM calls. Preserves valid existing CERTIFIED contracts unless semantics drifted.
     """
     from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
 
+    target_rids = [x.strip() for x in rule_ids.split(",") if x.strip()] if rule_ids else None
     return await RuleContractIntelligenceService.reconcile_all_rule_contracts(
-        db, actor_username=current_user.username, persist=persist, limit=limit
+        db, actor_username=current_user.username, persist=persist, limit=limit, rule_ids=target_rids
     )
 
 
@@ -1043,7 +1045,7 @@ async def execute_ais32_run(
     allow_provisional_gt2: bool = Query(False),
     candidate_profile: Optional[str] = Query(
         None,
-        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE|AIS42B-EXP1|AIS42B-CANDIDATE|AIS42C-EQUIV|AIS42C-CANDIDATE|AIS42D-EQUIV|AIS42D-CANDIDATE|AIS42E-EQUIV|AIS42E-CANDIDATE)$",
+        pattern="^(AIS41-C1-EXP1-PROMPT|AIS41-C1-EXP2-EVIDENCE|AIS41-C1-EXP3-VALIDATOR|AIS41-C1-CANDIDATE|AIS41-C2-EXP1-VALIDATOR|AIS41-C2-EXP2-OPSEM|AIS41-C2-EXP3-TP|AIS41-C2-EXP4-DEPS|AIS41-C2-CANDIDATE|AIS41-C3-EXP1-VALIDATOR|AIS41-C3-EXP2-TP|AIS41-C3-CANDIDATE|AIS41-C4-EXP1-EVIDENCE|AIS41-C4-CANDIDATE|AIS41-C4A-EXP1|AIS41-C4A-CANDIDATE|AIS41-C4B-STAGEC|AIS41-C4B-EXP1|AIS41-C4B-CANDIDATE|AIS41-C4C-EXP1|AIS41-C4C-CANDIDATE|AIS41-C4D-EXP1|AIS41-C4D-EXP2|AIS41-C4D-CANDIDATE|AIS41-C4E-EXP1|AIS41-C4E-CANDIDATE|AIS41-C4F-EXP1|AIS41-C4F-CANDIDATE|AIS42-ABLATION-A-RAW|AIS42-ABLATION-B-DET|AIS42-ABLATION-C-ORG|AIS42-ABLATION-D-HYBRID|AIS42-CANDIDATE|AIS42A-EXP1|AIS42A-CANDIDATE|AIS42B-EXP1|AIS42B-CANDIDATE|AIS42C-EQUIV|AIS42C-CANDIDATE|AIS42D-EQUIV|AIS42D-CANDIDATE|AIS42E-EQUIV|AIS42E-CANDIDATE|AIS42F-EQUIV|AIS42F-CANDIDATE)$",
     ),
     background: bool = Query(False),
     db: AsyncSession = Depends(get_db),

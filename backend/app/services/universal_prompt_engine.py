@@ -189,6 +189,36 @@ _ARCHETYPE_GUIDANCE_AIS42B: Dict[str, str] = {
     ),
 }
 
+_ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
+    **_ARCHETYPE_GUIDANCE_AIS42B,
+    "OPERATIONAL_MONITORING": (
+        "ARCHETYPE (OPERATIONAL_MONITORING): Operational health alert, NOT a cyberattack. "
+        "Independently check Security Outcome & Operational Impact: if EPS metrics show active non-zero ingestion (`events_per_sec > 0`, `avg > 0`, e.g. `5.59` vs `11.43`) WITHOUT `events_per_sec=0`, crash, or collector outage, classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`), EVEN when `eventSeverityCat=MEDIUM`. "
+        "NEVER emit `TRUE_POSITIVE` with `operational_impact=NOT_DETECTED`. "
+        "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) ONLY for confirmed zero-EPS stoppage (`events_per_sec=0`), collector/agent crash/outage, or `PH_RULE_ACCELOPS_COLLECTOR_DELAY` (`Medium`/`High`) without `MAINTENANCE_WINDOW`. "
+        "Write 'EPS decreased from X to Y' (never 'dropped')."
+    ),
+    "FIREWALL_SECURITY": (
+        "ARCHETYPE (FIREWALL_SECURITY): Evaluate Detection Validity, Traffic Scope (`INTERNAL` vs `EXTERNAL`), Security Outcome (`deny` != FP), Organizational Authorization (`UNKNOWN` != authorized and != unauthorized), and Security Impact independently. "
+        "Classify `FALSE_POSITIVE` ONLY if: (a) `Section 5` has verified `grants_auth=True, in_scope=True`; OR (b) `INTERNAL_TO_INTERNAL` (`EXTERNAL` absent) denied zero-byte traffic with zero TI/exploit; OR (c) `perimeter_probe=DOMESTIC_INFRA_DENIED_NOISE` (strictly `INTERNAL_TO_INTERNAL` domestic infra denies, zero bytes/TI); OR (d) RFC 5737/6890 bogon destination with `bytes_received_total=0` and zero TI. "
+        "External WAN-to-WAN (`EXTERNAL_TO_EXTERNAL`) or `EXTERNAL_TO_INTERNAL` denied traffic in the same country is NEVER auto-FP solely from geo-IP; if TI/restricted-port probing is absent and `authorization_status=UNKNOWN`, classify `REQUIRES_ATTENTION`. "
+        "Classify `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked) ONLY for `FOREIGN_MULTI_PORT_DENIED_PROBE`, `CONTAINS_RESTRICTED_SERVICE_PORTS` (21,22,23,135,445,3389) from untrusted external IPs, or explicit TI IOC. "
+        "Denied `INTERNAL_TO_EXTERNAL` traffic with `authorization_status=UNKNOWN` and no exploit/TI -> `REQUIRES_ATTENTION`."
+    ),
+    "IPS_IDS": (
+        "ARCHETYPE (IPS_IDS): Check `Section 5` first: `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "Blocked/dropped outbound IPS (`action=drop`/`dropped`/`deny`, `bytes=0`) without verified target compromise or corroborated external malicious TI MUST NOT assert `operational_impact=CONFIRMED` or `TRUE_POSITIVE`; classify `FALSE_POSITIVE` if benign/dropped signature mismatch or `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`) when testing context is unverified. "
+        "Confirmed unblocked/inbound exploit payload or corroborated malicious external TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
+    ),
+    "AUTHENTICATION_SECURITY": (
+        "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified exemption (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "Repeated failures (`PH_AUDIT_USER_LOGIN_FAILURE`, `PH_RULE_EXCESS_FAILED_LOGON_SERVER`) or lockouts (`PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE` with `activity_characterization=SUSPICIOUS` (NEVER `OPERATIONAL_ISSUE`), `CONFIRMED`. "
+        "Cleartext outbound FTP/Telnet (`port 21/23`) from LAN with permitted `security.action` and `bytes_sent > 0` without exemption -> `TRUE_POSITIVE` (`activity_characterization=SUSPICIOUS`, `CONFIRMED`). "
+        "Cleartext POP3/IMAP (`port 110/143`) OR missing `security.action`/`bytes_sent` (`db_events=0`) with `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION` (never invent `security.action` or guess `TRUE_POSITIVE`)."
+    ),
+}
+
 _CORE_POLICY_AIS41_C4D = """# VERDICTUM AI — ISOLATED EVIDENCE & SUFFICIENCY SOC POLICY (v4.1-c4d)
 You are a senior SOC Analyst. Evaluate these analytical layers independently (do NOT conflate them):
 1. Observed Event Facts (`FACT-DIST-*`, `EV-*`) & Rule Trigger Validity (rule trigger != TP; blocked traffic can still be TP).
@@ -774,7 +804,8 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
+        is_ais42e = is_ais42f or bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
         is_ais42d = is_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
         is_ais42c = is_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
         is_ais42b = is_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
@@ -985,6 +1016,7 @@ class UniversalPromptEngine:
                     intel_package=intel_pkg,
                     org_context=intel_pkg.verified_organizational_context,
                     contract=contract,
+                    candidate_profile=candidate_profile,
                 )
                 if use_prompt_c4d
                 else None
@@ -1066,9 +1098,13 @@ class UniversalPromptEngine:
 
             if use_prompt_ais42 and not is_ablation_org:
                 guide_map = (
-                    _ARCHETYPE_GUIDANCE_AIS42B
-                    if is_ais42b
-                    else (_ARCHETYPE_GUIDANCE_AIS42A if is_ais42a else _ARCHETYPE_GUIDANCE_AIS42)
+                    _ARCHETYPE_GUIDANCE_AIS42F
+                    if is_ais42f
+                    else (
+                        _ARCHETYPE_GUIDANCE_AIS42B
+                        if is_ais42b
+                        else (_ARCHETYPE_GUIDANCE_AIS42A if is_ais42a else _ARCHETYPE_GUIDANCE_AIS42)
+                    )
                 )
                 arch_guide_42 = guide_map.get(eff_arch_label, guide_map["FIREWALL_SECURITY"])
                 base_policy_text = f"{_CORE_POLICY_AIS42}\n\n{arch_guide_42}"
@@ -1211,8 +1247,13 @@ class UniversalPromptEngine:
                     dist_m = (corr_exec.deterministic_summary or {}).get("multi_event_distribution_summary") or {}
                     stages_m = intel_pkg.analytical_stage_assessment or {}
                     if dist_m or stages_m:
+                        eff_probe_str = (
+                            pre_llm_suff.signals.get("perimeter_probe_profile")
+                            if (pre_llm_suff and isinstance(pre_llm_suff.signals, dict) and pre_llm_suff.signals.get("perimeter_probe_profile"))
+                            else dist_m.get("perimeter_probe_profile", "STANDARD")
+                        )
                         probe_str = (
-                            f", perimeter_probe={dist_m.get('perimeter_probe_profile', 'STANDARD')}, "
+                            f", perimeter_probe={eff_probe_str}, "
                             f"distinct_dst_ports={dist_m.get('distinct_destination_port_count', 0)}"
                             if is_ais42b
                             else ""

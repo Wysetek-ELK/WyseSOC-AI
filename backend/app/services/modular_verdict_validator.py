@@ -205,7 +205,8 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42e = bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
+        use_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
+        use_ais42e = use_ais42f or bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
         use_ais42d = use_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
         use_ais42c = use_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
         use_ais42b = use_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
@@ -794,14 +795,55 @@ class ModularVerdictValidator:
                 elif use_ais42c and "cleartext" in rule_id_l:
                     scope_fact_auth = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                     ports_fact_auth = facts_map.get("FACT-DIST-DEST-PORTS")
+                    bs_fact_auth = facts_map.get("FACT-DIST-BYTES-SENT")
+                    fw_fact_auth = facts_map.get("FACT-DIST-FW-ACTIONS")
+                    obs_ports_auth = (
+                        {str(p).strip() for p in ports_fact_auth.keys()}
+                        if isinstance(ports_fact_auth, dict) and ports_fact_auth
+                        else {
+                            str(r.observed_value or "").strip()
+                            for r in normalization_result.records
+                            if str(r.source_field or "").lower() in ("network.destination_port", "destipport", "dstport")
+                            and str(r.observed_value or "").strip()
+                        }
+                    )
+                    is_pop3_imap = bool(obs_ports_auth) and obs_ports_auth.issubset({"110", "143"})
                     is_internal_mail_cleartext = (
                         isinstance(scope_fact_auth, dict)
                         and set(str(k).upper() for k in scope_fact_auth.keys()) == {"INTERNAL_TO_INTERNAL"}
-                        and isinstance(ports_fact_auth, dict)
-                        and bool(ports_fact_auth)
-                        and set(str(p).strip() for p in ports_fact_auth.keys()).issubset({"110", "143"})
+                        and is_pop3_imap
                     )
-                    if is_internal_mail_cleartext and au_raw != "VERIFIED_UNAUTHORIZED" and not has_org_prohibition:
+                    real_bs_vals: list[float] = []
+                    real_act_vals: list[str] = []
+                    for _rec in normalization_result.records:
+                        if str(getattr(_rec, "source_event_id", "") or "").upper() == "PAYLOAD_DETAIL":
+                            continue
+                        _sf = str(getattr(_rec, "source_field", "") or "").lower()
+                        _ov = str(getattr(_rec, "observed_value", "") or "").strip()
+                        if _sf in ("network.bytes_out", "bytes_sent", "sentbyte") and _ov:
+                            try:
+                                real_bs_vals.append(float(_ov))
+                            except ValueError:
+                                pass
+                        elif _sf in ("security.action", "action") and _ov:
+                            real_act_vals.append(_ov.lower())
+                    has_confirmed_sent = (
+                        (isinstance(bs_fact_auth, (int, float)) and bs_fact_auth > 0)
+                        or any(v > 0 for v in real_bs_vals)
+                    )
+                    has_fw_action = (
+                        (isinstance(fw_fact_auth, dict) and bool(fw_fact_auth))
+                        or bool(real_act_vals)
+                    )
+                    has_ti_auth = any(
+                        str(r.source_field or "").lower().startswith(("threat_intel.", "ioc.", "reputation."))
+                        for r in normalization_result.records
+                    )
+                    unverified_cleartext_42f = use_ais42f and (
+                        (is_pop3_imap and (not has_confirmed_sent or not has_fw_action))
+                        or (not has_confirmed_sent and not has_fw_action)
+                    )
+                    if (is_internal_mail_cleartext or unverified_cleartext_42f) and au_raw != "VERIFIED_UNAUTHORIZED" and not has_org_prohibition and not has_ti_auth:
                         final_verdict = "REQUIRES_ATTENTION"
                         validation_status = "INSUFFICIENT_EVIDENCE"
                         reason_codes.append("AUTHORIZATION_UNVERIFIED")
@@ -809,9 +851,63 @@ class ModularVerdictValidator:
                         failure_severity = "MEDIUM"
                         failure_classification = "EVIDENCE_INSUFFICIENCY"
                         action_directive = (
-                            "Internal POP3/IMAP (110/143) traffic without external exposure or verified unauthorized "
-                            "status requires organizational mail-server authorization check."
+                            "Cleartext/POP3/IMAP traffic without confirmed permitted byte exchange, firewall action, "
+                            "or verified unauthorized policy requires organizational mail-server authorization check."
                         )
+            elif use_ais42f and canon_arch == "IPS_IDS":
+                au_raw_ips = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
+                oi_raw_ips = str(mo.get("operational_impact") or "UNKNOWN").upper().strip()
+                fw_fact_ips = facts_map.get("FACT-DIST-FW-ACTIONS")
+                br_fact_ips = facts_map.get("FACT-DIST-BYTES-RECV")
+                ips_rec_actions = [
+                    str(r.observed_value or "").lower().strip()
+                    for r in normalization_result.records
+                    if str(r.source_field or "").lower() in ("security.action", "action")
+                    and str(r.observed_value or "").strip()
+                ]
+                all_dropped_ips = (
+                    (
+                        isinstance(fw_fact_ips, dict)
+                        and bool(fw_fact_ips)
+                        and all(str(k).lower() in ("drop", "dropped", "block", "blocked", "deny", "denied") for k in fw_fact_ips.keys())
+                    )
+                    or (
+                        bool(ips_rec_actions)
+                        and all(a in ("drop", "dropped", "block", "blocked", "deny", "denied") for a in ips_rec_actions)
+                    )
+                )
+                has_ti_ips = any(
+                    str(r.source_field or "").lower().startswith(("threat_intel.", "ioc.", "reputation."))
+                    for r in normalization_result.records
+                )
+                if all_dropped_ips and (br_fact_ips is None or br_fact_ips == 0) and oi_raw_ips == "CONFIRMED":
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "REASONING_CONTRADICTION"
+                    reason_codes.append("REASONING_CONTRADICTION")
+                    failed_check = "IPS_IMPACT_ACTION_CONTRADICTION"
+                    failure_severity = "HIGH"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = (
+                        "Blocked/dropped IPS attempt with zero received bytes cannot assert operational_impact=CONFIRMED."
+                    )
+                elif (
+                    ("out_deny" in rule_id_l or "ips_out_deny" in rule_id_l)
+                    and all_dropped_ips
+                    and (br_fact_ips is None or br_fact_ips == 0)
+                    and not has_ti_ips
+                    and au_raw_ips != "VERIFIED_UNAUTHORIZED"
+                    and not has_org_prohibition
+                ):
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "INSUFFICIENT_EVIDENCE"
+                    reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                    failed_check = "IPS_DENIED_OUTBOUND_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY"
+                    action_directive = (
+                        "Denied outbound IPS signature with zero received bytes and no external threat intelligence "
+                        "or verified compromise requires analyst verification rather than assuming TRUE_POSITIVE."
+                    )
             elif use_c3 and canon_arch == "FIREWALL_SECURITY":
                 scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                 bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
@@ -903,12 +999,27 @@ class ModularVerdictValidator:
                     and isinstance(eps_fact.get("avg"), (int, float))
                     and eps_fact.get("avg", 0) > 0
                 )
+                if use_ais42f and not eps_active:
+                    for r in normalization_result.records:
+                        if str(r.source_field or "").lower() in ("telemetry.events_per_sec", "events_per_sec"):
+                            try:
+                                if float(str(r.observed_value).strip()) > 0:
+                                    eps_active = True
+                                    break
+                            except (TypeError, ValueError):
+                                pass
+                has_outage_kw = any(
+                    any(kw in str(r.observed_value or "").lower() for kw in ("crash", "stopped", "offline", "fatal", "down"))
+                    for r in normalization_result.records
+                    if str(r.source_field or "").lower() in ("security.event_type", "telemetry.log_detail", "security.message")
+                )
                 info_only_sev = (
                     isinstance(sev_fact, dict)
                     and bool(sev_fact)
                     and all(str(k).upper() in ("PHL_INFO", "INFO", "INFORMATION", "LOW") for k in sev_fact.keys())
                 )
-                if eps_active and info_only_sev:
+                oi_op_raw = str(mo.get("operational_impact") or "UNKNOWN").upper().strip()
+                if (eps_active and info_only_sev) or (use_ais42f and eps_active and not has_outage_kw and oi_op_raw == "NOT_DETECTED"):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
                     reason_codes.append("TP_CRITERIA_UNSATISFIED")
@@ -916,7 +1027,7 @@ class ModularVerdictValidator:
                     failure_severity = "MEDIUM"
                     failure_classification = "CONTRADICTION"
                     action_directive = (
-                        "Active non-zero telemetry EPS with informational severity (PHL_INFO) and continuous ingestion "
+                        "Active non-zero telemetry EPS without confirmed outage impact "
                         "cannot substantiate an outage TRUE_POSITIVE."
                     )
 
@@ -1205,8 +1316,10 @@ class ModularVerdictValidator:
                                     ports_fact_dom = facts_map.get("FACT-DIST-DEST-PORTS")
                                     restricted_dom_ports = {"21", "22", "23", "135", "445", "1433", "3306", "3389", "5900"}
                                     has_restricted_dom_port = isinstance(ports_fact_dom, dict) and bool(set(str(p).strip() for p in ports_fact_dom.keys()) & restricted_dom_ports)
+                                    is_external_wan_scope = isinstance(scope_fact, dict) and any("EXTERNAL" in str(k).upper() for k in scope_fact.keys())
                                     if (
                                         sc_keys_l and dc_keys_l and sc_keys_l == dc_keys_l
+                                        and (not use_ais42f or not is_external_wan_scope)
                                         and (br_fact is None or br_fact == 0)
                                         and fw_is_denied
                                         and isinstance(ports_fact_dom, dict) and len(ports_fact_dom) <= 10

@@ -1,0 +1,66 @@
+# AIS 4.2e — Verdict Error and Abstention Report
+
+---
+
+## 1. Resolution of All `10` AIS 4.2d `DEV20` Abstentions (Plus Post-`5394ca6a` Fixes)
+
+Across `AIS42E-DEV20-FINAL` (`20/20` completed on `13c2e0c8`), **`0` wrong verdicts** (`0 TP->FP`, `0 FP->TP`) occurred (`100.0%` selective accuracy):
+
+| Incident | Rule ID | `4.2d` (`6a6ff4f4`) | `5394ca6a` Baseline | `4.2e` Mode C (`13c2e0c8`) | Root Cause & Disposition |
+|---|---|---|---|---|---|
+| `#21614` | `PH_RULE_ANOMALY_DECREASING_EPS` | `REQUIRES_ATTENTION` | `FALSE_POSITIVE` (`VALIDATED`) | **`FALSE_POSITIVE` (`VALIDATED`)** | Fixed: explicit `"does NOT require a maintenance window"` guidance + active EPS verification |
+| `#5594` | `PH_RULE_CLEARTEXT_PWD_OUTBOUND` | `REQUIRES_ATTENTION` | `TRUE_POSITIVE` (`VALIDATED`) | **`TRUE_POSITIVE` (`VALIDATED`)** | Fixed: external port-21 `INTERNAL_TO_EXTERNAL` cleartext rule guidance |
+| `#109` | `PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY` | `REQUIRES_ATTENTION` | **`TRUE_POSITIVE` (FP ERROR)** | **`FALSE_POSITIVE` (`VALIDATED`)** | Fixed: `CRITICAL TUNNEL-MISFIRE RULE` + `AUTH_TUNNEL_MISMATCH_CHECK` + `BENIGN_AUTHORIZED` TP guard |
+| `#12942` | `PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT` | `FALSE_POSITIVE` | **`REQUIRES_ATTENTION` (`CLAIM_GROUNDING`)** | **`FALSE_POSITIVE` (`VALIDATED`)** | Fixed: banned fabricated `deterministic_browsing_profile` citation; added `6d` key=value `SCAN_SUMMARY` matching |
+| `#12440` | `PH_RULE_ANOMALY_DNS_DEST` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | **`FALSE_POSITIVE` (`VALIDATED`)** | Fixed `DNSValidator` negation window (`(0, 3)` -> `(0, 8)`) so `"no signs of tunneling or DGA"` is not misread as `has_dns_ti=True` |
+| `#155` | `PH_RULE_UNAUTH_DNS_QUERY` | `REQUIRES_ATTENTION` | `REQUIRES_ATTENTION` | **`REQUIRES_ATTENTION`** | **Genuine Org Auth Gap:** External `199.7.91.13` missing `AUTHORIZED_DNS_SERVER` (`MA-ORG-F8DBEB08`) |
+| `#11990` | `PH_RULE_FGT_Config_Change` | `REQUIRES_ATTENTION` | `REQUIRES_ATTENTION` | **`REQUIRES_ATTENTION`** | **Genuine Org Auth Gap:** Missing `APPROVED_CONFIG_CHANGE` / `MAINTENANCE_WINDOW` (`MA-ORG-254B2E5B` / `MA-ORG-CAAF06DD`) |
+| `#10548` | `PH_RULE_LARGE_OUTBOUND_XFER` | `REQUIRES_ATTENTION` | `REQUIRES_ATTENTION` | **`REQUIRES_ATTENTION`** | **Genuine Org Auth Gap:** `5.64 GB` transfer missing `AUTHORIZED_DATA_TRANSFER` |
+| `#12058` | `PH_RULE_LARGE_OUTBOUND_XFER_OUTSIDE_COUNTRY` | `REQUIRES_ATTENTION` | `REQUIRES_ATTENTION` | **`REQUIRES_ATTENTION`** | **Genuine Org Auth Gap:** `2.78 GB` to `13.107.139.11` missing `APPROVED_EXTERNAL_DESTINATION` |
+| `#12331` | `PH_RULE_HEAVY_TCP_PORT_SCAN` | `REQUIRES_ATTENTION` | `PROVIDER_FAILURE` (resume crash) | **`REQUIRES_ATTENTION`** | **Fixed resume crash; Genuine Org Auth Gap:** 25 blocked ports missing `AUTHORIZED_SCANNER` |
+| `#4317`, `#6901` | `PH_RULE_NO_LOGS_FROM_DEVICE` / `_VIA_AO` | `REQUIRES_ATTENTION` | `REJECTED` (`OPERATIONAL_HEALTH_SEMANTICS`) | **`REJECTED` (`OPERATIONAL_HEALTH_SEMANTICS`)** | **Preserved Safety Guard:** Identical telemetry signature (`PHL_INFO`, `PH_DEV_MON_LOG_*_DELAY_HIGH`) to H100 TP `#11002` / `#7301`; cannot close FP without `MAINTENANCE_WINDOW` or recovery proof |
+
+*(Note: `#13445` `PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT` also resolved cleanly as `FALSE_POSITIVE VALIDATED` in both `AIS42E-DEV20-MODEB-EQUIV` and `AIS42E-DEV20-FINAL`.)*
+
+---
+
+## 2. `AIS_3_0_INDEPENDENT_HOLDOUT_100` (`AIS42E-H100-LIVE`) Wrong Definitive Verdicts (`6` / `40` Conclusive)
+
+| Incident | Rule ID | Human GT | Raw LLM | Validated App | Root-Cause Analysis |
+|---|---|---|---|---|---|
+| `15570` | `PH_RULE_ANOMALY_DECREASING_EPS` | `FALSE_POSITIVE` | `TRUE_POSITIVE` | `TRUE_POSITIVE` |
+| `6700` | `PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT` | `TRUE_POSITIVE` | `FALSE_POSITIVE` | `FALSE_POSITIVE` |
+| `1107` | `PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY` | `FALSE_POSITIVE` | `TRUE_POSITIVE` | `TRUE_POSITIVE` |
+| `5558` | `PH_RULE_CLEARTEXT_PWD_OUTBOUND` | `FALSE_POSITIVE` | `TRUE_POSITIVE` | `TRUE_POSITIVE` |
+| `12450` | `PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST` | `TRUE_POSITIVE` | `FALSE_POSITIVE` | `FALSE_POSITIVE` |
+| `5595` | `PH_RULE_CLEARTEXT_PWD_OUTBOUND` | `FALSE_POSITIVE` | `TRUE_POSITIVE` | `TRUE_POSITIVE` |
+
+- **FP Errors (`4`):**
+  - `#5558`, `#5595` (`PH_RULE_CLEARTEXT_PWD_OUTBOUND`): Raw LLM & `CLEARTEXT_POP3_IMAP_AUTH_CHECK` validated `TRUE_POSITIVE` because cleartext port `110`/`143` telemetry targeted external/ISP IP addresses (`INTERNAL_TO_EXTERNAL` flag matched the external-cleartext clause rather than internal-only POP3/IMAP).
+  - `#1107` (`PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY`): LLM ignored `IPS_IDS` abstention instruction and proposed `TRUE_POSITIVE` on blocked outbound IPS traffic; `ModularVerdictValidator` lacked an explicit rule blocking `TRUE_POSITIVE` for denied outbound IPS signatures without corroborated exploit/TI.
+  - `#15570` (`PH_RULE_ANOMALY_DECREASING_EPS`): LLM emitted `TRUE_POSITIVE` despite active `events_per_sec` variance.
+- **FN Errors (`2` — halved vs `4` FNs in AIS 4.2b):**
+  - `#6700` (`PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT`): LLM proposed `FALSE_POSITIVE`, bypassing restricted-port check in `ModularVerdictValidator`.
+  - `#12450` (`PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST`): LLM classified blocked `ftgd_blk` webfilter traffic as benign `FALSE_POSITIVE` matching `WEB_FILTER_POLICY` blocked-category guidance (same historical label conflict flagged in AIS 4.2d).
+
+---
+
+## 3. Validator Interventions & Contradictions in `AIS42E-H100-LIVE` (`12` / `100` = `12.0%`)
+
+| Incident | Rule ID | Human GT | Raw LLM | Validator Status | Failed Check | Reason Codes |
+|---|---|---|---|---|---|---|
+| `16133` | `PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `REJECTED` | `CLAIM_GROUNDING` | `UNSUPPORTED_PREDICATE, UNSUPPORTED_CLAIM` |
+| `880` | `PH_RULE_EXCESS_FAILED_LOGON_SERVER` | `TRUE_POSITIVE` | `TRUE_POSITIVE` | `VERDICT_EVIDENCE_CONFLICT` | `SEMANTIC_CONSISTENCY` | `SEMANTIC_DIMENSION_CONTRADICTION` |
+| `11002` | `PH_RULE_NO_LOGS_FROM_DEVICE` | `TRUE_POSITIVE` | `FALSE_POSITIVE` | `REJECTED` | `OPERATIONAL_HEALTH_SEMANTICS` | `OPERATIONAL_TP_MISCLASSIFIED_AS_FP` |
+| `13218` | `PH_RULE_HEAVY_TCP_HOST_SCAN` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `REASONING_CONTRADICTION` | `REASONING_INTEGRITY` | `REASONING_CONTRADICTION` |
+| `5018` | `PH_RULE_CLEARTEXT_PWD_OUTBOUND` | `TRUE_POSITIVE` | `TRUE_POSITIVE` | `VERDICT_EVIDENCE_CONFLICT` | `SEMANTIC_CONSISTENCY` | `SEMANTIC_DIMENSION_CONTRADICTION` |
+| `13314` | `PH_RULE_EXCESS_DENY_SRC` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `INSUFFICIENT_EVIDENCE` | `FP_EVIDENCE_JUSTIFICATION` | `FP_CRITERIA_UNSATISFIED` |
+| `2990` | `PH_RULE_HEAVY_TCP_HOST_SCAN` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `REASONING_CONTRADICTION` | `REASONING_INTEGRITY` | `REASONING_CONTRADICTION` |
+| `4659` | `PH_RULE_EXCESS_DENY_SRC` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `INSUFFICIENT_EVIDENCE` | `FP_EVIDENCE_JUSTIFICATION` | `FP_CRITERIA_UNSATISFIED` |
+| `14` | `PH_RULE_EXCESS_DENY_EXT_COUNTRY` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `REASONING_CONTRADICTION` | `FACT_CONDITION_CONTRADICTION` | `REASONING_CONTRADICTION` |
+| `7002` | `PH_RULE_ANOMALY_TRAFFIC_DENIED_INBOUND_PORT` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `INSUFFICIENT_EVIDENCE` | `FP_EVIDENCE_JUSTIFICATION` | `FP_CRITERIA_UNSATISFIED` |
+| `8777` | `PH_RULE_EXCESS_DENY_SRC` | `TRUE_POSITIVE` | `FALSE_POSITIVE` | `INSUFFICIENT_EVIDENCE` | `FP_EVIDENCE_JUSTIFICATION` | `FP_CRITERIA_UNSATISFIED` |
+| `16163` | `PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST` | `FALSE_POSITIVE` | `FALSE_POSITIVE` | `REJECTED` | `CLAIM_GROUNDING` | `UNSUPPORTED_PREDICATE, UNSUPPORTED_CLAIM` |
+
+- **Beneficial Safety Catches:** `#11002` (blocked FP misclassification of log-stoppage TP), `#880` (`TRUE_POSITIVE` + `OPERATIONAL_ISSUE`), `#5018` (`TRUE_POSITIVE` + `BENIGN_AUTHORIZED`), `#14` (hallucinated `"strictly internal"` claim contradicting `EXTERNAL_TO_EXTERNAL: 96`).
+- **Remaining Abstention Clusters (`54` binary abstentions):** Dominated by missing `EXPLICIT_AUTHORIZATION` / policy context across `DNS_SECURITY` (`10`), `DATA_TRANSFER` (`8`), `FIREWALL_SECURITY` (`13` across `DENIED_OUTBOUND_PORT` / `EXCESS_DENY_*` / `IPS_OUT_DENY`), `NETWORK_RECONNAISSANCE` (`7`), and `WEB_FILTER_POLICY` (`6`, including `#16133`/`#16163` `CLAIM_GROUNDING` failures on `EV-*-PAYLOAD_DETAIL-webcategory`).

@@ -447,7 +447,7 @@ async def run_shared_verdict_pipeline(
     is_four_agent = (
         bool(use_four_agent)
         if use_four_agent is not None
-        else bool(candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-")))
+        else bool(candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-")))
     )
     if is_four_agent and db is not None:
         from app.services.agents.orchestrator import FourAgentOrchestrator

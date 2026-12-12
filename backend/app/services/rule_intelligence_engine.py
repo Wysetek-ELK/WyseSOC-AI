@@ -168,56 +168,56 @@ _ARCHETYPE_RULE_GUIDANCE: Dict[str, Dict[str, Any]] = {
     },
     "CONFIGURATION_MONITORING": {
         "tp_criteria": [
-            "Confirmed modification of firewall, router, identity, or security control configuration without verified change approval.",
-            "Sensitive policy/external-resource/admin configuration change observed in audit telemetry.",
+            "Confirmed high-risk security-control tampering (e.g., disabling firewall policy, antivirus, IPS, or audit logging, or rogue admin creation) or verified unauthorized modification.",
+            "Absence of an ITSM change ticket alone establishes UNKNOWN authorization (REQUIRES_ATTENTION), NOT unauthorized malicious intent.",
         ],
         "fp_criteria": [
             "Verified APPROVED_CONFIG_CHANGE, active MAINTENANCE_WINDOW, or authoritative change ticket matches device, actor, and window.",
         ],
         "inconclusive_criteria": [
-            "Target configuration object or actor is missing, or authorization status cannot be verified when required by policy.",
+            "Target configuration object or actor is missing, or change authorization status is UNKNOWN (requires analyst/change-ticket verification).",
         ],
         "authorization_requirements": [
             "Admin username or internal source IP alone does NOT establish configuration authorization.",
-            "Requires verified APPROVED_CONFIG_CHANGE, MAINTENANCE_WINDOW, or authoritative ITSM ticket in evidence/context.",
+            "Absence of a change ticket alone does NOT prove unauthorized intent; requires verified APPROVED_CONFIG_CHANGE, MAINTENANCE_WINDOW, or authoritative ITSM ticket for FP.",
         ],
-        "severity_interpretation": "Configuration integrity audit alert; unauthorized or unverified changes on security controls require immediate validation.",
+        "severity_interpretation": "Configuration integrity audit alert; distinguish high-risk security-control disablement from routine unverified config changes requiring change-ticket confirmation.",
     },
     "FIREWALL_SECURITY": {
         "tp_criteria": [
-            "Sustained or high-volume denied/probing connections from untrusted external or anomalous sources matching rule thresholds.",
-            "Prohibited outbound/inbound access or bogon/policy-violating traffic without verified exception.",
+            "Sustained or high-volume denied/probing connections from untrusted external sources targeting restricted service ports (21, 22, 23, 135, 445, 3389) or corroborated threat-intel IOCs (blocked traffic does NOT automatically mean FP).",
+            "Foreign multi-port perimeter probing or verified policy-violating traffic without verified organizational authorization.",
         ],
         "fp_criteria": [
-            "Source/destination matches verified organizational asset, authorized scanner, approved external destination, or documented exception.",
-            "Confirmed benign business SaaS/web resource traffic with clean context and no probing escalation.",
+            "Traffic matches verified explicit organizational authorization (`SECURITY_POLICY`, `AUTHORIZED_SCANNER`, `APPROVED_EXTERNAL_DESTINATION`, or `CUSTOMER_EXCEPTION`).",
+            "Telemetry independently establishes strictly internal-to-internal zero-byte denied service noise (e.g., UDP/137 NetBIOS), unroutable bogon zero-received traffic without TI, or blocked ordinary web-category noise with zero bytes received and zero TI/bypass.",
         ],
         "inconclusive_criteria": [
-            "Source IP, destination IP, firewall action, or rule-triggered counts are missing or contradictory.",
+            "Source IP, destination IP, firewall action, or rule-triggered counts are missing, or external/outbound policy authorization is UNKNOWN.",
         ],
         "authorization_requirements": [
-            "Firewall DENY/BLOCK action confirms perimeter enforcement, NOT necessarily a False Positive for attack/probing rules.",
+            "Firewall DENY/BLOCK action confirms perimeter enforcement, NOT a False Positive; internal/same-country IP alone does NOT establish benign authorization.",
             "Do NOT require endpoint process execution or file hashes for perimeter firewall alerts.",
         ],
-        "severity_interpretation": "Perimeter enforcement / traffic anomaly alert; evaluate external source risk, target exposure, volume, and policy intent.",
+        "severity_interpretation": "Perimeter enforcement / traffic anomaly alert; evaluate external source risk, target exposure, volume, and verified policy authorization.",
     },
     "NETWORK_RECONNAISSANCE": {
         "tp_criteria": [
-            "High-rate or high-breadth sequential port/host scanning attempts from an unverified source without scanner authorization.",
-            "Scanning targeting sensitive internal subnets or perimeter infrastructure with unanswered/RST/denied probes.",
+            "Sustained unauthorized multi-port or multi-host probing targeting restricted/sensitive service ports with unanswered/denied probes and verified unauthorized status or malicious threat intelligence.",
+            "Unknown scanner authorization alone establishes UNKNOWN (REQUIRES_ATTENTION), NOT maliciousness.",
         ],
         "fp_criteria": [
             "Source IP is verified in organizational context as AUTHORIZED_SCANNER or SECURITY_ASSESSMENT_SYSTEM or active MAINTENANCE_WINDOW.",
-            "Confirmed legitimate bidirectional application/CDN/load-balancer health probe with verified asset context.",
+            "Confirmed permitted bidirectional web/HTTPS/DNS browsing traffic (ports 80/443/53/8080/8443, substantial bytes received, <=20% teardown/deny rate, zero restricted ports, zero TI).",
         ],
         "inconclusive_criteria": [
-            "Source IP, target port/host scope, or scan connection metrics are absent or conflicting.",
+            "Source IP, target port/host scope, or scan connection metrics are absent, or internal/unanswered scan authorization is UNKNOWN.",
         ],
         "authorization_requirements": [
             "Internal RFC1918 source IP is NOT automatically an authorized scanner.",
-            "Scanner FP requires verified AUTHORIZED_SCANNER, SECURITY_ASSESSMENT_SYSTEM, or change ticket context.",
+            "Scanner FP requires verified AUTHORIZED_SCANNER, SECURITY_ASSESSMENT_SYSTEM, or change ticket context unless telemetry independently confirms permitted web/DNS browsing.",
         ],
-        "severity_interpretation": "Network reconnaissance alert; distinguish verified authorized vulnerability scanners from unapproved probing.",
+        "severity_interpretation": "Network reconnaissance alert; distinguish verified authorized vulnerability scanners and permitted web browsing from unapproved probing.",
     },
     "IPS_IDS": {
         "tp_criteria": [
@@ -251,48 +251,48 @@ _ARCHETYPE_RULE_GUIDANCE: Dict[str, Dict[str, Any]] = {
     },
     "DNS_SECURITY": {
         "tp_criteria": [
-            "Non-resolver host generating excessive DNS queries, unauthorized external DNS requests, or high-entropy/DGA query anomalies.",
+            "Confirmed DNS queries with affirmative DGA, high-entropy tunneling, or threat-intel IOCs, or verified unauthorized DNS bypass (unknown authorization alone requires review).",
         ],
         "fp_criteria": [
-            "Source host is a verified corporate DNS resolver/domain controller or destination is an approved external DNS forwarder.",
+            "Source host is a verified corporate AUTHORIZED_DNS_SERVER or destination is a verified standard public/private recursive DNS resolver with zero DGA/tunneling/TI.",
         ],
         "inconclusive_criteria": [
-            "Source host identity or DNS destination/query context is missing.",
+            "Source host identity, DNS destination/port context, or resolver authorization status is missing/UNKNOWN.",
         ],
         "authorization_requirements": [
-            "Verify whether source/destination belongs to corporate DNS infrastructure before classifying as benign.",
+            "Unknown DNS authorization does NOT establish maliciousness; verify corporate DNS resolver authorization before classifying external root/TLD queries.",
         ],
-        "severity_interpretation": "DNS telemetry anomaly; distinguish authoritative DNS forwarders from anomalous client exfiltration/tunneling.",
+        "severity_interpretation": "DNS telemetry anomaly; distinguish authoritative DNS forwarders and clean recursive traffic from DGA/tunneling exfiltration.",
     },
     "DATA_TRANSFER": {
         "tp_criteria": [
-            "Confirmed high-volume outbound data transfer to unapproved external/foreign destination without verified business authorization.",
+            "Confirmed high-volume outbound data transfer corroborated by external threat-intel/C2/tunneling evidence or verified unauthorized destination status (volume or unknown authorization alone never proves exfiltration).",
         ],
         "fp_criteria": [
             "Transfer matches verified AUTHORIZED_DATA_TRANSFER, APPROVED_EXTERNAL_DESTINATION, or scheduled corporate backup.",
         ],
         "inconclusive_criteria": [
-            "Traffic direction, byte volume, or destination authorization cannot be verified.",
+            "Traffic direction, byte volume, or destination authorization is UNKNOWN without threat intelligence.",
         ],
         "authorization_requirements": [
-            "Large byte count alone does not prove exfiltration, and internal/partner name alone does not prove authorization without verified context.",
+            "Large byte count alone does not prove exfiltration, and unknown authorization does not prove unauthorized egress without verified context.",
         ],
         "severity_interpretation": "Outbound data transfer anomaly; verify directionality, volume, destination reputation, and business transfer authorization.",
     },
     "AUTHENTICATION_SECURITY": {
         "tp_criteria": [
-            "Repeated failed logins, account lockout storm, cleartext password transmission, or impossible-travel VPN logon without authorization.",
+            "Repeated failed logins, account lockout storm, confirmed permitted external outbound cleartext credential exposure (e.g., FTP/Telnet with bytes exchanged), or verified unauthorized impossible-travel VPN logon.",
         ],
         "fp_criteria": [
-            "Verified authorized user travel/VPN exception, approved service account rotation, or verified benign administrative test.",
+            "Rule condition mismatch (e.g., IPSec tunnel teardown misfiring user logon rule), verified authorized user travel/VPN exception, approved service account rotation, or verified benign administrative test.",
         ],
         "inconclusive_criteria": [
-            "User identity, source IP, or authentication outcome is missing.",
+            "User identity, source IP, authentication outcome, or POP3/IMAP/VPN authorization status is missing or UNKNOWN.",
         ],
         "authorization_requirements": [
-            "Do NOT assume a logon or cleartext service event is benign without verified identity/exception context.",
+            "Do NOT assume a logon or cleartext service event is benign without verified identity/exception context, and do NOT classify unconfirmed POP3/IMAP or VPN travel as TP when authorization is UNKNOWN.",
         ],
-        "severity_interpretation": "Identity and authentication security alert; verify account privilege, source IP/geo, and whether success followed failures.",
+        "severity_interpretation": "Identity and authentication security alert; verify account privilege, source IP/geo, confirmed session exchange, and authorization.",
     },
     "ENDPOINT_SECURITY": {
         "tp_criteria": [
