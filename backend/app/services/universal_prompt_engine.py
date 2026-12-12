@@ -196,6 +196,7 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "Independently check Security Outcome & Operational Impact: if EPS metrics show active non-zero ingestion (`events_per_sec > 0`, `avg > 0`, e.g. `5.59` vs `11.43`) WITHOUT `events_per_sec=0`, crash, or collector outage, classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`), EVEN when `eventSeverityCat=MEDIUM`. "
         "NEVER emit `TRUE_POSITIVE` with `operational_impact=NOT_DETECTED`. "
         "Classify `TRUE_POSITIVE` (`OPERATIONAL_ISSUE`, `CONFIRMED`) ONLY for confirmed zero-EPS stoppage (`events_per_sec=0`), collector/agent crash/outage, or `PH_RULE_ACCELOPS_COLLECTOR_DELAY` (`Medium`/`High`) without `MAINTENANCE_WINDOW`. "
+        "Single-event log-delay notices (`PH_DEV_MON_LOG_*_DELAY_HIGH`, `PH_RULE_NO_LOGS_FROM_DEVICE`, `PH_RULE_NO_LOGS_VIA_AO`) WITHOUT confirmed crash/`events_per_sec=0` AND WITHOUT `MAINTENANCE_WINDOW` or recovery proof -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`). "
         "Write 'EPS decreased from X to Y' (never 'dropped')."
     ),
     "FIREWALL_SECURITY": (
@@ -212,7 +213,7 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
     ),
     "AUTHENTICATION_SECURITY": (
         "ARCHETYPE (AUTHENTICATION_SECURITY): Check `Section 5` first: verified exemption (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`. "
-        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
+        "If `security.event_type` shows `ipsec-tunnel-up`/`ipsec-tunnel-down` misfiring an outside-country VPN logon rule -> ignore tunnel byte/packet variance, missing VPN authorization records, and `PH_COUNTRY_GROUP` mismatch; classify `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `detection_validity=NOT_CONFIRMED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`). "
         "Repeated failures (`PH_AUDIT_USER_LOGIN_FAILURE`, `PH_RULE_EXCESS_FAILED_LOGON_SERVER`) or lockouts (`PH_RULE_ACCOUNT_LOCKOUT_SYSTEM`) -> `TRUE_POSITIVE` with `activity_characterization=SUSPICIOUS` (NEVER `OPERATIONAL_ISSUE`), `CONFIRMED`. "
         "Cleartext outbound FTP/Telnet (`port 21/23`) from LAN with permitted `security.action` and `bytes_sent > 0` without exemption -> `TRUE_POSITIVE` (`activity_characterization=SUSPICIOUS`, `CONFIRMED`). "
         "Cleartext POP3/IMAP (`port 110/143`) OR missing `security.action`/`bytes_sent` (`db_events=0`) with `authorization_status=UNKNOWN` -> `REQUIRES_ATTENTION` (never invent `security.action` or guess `TRUE_POSITIVE`)."

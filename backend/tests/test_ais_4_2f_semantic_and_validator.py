@@ -189,6 +189,109 @@ def test_ais42f_operational_monitoring_active_eps_rejects_tp_and_inconsistent_no
     assert res_tp.final_verdict == "REQUIRES_ATTENTION"
     assert res_tp.validation_status in ("VERDICT_EVIDENCE_CONFLICT", "REJECTED")
 
+    # Case 2 (#21614): Active EPS "remains above zero" -> FALSE_POSITIVE must pass validator
+    fp_payload = {
+        "proposed_verdict": "FALSE_POSITIVE",
+        "detection_validity": "NOT_CONFIRMED",
+        "activity_characterization": "BENIGN_AUTHORIZED",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "NOT_DETECTED",
+        "reason": "Events per second (EPS) remains above zero with no evidence of device stoppage or crash.",
+        "supporting_claims": [
+            {
+                "field": "telemetry.events_per_sec",
+                "asserted_value": "5.59",
+                "claim_text": "Active EPS 5.59.",
+                "evidence_ids": ["EV-15570-PAYLOAD_DETAIL-events_per_sec"],
+            }
+        ],
+    }
+    res_fp = ModularVerdictValidator.validate(
+        incident_id="21614",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=85.0,
+        model_output=fp_payload,
+        preflight=preflight,
+        claim_grounding=ModelClaimExtractor.extract_and_ground_claims(
+            "15570", fp_payload, norm, candidate_grounding=True, resolve_canonical_fields=True
+        ),
+        legacy_contract=legacy,
+        dynamic_contract=contract,
+        normalization_result=norm,
+        allow_provisional_contracts=True,
+        candidate_profile="AIS42F-CANDIDATE",
+    )
+    assert res_fp.final_verdict == "FALSE_POSITIVE"
+
+    # Case 3 (#4317/#6901): Single-event log delay without crash/zero-EPS/MAINTENANCE_WINDOW blocks TP
+    no_logs_contract = RuleIntelligenceEngine.build_dynamic_contract(
+        rule=SimpleNamespace(
+            rule_id="PH_RULE_NO_LOGS_FROM_DEVICE",
+            name="No logs from a device",
+            event_type="PH_RULE_NO_LOGS_FROM_DEVICE",
+            severity="MEDIUM",
+            pattern_logic="IF Event Type IN (PH_DEV_MON_LOG_DEVICE_DELAY_HIGH)",
+        )
+    )
+    no_logs_legacy = RuleIntelligenceEngine.to_legacy_evidence_contract(no_logs_contract, force_approved_for_eval=True)
+    nl_norm = _norm(
+        "4317",
+        [
+            _rec("4317", "EV-4317-1-et", "security.event_type", "PH_DEV_MON_LOG_DEVICE_DELAY_HIGH", "SECURITY_EVENT"),
+            _rec("4317", "EV-4317-1-host", "endpoint.hostname", "HOST-172.26.26.51", "ENDPOINT"),
+            _rec("4317", "EV-4317-1-det", "telemetry.log_detail", "Log receipt delay for a single device crossed high water mark", "TELEMETRY"),
+        ],
+    )
+    nl_pf = EvidencePreflightValidator.validate_preflight("4317", no_logs_legacy, nl_norm, allow_simulation=True)
+    nl_tp = {
+        "proposed_verdict": "TRUE_POSITIVE",
+        "detection_validity": "CONFIRMED",
+        "activity_characterization": "OPERATIONAL_ISSUE",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "CONFIRMED",
+        "reason": "Log receipt delay for device.",
+        "supporting_claims": [
+            {"field": "security.event_type", "asserted_value": "PH_DEV_MON_LOG_DEVICE_DELAY_HIGH", "claim_text": "Log delay.", "evidence_ids": ["EV-4317-1-et"]}
+        ],
+    }
+    res_nl = ModularVerdictValidator.validate(
+        incident_id="4317",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=95.0,
+        model_output=nl_tp,
+        preflight=nl_pf,
+        claim_grounding=ModelClaimExtractor.extract_and_ground_claims("4317", nl_tp, nl_norm, candidate_grounding=True, resolve_canonical_fields=True),
+        legacy_contract=no_logs_legacy,
+        dynamic_contract=no_logs_contract,
+        normalization_result=nl_norm,
+        allow_provisional_contracts=True,
+        candidate_profile="AIS42F-CANDIDATE",
+    )
+    assert res_nl.final_verdict == "REQUIRES_ATTENTION"
+
+    # Case 4 (#109): ipsec-tunnel-up byte variance does NOT mark sufficiency CONTRADICTORY under AIS42F
+    vpn_norm = _norm(
+        "109",
+        [
+            _rec("109", "EV-109-1-et", "security.event_type", "FortiGate-ipsec-tunnel-up", "SECURITY_EVENT", ev_src="1"),
+            _rec("109", "EV-109-1-ld", "security.log_description", "IPsec connection status", "SECURITY_EVENT", ev_src="1"),
+            _rec("109", "EV-109-1-src", "network.source_ip", "203.134.248.147", ev_src="1"),
+            _rec("109", "EV-109-1-b1", "network.bytes_out", "0", ev_src="1"),
+            _rec("109", "EV-109-2-b2", "network.bytes_out", "363262670", ev_src="2"),
+        ],
+    )
+    vpn_suff = EvidenceSufficiencyEngine.assess_pre_llm_sufficiency(
+        archetype="AUTHENTICATION_SECURITY",
+        rule_id="PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+        rule_name="Successful VPN Logon From Outside My Country",
+        norm_result=vpn_norm,
+        intel_package=SimpleNamespace(verified_technical_facts=[], material_unknowns=[], correlation_execution=None),
+        org_context={"context_status": "UNKNOWN", "matched_records": []},
+        candidate_profile="AIS42F-CANDIDATE",
+    )
+    assert vpn_suff.signals["is_tunnel_vpn_mismatch"] is True
+    assert not vpn_suff.contradictory_evidence
+
 
 def test_ais42f_cleartext_pop3_imap_vs_ftp_port21():
     contract = RuleIntelligenceEngine.build_dynamic_contract(

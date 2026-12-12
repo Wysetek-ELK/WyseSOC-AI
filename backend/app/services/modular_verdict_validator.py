@@ -989,47 +989,71 @@ class ModularVerdictValidator:
                             "cannot substantiate TRUE_POSITIVE."
                         )
                     )
-            elif use_ais42b and canon_arch == "OPERATIONAL_MONITORING" and "decreasing_eps" in rule_id_l:
-                eps_fact = facts_map.get("FACT-DIST-EPS")
-                sev_fact = facts_map.get("FACT-DIST-SEVERITIES")
-                eps_active = (
-                    isinstance(eps_fact, dict)
-                    and isinstance(eps_fact.get("min"), (int, float))
-                    and eps_fact.get("min", 0) > 0
-                    and isinstance(eps_fact.get("avg"), (int, float))
-                    and eps_fact.get("avg", 0) > 0
-                )
-                if use_ais42f and not eps_active:
-                    for r in normalization_result.records:
-                        if str(r.source_field or "").lower() in ("telemetry.events_per_sec", "events_per_sec"):
-                            try:
-                                if float(str(r.observed_value).strip()) > 0:
-                                    eps_active = True
-                                    break
-                            except (TypeError, ValueError):
-                                pass
+            elif use_ais42b and canon_arch == "OPERATIONAL_MONITORING":
                 has_outage_kw = any(
                     any(kw in str(r.observed_value or "").lower() for kw in ("crash", "stopped", "offline", "fatal", "down"))
                     for r in normalization_result.records
                     if str(r.source_field or "").lower() in ("security.event_type", "telemetry.log_detail", "security.message")
                 )
-                info_only_sev = (
-                    isinstance(sev_fact, dict)
-                    and bool(sev_fact)
-                    and all(str(k).upper() in ("PHL_INFO", "INFO", "INFORMATION", "LOW") for k in sev_fact.keys())
-                )
-                oi_op_raw = str(mo.get("operational_impact") or "UNKNOWN").upper().strip()
-                if (eps_active and info_only_sev) or (use_ais42f and eps_active and not has_outage_kw and oi_op_raw == "NOT_DETECTED"):
-                    final_verdict = "REQUIRES_ATTENTION"
-                    validation_status = "REJECTED"
-                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
-                    failed_check = "OPERATIONAL_ACTIVE_EPS_CHECK"
-                    failure_severity = "MEDIUM"
-                    failure_classification = "CONTRADICTION"
-                    action_directive = (
-                        "Active non-zero telemetry EPS without confirmed outage impact "
-                        "cannot substantiate an outage TRUE_POSITIVE."
+                if "decreasing_eps" in rule_id_l:
+                    eps_fact = facts_map.get("FACT-DIST-EPS")
+                    sev_fact = facts_map.get("FACT-DIST-SEVERITIES")
+                    eps_active = (
+                        isinstance(eps_fact, dict)
+                        and isinstance(eps_fact.get("min"), (int, float))
+                        and eps_fact.get("min", 0) > 0
+                        and isinstance(eps_fact.get("avg"), (int, float))
+                        and eps_fact.get("avg", 0) > 0
                     )
+                    if use_ais42f and not eps_active:
+                        for r in normalization_result.records:
+                            if str(r.source_field or "").lower() in ("telemetry.events_per_sec", "events_per_sec"):
+                                try:
+                                    if float(str(r.observed_value).strip()) > 0:
+                                        eps_active = True
+                                        break
+                                except (TypeError, ValueError):
+                                    pass
+                    info_only_sev = (
+                        isinstance(sev_fact, dict)
+                        and bool(sev_fact)
+                        and all(str(k).upper() in ("PHL_INFO", "INFO", "INFORMATION", "LOW") for k in sev_fact.keys())
+                    )
+                    oi_op_raw = str(mo.get("operational_impact") or "UNKNOWN").upper().strip()
+                    if (eps_active and info_only_sev) or (use_ais42f and eps_active and not has_outage_kw and oi_op_raw == "NOT_DETECTED"):
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "REJECTED"
+                        reason_codes.append("TP_CRITERIA_UNSATISFIED")
+                        failed_check = "OPERATIONAL_ACTIVE_EPS_CHECK"
+                        failure_severity = "MEDIUM"
+                        failure_classification = "CONTRADICTION"
+                        action_directive = (
+                            "Active non-zero telemetry EPS without confirmed outage impact "
+                            "cannot substantiate an outage TRUE_POSITIVE."
+                        )
+                elif (
+                    use_ais42f
+                    and ("no_logs_from_device" in rule_id_l or "no_logs_via_ao" in rule_id_l)
+                    and not has_outage_kw
+                    and not has_org_auth
+                    and not has_org_prohibition
+                ):
+                    eps_zero_confirmed = any(
+                        str(r.source_field or "").lower() in ("telemetry.events_per_sec", "events_per_sec")
+                        and str(r.observed_value or "").strip() in ("0", "0.0", "0.00")
+                        for r in normalization_result.records
+                    )
+                    if not eps_zero_confirmed:
+                        final_verdict = "REQUIRES_ATTENTION"
+                        validation_status = "INSUFFICIENT_EVIDENCE"
+                        reason_codes.append("AUTHORIZATION_UNVERIFIED")
+                        failed_check = "OPERATIONAL_LOG_DELAY_UNVERIFIED"
+                        failure_severity = "MEDIUM"
+                        failure_classification = "EVIDENCE_INSUFFICIENCY"
+                        action_directive = (
+                            "Single-event log-delay alert without confirmed crash/zero-EPS outage and "
+                            "without verified maintenance or recovery telemetry requires analyst review."
+                        )
 
         elif final_verdict == "FALSE_POSITIVE":
             reason_l = model_reason.lower()
@@ -1111,11 +1135,18 @@ class ModularVerdictValidator:
                             for term in (
                                 "operational variance", "normal variance", "remains active",
                                 "active eps", "still active", "continues", "decreasing_eps",
+                                "above zero", "remains above zero", "no evidence of device stoppage", "no stoppage",
                             )
-                        ) and any(
-                            tok in rule_id_l or tok in str(r.observed_value or "").lower()
-                            for r in normalization_result.records
-                            for tok in ("decreasing_eps", "events_per_sec")
+                        ) and (
+                            any(
+                                tok in rule_id_l or tok in str(r.observed_value or "").lower()
+                                for r in normalization_result.records
+                                for tok in ("decreasing_eps", "events_per_sec")
+                            )
+                            or any(
+                                str(r.source_field or "").lower() in ("telemetry.events_per_sec", "events_per_sec")
+                                for r in normalization_result.records
+                            )
                         )
                     has_intermittent_collector_fp = bool(is_collector_delay_rule and explains_non_outage)
                     if use_ais42c and ("no_logs_from_device" in rule_id_l or "no_logs_via_ao" in rule_id_l):
