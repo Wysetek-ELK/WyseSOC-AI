@@ -61,8 +61,17 @@ ACTION_CATEGORIES = (
 )
 
 
+def _bound_dedup_key(dedup_key: str) -> str:
+    s = str(dedup_key or "")
+    if len(s) <= 128:
+        return s
+    h = hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+    return f"{s[:111]}|{h}"
+
+
 def _short_action_id(prefix: str, customer: str, dedup_key: str) -> str:
-    h = hashlib.sha256(f"{customer}|{dedup_key}".encode("utf-8")).hexdigest()[:8].upper()
+    bounded = _bound_dedup_key(dedup_key)
+    h = hashlib.sha256(f"{customer}|{bounded}".encode("utf-8")).hexdigest()[:8].upper()
     return f"MA-{prefix}-{h}"
 
 
@@ -246,7 +255,7 @@ class ManualActionCenterService:
                     incs_aff.append(str(iid))
             for r_id in rules_aff:
                 incs_aff.extend(inc_by_cust_rule.get((cust, r_id), [])[:10])
-            dedup = f"ORG:{okey}"
+            dedup = _bound_dedup_key(f"ORG:{okey}")
             candidates.append({
                 "action_id": _short_action_id("ORG", cust, dedup),
                 "category": "ORGANIZATIONAL_AUTHORIZATION",
@@ -318,7 +327,7 @@ class ManualActionCenterService:
             rules_aff = sorted(b["rules"])
             incs_aff = sorted(b["incidents"])
             entities = sorted(b["entities"])
-            dedup = f"ORG:{okey}"
+            dedup = _bound_dedup_key(f"ORG:{okey}")
             candidates.append({
                 "action_id": _short_action_id("ORG", cust, dedup),
                 "category": "ORGANIZATIONAL_AUTHORIZATION",
@@ -516,6 +525,7 @@ class ManualActionCenterService:
         auto_resolved = 0
 
         for cand in candidates:
+            cand["dedup_key"] = _bound_dedup_key(cand["dedup_key"])
             key = (cand["customer"], cand["dedup_key"])
             seen_keys.add(key)
             existing = by_key.get(key)

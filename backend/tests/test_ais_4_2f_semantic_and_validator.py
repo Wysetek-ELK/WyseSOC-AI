@@ -528,5 +528,13 @@ async def test_org_context_discover_surfaces_denied_and_cleartext():
         )
         recs = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
         assert all(not bool(r.grants_authorization) for r in recs)
+
+        # Verify >128 char dedup_key bounding preserves 128-char PostgreSQL limit cleanly
+        from app.services.manual_action_center_service import _bound_dedup_key, _short_action_id
+        long_key = "ORG:SECURITY_POLICY:" + ",".join(f"PH_RULE_LONG_NAME_{i}" for i in range(12))
+        assert len(long_key) > 128
+        bounded = _bound_dedup_key(long_key)
+        assert len(bounded) == 128
+        assert _short_action_id("ORG", "Demo-SOC", long_key) == _short_action_id("ORG", "Demo-SOC", bounded)
     finally:
         await db.close()
