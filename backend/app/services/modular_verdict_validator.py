@@ -998,20 +998,45 @@ class ModularVerdictValidator:
                     and not has_ti_fw
                     and not has_org_prohibition
                 )
-                if hallucinated_restricted_port or (
+                uncorroborated_ephemeral_scan_tp = (
+                    use_ais42f
+                    and canon_arch == "NETWORK_SCAN"
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout", "server-rst", "client-rst") for k in fw_fact.keys())
+                    and isinstance(ports_fact_fw, dict)
+                    and bool(ports_fact_fw)
+                    and not (obs_ports_fw & restricted_ports_strict)
+                    and not has_ti_fw
+                    and au_raw != "VERIFIED_UNAUTHORIZED"
+                    and not has_org_prohibition
+                )
+                if hallucinated_restricted_port or uncorroborated_ephemeral_scan_tp or (
                     canon_arch == "FIREWALL_SECURITY"
                     and (strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp or is_netbios_137_noise_tp)
                 ):
                     final_verdict = "REQUIRES_ATTENTION"
-                    validation_status = "REJECTED"
-                    reason_codes.append("HALLUCINATED_RESTRICTED_PORT" if hallucinated_restricted_port else "TP_CRITERIA_UNSATISFIED")
-                    failed_check = "FIREWALL_RESTRICTED_PORT_GROUNDING" if hallucinated_restricted_port else "FIREWALL_TP_EXPOSURE_CHECK"
-                    failure_severity = "HIGH"
-                    failure_classification = "CONTRADICTION"
+                    validation_status = "REJECTED" if hallucinated_restricted_port else ("INSUFFICIENT_EVIDENCE" if uncorroborated_ephemeral_scan_tp else "REJECTED")
+                    reason_codes.append(
+                        "HALLUCINATED_RESTRICTED_PORT"
+                        if hallucinated_restricted_port
+                        else ("AUTHORIZATION_UNVERIFIED" if uncorroborated_ephemeral_scan_tp else "TP_CRITERIA_UNSATISFIED")
+                    )
+                    failed_check = (
+                        "FIREWALL_RESTRICTED_PORT_GROUNDING"
+                        if hallucinated_restricted_port
+                        else ("NETWORK_SCAN_RESTRICTED_PORT_CHECK" if uncorroborated_ephemeral_scan_tp else "FIREWALL_TP_EXPOSURE_CHECK")
+                    )
+                    failure_severity = "MEDIUM" if uncorroborated_ephemeral_scan_tp else "HIGH"
+                    failure_classification = "EVIDENCE_INSUFFICIENCY" if uncorroborated_ephemeral_scan_tp else "CONTRADICTION"
                     action_directive = (
                         "Claimed restricted admin service ports are not present in observed destination port distribution."
                         if hallucinated_restricted_port
                         else (
+                            "Denied/timeout ephemeral or non-restricted port scan without restricted admin service ports, threat intelligence, "
+                            "or verified unauthorized policy requires scanner authorization verification rather than assuming TRUE_POSITIVE."
+                            if uncorroborated_ephemeral_scan_tp
+                            else (
                             "Unroutable/bogon destination traffic with zero received bytes, timeout/deny action, and zero threat intelligence "
                             "cannot substantiate TRUE_POSITIVE."
                             if is_uncorroborated_bogon_tp
@@ -1023,6 +1048,57 @@ class ModularVerdictValidator:
                                 "cannot substantiate TRUE_POSITIVE."
                             )
                         )
+                        )
+                    )
+            elif use_ais42f and canon_arch == "WEB_FILTER_POLICY":
+                fw_fact_web_tp = facts_map.get("FACT-DIST-FW-ACTIONS")
+                br_fact_web_tp = facts_map.get("FACT-DIST-BYTES-RECV")
+                web_cats_tp = facts_map.get("FACT-DIST-WEB-CATEGORIES") or {}
+                hr_web_tp = facts_map.get("FACT-HIGH-RISK-WEB-CATEGORIES") or {}
+                hr_tokens_tp = (
+                    "proxy avoidance",
+                    "anonymizer",
+                    "phishing",
+                    "malicious",
+                    "botnet",
+                    "command and control",
+                    "hacking",
+                    "cryptomining",
+                    "dynamic dns",
+                )
+                all_blocked_web_tp = (
+                    isinstance(fw_fact_web_tp, dict)
+                    and bool(fw_fact_web_tp)
+                    and all(str(k).lower() in ("block", "blocked", "deny", "denied", "drop", "dropped") for k in fw_fact_web_tp.keys())
+                )
+                has_hr_web_tp = (
+                    (isinstance(hr_web_tp, dict) and bool(hr_web_tp))
+                    or (
+                        isinstance(web_cats_tp, dict)
+                        and any(any(tok in str(k).lower() for tok in hr_tokens_tp) for k in web_cats_tp.keys())
+                    )
+                )
+                has_ti_web_tp = any(
+                    str(r.source_field or "").lower().startswith(("threat_intel.", "ioc.", "reputation."))
+                    for r in normalization_result.records
+                )
+                if (
+                    all_blocked_web_tp
+                    and (br_fact_web_tp is None or br_fact_web_tp == 0)
+                    and not has_hr_web_tp
+                    and not has_ti_web_tp
+                    and au_raw != "VERIFIED_UNAUTHORIZED"
+                    and not has_org_prohibition
+                ):
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "REJECTED"
+                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
+                    failed_check = "WEB_FILTER_BENIGN_BLOCKED_CHECK"
+                    failure_severity = "MEDIUM"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = (
+                        "Blocked web-filter request to ordinary non-high-risk categories with zero received bytes and zero threat intelligence "
+                        "cannot substantiate TRUE_POSITIVE."
                     )
             elif use_ais42b and canon_arch == "OPERATIONAL_MONITORING":
                 has_outage_kw = any(
@@ -1364,6 +1440,22 @@ class ModularVerdictValidator:
                                     use_c4d and scope_is_strictly_internal and bytes_are_zero and fw_is_denied and (has_internal_claim or has_zero_bytes_claim)
                                 ):
                                     has_specific_benign_evidence = True
+                                elif use_ais42f and bytes_are_zero and fw_is_denied:
+                                    sc_fact_dom = facts_map.get("FACT-DIST-SRC-COUNTRIES") or {}
+                                    dc_fact_dom = facts_map.get("FACT-DIST-DEST-COUNTRIES") or {}
+                                    ports_fact_dom = facts_map.get("FACT-DIST-DEST-PORTS") or {}
+                                    sc_dom = {str(k).strip().lower() for k in sc_fact_dom.keys() if str(k).strip().lower() not in ("", "reserved", "unknown", "n/a")} if isinstance(sc_fact_dom, dict) else set()
+                                    dc_dom = {str(k).strip().lower() for k in dc_fact_dom.keys() if str(k).strip().lower() not in ("", "reserved", "unknown", "n/a")} if isinstance(dc_fact_dom, dict) else set()
+                                    restricted_dom_ports = {"21", "22", "23", "25", "110", "111", "135", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                                    if (
+                                        sc_dom
+                                        and dc_dom
+                                        and sc_dom == dc_dom
+                                        and isinstance(ports_fact_dom, dict)
+                                        and 1 <= len(ports_fact_dom) <= 14
+                                        and not (set(str(p).strip() for p in ports_fact_dom.keys()) & restricted_dom_ports)
+                                    ):
+                                        has_specific_benign_evidence = True
                                 elif use_c4d and ("bogon" in rule_id_l or (use_ais42 and "BOGON_OR_SPECIAL_USE" in str(facts_map))) and not any(
                                     any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
                                     and not any(neg in str(c.claim_text or "").lower() for neg in ("no ", "not ", "without ", "zero "))
