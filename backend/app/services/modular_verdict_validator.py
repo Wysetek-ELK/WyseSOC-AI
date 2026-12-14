@@ -722,6 +722,15 @@ class ModularVerdictValidator:
                     and bool(fw_fact)
                     and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
                 )
+                int_to_ext_unanswered_scan = (
+                    use_ais42f
+                    and isinstance(scope_fact, dict)
+                    and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_EXTERNAL"}
+                    and (br_fact is None or br_fact == 0)
+                    and isinstance(fw_fact, dict)
+                    and bool(fw_fact)
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
+                )
                 if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim and only_web_dns_ports and no_fw_deny and (isinstance(br_fact, (int, float)) and br_fact > 0):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "INSUFFICIENT_EVIDENCE"
@@ -733,7 +742,7 @@ class ModularVerdictValidator:
                         "Permitted bidirectional web/DNS traffic (ports 80/443/53) without denied probing, "
                         "threat intelligence, or verified unauthorized scanner status cannot substantiate TRUE_POSITIVE."
                     )
-                elif use_c4c and not has_org_prohibition and not has_org_auth and not has_ti_claim and strictly_int_unanswered_scan:
+                elif use_c4c and not has_org_prohibition and not has_org_auth and not has_ti_claim and (strictly_int_unanswered_scan or int_to_ext_unanswered_scan):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "INSUFFICIENT_EVIDENCE"
                     reason_codes.append("AUTHORIZATION_UNVERIFIED")
@@ -741,7 +750,7 @@ class ModularVerdictValidator:
                     failure_severity = "MEDIUM"
                     failure_classification = "EVIDENCE_INSUFFICIENCY"
                     action_directive = (
-                        "Internal-to-internal unanswered port scan without verified scanner prohibition or threat intelligence "
+                        "Unanswered internal-source port scan without verified scanner prohibition or threat intelligence "
                         "cannot substantiate TRUE_POSITIVE; requires scanner authorization verification."
                     )
             elif use_c3 and canon_arch == "AUTHENTICATION_SECURITY" and use_ais42b:
@@ -1234,18 +1243,29 @@ class ModularVerdictValidator:
                                     or (use_ais42d and has_web_cat and is_blocked_web)
                                 )
                             elif canon_arch == "AUTHENTICATION_SECURITY":
-                                has_specific_benign_evidence = any(
+                                ev_types_fp = {
+                                    str(r.observed_value or "").lower().strip()
+                                    for r in normalization_result.records
+                                    if str(r.source_field or "").lower() in ("security.event_type", "security.raw_event_type")
+                                }
+                                is_tunnel_fp_tel = bool(ev_types_fp) and all(
+                                    "ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et
+                                    for et in ev_types_fp
+                                )
+                                has_tunnel_claim_or_tel = is_tunnel_fp_tel or any(
                                     str(c.field or "").lower() in (
                                         "security.event_type", "security.alert_title", "user.name",
                                         "network.source_country", "security.log_description", "security.message",
+                                        "security.action",
                                     )
                                     for c in grounded_claims
-                                ) and any(
+                                )
+                                has_specific_benign_evidence = has_tunnel_claim_or_tel and any(
                                     kw in reason_l
                                     for kw in (
                                         "misfire", "mismatch", "not a logon", "not a user logon",
                                         "wrong event", "not a failure", "tunnel down", "tunnel teardown",
-                                        "tunnel status", "does not apply to tunnel", "ipsec",
+                                        "tunnel status", "tunnel state", "does not apply to tunnel", "ipsec",
                                         "tunnel-up", "tunnel-down", "not a user authentication",
                                     )
                                 )

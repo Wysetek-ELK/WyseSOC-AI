@@ -1111,6 +1111,7 @@ class RuleContractIntelligenceService:
         *,
         current_user: Any,
         only_eligible: bool = False,
+        priority_tier: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Groups contracts by verified semantic equivalence (`equivalence_group_key`) or blocked reason
@@ -1137,6 +1138,8 @@ class RuleContractIntelligenceService:
             if lstate == "CERTIFIED":
                 continue
             if only_eligible and not rec.batch_eligible:
+                continue
+            if priority_tier and priority_tier.upper() != "ALL" and str(rec.priority_tier or "P3").upper() != priority_tier.upper().strip():
                 continue
 
             vsum = rec.verification_summary_json or {}

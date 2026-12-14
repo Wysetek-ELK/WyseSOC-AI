@@ -94,8 +94,17 @@ class OrgContextCreateRequest(BaseModel):
 
 
 class OrgContextDecisionRequest(BaseModel):
-    action: str  # APPROVE | REJECT | REVOKE | UNKNOWN
+    action: str  # APPROVE | REJECT | REVOKE | UNKNOWN | REQUEST_EVIDENCE
     reason: str = ""
+
+
+class OrgContextBatchDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record_ids: List[str] = Field(..., min_length=1)
+    action: str = Field(..., pattern="^(APPROVE|REJECT|REQUEST_EVIDENCE)$")
+    reason: str = Field("", max_length=1000)
+    supporting_evidence: str = Field("", max_length=1000)
 
 
 class OrgContextUpdateRequest(BaseModel):
@@ -427,13 +436,14 @@ async def get_rule_contract_coverage_report(
 @router.get("/contracts/batch-groups")
 async def get_batch_certification_groups(
     only_eligible: bool = Query(False),
+    priority_tier: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
 
     return await RuleContractIntelligenceService.get_batch_certification_groups(
-        db, current_user=current_user, only_eligible=only_eligible
+        db, current_user=current_user, only_eligible=only_eligible, priority_tier=priority_tier
     )
 
 
@@ -647,6 +657,14 @@ async def update_or_approve_rule_contract(
             )
         )
         await db.commit()
+        if eff_action in ("APPROVE", "CERTIFY", "REJECT"):
+            try:
+                from app.services.manual_action_center_service import ManualActionCenterService
+                await ManualActionCenterService.reconcile_actions(
+                    db, actor_username=current_user.username, persist=True
+                )
+            except Exception:
+                pass
         CacheService.invalidate_rule_intelligence_caches()
         return contract.model_dump(mode="json")
     except ValueError as ve:
@@ -723,6 +741,9 @@ async def list_org_context(
                 "metadata_json": r.metadata_json or {},
                 "authorization_classification": OrganizationalContextService.classify_authorization_classification(
                     r.context_type, r.metadata_json
+                ),
+                "epistemic_category": OrganizationalContextService.classify_epistemic_category(
+                    r.context_type, r.metadata_json, r.source_system
                 ),
                 "evidence_reference": (r.metadata_json or {}).get("evidence_reference")
                 or (r.metadata_json or {}).get("supporting_evidence")
@@ -808,8 +829,58 @@ async def create_org_context(
             created_by=current_user.username,
             auto_approve=req.auto_approve,
         )
+        if rec.approval_status == "APPROVED":
+            try:
+                from app.services.manual_action_center_service import ManualActionCenterService
+                await ManualActionCenterService.reconcile_actions(
+                    db, actor_username=current_user.username, persist=True
+                )
+            except Exception:
+                pass
         CacheService.invalidate_rule_intelligence_caches()
         return {"id": rec.id, "approval_status": rec.approval_status, "customer": rec.customer}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/org-context/review-queue")
+async def get_org_context_review_queue(
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    user_cust = getattr(current_user, "customer", None)
+    eff_customer = customer
+    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT":
+        if customer and customer != user_cust:
+            raise HTTPException(status_code=403, detail="Cross-tenant authorization review queue access denied.")
+        eff_customer = user_cust
+    return await OrganizationalContextService.build_authorization_review_queue(
+        db, customer=eff_customer
+    )
+
+
+@router.post("/org-context/batch-decision")
+async def batch_decide_org_context(
+    req: OrgContextBatchDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        res = await OrganizationalContextService.batch_decide_records(
+            db,
+            record_ids=req.record_ids,
+            action=req.action,
+            actor_username=current_user.username,
+            actor_customer=getattr(current_user, "customer", None),
+            is_admin=(current_user.role == "Administrator"),
+            reason=req.reason,
+            supporting_evidence=req.supporting_evidence,
+        )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -831,6 +902,13 @@ async def decide_org_context(
             is_admin=(current_user.role == "Administrator"),
             reason=req.reason,
         )
+        try:
+            from app.services.manual_action_center_service import ManualActionCenterService
+            await ManualActionCenterService.reconcile_actions(
+                db, actor_username=current_user.username, persist=True
+            )
+        except Exception:
+            pass
         CacheService.invalidate_rule_intelligence_caches()
         return {
             "id": rec.id,

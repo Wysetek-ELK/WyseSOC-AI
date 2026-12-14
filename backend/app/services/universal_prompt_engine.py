@@ -1404,12 +1404,44 @@ class UniversalPromptEngine:
                     "detection_verification_level": rule_interp.get("detection_verification_level"),
                     "mandatory_fields": contract.mandatory_evidence_fields,
                 }
-                payload_dict["organizational_context"] = org_context or {
-                    "context_status": "UNKNOWN",
-                    "matched_records": [],
-                    "authorizes_activity": False,
-                    "summary": "No verified organizational context matched; authorization status UNKNOWN.",
-                }
+                if org_context:
+                    dedup_matched: List[Dict[str, Any]] = []
+                    seen_oc_keys: Set[Tuple[str, str, str]] = set()
+                    for mr in (org_context.get("matched_records") or []):
+                        if not isinstance(mr, dict):
+                            continue
+                        ok_key = (
+                            str(mr.get("customer") or ""),
+                            str(mr.get("context_type") or ""),
+                            str(mr.get("context_value") or ""),
+                        )
+                        if ok_key in seen_oc_keys:
+                            continue
+                        seen_oc_keys.add(ok_key)
+                        dedup_matched.append({
+                            "customer": mr.get("customer"),
+                            "context_type": mr.get("context_type"),
+                            "context_value": mr.get("context_value"),
+                            "authorization_classification": mr.get("authorization_classification"),
+                            "grants_authorization": mr.get("grants_authorization"),
+                            "in_scope": mr.get("in_scope"),
+                            "scope_limitation": mr.get("scope_limitation"),
+                        })
+                    payload_dict["organizational_context"] = {
+                        "tenant": org_context.get("tenant"),
+                        "context_status": org_context.get("context_status"),
+                        "authorization_state": org_context.get("authorization_state"),
+                        "authorizes_activity": org_context.get("authorizes_activity"),
+                        "matched_records": dedup_matched[:12],
+                        "summary": org_context.get("summary"),
+                    }
+                else:
+                    payload_dict["organizational_context"] = {
+                        "context_status": "UNKNOWN",
+                        "matched_records": [],
+                        "authorizes_activity": False,
+                        "summary": "No verified organizational context matched; authorization status UNKNOWN.",
+                    }
             if use_prompt_c4d:
                 user_rule_spec = {
                     "rule_id": contract.fortisiem_rule_id,

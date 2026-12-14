@@ -97,7 +97,11 @@ export function Ais32IntelligencePanel({
   const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
   const [orgTypeFilter, setOrgTypeFilter] = useState("ALL");
   const [orgSearch, setOrgSearch] = useState("");
-  const [orgSubView, setOrgSubView] = useState<"records" | "audit">("records");
+  const [orgSubView, setOrgSubView] = useState<"records" | "review_queue" | "audit">("records");
+  const [reviewQueueItems, setReviewQueueItems] = useState<Array<Record<string, any>>>([]);
+  const [selectedQueueRecordIds, setSelectedQueueRecordIds] = useState<string[]>([]);
+  const [batchEvidence, setBatchEvidence] = useState("");
+  const [batchSubmitting, setBatchSubmitting] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newCustomer, setNewCustomer] = useState(isTenantLocked && userCustomer ? userCustomer : "DEFAULT");
   const [customCustomer, setCustomCustomer] = useState("");
@@ -180,12 +184,14 @@ export function Ais32IntelligencePanel({
     setErrorMsg(null);
     try {
       if (variant === "org_registry") {
-        const [tRes, oRes] = await Promise.all([
+        const [tRes, oRes, qRes] = await Promise.all([
           ais32Api.getOrgContextTypes(),
           ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined),
+          ais32Api.getOrgContextReviewQueue(isTenantLocked && userCustomer ? userCustomer : undefined).catch(() => ({ items: [] })),
         ]);
         setOrgTypes(tRes.supported_types || []);
         syncOrgState(oRes);
+        setReviewQueueItems(qRes.items || []);
         if (isAdmin) {
           await loadAuditHistory(auditRecordFilterId);
         }
@@ -298,8 +304,12 @@ export function Ais32IntelligencePanel({
   };
 
   const refreshOrgList = async () => {
-    const oRes = await ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined);
+    const [oRes, qRes] = await Promise.all([
+      ais32Api.listOrgContext(isTenantLocked && userCustomer ? userCustomer : undefined),
+      ais32Api.getOrgContextReviewQueue(isTenantLocked && userCustomer ? userCustomer : undefined).catch(() => ({ items: [] })),
+    ]);
     syncOrgState(oRes);
+    setReviewQueueItems(qRes.items || []);
     if (isAdmin) {
       await loadAuditHistory(auditRecordFilterId);
     }
@@ -350,7 +360,7 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const handleDecideOrg = async (id: string, action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN") => {
+  const handleDecideOrg = async (id: string, action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN" | "REQUEST_EVIDENCE") => {
     setErrorMsg(null);
     setStatusMsg(null);
     try {
@@ -366,6 +376,40 @@ export function Ais32IntelligencePanel({
     } catch (err: any) {
       setErrorMsg(err?.message || "Decision update failed");
     }
+  };
+
+  const handleBatchDecideQueue = async (action: "APPROVE" | "REJECT" | "REQUEST_EVIDENCE") => {
+    if (selectedQueueRecordIds.length === 0) return;
+    setBatchSubmitting(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await ais32Api.batchDecideOrgContext({
+        record_ids: selectedQueueRecordIds,
+        action,
+        reason: batchEvidence.trim(),
+        supporting_evidence: batchEvidence.trim(),
+      });
+      setSelectedQueueRecordIds([]);
+      setBatchEvidence("");
+      setStatusMsg(`Batch ${action} applied to ${res.processed_count ?? 0} record(s) for tenant '${res.tenant}'.`);
+      await refreshOrgList();
+    } catch (err: any) {
+      setErrorMsg(err?.message || `Batch ${action.toLowerCase()} failed`);
+    } finally {
+      setBatchSubmitting(false);
+    }
+  };
+
+  const handlePrefillGapOnboarding = (qItem: Record<string, any>) => {
+    setShowAddForm(true);
+    setOrgSubView("records");
+    if (qItem.tenant) setNewCustomer(String(qItem.tenant));
+    if (qItem.authorization_type) setNewType(String(qItem.authorization_type));
+    const ents = Array.isArray(qItem.proposed_scope?.observed_entities) ? qItem.proposed_scope.observed_entities : [];
+    if (ents.length > 0) setNewPattern(String(ents[0]));
+    const rules = Array.isArray(qItem.affected_rules) ? qItem.affected_rules : [];
+    setNewAllowedRules(rules.join(", "));
   };
 
   const startEditOrg = (item: Ais32OrgContextItem) => {
@@ -1580,6 +1624,17 @@ export function Ais32IntelligencePanel({
               >
                 Context Records ({filteredOrgItems.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setOrgSubView("review_queue")}
+                className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                  orgSubView === "review_queue"
+                    ? "bg-amber-950/80 text-amber-200 border-amber-700"
+                    : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200"
+                }`}
+              >
+                Review Queue ({reviewQueueItems.filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter).length})
+              </button>
               {isAdmin && (
                 <button
                   type="button"
@@ -1797,6 +1852,11 @@ export function Ais32IntelligencePanel({
                                   <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-slate-300">
                                     {expired ? "EXPIRED" : item.verification_status}
                                   </span>
+                                  {item.epistemic_category && (
+                                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] border bg-slate-900 border-cyan-900/60 text-cyan-300">
+                                      {item.epistemic_category}
+                                    </span>
+                                  )}
                                   {item.authorization_classification && (
                                     <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] border ${
                                       item.authorization_classification === "EXPLICIT_AUTHORIZATION"
@@ -1984,6 +2044,147 @@ export function Ais32IntelligencePanel({
                 </table>
               </div>
             </>
+          ) : orgSubView === "review_queue" ? (
+            <div className="space-y-3" data-testid="org-authorization-review-queue">
+              {isAdmin && !isViewer && (
+                <div className="p-2.5 rounded-lg border border-amber-900/50 bg-amber-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="text-[11px] text-amber-200">
+                    Centralized Authorization Review Queue ({selectedQueueRecordIds.length} selected for same-tenant batch action)
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={batchEvidence}
+                      onChange={(e) => setBatchEvidence(e.target.value)}
+                      placeholder="Supporting evidence / ticket ref (required for explicit auth)..."
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 text-[11px] min-w-[260px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
+                      onClick={() => handleBatchDecideQueue("APPROVE")}
+                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-[11px] font-semibold"
+                    >
+                      Batch Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
+                      onClick={() => handleBatchDecideQueue("REQUEST_EVIDENCE")}
+                      className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white text-[11px]"
+                    >
+                      Request Evidence
+                    </button>
+                    <button
+                      type="button"
+                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
+                      onClick={() => handleBatchDecideQueue("REJECT")}
+                      className="px-2.5 py-1 rounded bg-rose-800 hover:bg-rose-700 disabled:opacity-40 text-white text-[11px]"
+                    >
+                      Batch Reject
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="space-y-2 max-h-[60vh] overflow-auto">
+                {reviewQueueItems.filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter).length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400 border border-slate-800 rounded-lg">
+                    No pending authorization review queue items for current tenant filter.
+                  </div>
+                ) : (
+                  reviewQueueItems
+                    .filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter)
+                    .map((q) => {
+                      const recId = q.record_id ? String(q.record_id) : null;
+                      const isSel = recId ? selectedQueueRecordIds.includes(recId) : false;
+                      return (
+                        <div key={q.queue_item_id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {recId && q.batch_approvable && isAdmin && !isViewer && (
+                                <input
+                                  type="checkbox"
+                                  checked={isSel}
+                                  onChange={(e) =>
+                                    setSelectedQueueRecordIds((prev) =>
+                                      e.target.checked ? [...prev, recId] : prev.filter((x) => x !== recId)
+                                    )
+                                  }
+                                />
+                              )}
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-800 text-indigo-300">
+                                {q.tenant}
+                              </span>
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300">
+                                {q.authorization_type}
+                              </span>
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                                {q.epistemic_category}
+                              </span>
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300">
+                                {q.approval_eligibility}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {recId && isAdmin && !isViewer ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDecideOrg(recId, "APPROVE")}
+                                    className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDecideOrg(recId, "REQUEST_EVIDENCE")}
+                                    className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-white text-[10px]"
+                                  >
+                                    Request Evidence
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDecideOrg(recId, "REJECT")}
+                                    className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              ) : !isViewer ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrefillGapOnboarding(q)}
+                                  className="px-2 py-0.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-[10px] font-semibold"
+                                >
+                                  Onboard Authorization
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+                            <div className="min-w-0 break-words">
+                              <span className="text-slate-500">Proposed Scope:</span>{" "}
+                              {JSON.stringify(q.proposed_scope || {})}
+                            </div>
+                            <div className="min-w-0 break-words">
+                              <span className="text-slate-500">Missing Info:</span>{" "}
+                              {(q.missing_information || []).join("; ") || "None"}
+                            </div>
+                            <div className="min-w-0 break-words">
+                              <span className="text-slate-500">Affected Incidents ({(q.affected_incidents || []).length}):</span>{" "}
+                              {(q.affected_incidents || []).slice(0, 8).join(", ") || "None"} •{" "}
+                              <span className="text-slate-500">Rules:</span> {(q.affected_rules || []).slice(0, 4).join(", ") || "N/A"}
+                            </div>
+                            <div className="min-w-0 break-words">
+                              <span className="text-slate-500">Recommended Resolution:</span> {q.recommended_resolution}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            </div>
           ) : (
             <div className="space-y-2" data-testid="org-context-audit-history">
               {auditRecordFilterId && (

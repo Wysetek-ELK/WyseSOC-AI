@@ -47,6 +47,36 @@ from app.utils.datetime_utils import utc_now
 logger = logging.getLogger("ai_verdict.agent_investigate")
 
 
+def classify_recovery_subclassification(
+    *,
+    availability_class: EvidenceAvailabilityClass,
+    local_db_event_count: int,
+    retrieved_event_count: int = 0,
+    has_metadata_payload: bool = False,
+    http_statuses: Optional[List[int]] = None,
+    event_query_status: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Differentiates recovery outcome into explicit operational categories."""
+    if availability_class == EvidenceAvailabilityClass.EVIDENCE_PRESENT and (local_db_event_count > 0 or retrieved_event_count > 0):
+        return "EVIDENCE_RECOVERED"
+    if availability_class == EvidenceAvailabilityClass.CONFIRMED_RETENTION_EXPIRY:
+        return "UNAVAILABLE_RETENTION"
+    statuses = [int(s) for s in (http_statuses or []) if s is not None]
+    if event_query_status and event_query_status.get("http_status"):
+        statuses.append(int(event_query_status["http_status"]))
+    if any(s in (401, 403) for s in statuses):
+        return "PERMISSION_DENIED"
+    if availability_class == EvidenceAvailabilityClass.CONNECTOR_OR_PERMISSION_FAILURE:
+        return "CONNECTOR_OR_QUERY_FAILURE"
+    if local_db_event_count == 0 and retrieved_event_count == 0:
+        if has_metadata_payload and (statuses or (event_query_status and event_query_status.get("attempted"))):
+            return "IRRECOVERABLE_EVIDENCE"
+        if has_metadata_payload:
+            return "METADATA_ONLY_INCIDENT"
+        return "IRRECOVERABLE_EVIDENCE"
+    return availability_class.value
+
+
 def classify_historical_evidence_availability(
     *,
     raw_event_count: int,
@@ -151,6 +181,8 @@ class EvidencePreservationService:
         dependency_snapshot_sha256: str = "",
         org_context_snapshot: Optional[Dict[str, Any]] = None,
         availability_status: EvidenceAvailabilityClass = EvidenceAvailabilityClass.EVIDENCE_NOT_RETRIEVED,
+        genuine_event_count: Optional[int] = None,
+        provenance_extra: Optional[Dict[str, Any]] = None,
         commit: bool = False,
     ) -> EvidencePreservationSnapshot:
         tenant_norm, tenant_ok = is_valid_tenant_scope(getattr(incident, "customer", None))
@@ -227,11 +259,20 @@ class EvidencePreservationService:
         if existing is not None:
             return existing
 
+        eff_raw_count = len(raw_events) if genuine_event_count is None else int(genuine_event_count)
         eff_avail = (
             EvidenceAvailabilityClass.EVIDENCE_PRESENT.value
-            if len(raw_events) > 0
+            if eff_raw_count > 0
             else availability_status.value
         )
+        prov_payload = {
+            "source": "IMMEDIATE_POST_INGESTION_PRESERVATION",
+            "collected_at_utc": utc_now().isoformat(),
+            "tenant_valid": tenant_ok,
+            "genuine_raw_event_count": eff_raw_count,
+        }
+        if isinstance(provenance_extra, dict):
+            prov_payload.update(provenance_extra)
 
         snap = EvidencePreservationSnapshot(
             id=str(uuid.uuid4()),
@@ -246,17 +287,13 @@ class EvidencePreservationService:
             dependency_snapshot_sha256=dependency_snapshot_sha256,
             evidence_availability_status=eff_avail,
             preservation_status="PRESERVED",
-            raw_event_count=len(raw_events),
+            raw_event_count=eff_raw_count,
             incident_attributes_json=inc_attrs,
             raw_events_json=raw_events[:250],
             dependency_members_json={k: len(v) if isinstance(v, list) else 0 for k, v in dep_map.items()},
             correlation_window_json=corr_window,
             org_context_snapshot_json=org_snap,
-            provenance_json={
-                "source": "IMMEDIATE_POST_INGESTION_PRESERVATION",
-                "collected_at_utc": utc_now().isoformat(),
-                "tenant_valid": tenant_ok,
-            },
+            provenance_json=prov_payload,
         )
         db.add(snap)
         await db.flush()
@@ -332,6 +369,7 @@ class EvidencePreservationService:
             target_incidents = [i for i in all_incs if len(i.events or []) == 0] or list(all_incs[:max_incidents])
 
         status_counts: Counter[str] = Counter()
+        subclass_counts: Counter[str] = Counter()
         recovered_count = 0
         details: List[Dict[str, Any]] = []
 
@@ -339,28 +377,31 @@ class EvidencePreservationService:
             local_db_cnt = len(inc.events or [])
             raw_events, _ = UniversalPromptEngine.extract_sanitized_events_and_summary(inc)
             siem_probe: Optional[Dict[str, Any]] = None
+            siem_recovered_cnt = 0
+            snap_res_meta: Dict[str, Any] = {}
             if allow_live_siem_query and local_db_cnt == 0:
                 try:
                     from app.services.fortisiem_service import FortiSIEMService
                     fsi = FortiSIEMService(db)
                     snap_res = await fsi.acquire_complete_incident_events_snapshot(inc.incident_id, include_events=True)
+                    snap_res_meta = {k: v for k, v in snap_res.items() if k != "events"}
                     siem_probe = {
                         "siem_reachable": snap_res.get("siem_reachable", False),
                         "http_status": snap_res.get("http_status"),
                         "error": snap_res.get("error"),
                         "source_reported_count": snap_res.get("source_reported_count"),
-                        "event_query_succeeded": snap_res.get("siem_reachable") and not snap_res.get("error"),
+                        "event_query_succeeded": bool((snap_res.get("event_query_status") or {}).get("event_query_succeeded")),
                         "retention_horizon_confirmed": bool(snap_res.get("retention_horizon_confirmed")),
-                        "invalid_query_scope": bool(snap_res.get("invalid_query_scope")),
+                        "invalid_query_scope": bool((snap_res.get("event_query_status") or {}).get("invalid_query_scope") or snap_res.get("invalid_query_scope")),
                     }
                     if snap_res.get("events"):
                         raw_events = list(snap_res["events"])
+                        siem_recovered_cnt = len(raw_events)
                         recovered_count += 1
                 except Exception as exc:
                     siem_probe = {"siem_reachable": False, "error": str(exc)[:200]}
-            elif local_db_cnt == 0 and len(raw_events) > 0:
-                recovered_count += 1
 
+            genuine_cnt = local_db_cnt + siem_recovered_cnt
             inc_ts_iso = None
             fs_ep = getattr(inc, "first_seen_epoch", None)
             if isinstance(fs_ep, (int, float)) and fs_ep > 0:
@@ -369,10 +410,22 @@ class EvidencePreservationService:
                 inc_ts_iso = datetime.fromtimestamp(sec, tz=timezone.utc).isoformat()
 
             avail_cls, avail_detail = classify_historical_evidence_availability(
-                raw_event_count=len(raw_events),
+                raw_event_count=genuine_cnt,
                 local_db_event_count=local_db_cnt,
                 siem_probe_result=siem_probe,
                 incident_timestamp_utc=inc_ts_iso,
+            )
+            has_meta_payload = bool(getattr(inc, "raw_payload", None) or getattr(inc, "detail", None))
+            http_statuses = list((snap_res_meta.get("pagination_meta") or {}).get("http_error_statuses") or [])
+            if snap_res_meta.get("http_status"):
+                http_statuses.append(int(snap_res_meta["http_status"]))
+            rec_subclass = classify_recovery_subclassification(
+                availability_class=avail_cls,
+                local_db_event_count=local_db_cnt,
+                retrieved_event_count=siem_recovered_cnt,
+                has_metadata_payload=has_meta_payload,
+                http_statuses=http_statuses,
+                event_query_status=snap_res_meta.get("event_query_status"),
             )
             snap = await cls.preserve_incident_evidence(
                 db,
@@ -380,15 +433,25 @@ class EvidencePreservationService:
                 rule=inc.rule,
                 raw_events=raw_events,
                 availability_status=avail_cls,
+                genuine_event_count=genuine_cnt,
+                provenance_extra={
+                    "recovery_subclassification": rec_subclass,
+                    "local_db_event_count": local_db_cnt,
+                    "siem_recovered_event_count": siem_recovered_cnt,
+                    "has_metadata_payload": has_meta_payload,
+                    "siem_probe": siem_probe,
+                },
                 commit=False,
             )
             status_counts[snap.evidence_availability_status] += 1
+            subclass_counts[rec_subclass] += 1
             details.append({
                 "incident_id": inc.incident_id,
                 "customer": snap.customer,
                 "local_db_event_count": local_db_cnt,
                 "preserved_event_count": snap.raw_event_count,
                 "availability_status": snap.evidence_availability_status,
+                "recovery_subclassification": rec_subclass,
                 "snapshot_sha256": snap.snapshot_sha256,
                 "detail": avail_detail,
             })
@@ -399,6 +462,7 @@ class EvidencePreservationService:
             "total_evaluated": len(target_incidents),
             "recovered_or_enriched_count": recovered_count,
             "availability_breakdown": dict(status_counts),
+            "subclassification_breakdown": dict(subclass_counts),
             "items": details,
         }
 
@@ -447,6 +511,7 @@ class AgentInvestigate:
         queries_executed += 1
 
         siem_probe: Optional[Dict[str, Any]] = None
+        siem_recovered_cnt = 0
         if (
             allow_live_siem_query
             and (
@@ -468,18 +533,20 @@ class AgentInvestigate:
                     "http_status": snap_res.get("http_status"),
                     "error": snap_res.get("error"),
                     "source_reported_count": snap_res.get("source_reported_count"),
-                    "event_query_succeeded": snap_res.get("siem_reachable") and not snap_res.get("error"),
+                    "event_query_succeeded": bool((snap_res.get("event_query_status") or {}).get("event_query_succeeded")),
                     "retention_horizon_confirmed": bool(snap_res.get("retention_horizon_confirmed")),
-                    "invalid_query_scope": bool(snap_res.get("invalid_query_scope")),
+                    "invalid_query_scope": bool((snap_res.get("event_query_status") or {}).get("invalid_query_scope") or snap_res.get("invalid_query_scope")),
                 }
                 if snap_res.get("events"):
                     raw_events = list(snap_res["events"])
+                    siem_recovered_cnt = len(raw_events)
             except Exception as exc:
                 siem_probe = {"siem_reachable": False, "error": str(exc)[:240]}
                 limitations.append(f"LIVE_SIEM_ACQUISITION_ERROR:{str(exc)[:160]}")
 
+        genuine_ev_cnt = local_db_event_count + siem_recovered_cnt
         avail_class, avail_detail = classify_historical_evidence_availability(
-            raw_event_count=len(raw_events),
+            raw_event_count=genuine_ev_cnt,
             local_db_event_count=local_db_event_count,
             siem_probe_result=siem_probe,
             incident_timestamp_utc=requirements.incident_timestamp_utc,
@@ -657,6 +724,7 @@ class AgentInvestigate:
                 "matched_count": len(matched_org),
             },
             availability_status=avail_class,
+            genuine_event_count=genuine_ev_cnt,
             commit=False,
         )
         tools_invoked.append("evidence_preservation_store")

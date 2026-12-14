@@ -5044,6 +5044,7 @@ export interface Ais32OrgContextItem {
   verification_status: string;
   approval_status: string;
   authorization_classification?: string;
+  epistemic_category?: string;
   approved_by?: string | null;
   approved_at?: string | null;
   valid_from?: string | null;
@@ -5139,9 +5140,29 @@ export const ais32Api = {
   },
   async decideOrgContext(
     recordId: string,
-    payload: { action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN"; reason?: string }
+    payload: { action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN" | "REQUEST_EVIDENCE"; reason?: string }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/${encodeURIComponent(recordId)}/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async getOrgContextReviewQueue(customer?: string): Promise<Record<string, any>> {
+    const qs = customer && customer !== "ALL" ? `?customer=${encodeURIComponent(customer)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/review-queue${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async batchDecideOrgContext(payload: {
+    record_ids: string[];
+    action: "APPROVE" | "REJECT" | "REQUEST_EVIDENCE";
+    reason?: string;
+    supporting_evidence?: string;
+  }): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/batch-decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

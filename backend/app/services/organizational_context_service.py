@@ -411,6 +411,16 @@ class OrganizationalContextService:
             rec.approved_by = actor_username
             rec.approved_at = utc_now()
             rec.record_version += 1
+        elif act == "REQUEST_EVIDENCE":
+            if not str(reason or "").strip():
+                raise ValueError("Specify what missing supporting evidence is required when requesting evidence.")
+            rec.approval_status = "PENDING"
+            rec.verification_status = "NEEDS_EVIDENCE"
+            meta_cur["evidence_requested_by"] = actor_username
+            meta_cur["evidence_requested_at"] = utc_now().isoformat()
+            meta_cur["evidence_requested_reason"] = str(reason).strip()
+            rec.metadata_json = meta_cur
+            rec.record_version += 1
         else:
             raise ValueError(f"Unsupported approval action '{action}'.")
 
@@ -585,6 +595,40 @@ class OrganizationalContextService:
         if not tenants:
             tenants.add("DEFAULT")
         return sorted(tenants)
+
+    @staticmethod
+    def classify_epistemic_category(
+        context_type: str,
+        metadata_json: Optional[Dict[str, Any]] = None,
+        source_system: Optional[str] = None,
+    ) -> str:
+        """
+        Strict 4-tier epistemic classification:
+        1. OBSERVED_ACTIVITY (telemetry-only observed activity — never authorizes)
+        2. VERIFIED_INVENTORY (asset/subnet/zone/ownership facts — never authorizes)
+        3. CONFIGURED_TECHNICAL_PERMISSION (firewall/security policy metadata — never implies business authorization)
+        4. EXPLICIT_AUTHORIZATION (explicitly approved scanner/DNS/transfer/change/window/exception)
+        """
+        ctype_u = str(context_type or "").upper().strip()
+        meta = metadata_json if isinstance(metadata_json, dict) else {}
+        src_u = str(source_system or "").upper().strip()
+        if ctype_u == "SECURITY_POLICY":
+            return "CONFIGURED_TECHNICAL_PERMISSION"
+        if ctype_u in (
+            "INTERNAL_IP_RANGE", "ASSET_INVENTORY", "CRITICAL_ASSET",
+            "SERVER_CLASSIFICATION", "NETWORK_ZONE", "DEVICE_OWNERSHIP", "ISP_TELECOM_INFRASTRUCTURE",
+        ):
+            return "VERIFIED_INVENTORY"
+        if meta.get("epistemic_category") == "OBSERVED_ACTIVITY" or src_u == "OBSERVED_ACTIVITY_ONLY":
+            return "OBSERVED_ACTIVITY"
+        if meta.get("grants_authorization") is False and ctype_u not in _AUTH_ELIGIBLE_CONTEXT_TYPES:
+            return "VERIFIED_INVENTORY"
+        if ctype_u in _AUTH_ELIGIBLE_CONTEXT_TYPES or (
+            ctype_u in ("SERVICE_ACCOUNT", "AUTOMATED_PROCESS")
+            and bool(meta.get("allowed_rules") or meta.get("allowed_activities"))
+        ):
+            return "EXPLICIT_AUTHORIZATION"
+        return "OBSERVED_ACTIVITY"
 
     @staticmethod
     def classify_authorization_classification(
@@ -1016,6 +1060,7 @@ class OrganizationalContextService:
                 bucket["observed_candidates"].add(entity)
 
         cohort_customers: set = set()
+        policies_seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
         for it in items:
             cust = str(it.customer or "DEFAULT").strip() or "DEFAULT"
             cohort_customers.add(cust)
@@ -1032,7 +1077,7 @@ class OrganizationalContextService:
                     ak = (cust, rep_ip)
                     rec_a = assets_by_key.setdefault(
                         ak,
-                        {"customer": cust, "ip": rep_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                        {"customer": cust, "ip": rep_ip, "devnames": set(), "devids": set(), "roles": set(), "boundaries": set(), "incidents": set(), "sources": set()},
                     )
                     rec_a["incidents"].add(fid)
                     rec_a["sources"].add("VERIFIED_INCIDENT_TELEMETRY")
@@ -1053,12 +1098,16 @@ class OrganizationalContextService:
                         ak = (cust, rept_ip)
                         rec_a = assets_by_key.setdefault(
                             ak,
-                            {"customer": cust, "ip": rept_ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set()},
+                            {"customer": cust, "ip": rept_ip, "devnames": set(), "devids": set(), "roles": set(), "boundaries": set(), "incidents": set(), "sources": set()},
                         )
                         if devname:
                             rec_a["devnames"].add(devname)
                         if devid:
                             rec_a["devids"].add(devid)
+                        if devid.upper().startswith("FG") or "fw" in devname.lower() or "fortigate" in devname.lower():
+                            rec_a["roles"].add("FIREWALL")
+                        elif "collector" in devname.lower() or "worker" in devname.lower() or "supervisor" in devname.lower():
+                            rec_a["roles"].add("SIEM_COLLECTOR")
                         rec_a["incidents"].add(fid)
                         rec_a["sources"].add("VERIFIED_EVENT_ATTRIBUTES")
 
@@ -1067,15 +1116,18 @@ class OrganizationalContextService:
                 src_role = str(attrs.get("srcintfrole") or _raw_kv("srcintfrole") or "").lower().strip()
                 dst_role = str(attrs.get("dstintfrole") or _raw_kv("dstintfrole") or "").lower().strip()
                 dst_port = str(attrs.get("destIpPort") or attrs.get("dstport") or _raw_kv("dstport") or "").strip()
+                policy_id = str(attrs.get("policyid") or _raw_kv("policyid") or "").strip()
+                fw_action = str(attrs.get("fwAction") or attrs.get("action") or _raw_kv("action") or "").lower().strip()
 
                 if src_role == "lan" and src_ip and _is_rfc1918(src_ip):
                     cidr = str(ipaddress.ip_network(f"{src_ip}/24", strict=False))
                     nk = (cust, cidr)
                     nrec = lan_nets_by_key.setdefault(
                         nk,
-                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "incidents": set(), "sources": set()},
+                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "boundaries": set(), "incidents": set(), "sources": set()},
                     )
                     nrec["sample_ips"].add(src_ip)
+                    nrec["boundaries"].add("LAN")
                     nrec["incidents"].add(fid)
                     nrec["sources"].add("FIREWALL_LAN_INTERFACE_TELEMETRY")
                 if dst_role == "lan" and dst_ip and _is_rfc1918(dst_ip):
@@ -1083,15 +1135,28 @@ class OrganizationalContextService:
                     nk = (cust, cidr)
                     nrec = lan_nets_by_key.setdefault(
                         nk,
-                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "incidents": set(), "sources": set()},
+                        {"customer": cust, "cidr": cidr, "sample_ips": set(), "boundaries": set(), "incidents": set(), "sources": set()},
                     )
                     nrec["sample_ips"].add(dst_ip)
+                    nrec["boundaries"].add("LAN")
                     nrec["incidents"].add(fid)
                     nrec["sources"].add("FIREWALL_LAN_INTERFACE_TELEMETRY")
 
+                if policy_id and policy_id.isdigit() and policy_id != "0":
+                    pk = (cust, f"policy:{policy_id}:{fw_action or 'unknown'}")
+                    prec = policies_seen.setdefault(
+                        pk,
+                        {"customer": cust, "policy_id": policy_id, "action": fw_action or "unknown", "rules": set(), "incidents": set(), "ports": set()},
+                    )
+                    if it.rule_id:
+                        prec["rules"].add(str(it.rule_id).strip())
+                    prec["incidents"].add(fid)
+                    if dst_port:
+                        prec["ports"].add(dst_port)
+
                 # Collect tenant-isolated observed candidates for manual authorization questions (never auto-approved or cross-tenant)
                 rule_raw = str(it.rule_id or "").strip()
-                if "DNS" in rule_u or dst_port == "53":
+                if "DNS" in rule_u:
                     _add_manual_candidate(cust, "AUTHORIZED_DNS_SERVER", fid, rule_raw, src_ip)
                 if "SCAN" in rule_u:
                     _add_manual_candidate(cust, "AUTHORIZED_SCANNER", fid, rule_raw, src_ip)
@@ -1112,6 +1177,7 @@ class OrganizationalContextService:
 
         # Incorporate FortiSIEM CMDB devices & Domain includeRanges (strictly matching explicit org; quarantine ambiguous/unowned)
         ambiguous_cmdb_devices: List[Dict[str, Any]] = []
+        ambiguous_ips: set = set()
         for dev in (cmdb_devices or []):
             ip = str(dev.get("ip") or "").strip()
             org = str(dev.get("organization") or "").strip()
@@ -1121,13 +1187,26 @@ class OrganizationalContextService:
                 ak = (org, ip)
                 rec_a = assets_by_key.setdefault(
                     ak,
-                    {"customer": org, "ip": ip, "devnames": set(), "devids": set(), "incidents": set(), "sources": set(), "ownership_ambiguous": False},
+                    {"customer": org, "ip": ip, "devnames": set(), "devids": set(), "roles": set(), "boundaries": set(), "incidents": set(), "sources": set(), "ownership_ambiguous": False},
                 )
                 if dev.get("name"):
                     rec_a["devnames"].add(str(dev["name"]))
+                if dev.get("device_type"):
+                    rec_a["roles"].add(str(dev["device_type"]))
                 rec_a["sources"].add("FORTISIEM_CMDB_DEVICE_INVENTORY")
             elif org in ("", "GLOBAL", "DEFAULT", "UNKNOWN"):
+                ambiguous_ips.add(ip)
                 ambiguous_cmdb_devices.append({"ip": ip, "name": dev.get("name"), "raw_organization": org or "<UNSPECIFIED>"})
+
+        # Detect cross-tenant entity collisions across existing DB records + current discovery
+        existing_db_rows = (await db.execute(select(OrganizationalContextRecord))).scalars().all()
+        pattern_tenants: Dict[str, set] = {}
+        for er in existing_db_rows:
+            ep = str(er.match_pattern or "").strip()
+            if ep:
+                pattern_tenants.setdefault(ep, set()).add(er.customer)
+        for (c_k, ip_k) in assets_by_key.keys():
+            pattern_tenants.setdefault(ip_k, set()).add(c_k)
 
         for dom in (domain_records or []):
             dname = str(dom.get("name") or "").strip()
@@ -1139,7 +1218,7 @@ class OrganizationalContextService:
                         nk = (dname, tok)
                         nrec = lan_nets_by_key.setdefault(
                             nk,
-                            {"customer": dname, "cidr": tok, "sample_ips": set(), "incidents": set(), "sources": set()},
+                            {"customer": dname, "cidr": tok, "sample_ips": set(), "boundaries": set(), "incidents": set(), "sources": set()},
                         )
                         nrec["sources"].add("FORTISIEM_DOMAIN_INCLUDE_RANGE")
 
@@ -1147,9 +1226,16 @@ class OrganizationalContextService:
         for (cust, ip), a in sorted(assets_by_key.items()):
             dnames = sorted(a["devnames"])
             dname_lbl = ", ".join(dnames) if dnames else f"Reporting Device {ip}"
+            cross_tenants = sorted(t for t in pattern_tenants.get(ip, set()) if t != cust)
+            conflicts: List[str] = []
+            if ip in ambiguous_ips:
+                conflicts.append("CMDB_GLOBAL_UNASSIGNED_OWNERSHIP")
+            if cross_tenants:
+                conflicts.append(f"MULTI_TENANT_COLLISION:{','.join(cross_tenants)}")
             proposals.append({
                 "customer": cust,
                 "context_type": "ASSET_INVENTORY",
+                "epistemic_category": "VERIFIED_INVENTORY",
                 "context_value": f"{dname_lbl} ({ip})",
                 "match_pattern": ip,
                 "description": (
@@ -1157,16 +1243,24 @@ class OrganizationalContextService:
                     f"for incidents {sorted(a['incidents']) or ['CMDB']}. Requires human verification; does not authorize traffic."
                 ),
                 "source_system": "+".join(sorted(a["sources"])),
+                "source_reliability": "HIGH" if "FORTISIEM_CMDB_DEVICE_INVENTORY" in a["sources"] else "MEDIUM",
                 "verification_status": "PROPOSED",
                 "approval_status": "PENDING",
+                "approval_eligibility": "QUARANTINED_AMBIGUOUS_TENANT" if conflicts else "NON_AUTHORIZING_INVENTORY",
+                "conflict_flags": conflicts,
                 "metadata_json": {
                     "auto_discovered": True,
                     "requires_human_verification": True,
                     "grants_authorization": False,
+                    "epistemic_category": "VERIFIED_INVENTORY",
+                    "source_reliability": "HIGH" if "FORTISIEM_CMDB_DEVICE_INVENTORY" in a["sources"] else "MEDIUM",
                     "provenance_sources": sorted(a["sources"]),
                     "observed_incident_ids": sorted(a["incidents"]),
                     "device_names": dnames,
                     "device_ids": sorted(a["devids"]),
+                    "asset_roles": sorted(a.get("roles") or []),
+                    "conflict_flags": conflicts,
+                    "ownership_ambiguous": bool(ip in ambiguous_ips),
                 },
             })
 
@@ -1174,6 +1268,7 @@ class OrganizationalContextService:
             proposals.append({
                 "customer": cust,
                 "context_type": "INTERNAL_IP_RANGE",
+                "epistemic_category": "VERIFIED_INVENTORY",
                 "context_value": f"Observed LAN Subnet {cidr}",
                 "match_pattern": cidr,
                 "description": (
@@ -1182,15 +1277,56 @@ class OrganizationalContextService:
                     f"Requires human verification of actual subnet mask; does not authorize activity."
                 ),
                 "source_system": "+".join(sorted(n["sources"])),
+                "source_reliability": "HIGH" if "FORTISIEM_DOMAIN_INCLUDE_RANGE" in n["sources"] else "MEDIUM",
                 "verification_status": "PROPOSED",
                 "approval_status": "PENDING",
+                "approval_eligibility": "NON_AUTHORIZING_INVENTORY",
+                "conflict_flags": [],
                 "metadata_json": {
                     "auto_discovered": True,
                     "requires_human_verification": True,
                     "grants_authorization": False,
+                    "epistemic_category": "VERIFIED_INVENTORY",
+                    "source_reliability": "HIGH" if "FORTISIEM_DOMAIN_INCLUDE_RANGE" in n["sources"] else "MEDIUM",
                     "provenance_sources": sorted(n["sources"]),
                     "observed_incident_ids": sorted(n["incidents"]),
                     "sample_lan_ips": sorted(n["sample_ips"]),
+                    "network_boundaries": sorted(n.get("boundaries") or []),
+                },
+            })
+
+        for (cust, pkey), pol in sorted(policies_seen.items()):
+            pid = pol["policy_id"]
+            act = pol["action"]
+            proposals.append({
+                "customer": cust,
+                "context_type": "SECURITY_POLICY",
+                "epistemic_category": "CONFIGURED_TECHNICAL_PERMISSION",
+                "context_value": f"Observed Firewall Policy #{pid} ({act})",
+                "match_pattern": f"policyid:{pid}",
+                "description": (
+                    f"Configured firewall policy #{pid} (action={act}, ports={','.join(sorted(pol['ports'])[:8]) or 'any'}) "
+                    f"observed in telemetry for incidents {', '.join(sorted(pol['incidents'])[:10])}. "
+                    f"Configured technical permission only — does NOT imply business authorization."
+                ),
+                "source_system": "VERIFIED_EVENT_ATTRIBUTES",
+                "source_reliability": "MEDIUM",
+                "verification_status": "PROPOSED",
+                "approval_status": "PENDING",
+                "approval_eligibility": "TECHNICAL_PERMISSION_ONLY",
+                "conflict_flags": [],
+                "metadata_json": {
+                    "auto_discovered": True,
+                    "requires_human_verification": True,
+                    "grants_authorization": False,
+                    "epistemic_category": "CONFIGURED_TECHNICAL_PERMISSION",
+                    "source_reliability": "MEDIUM",
+                    "provenance_sources": ["VERIFIED_EVENT_ATTRIBUTES"],
+                    "policy_id": pid,
+                    "firewall_action": act,
+                    "observed_ports": sorted(pol["ports"])[:15],
+                    "observed_incident_ids": sorted(pol["incidents"]),
+                    "affected_rules": sorted(pol["rules"]),
                 },
             })
 
@@ -1232,14 +1368,18 @@ class OrganizationalContextService:
         missing_manual = []
         for (cust_k, ctype_k), info in sorted(manual_candidates.items()):
             if info["incidents"]:
+                ep_cat = cls.classify_epistemic_category(ctype_k)
                 missing_manual.append({
                     "customer": cust_k,
                     "context_type": ctype_k,
+                    "epistemic_category": ep_cat,
                     "customers": [cust_k],
                     "needed_for_incidents": sorted(info["incidents"]),
                     "affected_rules": sorted(info["rules"]),
                     "observed_candidates_requiring_human_confirmation": sorted(info["observed_candidates"])[:15],
                     "auto_discovery_possible": False,
+                    "approval_eligibility": "ELIGIBLE_WITH_EVIDENCE" if info["observed_candidates"] else "NEEDS_EVIDENCE",
+                    "source_reliability": "OBSERVED_ACTIVITY_ONLY",
                 })
 
         return {
@@ -1338,4 +1478,241 @@ class OrganizationalContextService:
             "tenant_filter": customer,
             "checklist_count": len(checklist),
             "checklist": checklist,
+        }
+
+    @classmethod
+    async def build_authorization_review_queue(
+        cls,
+        db: AsyncSession,
+        *,
+        customer: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Centralized Assisted Authorization Onboarding Review Queue combining:
+        1. Pending / Needs-Evidence / Quarantined OrganizationalContextRecord proposals
+        2. Consolidated unresolved tenant authorization gaps (excluding protected AIS_3_3_PILOT_COHORT).
+        """
+        from app.models.ais32_intelligence import ManualActionItem
+
+        stmt = select(OrganizationalContextRecord).order_by(desc(OrganizationalContextRecord.updated_at))
+        if customer and customer != "ALL":
+            stmt = stmt.where(OrganizationalContextRecord.customer == customer)
+        records = (await db.execute(stmt)).scalars().all()
+
+        queue_items: List[Dict[str, Any]] = []
+        for rec in records:
+            if rec.approval_status not in ("PENDING", "UNKNOWN") and rec.verification_status not in ("PROPOSED", "NEEDS_EVIDENCE"):
+                continue
+            meta = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+            ep_cat = cls.classify_epistemic_category(rec.context_type, meta, rec.source_system)
+            auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
+            has_ev = bool(
+                str(meta.get("supporting_evidence") or "").strip()
+                or str(meta.get("evidence_reference") or "").strip()
+                or str(meta.get("authoritative_evidence_source") or "").strip()
+            )
+            ambig = bool(meta.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED")
+            conflicts = list(meta.get("conflict_flags") or [])
+            missing_info: List[str] = []
+            if ambig or conflicts:
+                missing_info.append("Verified single-tenant ownership confirmation")
+            if auth_cls == "EXPLICIT_AUTHORIZATION" and not has_ev:
+                missing_info.append("Authoritative ticket/register/approval supporting_evidence")
+            if auth_cls == "EXPLICIT_AUTHORIZATION" and not rec.valid_until:
+                missing_info.append("Validity window (valid_until) recommended")
+            if rec.verification_status == "NEEDS_EVIDENCE" and meta.get("evidence_requested_reason"):
+                missing_info.append(f"Requested evidence: {meta.get('evidence_requested_reason')}")
+
+            if ambig:
+                elig = "QUARANTINED_AMBIGUOUS_TENANT"
+            elif auth_cls == "VERIFIED_INVENTORY":
+                elig = "NON_AUTHORIZING_INVENTORY"
+            elif ep_cat == "CONFIGURED_TECHNICAL_PERMISSION":
+                elig = "TECHNICAL_PERMISSION_ONLY"
+            elif has_ev:
+                elig = "ELIGIBLE_WITH_EVIDENCE"
+            else:
+                elig = "NEEDS_EVIDENCE"
+
+            queue_items.append({
+                "queue_item_id": f"REC-{rec.id}",
+                "item_kind": "PROPOSED_RECORD",
+                "record_id": rec.id,
+                "action_id": None,
+                "tenant": rec.customer,
+                "authorization_type": rec.context_type,
+                "epistemic_category": ep_cat,
+                "authorization_classification": auth_cls,
+                "proposed_scope": {
+                    "context_value": rec.context_value,
+                    "match_pattern": rec.match_pattern,
+                    "allowed_rules": list(meta.get("allowed_rules") or []),
+                    "allowed_ports": list(meta.get("allowed_ports") or meta.get("observed_ports") or []),
+                    "valid_from": rec.valid_from.isoformat() if rec.valid_from else None,
+                    "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
+                },
+                "supporting_evidence": meta.get("supporting_evidence") or meta.get("evidence_reference") or "",
+                "source_system": rec.source_system,
+                "source_reliability": meta.get("source_reliability") or "MEDIUM",
+                "affected_incidents": list(meta.get("observed_incident_ids") or meta.get("affected_incidents") or []),
+                "affected_rules": list(meta.get("allowed_rules") or meta.get("affected_rules") or []),
+                "missing_information": missing_info,
+                "recommended_resolution": (
+                    "Resolve tenant ambiguity before approval."
+                    if ambig
+                    else (
+                        "Provide supporting evidence reference and approve/reject."
+                        if auth_cls == "EXPLICIT_AUTHORIZATION" and not has_ev
+                        else "Verify scope and approve/reject."
+                    )
+                ),
+                "approval_eligibility": elig,
+                "batch_approvable": elig in ("ELIGIBLE_WITH_EVIDENCE", "NON_AUTHORIZING_INVENTORY", "TECHNICAL_PERMISSION_ONLY"),
+                "conflict_flags": conflicts,
+                "approval_status": rec.approval_status,
+                "verification_status": rec.verification_status,
+            })
+
+        ma_stmt = select(ManualActionItem).where(
+            ManualActionItem.category == "ORGANIZATIONAL_AUTHORIZATION",
+            ManualActionItem.status == "OPEN",
+        ).order_by(desc(ManualActionItem.incident_coverage_impact))
+        if customer and customer != "ALL":
+            ma_stmt = ma_stmt.where(ManualActionItem.customer == customer)
+        for ma in (await db.execute(ma_stmt)).scalars().all():
+            meta = ma.metadata_json if isinstance(ma.metadata_json, dict) else {}
+            ctype = str(meta.get("context_type") or "CUSTOMER_EXCEPTION")
+            ep_cat = cls.classify_epistemic_category(ctype)
+            auth_cls = cls.classify_authorization_classification(ctype)
+            obs_entities = list(meta.get("observed_entities") or [])
+            queue_items.append({
+                "queue_item_id": ma.action_id,
+                "item_kind": "AUTHORIZATION_GAP",
+                "record_id": None,
+                "action_id": ma.action_id,
+                "tenant": ma.customer,
+                "authorization_type": ctype,
+                "epistemic_category": ep_cat,
+                "authorization_classification": auth_cls,
+                "proposed_scope": {
+                    "observed_entities": obs_entities,
+                    "allowed_rules": list(ma.affected_rules_json or []),
+                    "activity_scope": meta.get("activity_scope") or "",
+                },
+                "supporting_evidence": "",
+                "source_system": "COHORT_GAP_DISCOVERY",
+                "source_reliability": "OBSERVED_ACTIVITY_ONLY",
+                "affected_incidents": list(ma.affected_incidents_json or []),
+                "affected_rules": list(ma.affected_rules_json or []),
+                "missing_information": [
+                    f"Explicit human authorization & supporting evidence for {ctype}",
+                    f"Confirm authorized entities ({', '.join(obs_entities[:5]) or 'rule/window scope'})",
+                ],
+                "recommended_resolution": ma.recommended_resolution,
+                "approval_eligibility": "GAP_REQUIRES_ONBOARDING",
+                "batch_approvable": False,
+                "conflict_flags": [],
+                "approval_status": "UNONBOARDED",
+                "verification_status": "MISSING",
+            })
+
+        return {
+            "total": len(queue_items),
+            "pending_proposals": sum(1 for x in queue_items if x["item_kind"] == "PROPOSED_RECORD"),
+            "unresolved_gaps": sum(1 for x in queue_items if x["item_kind"] == "AUTHORIZATION_GAP"),
+            "batch_approvable_count": sum(1 for x in queue_items if x["batch_approvable"]),
+            "items": queue_items,
+        }
+
+    @classmethod
+    async def batch_decide_records(
+        cls,
+        db: AsyncSession,
+        *,
+        record_ids: List[str],
+        action: str,
+        actor_username: str,
+        actor_customer: Optional[str] = None,
+        is_admin: bool = False,
+        reason: str = "",
+        supporting_evidence: str = "",
+    ) -> Dict[str, Any]:
+        """
+        Evidence-backed batch approval/rejection/evidence-request for compatible records within ONE tenant.
+        Enforces strict same-tenant boundary and never auto-approves unsupported EXPLICIT_AUTHORIZATION records.
+        """
+        if not is_admin:
+            raise PermissionError("Only Administrators may execute batch organizational context decisions.")
+        clean_ids = list(dict.fromkeys(str(rid).strip() for rid in record_ids if str(rid).strip()))
+        if not clean_ids:
+            raise ValueError("record_ids must not be empty.")
+        rows = (
+            await db.execute(select(OrganizationalContextRecord).where(OrganizationalContextRecord.id.in_(clean_ids)))
+        ).scalars().all()
+        if len(rows) != len(clean_ids):
+            found = {r.id for r in rows}
+            missing = [x for x in clean_ids if x not in found]
+            raise ValueError(f"Record(s) not found: {', '.join(missing[:5])}")
+        tenants = {r.customer for r in rows}
+        if len(tenants) != 1:
+            raise ValueError(f"Batch decision requires single-tenant compatibility; mixed tenants found: {sorted(tenants)}")
+        tenant = next(iter(tenants))
+        if actor_customer and actor_customer != "DEFAULT" and tenant != actor_customer:
+            raise PermissionError("Cross-tenant organizational context batch modification denied.")
+
+        act_u = str(action or "").upper().strip()
+        if act_u not in ("APPROVE", "REJECT", "REQUEST_EVIDENCE"):
+            raise ValueError("Batch action must be APPROVE, REJECT, or REQUEST_EVIDENCE.")
+
+        ev_text = str(supporting_evidence or reason or "").strip()
+        updated: List[Dict[str, Any]] = []
+        for rec in rows:
+            meta = dict(rec.metadata_json or {})
+            if act_u == "APPROVE":
+                auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
+                has_ev = bool(
+                    ev_text
+                    or str(meta.get("supporting_evidence") or "").strip()
+                    or str(meta.get("evidence_reference") or "").strip()
+                    or str(meta.get("authoritative_evidence_source") or "").strip()
+                )
+                if auth_cls == "EXPLICIT_AUTHORIZATION" and not has_ev:
+                    raise ValueError(
+                        f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
+                    )
+                if ev_text and not meta.get("supporting_evidence"):
+                    meta["supporting_evidence"] = ev_text
+                    rec.metadata_json = meta
+            updated_rec = await cls.approve_or_revoke_record(
+                db,
+                record_id=rec.id,
+                action=act_u,
+                actor_username=actor_username,
+                actor_customer=actor_customer,
+                is_admin=is_admin,
+                reason=ev_text,
+            )
+            updated.append({
+                "id": updated_rec.id,
+                "customer": updated_rec.customer,
+                "context_type": updated_rec.context_type,
+                "approval_status": updated_rec.approval_status,
+                "verification_status": updated_rec.verification_status,
+            })
+
+        reconcile_res = None
+        try:
+            from app.services.manual_action_center_service import ManualActionCenterService
+            reconcile_res = await ManualActionCenterService.reconcile_actions(
+                db, actor_username=actor_username, persist=True
+            )
+        except Exception:
+            pass
+
+        return {
+            "tenant": tenant,
+            "action": act_u,
+            "processed_count": len(updated),
+            "items": updated,
+            "manual_action_reconciliation": reconcile_res,
         }

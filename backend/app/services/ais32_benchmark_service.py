@@ -3534,6 +3534,8 @@ class AIS32BenchmarkService:
                 .limit(2000)
             )
         ).scalars().all()
+        # Prefer telemetry-complete incidents (db_events > 0) before metadata-only fallbacks
+        candidates.sort(key=lambda x: (0 if len(x.events or []) > 0 else 1))
 
         seen_hashes: Set[str] = set(excluded_hashes)
         seen_clusters: Set[Tuple[str, str, str, str]] = set(excluded_clusters)
@@ -3663,6 +3665,7 @@ class AIS32BenchmarkService:
             "b1_dev_regression": {
                 "dev20_count": cohort_sets[AIS_4_1_DEV20_COHORT_ID].get("count", 0),
                 "holdout100_count": cohort_sets[AIS_3_0_HOLDOUT_COHORT_ID].get("count", 0),
+                "h100_classification": "REGRESSION_COHORT",
                 "combined_fids": len(b1_fids),
             },
             "b2_fresh_holdout": {

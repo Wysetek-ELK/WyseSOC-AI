@@ -120,6 +120,9 @@ class ManualActionCenterService:
                 )
             )
         ).all()
+        rule_inc_counts: Dict[str, int] = {
+            r.rule_id: int(rec.incident_count or 0) for r, rec in contract_rows if r.rule_id
+        }
 
         cert_groups: Dict[tuple[str, str], List[tuple[Rule, RuleContractRecord]]] = defaultdict(list)
         unsup_groups: Dict[tuple[str, str], List[tuple[Rule, RuleContractRecord]]] = defaultdict(list)
@@ -182,6 +185,8 @@ class ManualActionCenterService:
                     "equivalence_group_key": gkey,
                     "batch_eligible": batch_ok,
                     "contract_count": len(pairs),
+                    "contract_versions": sorted({int(rec.contract_version or 1) for _, rec in pairs}),
+                    "contract_hashes": [str(rec.contract_hash or "")[:16] for _, rec in pairs[:10]],
                 },
             })
 
@@ -233,8 +238,12 @@ class ManualActionCenterService:
                 approved_explicit_auth.append(o)
 
         def _is_scope_authorized(cust: str, ctype: str, rules_set: Set[str]) -> bool:
+            ep_needed = OrganizationalContextService.classify_epistemic_category(ctype)
             for rec in approved_explicit_auth:
                 if rec.customer != cust or str(rec.context_type or "").upper() != str(ctype or "").upper():
+                    continue
+                rec_ep = OrganizationalContextService.classify_epistemic_category(rec.context_type, rec.metadata_json, rec.source_system)
+                if ep_needed == "EXPLICIT_AUTHORIZATION" and rec_ep != "EXPLICIT_AUTHORIZATION":
                     continue
                 rec_rules = {str(x).strip() for x in ((rec.metadata_json or {}).get("allowed_rules") or []) if str(x).strip()}
                 if not rec_rules or not rules_set or rules_set.issubset(rec_rules):
@@ -279,13 +288,13 @@ class ManualActionCenterService:
                 },
             })
 
-        # Discover missing explicit authorization gaps from active cohorts and deduplicate by (tenant, policy/context_type, activity_scope)
+        # Discover missing explicit authorization gaps from non-pilot operational/dev cohorts and deduplicate by (tenant, context_type)
         cohort_auth_buckets: Dict[tuple[str, str], Dict[str, Any]] = {}
         active_cohorts = (
             await db.execute(select(BenchmarkCohort.cohort_key))
         ).scalars().all()
         for ck in active_cohorts:
-            if ck not in ("AIS_4_1_DEV20", "AIS_3_0_INDEPENDENT_HOLDOUT_100", "AIS_3_3_PILOT_COHORT"):
+            if ck not in ("AIS_4_1_DEV20", "AIS_3_0_INDEPENDENT_HOLDOUT_100"):
                 continue
             try:
                 disc = await OrganizationalContextService.discover_proposed_context_for_cohort(
@@ -299,18 +308,15 @@ class ManualActionCenterService:
                 if not cust or not ctype:
                     continue
                 rules_list = sorted({str(r).strip() for r in (item.get("affected_rules") or []) if str(r).strip()})
-                scope_key = ",".join(rules_list) if rules_list else "TENANT_WIDE"
-                okey = f"{ctype}:{scope_key}"
-                if (cust, okey) in org_pending_groups:
+                if any(k[0] == cust and k[1].startswith(f"{ctype}:") for k in org_pending_groups):
                     continue
                 if _is_scope_authorized(cust, ctype, set(rules_list)):
                     continue
                 b = cohort_auth_buckets.setdefault(
-                    (cust, okey),
+                    (cust, ctype),
                     {
                         "customer": cust,
                         "context_type": ctype,
-                        "scope_key": scope_key,
                         "rules": set(),
                         "incidents": set(),
                         "entities": set(),
@@ -322,25 +328,26 @@ class ManualActionCenterService:
                 b["entities"].update(str(x) for x in (item.get("observed_candidates_requiring_human_confirmation") or []) if str(x).strip())
                 b["cohorts"].add(ck)
 
-        for (cust, okey), b in sorted(cohort_auth_buckets.items()):
-            ctype = b["context_type"]
+        for (cust, ctype), b in sorted(cohort_auth_buckets.items()):
             rules_aff = sorted(b["rules"])
             incs_aff = sorted(b["incidents"])
             entities = sorted(b["entities"])
-            dedup = _bound_dedup_key(f"ORG:{okey}")
+            scope_str = ",".join(rules_aff) if rules_aff else "TENANT_WIDE"
+            dedup = _bound_dedup_key(f"ORG:{ctype}:{cust}")
+            ep_cat = OrganizationalContextService.classify_epistemic_category(ctype)
             candidates.append({
                 "action_id": _short_action_id("ORG", cust, dedup),
                 "category": "ORGANIZATIONAL_AUTHORIZATION",
                 "priority": "P0" if incs_aff else "P1",
                 "customer": cust,
                 "dedup_key": dedup,
-                "title": f"[{cust}] Onboard explicit {ctype} authorization ({len(incs_aff)} incident(s))",
+                "title": f"[{cust}] Onboard {ctype} ({len(incs_aff)} incident(s))",
                 "blocking_reason": (
-                    f"No active EXPLICIT_AUTHORIZATION record covers {ctype} for tenant '{cust}' "
-                    f"(scope={b['scope_key']}; {len(inventory_by_customer.get(cust, []))} inventory record(s) are non-authorizing)"
+                    f"No active {ep_cat} record covers {ctype} for tenant '{cust}' "
+                    f"(scope={scope_str}; {len(inventory_by_customer.get(cust, []))} inventory record(s) are non-authorizing)"
                 ),
                 "required_evidence": "Authoritative ITSM change ticket, approved scanner/DNS/data-transfer register, or signed policy exception with UTC validity window",
-                "recommended_resolution": "Onboard explicit EXPLICIT_AUTHORIZATION record with supporting_evidence in Agent Intelligence Studio -> Organizational Intelligence.",
+                "recommended_resolution": "Onboard verified record with supporting_evidence in Agent Intelligence Studio -> Organizational Intelligence.",
                 "responsible_role": "Tenant Owner / SOC Admin",
                 "navigation_path": "/agent-intelligence-studio?tab=organizational_intelligence",
                 "affected_rules": rules_aff[:30],
@@ -348,7 +355,8 @@ class ManualActionCenterService:
                 "incident_coverage_impact": len(incs_aff),
                 "metadata": {
                     "context_type": ctype,
-                    "activity_scope": b["scope_key"],
+                    "epistemic_category": ep_cat,
+                    "activity_scope": scope_str,
                     "observed_entities": entities[:20],
                     "cohorts": sorted(b["cohorts"]),
                     "reconciled_inventory_count": len(inventory_by_customer.get(cust, [])),
@@ -356,7 +364,7 @@ class ManualActionCenterService:
                 },
             })
 
-        # 3. FORTISIEM_DEPENDENCY_GAP
+        # 3. FORTISIEM_DEPENDENCY_GAP (exclude runtime dynamic watchlists PH_DYNLIST_*/WATCHLIST@* and VERIFIED_EMPTY resolved rows)
         dep_rows = (
             await db.execute(
                 select(RuleDependency).where(
@@ -365,16 +373,27 @@ class ManualActionCenterService:
             )
         ).scalars().all()
         for dep in dep_rows:
+            ident_u = str(dep.dependency_identifier or "").upper().strip()
+            dtype_u = str(dep.dependency_type or "").upper().strip()
+            if dtype_u == "STATIC_WATCHLIST" or ident_u.startswith(("PH_DYNLIST_", "WATCHLIST@")):
+                continue
+            meta_d = dep.metadata_json if isinstance(getattr(dep, "metadata_json", None), dict) else {}
+            if str(meta_d.get("verification_status") or "").upper() == "VERIFIED_EMPTY" and dep.resolution_status == "RESOLVED":
+                continue
             cust_scope = str(dep.organization_scope or "GLOBAL").strip() or "GLOBAL"
             ref_rules = list(dep.referencing_event_types_json or [])
-            aff_incs: List[str] = []
-            for rr in ref_rules[:20]:
-                aff_incs.extend(inc_by_rule_key.get(str(rr), [])[:5])
+            aff_incs_all: Set[str] = set()
+            contract_inc_sum = 0
+            for rr in ref_rules:
+                rr_s = str(rr)
+                aff_incs_all.update(inc_by_rule_key.get(rr_s, []))
+                contract_inc_sum += rule_inc_counts.get(rr_s, 0)
+            exact_impact = max(len(aff_incs_all), contract_inc_sum)
             dedup = f"DEP:{dep.siem_instance_id}:{dep.dependency_identifier}"
             candidates.append({
                 "action_id": _short_action_id("DEP", cust_scope, dedup),
                 "category": "FORTISIEM_DEPENDENCY_GAP",
-                "priority": "P0" if aff_incs else ("P1" if int(dep.referencing_rule_count or 0) > 0 else "P2"),
+                "priority": "P0" if exact_impact > 0 else ("P1" if int(dep.referencing_rule_count or 0) > 0 else "P2"),
                 "customer": cust_scope,
                 "dedup_key": dedup,
                 "title": f"Resolve FortiSIEM dependency {dep.dependency_identifier}",
@@ -384,8 +403,8 @@ class ManualActionCenterService:
                 "responsible_role": "FortiSIEM Admin / Detection Engineer",
                 "navigation_path": "/detection-intelligence",
                 "affected_rules": ref_rules[:40],
-                "affected_incidents": sorted(set(aff_incs))[:30],
-                "incident_coverage_impact": len(set(aff_incs)),
+                "affected_incidents": sorted(aff_incs_all)[:30],
+                "incident_coverage_impact": exact_impact,
                 "metadata": {
                     "dependency_identifier": dep.dependency_identifier,
                     "dependency_type": dep.dependency_type,

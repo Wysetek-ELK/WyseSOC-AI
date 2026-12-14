@@ -614,8 +614,8 @@ class EvidenceSufficiencyEngine:
         is_tunnel_vpn_mismatch = (
             canon_arch == "AUTHENTICATION_SECURITY"
             and "outside_country" in rid_l
-            and any("ipsec-tunnel" in et for et in event_types)
-            and "ipsec connection status" in log_descs
+            and any(("ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et) for et in event_types)
+            and not ti_vals
         )
         has_security_ctrl_disable = (
             canon_arch == "CONFIGURATION_MONITORING"
@@ -694,7 +694,7 @@ class EvidenceSufficiencyEngine:
                 missing_material.append("AUTHORIZATION_GAP: Missing APPROVED_CONFIG_CHANGE / MAINTENANCE_WINDOW verification for non-control modification.")
 
         # Internal telemetry contradictions (from evaluate_incident_sufficiency logic)
-        if len(bytes_out_vals) > 1 and not (is_ais42f and is_tunnel_vpn_mismatch):
+        if len(bytes_out_vals) > 1 and not is_tunnel_vpn_mismatch:
             max_b, min_b = max(bytes_out_vals), min(bytes_out_vals)
             if max_b > 100_000_000 and min_b < 100_000 and (max_b / max(1, min_b)) > 1000:
                 contradictory.append(f"Divergent outbound byte counts across events (min={min_b}, max={max_b}).")

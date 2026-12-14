@@ -1190,51 +1190,82 @@ class FortiSIEMService:
         incident_data: Dict[str, Any],
         limit: int = 500,
         timeout: float = 15.0,
+        status_out: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
-        """Queries FortiSIEM eventQuery API over the incident window when triggeringEvents returns empty or truncated."""
+        """Queries FortiSIEM eventQuery API over the incident window with bounded retry and status provenance."""
         safe_limit = max(1, min(int(limit), 2000))
         query_xml = self._build_event_query_xml(incident_data, limit=safe_limit)
         if not query_xml:
+            if status_out is not None:
+                status_out.update({"attempted": False, "invalid_query_scope": True, "error": "Missing incident time window or anchor filter"})
             return []
 
         query_id: Optional[str] = None
+        last_status: Optional[int] = None
+        last_err: Optional[str] = None
+        used_ep: Optional[str] = None
+        attempts = 0
         for endpoint in (f"{base_url}/phoenix/rest/query/eventQuery", f"{base_url}/phoenix/rest/event/query"):
-            try:
-                res = await client.post(
-                    endpoint,
-                    content=query_xml,
-                    auth=auth,
-                    headers={"Content-Type": "application/xml", "Accept": "application/xml, application/json, text/plain"},
-                    timeout=timeout,
-                )
-                if res.status_code == 200 and (res.text or "").strip():
-                    body = res.text.strip()
-                    if body.startswith("<"):
-                        import xml.etree.ElementTree as ET
-                        root = ET.fromstring(body)
-                        for el in root.iter():
-                            tag = el.tag.split("}")[-1] if "}" in el.tag else el.tag
-                            if tag in ("queryId", "id") and el.text and el.text.strip():
-                                query_id = el.text.strip()
-                                break
-                        if not query_id and root.text and root.text.strip():
-                            query_id = root.text.strip()
-                    else:
-                        try:
-                            j = res.json()
-                            if isinstance(j, dict):
-                                query_id = str(j.get("queryId") or j.get("id") or "").strip() or None
-                            elif isinstance(j, (str, int)):
-                                query_id = str(j).strip()
-                        except Exception:
-                            query_id = body.splitlines()[0].strip()
-                    if query_id:
-                        break
-            except Exception as exc:
-                logger.warning(f"FortiSIEM eventQuery submit failed on {endpoint}: {exc}")
-                continue
+            for attempt in range(2):
+                attempts += 1
+                try:
+                    res = await client.post(
+                        endpoint,
+                        content=query_xml,
+                        auth=auth,
+                        headers={"Content-Type": "application/xml", "Accept": "application/xml, application/json, text/plain"},
+                        timeout=timeout,
+                    )
+                    last_status = res.status_code
+                    used_ep = endpoint
+                    if res.status_code == 200 and (res.text or "").strip():
+                        body = res.text.strip()
+                        if body.startswith("<"):
+                            import xml.etree.ElementTree as ET
+                            root = ET.fromstring(body)
+                            for el in root.iter():
+                                tag = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+                                if tag in ("queryId", "id") and el.text and el.text.strip():
+                                    query_id = el.text.strip()
+                                    break
+                            if not query_id and root.text and root.text.strip():
+                                query_id = root.text.strip()
+                        else:
+                            try:
+                                j = res.json()
+                                if isinstance(j, dict):
+                                    query_id = str(j.get("queryId") or j.get("id") or "").strip() or None
+                                elif isinstance(j, (str, int)):
+                                    query_id = str(j).strip()
+                            except Exception:
+                                query_id = body.splitlines()[0].strip()
+                        if query_id:
+                            break
+                    if res.status_code in (429, 502, 503) and attempt == 0:
+                        await asyncio.sleep(0.5)
+                        continue
+                    last_err = f"HTTP {res.status_code}"
+                    break
+                except Exception as exc:
+                    last_err = str(exc)[:160]
+                    logger.warning(f"FortiSIEM eventQuery submit failed on {endpoint}: {exc}")
+                    if attempt == 0:
+                        await asyncio.sleep(0.4)
+                        continue
+                    break
+            if query_id:
+                break
 
         if not query_id:
+            if status_out is not None:
+                status_out.update({
+                    "attempted": True,
+                    "endpoint": used_ep,
+                    "http_status": last_status,
+                    "event_query_succeeded": False,
+                    "attempts": attempts,
+                    "error": last_err,
+                })
             return []
 
         # Bounded progress poll (max 15 x 0.4s = 6s)
@@ -1274,8 +1305,26 @@ class FortiSIEMService:
                 if len(page_events) < step:
                     break
                 offset += len(page_events)
+            if status_out is not None:
+                status_out.update({
+                    "attempted": True,
+                    "endpoint": used_ep,
+                    "http_status": 200,
+                    "event_query_succeeded": True,
+                    "attempts": attempts,
+                    "returned_count": len(collected[:safe_limit]),
+                })
             return collected[:safe_limit]
         except Exception as exc:
+            if status_out is not None:
+                status_out.update({
+                    "attempted": True,
+                    "endpoint": used_ep,
+                    "http_status": last_status,
+                    "event_query_succeeded": False,
+                    "attempts": attempts,
+                    "error": str(exc)[:160],
+                })
             logger.warning(f"FortiSIEM query/events fetch failed for queryId={query_id}: {exc}")
         return collected[:safe_limit]
 
@@ -4016,6 +4065,7 @@ class FortiSIEMService:
                 # 3. Bounded eventQuery fallback when triggeringEvents is empty (aged-out cache),
                 # capped (e.g., 100 from /triggeringEvents), or truncated below source_count.
                 event_query_count = 0
+                eq_status: Dict[str, Any] = {}
                 should_run_event_query = allow_event_query_fallback and (
                     len(acq_events) == 0
                     or (source_count is not None and len(acq_events) < source_count)
@@ -4044,6 +4094,7 @@ class FortiSIEMService:
                         incident_data=win_payload,
                         limit=target_limit,
                         timeout=30.0,
+                        status_out=eq_status,
                     )
                     event_query_count = len(q_events or [])
                     if event_query_count > len(acq_events):
@@ -4060,20 +4111,28 @@ class FortiSIEMService:
                         db_reported_count = int(raw_inc_obj["count"])
                 except (ValueError, TypeError):
                     db_reported_count = None
+                recovery_subclass = "EVIDENCE_RECOVERED"
                 if unique_cnt == 0:
-                    from app.services.agents.agent_investigate import classify_historical_evidence_availability
-                    http_200_ok = int(pag_meta.get("http_200_count") or 0) > 0
+                    from app.services.agents.agent_investigate import (
+                        classify_historical_evidence_availability,
+                        classify_recovery_subclassification,
+                    )
+                    http_200_ok = int(pag_meta.get("http_200_count") or 0) > 0 or bool(eq_status.get("event_query_succeeded"))
                     err_statuses = list(pag_meta.get("http_error_statuses") or [])
+                    if eq_status.get("http_status") and eq_status.get("http_status") != 200:
+                        err_statuses.append(int(eq_status["http_status"]))
                     probe_errs = list(pag_meta.get("probe_errors") or [])
+                    if eq_status.get("error"):
+                        probe_errs.append(str(eq_status["error"]))
                     siem_ok = http_200_ok or (not probe_errs and not err_statuses and bool(detail_meta))
                     probe_ctx = {
-                        "siem_reachable": siem_ok,
+                        "siem_reachable": siem_ok or bool(err_statuses),
                         "http_status": err_statuses[-1] if err_statuses else None,
                         "error": probe_errs[-1] if probe_errs else None,
                         "source_reported_count": source_count,
-                        "event_query_succeeded": bool(should_run_event_query and siem_ok),
+                        "event_query_succeeded": bool(eq_status.get("event_query_succeeded")),
                         "retention_horizon_confirmed": False,
-                        "invalid_query_scope": False,
+                        "invalid_query_scope": bool(eq_status.get("invalid_query_scope")),
                     }
                     inc_ts_iso = None
                     if inc.first_seen_epoch:
@@ -4085,6 +4144,14 @@ class FortiSIEMService:
                         local_db_event_count=frozen_db_count,
                         siem_probe_result=probe_ctx,
                         incident_timestamp_utc=inc_ts_iso,
+                    )
+                    recovery_subclass = classify_recovery_subclassification(
+                        availability_class=avail_enum,
+                        local_db_event_count=frozen_db_count,
+                        retrieved_event_count=0,
+                        has_metadata_payload=bool(raw_inc_obj or inc.detail),
+                        http_statuses=err_statuses,
+                        event_query_status=eq_status,
                     )
                     comp_status = "CONNECTOR_ERROR" if not siem_ok else "EMPTY_UPSTREAM"
                     avail_class = avail_enum.value
@@ -4121,6 +4188,8 @@ class FortiSIEMService:
                     ),
                     "completeness_status": comp_status,
                     "evidence_availability_classification": avail_class,
+                    "recovery_subclassification": recovery_subclass,
+                    "event_query_status": eq_status,
                     "completeness_reason": retention_reason,
                     "pagination_meta": pag_meta,
                     "snapshot_sha256": snapshot_sha256,

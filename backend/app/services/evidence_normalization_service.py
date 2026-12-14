@@ -182,6 +182,7 @@ FIELD_MAPPINGS: Dict[str, Dict[str, str]] = {
     "cfgattr": {"field": "config.change_attribute", "type": "SECURITY_EVENT"},
     "ui": {"field": "config.interface", "type": "USER_CONTEXT"},
     "logdesc": {"field": "security.log_description", "type": "SECURITY_EVENT"},
+    "description": {"field": "security.log_description", "type": "SECURITY_EVENT"},
     "reptdevname": {"field": "endpoint.hostname", "type": "ENDPOINT_TELEMETRY"},
     "reptdevipaddr": {"field": "endpoint.ip", "type": "ENDPOINT_TELEMETRY"},
 
