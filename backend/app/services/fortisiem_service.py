@@ -1204,8 +1204,29 @@ class FortiSIEMService:
         last_status: Optional[int] = None
         last_err: Optional[str] = None
         used_ep: Optional[str] = None
+        progress_ep_tpl: str = f"{base_url}/phoenix/rest/query/progress/{{query_id}}"
+        results_ep_tpl: str = f"{base_url}/phoenix/rest/query/events/{{query_id}}/{{offset}}/{{step}}"
+        endpoint_statuses: List[Dict[str, Any]] = []
         attempts = 0
-        for endpoint in (f"{base_url}/phoenix/rest/query/eventQuery", f"{base_url}/phoenix/rest/event/query"):
+
+        # Probe both legacy v1 (/phoenix/rest/query/eventQuery) with strict XML headers
+        # and FortiSIEM 7.5/7.6 v2 (/phoenix/rest/pub/v2/query/eventQuery).
+        query_candidates: List[Tuple[str, Dict[str, str], str, str]] = [
+            (
+                f"{base_url}/phoenix/rest/query/eventQuery",
+                {"Content-Type": "text/xml", "Accept": "application/xml, text/xml, text/plain"},
+                f"{base_url}/phoenix/rest/query/progress/{{query_id}}",
+                f"{base_url}/phoenix/rest/query/events/{{query_id}}/{{offset}}/{{step}}",
+            ),
+            (
+                f"{base_url}/phoenix/rest/pub/v2/query/eventQuery",
+                {"Content-Type": "application/xml", "Accept": "application/json, application/xml"},
+                f"{base_url}/phoenix/rest/pub/v2/query/progress/{{query_id}}",
+                f"{base_url}/phoenix/rest/pub/v2/query/events/results/{{query_id}}/{{offset}}/{{step}}",
+            ),
+        ]
+
+        for endpoint, req_headers, prog_tpl, res_tpl in query_candidates:
             for attempt in range(2):
                 attempts += 1
                 try:
@@ -1213,11 +1234,17 @@ class FortiSIEMService:
                         endpoint,
                         content=query_xml,
                         auth=auth,
-                        headers={"Content-Type": "application/xml", "Accept": "application/xml, application/json, text/plain"},
+                        headers=req_headers,
                         timeout=timeout,
                     )
                     last_status = res.status_code
                     used_ep = endpoint
+                    endpoint_statuses.append({
+                        "endpoint": endpoint,
+                        "status_code": res.status_code,
+                        "content_type": res.headers.get("content-type", ""),
+                        "body_preview": re.sub(r"<[^>]+>", " ", res.text or "").strip()[:180],
+                    })
                     if res.status_code == 200 and (res.text or "").strip():
                         body = res.text.strip()
                         if body.startswith("<"):
@@ -1240,6 +1267,8 @@ class FortiSIEMService:
                             except Exception:
                                 query_id = body.splitlines()[0].strip()
                         if query_id:
+                            progress_ep_tpl = prog_tpl
+                            results_ep_tpl = res_tpl
                             break
                     if res.status_code in (429, 502, 503) and attempt == 0:
                         await asyncio.sleep(0.5)
@@ -1248,6 +1277,7 @@ class FortiSIEMService:
                     break
                 except Exception as exc:
                     last_err = str(exc)[:160]
+                    endpoint_statuses.append({"endpoint": endpoint, "status_code": None, "error": last_err})
                     logger.warning(f"FortiSIEM eventQuery submit failed on {endpoint}: {exc}")
                     if attempt == 0:
                         await asyncio.sleep(0.4)
@@ -1265,6 +1295,7 @@ class FortiSIEMService:
                     "event_query_succeeded": False,
                     "attempts": attempts,
                     "error": last_err,
+                    "endpoint_statuses": endpoint_statuses,
                 })
             return []
 
@@ -1272,7 +1303,7 @@ class FortiSIEMService:
         for _ in range(15):
             try:
                 prog = await client.get(
-                    f"{base_url}/phoenix/rest/query/progress/{query_id}",
+                    progress_ep_tpl.format(query_id=query_id),
                     auth=auth,
                     timeout=timeout,
                 )
@@ -1291,7 +1322,7 @@ class FortiSIEMService:
             while len(collected) < safe_limit:
                 step = min(page_size, safe_limit - len(collected))
                 ev_res = await client.get(
-                    f"{base_url}/phoenix/rest/query/events/{query_id}/{offset}/{step}",
+                    results_ep_tpl.format(query_id=query_id, offset=offset, step=step),
                     auth=auth,
                     headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
                     timeout=timeout,
@@ -1313,6 +1344,7 @@ class FortiSIEMService:
                     "event_query_succeeded": True,
                     "attempts": attempts,
                     "returned_count": len(collected[:safe_limit]),
+                    "endpoint_statuses": endpoint_statuses,
                 })
             return collected[:safe_limit]
         except Exception as exc:
@@ -1324,6 +1356,7 @@ class FortiSIEMService:
                     "event_query_succeeded": False,
                     "attempts": attempts,
                     "error": str(exc)[:160],
+                    "endpoint_statuses": endpoint_statuses,
                 })
             logger.warning(f"FortiSIEM query/events fetch failed for queryId={query_id}: {exc}")
         return collected[:safe_limit]
@@ -1336,12 +1369,15 @@ class FortiSIEMService:
         auth: Optional[Tuple[str, str]],
         *,
         cust_id: str = "",
+        time_from_ms: Optional[int] = None,
+        time_to_ms: Optional[int] = None,
         page_size: int = 200,
         max_events: int = 2000,
         timeout: float = 20.0,
     ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """
-        Bounded paginated retrieval of triggeringEvents with deduplication and repeated-page loop detection.
+        Bounded paginated retrieval of triggeringEvents with deduplication,
+        FortiSIEM 7.4+/7.6 async (/start -> /progress -> /result) support, and repeated-page loop detection.
         """
         import hashlib as _hashlib
 
@@ -1353,9 +1389,65 @@ class FortiSIEMService:
                 json.dumps(ev, sort_keys=True, default=str).encode("utf-8")
             ).hexdigest()
 
+        async def _try_async_triggering_events(
+            start_url: str,
+            progress_tpl: str,
+            result_tpl: str,
+            params: Dict[str, Any],
+        ) -> Tuple[List[Dict[str, Any]], int, Optional[str]]:
+            res = await client.get(
+                start_url,
+                params=params,
+                auth=auth,
+                headers={"Accept": "application/json, text/plain, */*"},
+                timeout=timeout,
+            )
+            if res.status_code != 200:
+                return [], res.status_code, re.sub(r"<[^>]+>", " ", res.text or "").strip()[:160]
+            qid: Optional[str] = None
+            txt = (res.text or "").strip()
+            try:
+                j = res.json()
+                if isinstance(j, dict):
+                    qid = str(j.get("queryId") or j.get("id") or j.get("data") or "").strip() or None
+                elif isinstance(j, (str, int)):
+                    qid = str(j).strip() or None
+            except Exception:
+                if txt and "<" not in txt:
+                    qid = txt.splitlines()[0].strip()
+            if not qid:
+                return [], 200, "Empty queryId from async triggeringEvents/start"
+            for _ in range(15):
+                try:
+                    pr = await client.get(
+                        progress_tpl.format(query_id=qid),
+                        auth=auth,
+                        headers={"Accept": "application/json, text/plain, */*"},
+                        timeout=timeout,
+                    )
+                    if pr.status_code == 200 and "100" in (pr.text or ""):
+                        break
+                except Exception:
+                    break
+                await asyncio.sleep(0.4)
+            rr = await client.get(
+                result_tpl.format(query_id=qid),
+                auth=auth,
+                headers={"Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
+                timeout=timeout,
+            )
+            if rr.status_code != 200:
+                return [], rr.status_code, re.sub(r"<[^>]+>", " ", rr.text or "").strip()[:160]
+            return self._parse_events_response(rr), 200, None
+
         base_endpoints: List[Tuple[str, Dict[str, Any], bool]] = [
             (f"{base_url}/phoenix/rest/pub/incident/triggeringEvents", {"incidentId": incident_id}, True),
         ]
+        if time_from_ms is not None and time_to_ms is not None:
+            tw_params: Dict[str, Any] = {"incidentId": incident_id, "timeFrom": time_from_ms, "timeTo": time_to_ms}
+            if cust_id:
+                tw_params["custId"] = cust_id
+            base_endpoints.insert(0, (f"{base_url}/phoenix/rest/pub/incident/triggeringEvents", tw_params, False))
         if cust_id:
             base_endpoints.append(
                 (f"{base_url}/phoenix/rest/pub/incident/triggeringEvents", {"incidentId": incident_id, "custId": cust_id}, True)
@@ -1378,11 +1470,69 @@ class FortiSIEMService:
             "truncated_at_max": False,
             "http_200_count": 0,
             "http_error_statuses": [],
+            "endpoint_statuses": [],
             "probe_errors": [],
         }
         http_200_count = 0
         http_error_statuses: List[int] = []
+        endpoint_statuses: List[Dict[str, Any]] = []
         probe_errors: List[str] = []
+
+        # 0. Try FortiSIEM 7.4+/7.6 async triggeringEvents/start workflow first when window is known
+        async_candidates: List[Tuple[str, str, str, Dict[str, Any]]] = []
+        async_params_base: Dict[str, Any] = {"incidentId": incident_id}
+        if time_from_ms is not None and time_to_ms is not None:
+            async_params_base["timeFrom"] = time_from_ms
+            async_params_base["timeTo"] = time_to_ms
+        if cust_id:
+            async_params_base["custId"] = cust_id
+        async_candidates.append((
+            f"{base_url}/phoenix/rest/pub/incident/triggeringEvents/start",
+            f"{base_url}/phoenix/rest/pub/incident/triggeringEvents/progress/{{query_id}}",
+            f"{base_url}/phoenix/rest/pub/incident/triggeringEvents/result/{{query_id}}",
+            dict(async_params_base),
+        ))
+        async_candidates.append((
+            f"{base_url}/phoenix/rest/incident/triggeringEvents/start",
+            f"{base_url}/phoenix/rest/incident/triggeringEvents/progress/{{query_id}}",
+            f"{base_url}/phoenix/rest/incident/triggeringEvents/result/{{query_id}}",
+            dict(async_params_base),
+        ))
+        for s_url, p_tpl, r_tpl, a_params in async_candidates:
+            try:
+                evts_a, st_a, msg_a = await _try_async_triggering_events(s_url, p_tpl, r_tpl, a_params)
+                endpoint_statuses.append({"endpoint": s_url, "status_code": st_a, "count": len(evts_a), "note": msg_a})
+                if st_a == 200:
+                    http_200_count += 1
+                else:
+                    http_error_statuses.append(st_a)
+                if evts_a:
+                    deduped: List[Dict[str, Any]] = []
+                    seen_a: Set[str] = set()
+                    for ev in evts_a:
+                        if not isinstance(ev, dict):
+                            continue
+                        k = _event_identity(ev)
+                        if k not in seen_a:
+                            seen_a.add(k)
+                            deduped.append(ev)
+                    best_events = deduped[:eff_max]
+                    best_meta.update({
+                        "endpoint_used": s_url,
+                        "pages_fetched": 1,
+                        "retrieved_raw_count": len(evts_a),
+                        "unique_event_count": len(best_events),
+                        "duplicate_dropped_count": len(evts_a) - len(deduped),
+                        "truncated_at_max": len(deduped) >= eff_max,
+                        "http_200_count": http_200_count,
+                        "http_error_statuses": http_error_statuses,
+                        "endpoint_statuses": endpoint_statuses,
+                        "probe_errors": probe_errors,
+                    })
+                    return best_events, best_meta
+            except Exception as exc:
+                probe_errors.append(str(exc)[:160])
+                endpoint_statuses.append({"endpoint": s_url, "status_code": None, "error": str(exc)[:160]})
 
         for url, base_params, supports_paging in base_endpoints:
             collected: List[Dict[str, Any]] = []
@@ -1408,14 +1558,21 @@ class FortiSIEMService:
                     )
                 except Exception as exc:
                     probe_errors.append(str(exc)[:160])
+                    endpoint_statuses.append({"endpoint": url, "status_code": None, "error": str(exc)[:160]})
                     logger.warning(f"Paginated triggeringEvents probe failed for {incident_id} on {url}: {exc}")
                     break
 
                 if res.status_code != 200:
                     http_error_statuses.append(res.status_code)
+                    endpoint_statuses.append({
+                        "endpoint": url,
+                        "status_code": res.status_code,
+                        "body_preview": re.sub(r"<[^>]+>", " ", res.text or "").strip()[:160],
+                    })
                     break
 
                 http_200_count += 1
+                endpoint_statuses.append({"endpoint": url, "status_code": 200})
 
                 pages += 1
                 try:
@@ -1475,6 +1632,7 @@ class FortiSIEMService:
 
         best_meta["http_200_count"] = http_200_count
         best_meta["http_error_statuses"] = http_error_statuses
+        best_meta["endpoint_statuses"] = endpoint_statuses
         best_meta["probe_errors"] = probe_errors
         return best_events, best_meta
 
@@ -3384,10 +3542,13 @@ class FortiSIEMService:
             verify=bool(settings.FORTISIEM_VERIFY_SSL),
             timeout=req_timeout,
         ) as client:
-            # 1. Organizations / Domains + IP ranges (/phoenix/rest/config/Domain, /phoenix/rest/organization/all)
+            # 1. Organizations / Domains + IP ranges (/phoenix/rest/organization/list, /phoenix/rest/config/Domain, /phoenix/rest/organization/all)
             domain_candidates = (
+                ("/phoenix/rest/organization/list", {"Accept": "application/json"}),
+                ("/phoenix/rest/organization/list", {"Accept": "application/xml"}),
                 ("/phoenix/rest/config/Domain", {"Accept": "application/xml"}),
                 ("/phoenix/rest/config/Domain", {"Accept": "application/json"}),
+                ("/phoenix/rest/config/Domain", {"Accept": "*/*"}),
                 ("/phoenix/rest/config/domain", {"Accept": "application/xml"}),
                 ("/phoenix/rest/organization/all", {"Accept": "application/xml"}),
                 ("/phoenix/rest/organization/all", {"Accept": "application/json"}),
@@ -3558,17 +3719,24 @@ class FortiSIEMService:
                         "cmdb-deviceType-inferred",
                     )
 
-            # 3. Watchlists / Named Resource Lists / Event Types / Rules (read-only authorized probes)
+            # 3. Watchlists / Named Resource Lists / Lookup Tables / CMDB / Event Types / Rules (read-only authorized probes)
             for wl_ep, accept_hdr in (
+                ("/phoenix/rest/watchlist/all", "application/json"),
                 ("/phoenix/rest/watchlist/all", "application/xml"),
+                ("/phoenix/rest/watchlist/all", "*/*"),
                 ("/phoenix/rest/h5/lists", "application/json"),
+                ("/phoenix/rest/pub/lookupTable", "application/json"),
+                ("/phoenix/rest/query/cmdb/schema", "application/json"),
+                ("/phoenix/rest/query/cmdb", "application/xml"),
                 ("/phoenix/rest/pub/namedValue", "application/xml"),
+                ("/phoenix/rest/namedValue/all", "application/json"),
                 ("/phoenix/rest/namedValue/all", "application/xml"),
                 ("/phoenix/rest/config/eventType", "application/xml"),
                 ("/phoenix/rest/pub/eventType", "application/xml"),
                 ("/phoenix/rest/resource/eventType", "application/xml"),
                 ("/phoenix/rest/pub/group", "application/xml"),
                 ("/phoenix/rest/group/all", "application/xml"),
+                ("/phoenix/rest/pub/rule", "application/json"),
                 ("/phoenix/rest/pub/rule", "application/xml"),
                 ("/phoenix/rest/config/rule", "application/xml"),
             ):
@@ -4048,13 +4216,33 @@ class FortiSIEMService:
                 except Exception:
                     pass
 
-                # 2. Paginated triggeringEvents retrieval
+                # 2. Paginated triggeringEvents retrieval (including FortiSIEM 7.4+/7.6 async /start flow)
+                win_start_ms: Optional[int] = None
+                win_end_ms: Optional[int] = None
+                try:
+                    raw_first = detail_meta.get("incidentFirstSeen") or inc.first_seen_epoch
+                    raw_last = detail_meta.get("incidentLastSeen") or inc.last_seen_epoch or raw_first
+                    if raw_first is not None:
+                        v1 = int(raw_first)
+                        win_start_ms = v1 * 1000 if v1 < 10_000_000_000 else v1
+                    if raw_last is not None:
+                        v2 = int(raw_last)
+                        win_end_ms = v2 * 1000 if v2 < 10_000_000_000 else v2
+                    if win_start_ms is not None and win_end_ms is not None:
+                        win_start_ms = max(0, win_start_ms - 60_000)
+                        win_end_ms = win_end_ms + 60_000
+                except Exception:
+                    win_start_ms = None
+                    win_end_ms = None
+
                 trig_events, pag_meta = await self._fetch_paginated_triggering_events(
                     client,
                     base_url,
                     clean_id,
                     auth,
                     cust_id=cust_id,
+                    time_from_ms=win_start_ms,
+                    time_to_ms=win_end_ms,
                     page_size=200,
                     max_events=max_events,
                 )
@@ -4208,3 +4396,329 @@ class FortiSIEMService:
                 "completeness_status": "ACQUISITION_ERROR",
                 "error": str(exc)[:300],
             }
+
+    @staticmethod
+    def _classify_capability_probe(
+        status_code: Optional[int],
+        body_text: str,
+        *,
+        parsed_count: Optional[int] = None,
+        error: Optional[str] = None,
+    ) -> Tuple[str, str]:
+        """Classifies a FortiSIEM REST probe into an exact root cause without collapsing all errors to permission failure."""
+        if error:
+            return "CONNECTIVITY_ERROR", error[:180]
+        if status_code == 200:
+            if parsed_count == 0:
+                return "GENUINE_EMPTY_TELEMETRY", "HTTP 200 returned valid empty result set (0 rows)."
+            return "SUPPORTED_WORKING", "HTTP 200 returned valid payload."
+        low = (body_text or "").lower()
+        if status_code == 401:
+            return "AUTH_FAILURE", "HTTP 401 Unauthorized (invalid credentials or auth scheme)."
+        if status_code == 403:
+            if "tenant" in low or "organization" in low or "domain" in low or "cust" in low:
+                return "INCORRECT_TENANT_SCOPE", "HTTP 403 organization/tenant scope restriction."
+            return "INSUFFICIENT_PERMISSION", "HTTP 403 Forbidden (account role lacks endpoint privilege)."
+        if status_code == 404:
+            if "incident" in low and ("not found" in low or "does not exist" in low):
+                return "RETENTION_LIMITATION", "HTTP 404 target incident no longer present or aged out."
+            return "INVALID_ENDPOINT", "HTTP 404 Not Found (endpoint path absent on this FortiSIEM version)."
+        if status_code == 406:
+            return "INVALID_QUERY_OR_FORMAT", "HTTP 406 Not Acceptable (Accept/Content-Type media negotiation mismatch or disabled endpoint)."
+        if status_code == 400:
+            if "retention" in low or "expired" in low or "range" in low:
+                return "RETENTION_LIMITATION", "HTTP 400 query window outside retention or invalid range."
+            return "INVALID_QUERY_OR_FORMAT", "HTTP 400 Bad Request (missing/invalid query parameter or schema)."
+        if status_code == 405:
+            return "UNSUPPORTED_API", "HTTP 405 Method Not Allowed on this FortiSIEM version."
+        if status_code == 501:
+            return "UNSUPPORTED_API", "HTTP 501 Not Implemented."
+        return "CONNECTIVITY_ERROR", f"HTTP {status_code}"
+
+    async def diagnose_siem_api_capabilities(
+        self,
+        *,
+        sample_incident_id: Optional[str] = None,
+        cust_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Bounded, read-only FortiSIEM API capability diagnostics across incident,
+        triggering-event (sync + async), eventQuery (v1 + v2), organization/domain,
+        CMDB, watchlist, lookup-table, group, and rule endpoints.
+        """
+        self.sync_runtime_settings()
+        cfg = self.get_config()
+        base_url = str(settings.FORTISIEM_HOST or "").strip().rstrip("/")
+        if not base_url:
+            return {"configured": False, "error": "FORTISIEM_HOST is not configured.", "capability_matrix": []}
+
+        auth = (
+            (settings.FORTISIEM_USERNAME, settings.FORTISIEM_PASSWORD)
+            if (settings.FORTISIEM_USERNAME and settings.FORTISIEM_PASSWORD)
+            else None
+        )
+        req_timeout = min(float(settings.FORTISIEM_TIMEOUT or 15.0), 12.0)
+        matrix: List[Dict[str, Any]] = []
+        now_ms = int(time.time() * 1000)
+        past_ms = now_ms - (30 * 86400 * 1000)
+
+        live_inc_id = str(sample_incident_id or "").strip() or None
+        live_cust_id = str(cust_id or "").strip() or ""
+        win_from = now_ms - (3600 * 1000)
+        win_to = now_ms
+        live_inc_meta: Dict[str, Any] = {}
+
+        async with httpx.AsyncClient(verify=bool(settings.FORTISIEM_VERIFY_SSL), timeout=req_timeout) as client:
+            try:
+                r_inc = await client.get(
+                    f"{base_url}/phoenix/rest/pub/incident",
+                    params={"timeFrom": past_ms, "timeTo": now_ms, "size": 5},
+                    auth=auth,
+                    headers={"Accept": "application/json"},
+                )
+                txt = re.sub(r"<[^>]+>", " ", r_inc.text or "").strip()
+                items = []
+                if r_inc.status_code == 200:
+                    j = r_inc.json()
+                    items = j.get("data", []) if isinstance(j, dict) else (j if isinstance(j, list) else [])
+                    if items and isinstance(items[0], dict):
+                        live_inc_meta = items[0]
+                        if not live_inc_id:
+                            live_inc_id = str(live_inc_meta.get("incidentId") or live_inc_meta.get("id") or "").strip() or None
+                        if not live_cust_id:
+                            live_cust_id = str(live_inc_meta.get("custId") or "").strip()
+                        fs = live_inc_meta.get("incidentFirstSeen")
+                        ls = live_inc_meta.get("incidentLastSeen") or fs
+                        if fs is not None:
+                            fs_i = int(fs)
+                            win_from = (fs_i * 1000 if fs_i < 10_000_000_000 else fs_i) - 60_000
+                        if ls is not None:
+                            ls_i = int(ls)
+                            win_to = (ls_i * 1000 if ls_i < 10_000_000_000 else ls_i) + 60_000
+                rc, detail = self._classify_capability_probe(r_inc.status_code, txt, parsed_count=len(items) if r_inc.status_code == 200 else None)
+                matrix.append({
+                    "capability": "incident_list",
+                    "endpoint": "/phoenix/rest/pub/incident",
+                    "method": "GET",
+                    "accept": "application/json",
+                    "status_code": r_inc.status_code,
+                    "root_cause": rc,
+                    "resolution": detail,
+                    "body_preview": txt[:180],
+                })
+            except Exception as exc:
+                matrix.append({
+                    "capability": "incident_list",
+                    "endpoint": "/phoenix/rest/pub/incident",
+                    "method": "GET",
+                    "status_code": None,
+                    "root_cause": "CONNECTIVITY_ERROR",
+                    "resolution": str(exc)[:180],
+                })
+
+            test_iid = live_inc_id or "13960"
+            probe_specs: List[Dict[str, Any]] = [
+                {
+                    "capability": "incident_post_filter",
+                    "method": "POST",
+                    "path": "/phoenix/rest/pub/incident",
+                    "json": {"filters": {"incidentId": [int(test_iid) if test_iid.isdigit() else test_iid]}, "start": 0, "size": 5},
+                    "headers": {"Content-Type": "application/json", "Accept": "application/json"},
+                },
+                {
+                    "capability": "incident_detail_legacy",
+                    "method": "GET",
+                    "path": "/phoenix/rest/incident/incidentDetail",
+                    "params": {"incidentId": test_iid},
+                    "headers": {"Accept": "application/xml, application/json"},
+                },
+                {
+                    "capability": "triggering_events_async_pub_start",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/incident/triggeringEvents/start",
+                    "params": {"incidentId": test_iid, "timeFrom": win_from, "timeTo": win_to, **({"custId": live_cust_id} if live_cust_id else {})},
+                    "headers": {"Accept": "application/json, text/plain, */*"},
+                },
+                {
+                    "capability": "triggering_events_async_start",
+                    "method": "GET",
+                    "path": "/phoenix/rest/incident/triggeringEvents/start",
+                    "params": {"incidentId": test_iid, "timeFrom": win_from, "timeTo": win_to},
+                    "headers": {"Accept": "application/json, text/plain, */*"},
+                },
+                {
+                    "capability": "triggering_events_sync_pub_with_window",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/incident/triggeringEvents",
+                    "params": {"incidentId": test_iid, "timeFrom": win_from, "timeTo": win_to, **({"custId": live_cust_id} if live_cust_id else {})},
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "triggering_events_sync_pub_paged",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/incident/triggeringEvents",
+                    "params": {"incidentId": test_iid, "start": 0, "size": 50},
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "triggering_events_sync_legacy",
+                    "method": "GET",
+                    "path": "/phoenix/rest/incident/triggeringEvents",
+                    "params": {"incidentId": test_iid},
+                    "headers": {"Accept": "application/json, application/xml"},
+                },
+                {
+                    "capability": "organization_list_v7",
+                    "method": "GET",
+                    "path": "/phoenix/rest/organization/list",
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "organization_domain_xml",
+                    "method": "GET",
+                    "path": "/phoenix/rest/config/Domain",
+                    "headers": {"Accept": "application/xml"},
+                },
+                {
+                    "capability": "organization_domain_any",
+                    "method": "GET",
+                    "path": "/phoenix/rest/config/Domain",
+                    "headers": {"Accept": "*/*"},
+                },
+                {
+                    "capability": "cmdb_devices",
+                    "method": "GET",
+                    "path": "/phoenix/rest/cmdbDeviceInfo/devices",
+                    "headers": {"Accept": "application/xml, application/json"},
+                },
+                {
+                    "capability": "cmdb_query_schema",
+                    "method": "GET",
+                    "path": "/phoenix/rest/query/cmdb/schema",
+                    "headers": {"Accept": "application/json, application/xml"},
+                },
+                {
+                    "capability": "watchlist_json",
+                    "method": "GET",
+                    "path": "/phoenix/rest/watchlist/all",
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "watchlist_xml",
+                    "method": "GET",
+                    "path": "/phoenix/rest/watchlist/all",
+                    "headers": {"Accept": "application/xml"},
+                },
+                {
+                    "capability": "lookup_table_pub",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/lookupTable",
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "named_value_json",
+                    "method": "GET",
+                    "path": "/phoenix/rest/namedValue/all",
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "rule_pub_json",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/rule",
+                    "headers": {"Accept": "application/json"},
+                },
+                {
+                    "capability": "group_pub",
+                    "method": "GET",
+                    "path": "/phoenix/rest/pub/group",
+                    "headers": {"Accept": "application/xml, application/json"},
+                },
+                {
+                    "capability": "h5_lists",
+                    "method": "GET",
+                    "path": "/phoenix/rest/h5/lists",
+                    "headers": {"Accept": "application/json"},
+                },
+            ]
+
+            for spec in probe_specs:
+                try:
+                    res = await client.request(
+                        spec["method"],
+                        f"{base_url}{spec['path']}",
+                        params=spec.get("params"),
+                        json=spec.get("json"),
+                        auth=auth,
+                        headers=spec.get("headers"),
+                    )
+                    body_clean = re.sub(r"<[^>]+>", " ", res.text or "").strip()
+                    rc, detail = self._classify_capability_probe(res.status_code, body_clean)
+                    matrix.append({
+                        "capability": spec["capability"],
+                        "endpoint": spec["path"],
+                        "method": spec["method"],
+                        "accept": (spec.get("headers") or {}).get("Accept"),
+                        "status_code": res.status_code,
+                        "content_type": res.headers.get("content-type", ""),
+                        "bytes": len(res.content or b""),
+                        "root_cause": rc,
+                        "resolution": detail,
+                        "body_preview": body_clean[:180],
+                    })
+                except Exception as exc:
+                    matrix.append({
+                        "capability": spec["capability"],
+                        "endpoint": spec["path"],
+                        "method": spec["method"],
+                        "status_code": None,
+                        "root_cause": "CONNECTIVITY_ERROR",
+                        "resolution": str(exc)[:180],
+                    })
+
+            eq_xml = (
+                f'<Reports><Report id="diag_evt" group="event"><Name>Diag</Name>'
+                f'<SelectClause><AttrList>eventId,eventType,phRecvTime</AttrList></SelectClause>'
+                f'<ReportInterval><Window unit="Epoch" val="{int(win_from // 1000)},{int(win_to // 1000)}"/></ReportInterval>'
+                f'<PatternClause><SubPattern displayName="events" name="events"><SingleEvtConstr>eventSeverity &gt;= 0</SingleEvtConstr></SubPattern></PatternClause>'
+                f'<PageSize>5</PageSize></Report></Reports>'
+            )
+            for cap_name, ep_path, hdrs in (
+                ("event_query_v1_xml", "/phoenix/rest/query/eventQuery", {"Content-Type": "text/xml", "Accept": "application/xml, text/plain"}),
+                ("event_query_v2_pub", "/phoenix/rest/pub/v2/query/eventQuery", {"Content-Type": "application/xml", "Accept": "application/json, application/xml"}),
+            ):
+                try:
+                    res = await client.post(f"{base_url}{ep_path}", content=eq_xml, auth=auth, headers=hdrs)
+                    body_clean = re.sub(r"<[^>]+>", " ", res.text or "").strip()
+                    rc, detail = self._classify_capability_probe(res.status_code, body_clean)
+                    matrix.append({
+                        "capability": cap_name,
+                        "endpoint": ep_path,
+                        "method": "POST",
+                        "accept": hdrs.get("Accept"),
+                        "status_code": res.status_code,
+                        "content_type": res.headers.get("content-type", ""),
+                        "bytes": len(res.content or b""),
+                        "root_cause": rc,
+                        "resolution": detail,
+                        "body_preview": body_clean[:180],
+                    })
+                except Exception as exc:
+                    matrix.append({
+                        "capability": cap_name,
+                        "endpoint": ep_path,
+                        "method": "POST",
+                        "status_code": None,
+                        "root_cause": "CONNECTIVITY_ERROR",
+                        "resolution": str(exc)[:180],
+                    })
+
+        return {
+            "configured": True,
+            "host": cfg.get("host"),
+            "username": cfg.get("username"),
+            "auth_mechanism": "HTTP_BASIC_MULTI_TENANT (org/username)",
+            "sample_incident_id_used": live_inc_id or "13960",
+            "cust_id_used": live_cust_id or "GLOBAL",
+            "working_endpoints": [m["endpoint"] for m in matrix if m.get("root_cause") in ("SUPPORTED_WORKING", "GENUINE_EMPTY_TELEMETRY")],
+            "capability_matrix": matrix,
+        }

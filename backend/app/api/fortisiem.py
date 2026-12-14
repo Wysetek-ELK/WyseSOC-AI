@@ -446,6 +446,27 @@ async def sync_fortisiem_dependencies(
     )
 
 
+@router.get("/diagnostics", response_model=Dict[str, Any])
+@router.post("/diagnostics", response_model=Dict[str, Any])
+async def diagnose_fortisiem_capabilities(
+    sample_incident_id: Optional[str] = Query(None, description="Optional incident ID to use in read-only probes"),
+    cust_id: Optional[str] = Query(None, description="Optional FortiSIEM organization/custId scope"),
+    current_user: User = Depends(require_role(["Administrator"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Administrator-only: executes bounded, read-only FortiSIEM API capability diagnostics
+    across incident, triggering-event (sync/async), eventQuery (v1/v2), organization, CMDB,
+    watchlist, lookup-table, and group/rule endpoints without modifying FortiSIEM state or
+    exposing credentials.
+    """
+    service = FortiSIEMService(db)
+    return await service.diagnose_siem_api_capabilities(
+        sample_incident_id=sample_incident_id,
+        cust_id=cust_id,
+    )
+
+
 @router.post("/incident/{incident_id}/acquire-complete-events", response_model=Dict[str, Any])
 async def acquire_complete_incident_events(
     incident_id: str,

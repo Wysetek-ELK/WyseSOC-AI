@@ -421,6 +421,48 @@ async def reconcile_all_rule_contracts_endpoint(
     )
 
 
+@router.get("/contracts/priority-queue")
+async def get_priority_certification_queue_endpoint(
+    priority_tier: str = Query("P0", pattern="^(P0|P1|P2|P3)$"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Returns live reconciled Priority Certification Queue (certified, batch-eligible, individual review, blocked)."""
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.get_priority_certification_queue(
+        db, current_user=current_user, priority_tier=priority_tier
+    )
+
+
+@router.get("/contracts/eligible-selection")
+async def get_eligible_contracts_selection(
+    search: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    archetype: Optional[str] = Query(None),
+    risk_tier: Optional[str] = Query(None),
+    priority_tier: Optional[str] = Query(None),
+    dependency_status: Optional[str] = Query(None),
+    pending_only: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Returns batch-eligible rule IDs and contract hashes matching the active UI filter."""
+    from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+    return await RuleContractIntelligenceService.get_eligible_selection_for_filter(
+        db,
+        current_user=current_user,
+        search=search,
+        status_filter=status_filter,
+        archetype=archetype,
+        risk_tier=risk_tier,
+        priority_tier=priority_tier,
+        dependency_status=dependency_status,
+        pending_only=pending_only,
+    )
+
+
 @router.get("/contracts/coverage-report")
 async def get_rule_contract_coverage_report(
     db: AsyncSession = Depends(get_db),
@@ -455,6 +497,11 @@ async def execute_batch_contract_certification(
 ):
     from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
 
+    if not str(req.review_notes or "").strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Mandatory review_notes are required for contract batch certification or rejection.",
+        )
     try:
         return await RuleContractIntelligenceService.execute_batch_certification(
             db,

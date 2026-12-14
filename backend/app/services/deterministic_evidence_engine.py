@@ -834,7 +834,7 @@ class DeterministicMathEngine:
         domestic_only_countries = bool(src_c_clean and dst_c_clean and src_c_clean == dst_c_clean)
         if fw_semantics == "ALL_BLOCKED_OR_DENIED" and total_recv == 0 and len(obs_ports_set) >= 15 and foreign_to_perimeter:
             perimeter_probe_profile = "FOREIGN_MULTI_PORT_DENIED_PROBE"
-        elif fw_semantics == "ALL_BLOCKED_OR_DENIED" and total_recv == 0 and domestic_only_countries and len(obs_ports_set) <= 10:
+        elif fw_semantics == "ALL_BLOCKED_OR_DENIED" and total_recv == 0 and domestic_only_countries and not has_restricted_ports and len(obs_ports_set) <= 14:
             perimeter_probe_profile = "DOMESTIC_INFRA_DENIED_NOISE"
         else:
             perimeter_probe_profile = "STANDARD"

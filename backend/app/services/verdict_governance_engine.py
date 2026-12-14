@@ -53,6 +53,32 @@ _HIGH_RISK_CLAIM_PATTERNS: Tuple[Tuple[str, re.Pattern[str], Tuple[str, ...]], .
 )
 
 
+def _is_negated_narrative_match(narrative: str, pat: re.Pattern[str]) -> bool:
+    """
+    Returns True ONLY when every occurrence of `pat` in `narrative` is negated within its local clause
+    (e.g. 'no confirmed malicious TI', 'without malware infection', 'unverified authorized change').
+    """
+    matches = list(pat.finditer(narrative or ""))
+    if not matches:
+        return True
+    neg_cue = re.compile(
+        r"(?:\bno\b|\bnot\b|\bwithout\b|\bneither\b|\bnor\b|\black\s+of\b|\blacks\b|\babsent\b|\bzero\b|"
+        r"\bunconfirmed\b|\bunverified\b|\bcannot\s+confirm\b|\bdoes\s+not\s+confirm\b|\bdid\s+not\s+confirm\b|"
+        r"\bno\s+evidence\b)",
+        re.IGNORECASE,
+    )
+    for m in matches:
+        clause_start = 0
+        for sep in (".", ";", "!", "?", "\n"):
+            idx = narrative.rfind(sep, 0, m.start())
+            if idx + 1 > clause_start:
+                clause_start = idx + 1
+        prefix = narrative[clause_start:m.start()]
+        if not neg_cue.search(prefix):
+            return False
+    return True
+
+
 def _normalize_verdict_label(raw: Optional[str]) -> str:
     s = str(raw or "").upper().strip()
     if s in ("TRUE_POSITIVE", "TP"):
@@ -227,13 +253,8 @@ class IndependentClaimVerifier:
                         continue
                     if any(rs in present_attr_keys for rs in req_signals):
                         continue
-                    # Check if negative qualifier precedes it ("not established", "no evidence of")
-                    neg_ctx = re.search(
-                        rf"(?:no\s+evidence\s+of|not\s+established|cannot\s+confirm|unverified|no\s+confirmed)\s+[^.]*{pat.pattern}",
-                        narrative,
-                        re.IGNORECASE,
-                    )
-                    if not neg_ctx:
+                    # Check if negative qualifier precedes every occurrence ("not established", "no evidence of", "no confirmed ...")
+                    if not _is_negated_narrative_match(narrative, pat):
                         entry = {
                             "claim_id": f"NARR-{risk_name.upper()}",
                             "claim_type": "NARRATIVE_ASSERTION",

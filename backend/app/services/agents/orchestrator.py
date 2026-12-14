@@ -409,6 +409,10 @@ class FourAgentOrchestrator:
         )
 
         valid_canon_ids = {rec.evidence_id for rec in norm_result.records}
+        auth_dim_required = any(
+            d.dimension == "ORGANIZATIONAL_AUTHORIZATION" and d.state.value != "NOT_APPLICABLE"
+            for d in (verified_ctx.dimension_results or [])
+        )
         gov_record = VerdictGovernanceEngine.govern(
             package=intel_pkg,
             llm_response=analyze_out.raw_llm_payload or analyze_out.model_dump(mode="json"),
@@ -416,6 +420,7 @@ class FourAgentOrchestrator:
             prompt_version=analyze_out.dynamic_prompt_version,
             enforce_approved_contract=enforce_approved_contract,
             valid_canonical_evidence_ids=valid_canon_ids,
+            requires_authorization_check=auth_dim_required,
             finish_reason=analyze_meta.get("finish_reason"),
             structured_check=analyze_meta.get("structured_check"),
             validator_result=validator_res,

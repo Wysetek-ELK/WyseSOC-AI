@@ -177,7 +177,11 @@ class ManualActionCenterService:
                     else "Inspect individual rule contract verification matrix and certify/correct"
                 ),
                 "responsible_role": "Detection Engineer / SOC Lead",
-                "navigation_path": "/agent-intelligence-studio?tab=contracts",
+                "navigation_path": (
+                    f"/agent-intelligence-studio?tab=contracts&priority={prio}"
+                    if prio == "P0"
+                    else "/agent-intelligence-studio?tab=contracts"
+                ),
                 "affected_rules": rules_list[:50],
                 "affected_incidents": sorted(set(aff_incs))[:25],
                 "incident_coverage_impact": inc_impact,
@@ -658,15 +662,67 @@ class ManualActionCenterService:
             stmt = stmt.where(ManualActionItem.customer == customer)
 
         rows = (await db.execute(stmt)).scalars().all()
-        summary = {"total": len(rows), "open": 0, "auto_resolved": 0, "resolved": 0, "by_category": defaultdict(int), "by_priority": defaultdict(int)}
+        summary = {
+            "total": len(rows),
+            "open": 0,
+            "auto_resolved": 0,
+            "resolved": 0,
+            "by_category": defaultdict(int),
+            "by_priority": defaultdict(int),
+            "by_workflow_bucket": {
+                "READY_FOR_HUMAN_APPROVAL": {"count": 0, "incident_impact": 0},
+                "REQUIRES_ADDITIONAL_EVIDENCE": {"count": 0, "incident_impact": 0},
+                "REQUIRES_EXTERNAL_FORTISIEM_ACCESS": {"count": 0, "incident_impact": 0},
+                "BLOCKED_BY_DEPENDENCIES": {"count": 0, "incident_impact": 0},
+                "AUTOMATICALLY_RESOLVED": {"count": 0, "incident_impact": 0},
+            },
+        }
         filtered: List[Dict[str, Any]] = []
         for r in rows:
+            meta = r.metadata_json if isinstance(r.metadata_json, dict) else {}
+            if r.status == "AUTO_RESOLVED":
+                bucket = "AUTOMATICALLY_RESOLVED"
+                comp_criteria = "Verified complete automatically against database state."
+            elif r.category == "FORTISIEM_DEPENDENCY_GAP":
+                bucket = "REQUIRES_EXTERNAL_FORTISIEM_ACCESS"
+                comp_criteria = "Resolve Group@ dependency via FortiSIEM API/CSV export and verify offline validator."
+            elif r.category == "MISSING_AUTHORITATIVE_EVIDENCE":
+                bucket = "REQUIRES_EXTERNAL_FORTISIEM_ACCESS"
+                comp_criteria = "Recover triggering raw events via FortiSIEM export or privileged eventQuery."
+            elif r.category == "RULE_CONTRACT_CERTIFICATION":
+                if meta.get("batch_eligible"):
+                    bucket = "READY_FOR_HUMAN_APPROVAL"
+                    comp_criteria = "Certify contract(s) with mandatory review notes in Priority Certification Queue."
+                elif "BLOCKED" in str(r.blocking_reason or "").upper() or "DEPENDENC" in str(r.blocking_reason or "").upper():
+                    bucket = "BLOCKED_BY_DEPENDENCIES"
+                    comp_criteria = "Resolve blocking dependencies/XML before human certification."
+                else:
+                    bucket = "READY_FOR_HUMAN_APPROVAL"
+                    comp_criteria = "Complete individual contract review and certify/reject in Studio."
+            elif r.category == "ORGANIZATIONAL_AUTHORIZATION":
+                if meta.get("record_ids") and not str(r.dedup_key or "").startswith("ORG-GAP:"):
+                    bucket = "READY_FOR_HUMAN_APPROVAL"
+                    comp_criteria = "Review scope/evidence and approve/reject in Assisted Authorization Review Queue."
+                else:
+                    bucket = "REQUIRES_ADDITIONAL_EVIDENCE"
+                    comp_criteria = "Attach authoritative change ticket/allowlist/exception evidence and approve record."
+            elif r.category == "DEPLOYMENT_APPROVAL":
+                bucket = "READY_FOR_HUMAN_APPROVAL"
+                comp_criteria = "Approve empirical thresholds and UPLA Gate 1/2 release authorization."
+            else:
+                bucket = "REQUIRES_ADDITIONAL_EVIDENCE"
+                comp_criteria = "Provide required authoritative XML, GT-3 review, or semantic mapping."
+
             if r.status == "OPEN":
                 summary["open"] += 1
                 summary["by_category"][r.category] += 1
                 summary["by_priority"][r.priority] += 1
+                summary["by_workflow_bucket"][bucket]["count"] += 1
+                summary["by_workflow_bucket"][bucket]["incident_impact"] += int(r.incident_coverage_impact or 0)
             elif r.status == "AUTO_RESOLVED":
                 summary["auto_resolved"] += 1
+                summary["by_workflow_bucket"]["AUTOMATICALLY_RESOLVED"]["count"] += 1
+                summary["by_workflow_bucket"]["AUTOMATICALLY_RESOLVED"]["incident_impact"] += int(r.incident_coverage_impact or 0)
             elif r.status in ("RESOLVED", "DISMISSED"):
                 summary["resolved"] += 1
 
@@ -680,6 +736,8 @@ class ManualActionCenterService:
                 "action_id": r.action_id,
                 "category": r.category,
                 "priority": r.priority,
+                "workflow_bucket": bucket,
+                "completion_criteria": comp_criteria,
                 "tenant": r.customer,
                 "title": r.title,
                 "blocking_reason": r.blocking_reason,
@@ -690,7 +748,7 @@ class ManualActionCenterService:
                 "affected_rules": r.affected_rules_json or [],
                 "affected_incidents": r.affected_incidents_json or [],
                 "incident_coverage_impact": r.incident_coverage_impact,
-                "metadata": r.metadata_json or {},
+                "metadata": meta,
                 "status": r.status,
                 "resolved_by": r.resolved_by,
                 "resolved_at": r.resolved_at.isoformat() if r.resolved_at else None,
@@ -708,6 +766,7 @@ class ManualActionCenterService:
                 "resolved": summary["resolved"],
                 "by_category": dict(summary["by_category"]),
                 "by_priority": dict(summary["by_priority"]),
+                "by_workflow_bucket": summary["by_workflow_bucket"],
             },
             "items": filtered,
         }

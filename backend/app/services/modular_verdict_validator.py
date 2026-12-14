@@ -486,7 +486,7 @@ class ModularVerdictValidator:
 
         # 5c. AIS 4.2 Narrative High-Risk Assertion Guard (prevents Gate 7 unsupported narrative claims)
         if use_ais42 and final_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE") and model_reason:
-            from app.services.verdict_governance_engine import _HIGH_RISK_CLAIM_PATTERNS
+            from app.services.verdict_governance_engine import _HIGH_RISK_CLAIM_PATTERNS, _is_negated_narrative_match
 
             present_attr_keys = {str(r.source_field or "").lower() for r in normalization_result.records if r.observed_value not in (None, "")}
             has_org_auth_42 = bool(org_context and org_context.get("authorizes_activity") is True)
@@ -512,12 +512,7 @@ class ModularVerdictValidator:
                         continue
                     if any(rs in present_attr_keys for rs in req_signals):
                         continue
-                    neg_ctx = re.search(
-                        rf"(?:no\s+evidence\s+of|not\s+established|cannot\s+confirm|unverified|no\s+confirmed|not\s+a)\s+[^.]*{pat.pattern}",
-                        model_reason,
-                        re.IGNORECASE,
-                    )
-                    if not neg_ctx:
+                    if not _is_negated_narrative_match(model_reason, pat):
                         final_verdict = "REQUIRES_ATTENTION"
                         validation_status = "REJECTED"
                         reason_codes.append("UNSUPPORTED_CLAIM")

@@ -693,8 +693,9 @@ class EvidenceSufficiencyEngine:
             elif canon_arch == "CONFIGURATION_MONITORING" and not has_security_ctrl_disable:
                 missing_material.append("AUTHORIZATION_GAP: Missing APPROVED_CONFIG_CHANGE / MAINTENANCE_WINDOW verification for non-control modification.")
 
-        # Internal telemetry contradictions (from evaluate_incident_sufficiency logic)
-        if len(bytes_out_vals) > 1 and not is_tunnel_vpn_mismatch:
+        # Internal telemetry contradictions (from evaluate_incident_sufficiency logic;
+        # exclude multi-session DATA_TRANSFER windows where small keepalive flows coexist with large transfers)
+        if len(bytes_out_vals) > 1 and not is_tunnel_vpn_mismatch and canon_arch != "DATA_TRANSFER":
             max_b, min_b = max(bytes_out_vals), min(bytes_out_vals)
             if max_b > 100_000_000 and min_b < 100_000 and (max_b / max(1, min_b)) > 1000:
                 contradictory.append(f"Divergent outbound byte counts across events (min={min_b}, max={max_b}).")

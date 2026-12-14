@@ -5379,13 +5379,42 @@ export const ais32Api = {
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },
+  async getPriorityCertificationQueue(priorityTier = "P0"): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/priority-queue?priority_tier=${encodeURIComponent(priorityTier)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async getEligibleContractSelection(params: {
+    search?: string;
+    status?: string;
+    archetype?: string;
+    riskTier?: string;
+    priorityTier?: string;
+    dependencyStatus?: string;
+    pendingOnly?: boolean;
+  } = {}): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    if (params.search) q.set("search", params.search);
+    if (params.status) q.set("status", params.status);
+    if (params.archetype) q.set("archetype", params.archetype);
+    if (params.riskTier) q.set("risk_tier", params.riskTier);
+    if (params.priorityTier) q.set("priority_tier", params.priorityTier);
+    if (params.dependencyStatus) q.set("dependency_status", params.dependencyStatus);
+    if (params.pendingOnly !== undefined) q.set("pending_only", String(params.pendingOnly));
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/eligible-selection?${q.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
   async getContractsCoverageReport(): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/coverage-report`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
-  async getContractBatchGroups(onlyEligible = false): Promise<Record<string, any>> {
-    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/batch-groups?only_eligible=${onlyEligible ? "true" : "false"}`);
+  async getContractBatchGroups(onlyEligible = false, priorityTier?: string): Promise<Record<string, any>> {
+    const q = new URLSearchParams();
+    q.set("only_eligible", onlyEligible ? "true" : "false");
+    if (priorityTier && priorityTier !== "ALL") q.set("priority_tier", priorityTier);
+    const res = await fetchWithAuth(`${API_BASE}/ais32/contracts/batch-groups?${q.toString()}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },

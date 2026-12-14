@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -9,9 +10,11 @@ import {
   FileText,
   History,
   Layers,
+  ListChecks,
   RefreshCw,
   Search,
   ShieldCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import { ais32Api } from "@/lib/api";
@@ -23,22 +26,39 @@ interface RuleContractManagementPanelProps {
   onContractsChanged?: () => void;
 }
 
+interface PendingConfirmAction {
+  action: "CERTIFY" | "REJECT";
+  ruleIds: string[];
+  excludedIds: string[];
+  hashes: Record<string, string>;
+  itemsPreview: Array<Record<string, any>>;
+  groupKey?: string;
+  sourceLabel: string;
+}
+
 export function RuleContractManagementPanel({
   isAdmin,
   selectedRuleId,
   onInspectContract,
   onContractsChanged,
 }: RuleContractManagementPanelProps) {
-  const [subView, setSubView] = useState<"contracts" | "batch_groups" | "coverage" | "history">("contracts");
+  const [subView, setSubView] = useState<"priority_queue" | "contracts" | "batch_groups" | "coverage" | "history">("priority_queue");
   const [loading, setLoading] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [actingBatch, setActingBatch] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  // Priority Certification Queue state
+  const [queuePriority, setQueuePriority] = useState<"P0" | "P1" | "P2" | "P3">("P0");
+  const [priorityQueueData, setPriorityQueueData] = useState<Record<string, any> | null>(null);
+  const [selectedQueueIds, setSelectedQueueIds] = useState<Record<string, boolean>>({});
+  const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
+
   // Server-side paginated contracts state
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [search, setSearch] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("PENDING_ACTION");
   const [archetypeFilter, setArchetypeFilter] = useState("ALL");
   const [riskFilter, setRiskFilter] = useState("ALL");
@@ -48,15 +68,35 @@ export function RuleContractManagementPanel({
 
   const [contractsData, setContractsData] = useState<Record<string, any> | null>(null);
   const [selectedRuleIds, setSelectedRuleIds] = useState<Record<string, boolean>>({});
-  const [batchReviewNote, setBatchReviewNote] = useState("");
+  const [selectedFilterHashes, setSelectedFilterHashes] = useState<Record<string, string>>({});
+  const [selectedFilterItems, setSelectedFilterItems] = useState<Record<string, Record<string, any>>>({});
+  const [selectingAllEligible, setSelectingAllEligible] = useState(false);
 
   // Batch groups, coverage report & history
   const [batchGroupsData, setBatchGroupsData] = useState<Record<string, any> | null>(null);
   const [onlyEligibleGroups, setOnlyEligibleGroups] = useState(true);
+  const [batchGroupPriority, setBatchGroupPriority] = useState("ALL");
+  const [selectedGroupKeys, setSelectedGroupKeys] = useState<Record<string, boolean>>({});
   const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null);
   const [excludedInGroup, setExcludedInGroup] = useState<Record<string, Record<string, boolean>>>({});
   const [coverageData, setCoverageData] = useState<Record<string, any> | null>(null);
   const [batchHistory, setBatchHistory] = useState<Array<Record<string, any>>>([]);
+
+  // Dedicated confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState<PendingConfirmAction | null>(null);
+  const [confirmReviewNote, setConfirmReviewNote] = useState("");
+
+  const loadPriorityQueue = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await ais32Api.getPriorityCertificationQueue(queuePriority);
+      setPriorityQueueData(res);
+    } catch (e: any) {
+      setFeedback({ type: "err", text: e?.message || "Failed to load priority certification queue" });
+    } finally {
+      setLoading(false);
+    }
+  }, [queuePriority]);
 
   const loadContracts = useCallback(async () => {
     setLoading(true);
@@ -68,6 +108,7 @@ export function RuleContractManagementPanel({
         status: statusFilter,
         archetype: archetypeFilter !== "ALL" ? archetypeFilter : undefined,
         riskTier: riskFilter !== "ALL" ? riskFilter : undefined,
+        priorityTier: priorityFilter !== "ALL" ? priorityFilter : undefined,
         dependencyStatus: depFilter !== "ALL" ? depFilter : undefined,
         pendingOnly: statusFilter === "PENDING_ACTION",
         sortBy,
@@ -79,19 +120,22 @@ export function RuleContractManagementPanel({
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, statusFilter, archetypeFilter, riskFilter, depFilter, sortBy, sortDir]);
+  }, [page, pageSize, search, statusFilter, archetypeFilter, riskFilter, priorityFilter, depFilter, sortBy, sortDir]);
 
   const loadBatchGroups = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await ais32Api.getContractBatchGroups(onlyEligibleGroups);
+      const res = await ais32Api.getContractBatchGroups(
+        onlyEligibleGroups,
+        batchGroupPriority !== "ALL" ? batchGroupPriority : undefined
+      );
       setBatchGroupsData(res);
     } catch (e: any) {
       setFeedback({ type: "err", text: e?.message || "Failed to load batch groups" });
     } finally {
       setLoading(false);
     }
-  }, [onlyEligibleGroups]);
+  }, [onlyEligibleGroups, batchGroupPriority]);
 
   const loadCoverageAndHistory = useCallback(async () => {
     setLoading(true);
@@ -110,21 +154,29 @@ export function RuleContractManagementPanel({
   }, []);
 
   useEffect(() => {
-    if (subView === "contracts") loadContracts();
+    if (subView === "priority_queue") loadPriorityQueue();
+    else if (subView === "contracts") loadContracts();
     else if (subView === "batch_groups") loadBatchGroups();
     else loadCoverageAndHistory();
-  }, [subView, loadContracts, loadBatchGroups, loadCoverageAndHistory]);
+  }, [subView, loadPriorityQueue, loadContracts, loadBatchGroups, loadCoverageAndHistory]);
+
+  // Also load summary counts once on initial mount if starting in priority_queue
+  useEffect(() => {
+    loadContracts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleReconcileAll = async () => {
     setReconciling(true);
     setFeedback(null);
     try {
       const res = await ais32Api.reconcileContractsInventory(true);
+      await ais32Api.reconcileManualActions().catch(() => null);
       setFeedback({
         type: "ok",
         text: `Reconciled ${res.processed ?? 0} rule contracts (${res.created ?? 0} created, ${res.updated ?? 0} updated, ${res.preserved_certified ?? 0} certified preserved).`,
       });
-      await loadContracts();
+      await Promise.all([loadPriorityQueue(), loadContracts(), loadBatchGroups()]);
       if (onContractsChanged) onContractsChanged();
     } catch (e: any) {
       setFeedback({ type: "err", text: e?.message || "Reconciliation failed" });
@@ -147,39 +199,82 @@ export function RuleContractManagementPanel({
     }
   };
 
-  const handleBatchAction = async (
-    ruleIds: string[],
-    excludedIds: string[],
-    hashes: Record<string, string>,
-    action: "CERTIFY" | "REJECT",
-    groupKey?: string
-  ) => {
-    if (!ruleIds.length) return;
-    if (action === "REJECT" && !batchReviewNote.trim()) {
-      setFeedback({ type: "err", text: "Review notes are required when rejecting contracts." });
+  const handleSelectAllEligibleInFilter = async () => {
+    setSelectingAllEligible(true);
+    setFeedback(null);
+    try {
+      const res = await ais32Api.getEligibleContractSelection({
+        search: search.trim() || undefined,
+        status: statusFilter,
+        archetype: archetypeFilter !== "ALL" ? archetypeFilter : undefined,
+        riskTier: riskFilter !== "ALL" ? riskFilter : undefined,
+        priorityTier: priorityFilter !== "ALL" ? priorityFilter : undefined,
+        dependencyStatus: depFilter !== "ALL" ? depFilter : undefined,
+        pendingOnly: statusFilter === "PENDING_ACTION",
+      });
+      const rids: string[] = res.rule_ids || [];
+      if (rids.length === 0) {
+        setFeedback({ type: "err", text: "No batch-eligible contracts match the active filter." });
+        return;
+      }
+      const selMap: Record<string, boolean> = {};
+      const itemMap: Record<string, Record<string, any>> = {};
+      for (const rid of rids) selMap[rid] = true;
+      for (const it of (res.items || [])) itemMap[it.fortisiem_rule_id] = it;
+      setSelectedRuleIds(selMap);
+      setSelectedFilterHashes(res.contract_hashes || {});
+      setSelectedFilterItems(itemMap);
+      setFeedback({
+        type: "ok",
+        text: `Selected ${rids.length} batch-eligible contract(s) matching the active filter (${res.total_incident_coverage ?? 0} incident(s) covered).`,
+      });
+    } catch (e: any) {
+      setFeedback({ type: "err", text: e?.message || "Failed to select eligible contracts" });
+    } finally {
+      setSelectingAllEligible(false);
+    }
+  };
+
+  const openConfirmDialog = (payload: PendingConfirmAction) => {
+    if (!payload.ruleIds.length) return;
+    setConfirmReviewNote("");
+    setConfirmDialog(payload);
+  };
+
+  const handleConfirmBatchAction = async () => {
+    if (!confirmDialog) return;
+    const notes = confirmReviewNote.trim();
+    if (notes.length < 5) {
+      setFeedback({ type: "err", text: "Mandatory review notes (>= 5 characters) are required before confirming." });
       return;
     }
     setActingBatch(true);
     setFeedback(null);
     try {
       const res = await ais32Api.executeContractBatchAction({
-        rule_ids: ruleIds,
-        excluded_rule_ids: excludedIds,
-        expected_contract_hashes: hashes,
-        action,
-        review_notes: batchReviewNote.trim() || `Batch ${action.toLowerCase()} via Agent Intelligence Studio`,
-        equivalence_group_key: groupKey || null,
+        rule_ids: confirmDialog.ruleIds,
+        excluded_rule_ids: confirmDialog.excludedIds,
+        expected_contract_hashes: confirmDialog.hashes,
+        action: confirmDialog.action,
+        review_notes: notes,
+        equivalence_group_key: confirmDialog.groupKey || null,
       });
+      await ais32Api.reconcileManualActions().catch(() => null);
       setFeedback({
         type: "ok",
-        text: `Batch ${res.batch_id}: ${res.processed_count} contract(s) ${action === "CERTIFY" ? "certified" : "rejected"} (${res.skipped_ineligible_count ?? 0} ineligible skipped).`,
+        text: `Batch ${res.batch_id}: ${res.processed_count} contract(s) ${confirmDialog.action === "CERTIFY" ? "certified" : "rejected"} (${res.skipped_ineligible_count ?? 0} ineligible skipped). Manual Action Center reconciled.`,
       });
+      setConfirmDialog(null);
+      setConfirmReviewNote("");
       setSelectedRuleIds({});
-      setBatchReviewNote("");
-      await Promise.all([loadContracts(), loadBatchGroups()]);
+      setSelectedFilterHashes({});
+      setSelectedFilterItems({});
+      setSelectedQueueIds({});
+      setSelectedGroupKeys({});
+      await Promise.all([loadPriorityQueue(), loadContracts(), loadBatchGroups(), loadCoverageAndHistory()]);
       if (onContractsChanged) onContractsChanged();
     } catch (e: any) {
-      setFeedback({ type: "err", text: e?.message || "Batch action failed" });
+      setFeedback({ type: "err", text: e?.message || "Batch certification failed" });
     } finally {
       setActingBatch(false);
     }
@@ -188,12 +283,24 @@ export function RuleContractManagementPanel({
   const counts = contractsData?.summary_counts || {};
   const items: Array<Record<string, any>> = contractsData?.items || [];
   const selectedIdsList = Object.entries(selectedRuleIds).filter(([, v]) => v).map(([k]) => k);
-  const selectedHashes: Record<string, string> = {};
+  const selectedHashes: Record<string, string> = { ...selectedFilterHashes };
+  const selectedItemsMap: Record<string, Record<string, any>> = { ...selectedFilterItems };
   for (const it of items) {
-    if (selectedRuleIds[it.fortisiem_rule_id] && it.contract_hash) {
-      selectedHashes[it.fortisiem_rule_id] = it.contract_hash;
+    if (selectedRuleIds[it.fortisiem_rule_id]) {
+      if (it.contract_hash) selectedHashes[it.fortisiem_rule_id] = it.contract_hash;
+      selectedItemsMap[it.fortisiem_rule_id] = it;
     }
   }
+
+  const queueEligibleItems: Array<Record<string, any>> = priorityQueueData?.batch_eligible || [];
+  const queueSelectedList = queueEligibleItems.filter((x) => selectedQueueIds[x.fortisiem_rule_id]);
+  const queueSelectedHashes: Record<string, string> = {};
+  for (const it of queueSelectedList) {
+    if (it.contract_hash) queueSelectedHashes[it.fortisiem_rule_id] = it.contract_hash;
+  }
+
+  const batchGroupsList: Array<Record<string, any>> = batchGroupsData?.groups || [];
+  const selectedGroups = batchGroupsList.filter((g) => selectedGroupKeys[g.group_key]);
 
   return (
     <div className="border-t border-slate-800/80 pt-3 space-y-2.5" data-testid="rule-contract-management-panel">
@@ -271,6 +378,7 @@ export function RuleContractManagementPanel({
       {/* Sub-navigation */}
       <div className="flex flex-wrap gap-1 border-b border-slate-800 pb-1.5 text-[11px]">
         {[
+          { id: "priority_queue", label: `Priority Certification Queue (${queuePriority})`, icon: ListChecks },
           { id: "contracts", label: "Contracts Registry (Paginated)", icon: FileText },
           { id: "batch_groups", label: "Risk-Based Batch Certification", icon: Layers },
           { id: "coverage", label: "Incident-Weighted Coverage", icon: ShieldCheck },
@@ -281,6 +389,7 @@ export function RuleContractManagementPanel({
             <button
               key={t.id}
               type="button"
+              data-testid={`contracts-subtab-${t.id}`}
               onClick={() => setSubView(t.id as any)}
               className={`px-2.5 py-1 rounded-md font-semibold inline-flex items-center gap-1.5 ${
                 subView === t.id
@@ -294,6 +403,282 @@ export function RuleContractManagementPanel({
           );
         })}
       </div>
+
+      {subView === "priority_queue" && (
+        <div className="space-y-3" data-testid="priority-certification-queue">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-cyan-900/50 bg-slate-900/60 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-cyan-200">Priority Tier:</span>
+              {(["P0", "P1", "P2", "P3"] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => {
+                    setQueuePriority(tier);
+                    setSelectedQueueIds({});
+                  }}
+                  className={`px-2 py-0.5 rounded font-mono font-semibold border ${
+                    queuePriority === tier
+                      ? "bg-cyan-700 border-cyan-500 text-white"
+                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {tier}
+                </button>
+              ))}
+              <span className="font-mono text-[10px] text-slate-400">
+                Reconciled Live: {priorityQueueData?.total_rules ?? 0} rule(s) • {priorityQueueData?.total_incidents ?? 0} incident(s)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={loadPriorityQueue}
+              className="px-2 py-1 rounded border border-slate-700 bg-slate-950 text-slate-300 text-[10px] inline-flex items-center gap-1"
+            >
+              <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} /> Reconcile Live Counts
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono">
+            <div className="p-2 rounded bg-emerald-950/30 border border-emerald-800/60">
+              <span className="text-slate-400 block">Already Certified ({queuePriority})</span>
+              <strong className="text-sm text-emerald-300">{priorityQueueData?.counts?.certified ?? 0}</strong>
+              <span className="text-slate-400 block">{priorityQueueData?.incident_weighted_coverage?.certified_incidents ?? 0} inc</span>
+            </div>
+            <div className="p-2 rounded bg-indigo-950/30 border border-indigo-800/60">
+              <span className="text-slate-400 block">Batch-Eligible ({queuePriority})</span>
+              <strong className="text-sm text-indigo-300">{priorityQueueData?.counts?.batch_eligible ?? 0}</strong>
+              <span className="text-slate-400 block">{priorityQueueData?.incident_weighted_coverage?.batch_eligible_incidents ?? 0} inc</span>
+            </div>
+            <div className="p-2 rounded bg-amber-950/30 border border-amber-800/60">
+              <span className="text-slate-400 block">Individual Review ({queuePriority})</span>
+              <strong className="text-sm text-amber-300">{priorityQueueData?.counts?.individual_review_required ?? 0}</strong>
+              <span className="text-slate-400 block">{priorityQueueData?.incident_weighted_coverage?.individual_review_incidents ?? 0} inc</span>
+            </div>
+            <div className="p-2 rounded bg-rose-950/30 border border-rose-800/60">
+              <span className="text-slate-400 block">Blocked ({queuePriority})</span>
+              <strong className="text-sm text-rose-300">{priorityQueueData?.counts?.blocked ?? 0}</strong>
+              <span className="text-slate-400 block">{priorityQueueData?.incident_weighted_coverage?.blocked_incidents ?? 0} inc</span>
+            </div>
+            <div className="p-2 rounded bg-slate-900 border border-slate-800">
+              <span className="text-slate-400 block">Incident-Weighted Cov</span>
+              <strong className="text-sm text-cyan-300">{priorityQueueData?.incident_weighted_coverage?.certified_pct ?? 0}%</strong>
+              <span className="text-slate-400 block">
+                Projected: {priorityQueueData?.incident_weighted_coverage?.projected_if_batch_certified_pct ?? 0}%
+              </span>
+            </div>
+          </div>
+
+          {/* Batch-Eligible Priority Section */}
+          <div className="p-2.5 rounded-lg border border-indigo-900/50 bg-slate-900/40 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="font-semibold text-slate-100">
+                  Batch-Eligible {queuePriority} Contracts ({queueEligibleItems.length})
+                </span>
+              </div>
+              {isAdmin && queueEligibleItems.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allSelected = queueEligibleItems.every((x) => selectedQueueIds[x.fortisiem_rule_id]);
+                      if (allSelected) {
+                        setSelectedQueueIds({});
+                      } else {
+                        const next: Record<string, boolean> = {};
+                        queueEligibleItems.forEach((x) => { next[x.fortisiem_rule_id] = true; });
+                        setSelectedQueueIds(next);
+                      }
+                    }}
+                    className="px-2 py-1 rounded border border-indigo-700 bg-indigo-950/60 hover:bg-indigo-900 text-indigo-200 text-[10px] font-semibold"
+                  >
+                    {queueEligibleItems.every((x) => selectedQueueIds[x.fortisiem_rule_id])
+                      ? "Clear Selection"
+                      : `Select All Eligible ${queuePriority} (${queueEligibleItems.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={queueSelectedList.length === 0 || actingBatch}
+                    onClick={() =>
+                      openConfirmDialog({
+                        action: "CERTIFY",
+                        ruleIds: queueSelectedList.map((x) => x.fortisiem_rule_id),
+                        excludedIds: [],
+                        hashes: queueSelectedHashes,
+                        itemsPreview: queueSelectedList,
+                        sourceLabel: `Priority Queue (${queuePriority})`,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-[10px] font-semibold"
+                  >
+                    Review &amp; Certify Selected ({queueSelectedList.length})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {queueEligibleItems.length === 0 ? (
+              <div className="p-3 text-center text-[11px] text-slate-500">
+                No batch-eligible {queuePriority} contracts pending certification.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded border border-slate-800">
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead className="bg-slate-900 text-slate-400 border-b border-slate-800">
+                    <tr>
+                      {isAdmin && <th className="p-2 w-6">Sel</th>}
+                      <th className="p-2">Rule</th>
+                      <th className="p-2">Archetype</th>
+                      <th className="p-2">Incidents</th>
+                      <th className="p-2">Checks / Deps</th>
+                      <th className="p-2">Preview / Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-slate-300">
+                    {queueEligibleItems.map((it) => {
+                      const prevOpen = expandedPreviewId === it.fortisiem_rule_id;
+                      return (
+                        <React.Fragment key={it.fortisiem_rule_id}>
+                          <tr className="hover:bg-slate-900/50">
+                            {isAdmin && (
+                              <td className="p-2">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(selectedQueueIds[it.fortisiem_rule_id])}
+                                  onChange={(e) =>
+                                    setSelectedQueueIds((prev) => ({
+                                      ...prev,
+                                      [it.fortisiem_rule_id]: e.target.checked,
+                                    }))
+                                  }
+                                />
+                              </td>
+                            )}
+                            <td className="p-2 max-w-[240px]">
+                              <span className="font-medium text-slate-100 block truncate">{it.rule_name}</span>
+                              <span className="font-mono text-[10px] text-slate-500 block truncate">{it.fortisiem_rule_id}</span>
+                            </td>
+                            <td className="p-2 font-mono text-[10px] text-cyan-300">{it.semantic_archetype || it.rule_archetype}</td>
+                            <td className="p-2 font-mono text-[10px] text-amber-300">{it.incident_count}</td>
+                            <td className="p-2 font-mono text-[10px]">
+                              <span className="text-emerald-300">{it.checks_passed}/{it.checks_total}</span> • {it.dependency_status}
+                            </td>
+                            <td className="p-2 whitespace-nowrap space-x-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedPreviewId(prevOpen ? null : it.fortisiem_rule_id)}
+                                className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px]"
+                              >
+                                {prevOpen ? "Hide Semantics" : "Semantics"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onInspectContract(it.fortisiem_rule_id)}
+                                className="px-2 py-0.5 rounded border border-cyan-800 bg-cyan-950/60 text-cyan-200 text-[10px] font-semibold"
+                              >
+                                Inspect
+                              </button>
+                            </td>
+                          </tr>
+                          {prevOpen && (
+                            <tr className="bg-slate-950/70">
+                              <td colSpan={isAdmin ? 6 : 5} className="p-2.5 text-[10px] text-slate-300 space-y-1">
+                                <div><strong className="text-cyan-300">Semantics:</strong> {it.common_detection_semantics || "Deterministic archetype policy"}</div>
+                                <div><strong className="text-slate-400">Mandatory Evidence:</strong> {(it.mandatory_evidence_fields || []).join(", ") || "None"}</div>
+                                <div><strong className="text-slate-400">Org Context Types:</strong> {(it.approved_organizational_context_types || []).join(", ") || "None"}</div>
+                                <div className="font-mono text-slate-500">Contract v{it.contract_version} • Hash: {String(it.contract_hash || "").slice(0, 16)}</div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Individual Review + Blocked + Certified Summary */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+            <div className="p-2.5 rounded-lg border border-amber-900/50 bg-slate-900/40 space-y-1.5">
+              <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Requires Individual Review ({(priorityQueueData?.individual_review_required || []).length}) — Never Batch Auto-Certified
+              </div>
+              {(priorityQueueData?.individual_review_required || []).length === 0 ? (
+                <p className="text-[10px] text-slate-500">None in {queuePriority}.</p>
+              ) : (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {(priorityQueueData?.individual_review_required || []).map((it: any) => (
+                    <div key={it.fortisiem_rule_id} className="p-1.5 rounded bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2 text-[10px]">
+                      <div className="min-w-0">
+                        <span className="font-mono text-slate-200 block truncate">{it.fortisiem_rule_id}</span>
+                        <span className="text-amber-300/90 block truncate">{(it.blockers || []).join(", ") || "Individual human review required"} ({it.incident_count} inc)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onInspectContract(it.fortisiem_rule_id)}
+                        className="px-2 py-0.5 rounded border border-amber-800 bg-amber-950/60 text-amber-200 shrink-0"
+                      >
+                        Review
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-2.5 rounded-lg border border-rose-900/50 bg-slate-900/40 space-y-1.5">
+              <div className="font-semibold text-rose-300 flex items-center gap-1.5">
+                <XCircle className="w-3.5 h-3.5" />
+                Blocked {queuePriority} Contracts ({(priorityQueueData?.blocked || []).length})
+              </div>
+              {(priorityQueueData?.blocked || []).length === 0 ? (
+                <p className="text-[10px] text-slate-500">No blocked contracts in {queuePriority}.</p>
+              ) : (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {(priorityQueueData?.blocked || []).map((it: any) => (
+                    <div key={it.fortisiem_rule_id} className="p-1.5 rounded bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2 text-[10px]">
+                      <div className="min-w-0">
+                        <span className="font-mono text-slate-200 block truncate">{it.fortisiem_rule_id}</span>
+                        <span className="text-rose-300/90 block truncate">
+                          Deps: {it.dependency_status} • {(it.blockers || []).join("; ") || "BLOCKED"} ({it.incident_count} inc)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onInspectContract(it.fortisiem_rule_id)}
+                        className="px-2 py-0.5 rounded border border-rose-800 bg-rose-950/60 text-rose-200 shrink-0"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {(priorityQueueData?.already_certified || []).length > 0 && (
+            <details className="p-2.5 rounded-lg border border-emerald-900/40 bg-slate-900/30 text-[11px]">
+              <summary className="cursor-pointer font-semibold text-emerald-300">
+                Already Certified {queuePriority} Contracts ({(priorityQueueData?.already_certified || []).length} • {priorityQueueData?.incident_weighted_coverage?.certified_incidents ?? 0} inc)
+              </summary>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] font-mono">
+                {(priorityQueueData?.already_certified || []).map((it: any) => (
+                  <div key={it.fortisiem_rule_id} className="p-1.5 rounded bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+                    <span className="truncate text-slate-200">{it.fortisiem_rule_id} (v{it.contract_version}, {it.incident_count} inc)</span>
+                    <button type="button" onClick={() => onInspectContract(it.fortisiem_rule_id)} className="text-cyan-400 hover:underline shrink-0">Inspect</button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
 
       {subView === "contracts" && (
         <div className="space-y-2">
@@ -309,6 +694,18 @@ export function RuleContractManagementPanel({
                 className="w-full pl-7 pr-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-200"
               />
             </div>
+            <select
+              aria-label="Priority Tier Filter"
+              value={priorityFilter}
+              onChange={(e) => { setPriorityFilter(e.target.value); setPage(1); }}
+              className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-200"
+            >
+              <option value="ALL">All Priorities (P0-P3)</option>
+              <option value="P0">P0 (Critical Coverage)</option>
+              <option value="P1">P1 (High)</option>
+              <option value="P2">P2 (Medium)</option>
+              <option value="P3">P3 (Zero-Incident)</option>
+            </select>
             <select
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -365,33 +762,65 @@ export function RuleContractManagementPanel({
               <option value="priority:asc">Sort: Priority (P0-P3)</option>
               <option value="rule_name:asc">Sort: Rule Name (A-Z)</option>
             </select>
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={selectingAllEligible}
+                onClick={handleSelectAllEligibleInFilter}
+                className="px-2.5 py-1 rounded border border-indigo-700 bg-indigo-950/60 hover:bg-indigo-900 disabled:opacity-50 text-indigo-200 font-semibold"
+              >
+                {selectingAllEligible ? "Selecting..." : "Select All Eligible (Filter)"}
+              </button>
+            )}
           </div>
 
           {isAdmin && selectedIdsList.length > 0 && (
             <div className="p-2 rounded-lg border border-cyan-800/70 bg-cyan-950/30 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-cyan-200 font-semibold">
-                {selectedIdsList.length} contract(s) selected for batch action
+                {selectedIdsList.length} contract(s) selected for batch certification/rejection
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="text"
-                  value={batchReviewNote}
-                  onChange={(e) => setBatchReviewNote(e.target.value)}
-                  placeholder="Review notes (required for rejection)..."
-                  className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200 w-56"
-                />
                 <button
                   type="button"
-                  disabled={actingBatch}
-                  onClick={() => handleBatchAction(selectedIdsList, [], selectedHashes, "CERTIFY")}
-                  className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold"
+                  onClick={() => {
+                    setSelectedRuleIds({});
+                    setSelectedFilterHashes({});
+                    setSelectedFilterItems({});
+                  }}
+                  className="px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300"
                 >
-                  Certify Eligible Selected
+                  Clear
                 </button>
                 <button
                   type="button"
                   disabled={actingBatch}
-                  onClick={() => handleBatchAction(selectedIdsList, [], selectedHashes, "REJECT")}
+                  onClick={() =>
+                    openConfirmDialog({
+                      action: "CERTIFY",
+                      ruleIds: selectedIdsList,
+                      excludedIds: [],
+                      hashes: selectedHashes,
+                      itemsPreview: selectedIdsList.map((id) => selectedItemsMap[id] || { fortisiem_rule_id: id }),
+                      sourceLabel: `Contracts Registry (${priorityFilter}/${statusFilter})`,
+                    })
+                  }
+                  className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold"
+                >
+                  Review &amp; Certify Eligible Selected ({selectedIdsList.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={actingBatch}
+                  onClick={() =>
+                    openConfirmDialog({
+                      action: "REJECT",
+                      ruleIds: selectedIdsList,
+                      excludedIds: [],
+                      hashes: selectedHashes,
+                      itemsPreview: selectedIdsList.map((id) => selectedItemsMap[id] || { fortisiem_rule_id: id }),
+                      sourceLabel: `Contracts Registry (${priorityFilter}/${statusFilter})`,
+                    })
+                  }
                   className="px-2.5 py-1 rounded bg-rose-800 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold"
                 >
                   Reject Selected
@@ -513,29 +942,77 @@ export function RuleContractManagementPanel({
       {subView === "batch_groups" && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <label className="inline-flex items-center gap-1.5 text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyEligibleGroups}
-                onChange={(e) => setOnlyEligibleGroups(e.target.checked)}
-              />
-              Show only batch-eligible semantic equivalence groups
-            </label>
-            <input
-              type="text"
-              value={batchReviewNote}
-              onChange={(e) => setBatchReviewNote(e.target.value)}
-              placeholder="Batch certification/rejection review notes..."
-              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200 w-72"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={onlyEligibleGroups}
+                  onChange={(e) => {
+                    setOnlyEligibleGroups(e.target.checked);
+                    setSelectedGroupKeys({});
+                  }}
+                />
+                Show only batch-eligible groups
+              </label>
+              <select
+                aria-label="Batch Group Priority Filter"
+                value={batchGroupPriority}
+                onChange={(e) => {
+                  setBatchGroupPriority(e.target.value);
+                  setSelectedGroupKeys({});
+                }}
+                className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-200"
+              >
+                <option value="ALL">All Priorities</option>
+                <option value="P0">P0</option>
+                <option value="P1">P1</option>
+                <option value="P2">P2</option>
+                <option value="P3">P3</option>
+              </select>
+            </div>
+            {isAdmin && selectedGroups.length > 0 && (
+              <button
+                type="button"
+                disabled={actingBatch}
+                onClick={() => {
+                  const combinedRuleIds: string[] = [];
+                  const combinedExcluded: string[] = [];
+                  const combinedHashes: Record<string, string> = {};
+                  const previewItems: Array<Record<string, any>> = [];
+                  for (const g of selectedGroups) {
+                    const exclMap = excludedInGroup[g.group_key] || {};
+                    for (const r of g.rules || []) {
+                      if (exclMap[r.fortisiem_rule_id]) {
+                        combinedExcluded.push(r.fortisiem_rule_id);
+                      } else {
+                        combinedRuleIds.push(r.fortisiem_rule_id);
+                        if (r.contract_hash) combinedHashes[r.fortisiem_rule_id] = r.contract_hash;
+                        previewItems.push(r);
+                      }
+                    }
+                  }
+                  openConfirmDialog({
+                    action: "CERTIFY",
+                    ruleIds: combinedRuleIds,
+                    excludedIds: combinedExcluded,
+                    hashes: combinedHashes,
+                    itemsPreview: previewItems,
+                    sourceLabel: `${selectedGroups.length} Selected Batch Group(s)`,
+                  });
+                }}
+                className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1"
+              >
+                <CheckCircle2 className="w-3 h-3" /> Review &amp; Certify {selectedGroups.length} Selected Group(s)
+              </button>
+            )}
           </div>
-          {(batchGroupsData?.groups || []).length === 0 ? (
+          {batchGroupsList.length === 0 ? (
             <div className="p-4 rounded border border-slate-800 text-center text-xs text-slate-500">
               No batch certification groups available. Run &quot;Inventory &amp; Verify All Rules&quot; first.
             </div>
           ) : (
             <div className="space-y-2">
-              {(batchGroupsData?.groups || []).map((g: any) => {
+              {batchGroupsList.map((g: any) => {
                 const isExp = expandedGroupKey === g.group_key;
                 const exclMap = excludedInGroup[g.group_key] || {};
                 const ruleIds = (g.rules || []).map((r: any) => r.fortisiem_rule_id);
@@ -549,6 +1026,18 @@ export function RuleContractManagementPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
+                          {isAdmin && g.batch_eligible && (
+                            <input
+                              type="checkbox"
+                              checked={Boolean(selectedGroupKeys[g.group_key])}
+                              onChange={(e) =>
+                                setSelectedGroupKeys((prev) => ({
+                                  ...prev,
+                                  [g.group_key]: e.target.checked,
+                                }))
+                              }
+                            />
+                          )}
                           <strong className="text-cyan-300 font-mono">{g.semantic_archetype}</strong>
                           <span className="font-mono text-[10px] text-slate-500">{g.group_key}</span>
                           {g.batch_eligible ? (
@@ -578,7 +1067,17 @@ export function RuleContractManagementPanel({
                           <button
                             type="button"
                             disabled={actingBatch}
-                            onClick={() => handleBatchAction(ruleIds, excludedIds, hashes, "CERTIFY", g.group_key)}
+                            onClick={() =>
+                              openConfirmDialog({
+                                action: "CERTIFY",
+                                ruleIds,
+                                excludedIds,
+                                hashes,
+                                itemsPreview: (g.rules || []).filter((r: any) => !exclMap[r.fortisiem_rule_id]),
+                                groupKey: g.group_key,
+                                sourceLabel: `Batch Group ${g.semantic_archetype}`,
+                              })
+                            }
                             className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-[10px] font-semibold inline-flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Certify Group ({ruleIds.length - excludedIds.length})
@@ -588,7 +1087,17 @@ export function RuleContractManagementPanel({
                           <button
                             type="button"
                             disabled={actingBatch}
-                            onClick={() => handleBatchAction(ruleIds, excludedIds, hashes, "REJECT", g.group_key)}
+                            onClick={() =>
+                              openConfirmDialog({
+                                action: "REJECT",
+                                ruleIds,
+                                excludedIds,
+                                hashes,
+                                itemsPreview: (g.rules || []).filter((r: any) => !exclMap[r.fortisiem_rule_id]),
+                                groupKey: g.group_key,
+                                sourceLabel: `Batch Group ${g.semantic_archetype}`,
+                              })
+                            }
                             className="px-2 py-1 rounded bg-rose-900 hover:bg-rose-800 disabled:opacity-50 text-rose-100 text-[10px] font-semibold inline-flex items-center gap-1"
                           >
                             <XCircle className="w-3 h-3" /> Reject
@@ -718,6 +1227,94 @@ export function RuleContractManagementPanel({
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Dedicated Certification Confirmation Dialog with Mandatory Review Notes */}
+      {confirmDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          data-testid="contract-certification-confirm-dialog"
+        >
+          <div className="w-full max-w-2xl rounded-xl border border-cyan-800 bg-slate-950 p-4 space-y-3 shadow-2xl text-xs">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className={`w-4 h-4 ${confirmDialog.action === "CERTIFY" ? "text-emerald-400" : "text-rose-400"}`} />
+                <span className="font-bold text-slate-100">
+                  Confirm Contract {confirmDialog.action === "CERTIFY" ? "Certification" : "Rejection"} ({confirmDialog.ruleIds.length - confirmDialog.excludedIds.length} contract(s))
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 space-y-1 text-[11px]">
+              <div><span className="text-slate-400">Source Scope:</span> <strong className="text-cyan-300">{confirmDialog.sourceLabel}</strong></div>
+              <div>
+                <span className="text-slate-400">Server-Side Guards:</span>{" "}
+                <span className="text-slate-200">
+                  Semantic hash verification ({Object.keys(confirmDialog.hashes).length} hash(es)), dependency check, and deterministic eligibility enforced on commit. Individual-review and blocked contracts are excluded.
+                </span>
+              </div>
+              <div className="max-h-40 overflow-y-auto mt-1.5 space-y-1 border-t border-slate-800 pt-1.5 font-mono text-[10px]">
+                {confirmDialog.itemsPreview.slice(0, 30).map((it, idx) => (
+                  <div key={`${it.fortisiem_rule_id}-${idx}`} className="flex justify-between gap-2 text-slate-300">
+                    <span className="truncate">{it.fortisiem_rule_id} ({it.semantic_archetype || it.rule_archetype || "VERIFIED"})</span>
+                    <span className="shrink-0 text-slate-400">
+                      {it.priority_tier || ""} • {it.incident_count ?? 0} inc • {it.dependency_status || "OK"}
+                    </span>
+                  </div>
+                ))}
+                {confirmDialog.itemsPreview.length > 30 && (
+                  <div className="text-slate-500">... and {confirmDialog.itemsPreview.length - 30} more</div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-semibold text-slate-200">
+                Mandatory Review Notes <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={confirmReviewNote}
+                onChange={(e) => setConfirmReviewNote(e.target.value)}
+                placeholder="Enter verification rationale, evidence checked, and sign-off justification (min 5 chars)..."
+                className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                className="px-3 py-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actingBatch || confirmReviewNote.trim().length < 5}
+                onClick={handleConfirmBatchAction}
+                className={`px-3 py-1.5 rounded font-semibold text-white disabled:opacity-40 ${
+                  confirmDialog.action === "CERTIFY"
+                    ? "bg-emerald-700 hover:bg-emerald-600"
+                    : "bg-rose-800 hover:bg-rose-700"
+                }`}
+              >
+                {actingBatch
+                  ? "Executing..."
+                  : confirmDialog.action === "CERTIFY"
+                  ? "Confirm Certification"
+                  : "Confirm Rejection"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -184,7 +184,8 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "(b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit (including port 7680 or UDP/137 NetBIOS noise) -> `FALSE_POSITIVE`; "
         "(c) RFC 5737 / RFC 6890 bogon/special-use (`192.0.0.*`/`192.0.2.*`/`198.51.100.*`/`203.0.113.*`) with `bytes_received_total=0` and `timeout`/`deny` (or port-53/browsing) and zero TI -> `FALSE_POSITIVE`; "
         "(d) `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` OR `EXTERNAL_TO_INTERNAL` / perimeter denied probe targeting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked); "
-        "(e) `EXTERNAL_TO_EXTERNAL` / WAN-inbound or `INTERNAL_TO_EXTERNAL` denied traffic (e.g., port `443`, `9004`, `8801`, `5004`, `3481`, `5228`) WITHOUT verified `SECURITY_POLICY` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`). NEVER claim 'zero bytes' if `FACT-DIST-BYTES-RECV > 0` or 'internal-to-internal' if `EXTERNAL` is in `traffic_scope`."
+        "(e) `EXTERNAL_TO_EXTERNAL` / WAN-inbound or `INTERNAL_TO_EXTERNAL` denied traffic (e.g., port `443`, `9004`, `8801`, `5004`, `3481`, `5228`) WITHOUT verified `SECURITY_POLICY` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`). "
+        "NOTE: `100` raw events is an API sample cap (`sample_cap_100_detected`): NEVER claim a rule threshold (>100) was not met when `original_trigger_count >= threshold`. NEVER claim 'zero bytes' if `FACT-DIST-BYTES-RECV > 0` or 'internal-to-internal' if `EXTERNAL` is in `traffic_scope`."
     ),
     "IPS_IDS": (
         "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers source/target -> `FALSE_POSITIVE`. "

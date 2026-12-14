@@ -792,144 +792,17 @@ class RuleContractIntelligenceService:
         )
 
         rows_all = (await db.execute(base_stmt)).all()
-        # Aggregate live counts from DB
-        counts = {
-            "total_rules": len(rows_all),
-            "provisional": 0,
-            "machine_verified": 0,
-            "human_approval_pending": 0,
-            "eligible_machine_verified": 0,
-            "certified": 0,
-            "blocked": 0,
-            "stale": 0,
-            "rejected": 0,
-            "batch_eligible": 0,
-        }
-        items_enriched: List[Dict[str, Any]] = []
-        for rule, rec in rows_all:
-            if rec is not None:
-                lstate = str(rec.lifecycle_state or rec.approval_state or "PROVISIONAL").upper()
-                astate = str(rec.approval_state or "PROVISIONAL").upper()
-                if astate in ("APPROVED", "CERTIFIED"):
-                    lstate = "CERTIFIED"
-                elif astate == "VERIFICATION_PENDING" and lstate == "PROVISIONAL":
-                    lstate = "BLOCKED"
-                arch_val = rec.primary_archetype
-                sem_arch = (rec.verification_summary_json or {}).get("semantic_archetype") or arch_val
-                r_tier = rec.risk_tier or "MEDIUM"
-                p_tier = rec.priority_tier or "P3"
-                inc_cnt = int(rec.incident_count or 0)
-                dep_st = rec.dependency_status or "UNKNOWN"
-                b_elig = bool(rec.batch_eligible)
-                eq_key = rec.equivalence_group_key
-                stale_rsn = rec.stale_reason
-                c_id = rec.contract_id
-                c_ver = rec.contract_version
-                c_hash = rec.contract_hash
-                c_json = rec.contract_json or {}
-                mand_ev = list(c_json.get("mandatory_evidence_fields") or [])
-                org_types = list(c_json.get("approved_organizational_context_types") or [])
-                blockers = list((rec.verification_summary_json or {}).get("blockers") or [])
-            else:
-                lstate = "PROVISIONAL"
-                astate = "PROVISIONAL"
-                arch_val = "GENERIC_UNKNOWN"
-                sem_arch = "UNKNOWN_OR_UNSUPPORTED"
-                r_tier = "MEDIUM"
-                p_tier = "P3"
-                inc_cnt = 0
-                dep_st = "UNKNOWN"
-                b_elig = False
-                eq_key = None
-                stale_rsn = None
-                c_id = f"DRC-{rule.rule_id}-V1"
-                c_ver = 1
-                c_hash = ""
-                mand_ev = []
-                org_types = []
-                blockers = ["NOT_YET_INVENTORIED"]
-
-            if lstate == "CERTIFIED":
-                counts["certified"] += 1
-            elif lstate == "HUMAN_APPROVAL_PENDING":
-                counts["human_approval_pending"] += 1
-                counts["machine_verified"] += 1
-            elif lstate == "ELIGIBLE_MACHINE_VERIFIED":
-                counts["eligible_machine_verified"] += 1
-                counts["machine_verified"] += 1
-            elif lstate == "MACHINE_VERIFIED":
-                counts["machine_verified"] += 1
-            elif lstate == "BLOCKED":
-                counts["blocked"] += 1
-            elif lstate == "STALE":
-                counts["stale"] += 1
-            elif lstate == "REJECTED":
-                counts["rejected"] += 1
-            else:
-                counts["provisional"] += 1
-            if b_elig:
-                counts["batch_eligible"] += 1
-
-            item = {
-                "rule_db_id": rule.id,
-                "fortisiem_rule_id": rule.rule_id,
-                "rule_name": rule.name,
-                "source_vendor": "FortiSIEM",
-                "rule_status": rule.status,
-                "rule_archetype": arch_val,
-                "semantic_archetype": sem_arch,
-                "contract_id": c_id,
-                "contract_version": c_ver,
-                "approval_state": astate,
-                "lifecycle_state": lstate,
-                "risk_tier": r_tier,
-                "priority_tier": p_tier,
-                "incident_count": inc_cnt,
-                "dependency_status": dep_st,
-                "batch_eligible": b_elig,
-                "equivalence_group_key": eq_key,
-                "stale_reason": stale_rsn,
-                "blockers": blockers,
-                "mandatory_evidence_fields": mand_ev,
-                "approved_organizational_context_types": org_types,
-                "is_supported_rule": arch_val != "GENERIC_UNKNOWN",
-                "contract_hash": c_hash,
-                "approved_by": rec.reviewer if rec else None,
-                "approved_at": rec.approved_at.isoformat() if (rec and rec.approved_at) else None,
-                "persisted": rec is not None,
-                "updated_at": rec.updated_at.isoformat() if (rec and rec.updated_at) else (rule.updated_at.isoformat() if rule.updated_at else None),
-            }
-
-            # Apply filters
-            if status_filter and status_filter.upper() != "ALL":
-                sf = status_filter.upper().strip()
-                if sf == "PENDING_ACTION":
-                    if lstate not in ("HUMAN_APPROVAL_PENDING", "BLOCKED", "STALE", "MACHINE_VERIFIED"):
-                        continue
-                elif lstate != sf and astate != sf:
-                    continue
-            elif pending_only:
-                # Default to actionable pending items (plus any certified/provisional if nothing is pending yet)
-                if lstate not in ("HUMAN_APPROVAL_PENDING", "BLOCKED", "STALE", "MACHINE_VERIFIED"):
-                    continue
-
-            if archetype and archetype.upper() != "ALL":
-                au = archetype.upper().strip()
-                if arch_val.upper() != au and sem_arch.upper() != au:
-                    continue
-            if risk_tier and risk_tier.upper() != "ALL" and r_tier.upper() != risk_tier.upper().strip():
-                continue
-            if priority_tier and priority_tier.upper() != "ALL" and p_tier.upper() != priority_tier.upper().strip():
-                continue
-            if dependency_status and dependency_status.upper() != "ALL" and dep_st.upper() != dependency_status.upper().strip():
-                continue
-            if batch_eligible is not None and b_elig != batch_eligible:
-                continue
-            if search and search.strip():
-                q = search.strip().lower()
-                if q not in rule.name.lower() and q not in str(rule.rule_id).lower() and q not in arch_val.lower() and q not in sem_arch.lower():
-                    continue
-            items_enriched.append(item)
+        counts, items_enriched = cls._build_enriched_contract_items(
+            rows_all,
+            search=search,
+            status_filter=status_filter,
+            archetype=archetype,
+            risk_tier=risk_tier,
+            priority_tier=priority_tier,
+            dependency_status=dependency_status,
+            batch_eligible=batch_eligible,
+            pending_only=pending_only,
+        )
 
         # Fallback if pending_only yielded 0 because rules haven't been inventoried yet
         if pending_only and (not status_filter or status_filter.upper() == "ALL") and not items_enriched and rows_all and counts["provisional"] > 0:
@@ -981,6 +854,296 @@ class RuleContractIntelligenceService:
             "total_pages": max(1, (total_filtered + safe_size - 1) // safe_size),
             "summary_counts": counts,
             "items": page_items,
+        }
+
+    @classmethod
+    def _build_enriched_contract_items(
+        cls,
+        rows_all: List[Any],
+        *,
+        search: Optional[str] = None,
+        status_filter: Optional[str] = None,
+        archetype: Optional[str] = None,
+        risk_tier: Optional[str] = None,
+        priority_tier: Optional[str] = None,
+        dependency_status: Optional[str] = None,
+        batch_eligible: Optional[bool] = None,
+        pending_only: bool = True,
+    ) -> Tuple[Dict[str, int], List[Dict[str, Any]]]:
+        """Shared enrichment and filtering logic for contract listing, priority queue, and eligible selection."""
+        counts = {
+            "total_rules": len(rows_all),
+            "provisional": 0,
+            "machine_verified": 0,
+            "human_approval_pending": 0,
+            "eligible_machine_verified": 0,
+            "certified": 0,
+            "blocked": 0,
+            "stale": 0,
+            "rejected": 0,
+            "batch_eligible": 0,
+        }
+        items_enriched: List[Dict[str, Any]] = []
+        for rule, rec in rows_all:
+            if rec is not None:
+                lstate = str(rec.lifecycle_state or rec.approval_state or "PROVISIONAL").upper()
+                astate = str(rec.approval_state or "PROVISIONAL").upper()
+                if astate in ("APPROVED", "CERTIFIED"):
+                    lstate = "CERTIFIED"
+                elif astate == "VERIFICATION_PENDING" and lstate == "PROVISIONAL":
+                    lstate = "BLOCKED"
+                arch_val = rec.primary_archetype
+                vsum = rec.verification_summary_json or {}
+                sem_arch = vsum.get("semantic_archetype") or arch_val
+                r_tier = rec.risk_tier or "MEDIUM"
+                p_tier = rec.priority_tier or "P3"
+                inc_cnt = int(rec.incident_count or 0)
+                dep_st = rec.dependency_status or "UNKNOWN"
+                b_elig = bool(rec.batch_eligible)
+                eq_key = rec.equivalence_group_key
+                stale_rsn = rec.stale_reason
+                c_id = rec.contract_id
+                c_ver = rec.contract_version
+                c_hash = rec.contract_hash
+                c_json = rec.contract_json or {}
+                mand_ev = list(c_json.get("mandatory_evidence_fields") or [])
+                org_types = list(c_json.get("approved_organizational_context_types") or [])
+                blockers = list(vsum.get("blockers") or [])
+                checks_passed = int(sum(1 for v in (vsum.get("checks") or {}).values() if v))
+                checks_total = int(len(vsum.get("checks") or {}))
+            else:
+                lstate = "PROVISIONAL"
+                astate = "PROVISIONAL"
+                arch_val = "GENERIC_UNKNOWN"
+                sem_arch = "UNKNOWN_OR_UNSUPPORTED"
+                r_tier = "MEDIUM"
+                p_tier = "P3"
+                inc_cnt = 0
+                dep_st = "UNKNOWN"
+                b_elig = False
+                eq_key = None
+                stale_rsn = None
+                c_id = f"DRC-{rule.rule_id}-V1"
+                c_ver = 1
+                c_hash = ""
+                mand_ev = []
+                org_types = []
+                blockers = ["NOT_YET_INVENTORIED"]
+                checks_passed = 0
+                checks_total = 0
+
+            if lstate == "CERTIFIED":
+                counts["certified"] += 1
+            elif lstate == "HUMAN_APPROVAL_PENDING":
+                counts["human_approval_pending"] += 1
+                counts["machine_verified"] += 1
+            elif lstate == "ELIGIBLE_MACHINE_VERIFIED":
+                counts["eligible_machine_verified"] += 1
+                counts["machine_verified"] += 1
+            elif lstate == "MACHINE_VERIFIED":
+                counts["machine_verified"] += 1
+            elif lstate == "BLOCKED":
+                counts["blocked"] += 1
+            elif lstate == "STALE":
+                counts["stale"] += 1
+            elif lstate == "REJECTED":
+                counts["rejected"] += 1
+            else:
+                counts["provisional"] += 1
+            if b_elig:
+                counts["batch_eligible"] += 1
+
+            item = {
+                "rule_db_id": rule.id,
+                "fortisiem_rule_id": rule.rule_id,
+                "rule_name": rule.name,
+                "source_vendor": "FortiSIEM",
+                "rule_status": rule.status,
+                "rule_archetype": arch_val,
+                "semantic_archetype": sem_arch,
+                "contract_id": c_id,
+                "contract_version": c_ver,
+                "approval_state": astate,
+                "lifecycle_state": lstate,
+                "risk_tier": r_tier,
+                "priority_tier": p_tier,
+                "incident_count": inc_cnt,
+                "dependency_status": dep_st,
+                "batch_eligible": b_elig,
+                "equivalence_group_key": eq_key,
+                "stale_reason": stale_rsn,
+                "blockers": blockers,
+                "checks_passed": checks_passed,
+                "checks_total": checks_total,
+                "common_detection_semantics": NORMALIZED_ARCHETYPE_CATALOG.get(sem_arch, {}).get("verdict_semantics", ""),
+                "mandatory_evidence_fields": mand_ev,
+                "approved_organizational_context_types": org_types,
+                "is_supported_rule": arch_val != "GENERIC_UNKNOWN",
+                "contract_hash": c_hash,
+                "approved_by": rec.reviewer if rec else None,
+                "approved_at": rec.approved_at.isoformat() if (rec and rec.approved_at) else None,
+                "persisted": rec is not None,
+                "updated_at": rec.updated_at.isoformat() if (rec and rec.updated_at) else (rule.updated_at.isoformat() if rule.updated_at else None),
+            }
+
+            if status_filter and status_filter.upper() != "ALL":
+                sf = status_filter.upper().strip()
+                if sf == "PENDING_ACTION":
+                    if lstate not in ("HUMAN_APPROVAL_PENDING", "BLOCKED", "STALE", "MACHINE_VERIFIED"):
+                        continue
+                elif lstate != sf and astate != sf:
+                    continue
+            elif pending_only:
+                if lstate not in ("HUMAN_APPROVAL_PENDING", "BLOCKED", "STALE", "MACHINE_VERIFIED"):
+                    continue
+
+            if archetype and archetype.upper() != "ALL":
+                au = archetype.upper().strip()
+                if arch_val.upper() != au and sem_arch.upper() != au:
+                    continue
+            if risk_tier and risk_tier.upper() != "ALL" and r_tier.upper() != risk_tier.upper().strip():
+                continue
+            if priority_tier and priority_tier.upper() != "ALL" and p_tier.upper() != priority_tier.upper().strip():
+                continue
+            if dependency_status and dependency_status.upper() != "ALL" and dep_st.upper() != dependency_status.upper().strip():
+                continue
+            if batch_eligible is not None and b_elig != batch_eligible:
+                continue
+            if search and search.strip():
+                q = search.strip().lower()
+                if q not in rule.name.lower() and q not in str(rule.rule_id).lower() and q not in arch_val.lower() and q not in sem_arch.lower():
+                    continue
+            items_enriched.append(item)
+        return counts, items_enriched
+
+    @classmethod
+    async def get_eligible_selection_for_filter(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        search: Optional[str] = None,
+        status_filter: Optional[str] = None,
+        archetype: Optional[str] = None,
+        risk_tier: Optional[str] = None,
+        priority_tier: Optional[str] = None,
+        dependency_status: Optional[str] = None,
+        pending_only: bool = True,
+    ) -> Dict[str, Any]:
+        """Returns exact batch-eligible rule IDs and contract hashes matching the active filter (never hidden/ineligible rules)."""
+        base_stmt = apply_rule_org_filter(
+            select(Rule, RuleContractRecord).outerjoin(
+                RuleContractRecord,
+                (RuleContractRecord.rule_db_id == Rule.id) & (RuleContractRecord.is_active.is_(True)),
+            ),
+            Rule.organization_scope,
+            current_user,
+        )
+        rows_all = (await db.execute(base_stmt)).all()
+        _, items_enriched = cls._build_enriched_contract_items(
+            rows_all,
+            search=search,
+            status_filter=status_filter,
+            archetype=archetype,
+            risk_tier=risk_tier,
+            priority_tier=priority_tier,
+            dependency_status=dependency_status,
+            batch_eligible=True,
+            pending_only=pending_only,
+        )
+        eligible_items = [
+            it for it in items_enriched
+            if it["batch_eligible"] and it["lifecycle_state"] == "HUMAN_APPROVAL_PENDING" and it["contract_hash"]
+        ]
+        return {
+            "total_eligible": len(eligible_items),
+            "total_incident_coverage": sum(int(it["incident_count"] or 0) for it in eligible_items),
+            "rule_ids": [it["fortisiem_rule_id"] for it in eligible_items],
+            "contract_hashes": {it["fortisiem_rule_id"]: it["contract_hash"] for it in eligible_items},
+            "items": eligible_items,
+        }
+
+    @classmethod
+    async def get_priority_certification_queue(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        priority_tier: str = "P0",
+    ) -> Dict[str, Any]:
+        """
+        Reconciles live DB state for the Priority Certification Queue (default P0),
+        separating certified, batch-eligible, individual-review, and blocked contracts
+        alongside incident-weighted coverage metrics.
+        """
+        p_norm = str(priority_tier or "P0").upper().strip()
+        if p_norm not in ("P0", "P1", "P2", "P3"):
+            p_norm = "P0"
+        base_stmt = apply_rule_org_filter(
+            select(Rule, RuleContractRecord).outerjoin(
+                RuleContractRecord,
+                (RuleContractRecord.rule_db_id == Rule.id) & (RuleContractRecord.is_active.is_(True)),
+            ),
+            Rule.organization_scope,
+            current_user,
+        )
+        rows_all = (await db.execute(base_stmt)).all()
+        _, all_items = cls._build_enriched_contract_items(
+            rows_all,
+            status_filter="ALL",
+            priority_tier=p_norm,
+            pending_only=False,
+        )
+        all_items.sort(key=lambda x: (-int(x["incident_count"] or 0), x["rule_name"].lower()))
+
+        certified: List[Dict[str, Any]] = []
+        batch_eligible: List[Dict[str, Any]] = []
+        individual_review: List[Dict[str, Any]] = []
+        blocked: List[Dict[str, Any]] = []
+        other: List[Dict[str, Any]] = []
+
+        for it in all_items:
+            lc = it["lifecycle_state"]
+            if lc == "CERTIFIED":
+                certified.append(it)
+            elif lc in ("BLOCKED", "STALE") or it["dependency_status"] in ("MISSING", "PARTIAL"):
+                blocked.append(it)
+            elif lc == "HUMAN_APPROVAL_PENDING" and it["batch_eligible"]:
+                batch_eligible.append(it)
+            elif lc in ("HUMAN_APPROVAL_PENDING", "MACHINE_VERIFIED"):
+                individual_review.append(it)
+            else:
+                other.append(it)
+
+        total_inc = sum(int(x["incident_count"] or 0) for x in all_items)
+        cert_inc = sum(int(x["incident_count"] or 0) for x in certified)
+        elig_inc = sum(int(x["incident_count"] or 0) for x in batch_eligible)
+        indiv_inc = sum(int(x["incident_count"] or 0) for x in individual_review)
+        blk_inc = sum(int(x["incident_count"] or 0) for x in blocked)
+
+        return {
+            "priority_tier": p_norm,
+            "total_rules": len(all_items),
+            "total_incidents": total_inc,
+            "counts": {
+                "certified": len(certified),
+                "batch_eligible": len(batch_eligible),
+                "individual_review_required": len(individual_review),
+                "blocked": len(blocked),
+                "other": len(other),
+            },
+            "incident_weighted_coverage": {
+                "certified_incidents": cert_inc,
+                "certified_pct": round((cert_inc / total_inc) * 100.0, 2) if total_inc > 0 else 0.0,
+                "batch_eligible_incidents": elig_inc,
+                "projected_if_batch_certified_pct": round(((cert_inc + elig_inc) / total_inc) * 100.0, 2) if total_inc > 0 else 0.0,
+                "individual_review_incidents": indiv_inc,
+                "blocked_incidents": blk_inc,
+            },
+            "already_certified": certified,
+            "batch_eligible": batch_eligible,
+            "individual_review_required": individual_review,
+            "blocked": blocked,
         }
 
     @classmethod

@@ -1546,6 +1546,7 @@ class OrganizationalContextService:
                 "proposed_scope": {
                     "context_value": rec.context_value,
                     "match_pattern": rec.match_pattern,
+                    "description": rec.description or "",
                     "allowed_rules": list(meta.get("allowed_rules") or []),
                     "allowed_ports": list(meta.get("allowed_ports") or meta.get("observed_ports") or []),
                     "valid_from": rec.valid_from.isoformat() if rec.valid_from else None,
@@ -1556,6 +1557,23 @@ class OrganizationalContextService:
                 "source_reliability": meta.get("source_reliability") or "MEDIUM",
                 "affected_incidents": list(meta.get("observed_incident_ids") or meta.get("affected_incidents") or []),
                 "affected_rules": list(meta.get("allowed_rules") or meta.get("affected_rules") or []),
+                "incident_impact_count": len(list(meta.get("observed_incident_ids") or meta.get("affected_incidents") or [])),
+                "evidence_preview": {
+                    "source_system": rec.source_system,
+                    "source_reliability": meta.get("source_reliability") or "MEDIUM",
+                    "supporting_evidence": meta.get("supporting_evidence") or meta.get("evidence_reference") or "",
+                    "observed_ports": list(meta.get("allowed_ports") or meta.get("observed_ports") or []),
+                    "observed_incident_ids": list(meta.get("observed_incident_ids") or meta.get("affected_incidents") or [])[:15],
+                    "epistemic_distinction_note": (
+                        "Configured firewall/technical permission ONLY — approving this record records policy visibility and NEVER automatically creates organizational authorization."
+                        if ep_cat == "CONFIGURED_TECHNICAL_PERMISSION"
+                        else (
+                            "Verified inventory ONLY — never grants authorization."
+                            if ep_cat == "VERIFIED_INVENTORY"
+                            else "Explicit organizational authorization requires authoritative supporting evidence and human sign-off."
+                        )
+                    ),
+                },
                 "missing_information": missing_info,
                 "recommended_resolution": (
                     "Resolve tenant ambiguity before approval."
@@ -1569,6 +1587,8 @@ class OrganizationalContextService:
                 "approval_eligibility": elig,
                 "batch_approvable": elig in ("ELIGIBLE_WITH_EVIDENCE", "NON_AUTHORIZING_INVENTORY", "TECHNICAL_PERMISSION_ONLY"),
                 "conflict_flags": conflicts,
+                "overlap_warnings": [],
+                "overlap_group_key": f"{rec.customer}|{rec.context_type}|{str(rec.match_pattern or rec.context_value or '').strip().lower()}",
                 "approval_status": rec.approval_status,
                 "verification_status": rec.verification_status,
             })
@@ -1604,6 +1624,15 @@ class OrganizationalContextService:
                 "source_reliability": "OBSERVED_ACTIVITY_ONLY",
                 "affected_incidents": list(ma.affected_incidents_json or []),
                 "affected_rules": list(ma.affected_rules_json or []),
+                "incident_impact_count": int(ma.incident_coverage_impact or len(list(ma.affected_incidents_json or []))),
+                "evidence_preview": {
+                    "source_system": "COHORT_GAP_DISCOVERY",
+                    "source_reliability": "OBSERVED_ACTIVITY_ONLY",
+                    "supporting_evidence": "",
+                    "observed_ports": [],
+                    "observed_incident_ids": list(ma.affected_incidents_json or [])[:15],
+                    "epistemic_distinction_note": "Observed activity gap only — requires human onboarding with authoritative supporting evidence.",
+                },
                 "missing_information": [
                     f"Explicit human authorization & supporting evidence for {ctype}",
                     f"Confirm authorized entities ({', '.join(obs_entities[:5]) or 'rule/window scope'})",
@@ -1612,15 +1641,70 @@ class OrganizationalContextService:
                 "approval_eligibility": "GAP_REQUIRES_ONBOARDING",
                 "batch_approvable": False,
                 "conflict_flags": [],
+                "overlap_warnings": [],
+                "overlap_group_key": f"{ma.customer}|{ctype}|GAP",
                 "approval_status": "UNONBOARDED",
                 "verification_status": "MISSING",
             })
+
+        # Duplicate and overlapping proposal detection across same-tenant proposals
+        by_pattern_key: Dict[str, List[Dict[str, Any]]] = {}
+        by_entity_key: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+        for qi in queue_items:
+            if qi["item_kind"] != "PROPOSED_RECORD":
+                continue
+            by_pattern_key.setdefault(qi["overlap_group_key"], []).append(qi)
+            pat = str((qi.get("proposed_scope") or {}).get("match_pattern") or "").strip().lower()
+            if pat:
+                by_entity_key.setdefault((qi["tenant"], pat), []).append(qi)
+
+        overlap_count = 0
+        for g_items in by_pattern_key.values():
+            if len(g_items) > 1:
+                overlap_count += len(g_items)
+                for qi in g_items:
+                    qi["overlap_warnings"].append(
+                        f"Duplicate/overlapping {qi['authorization_type']} proposal ({len(g_items)} records share pattern)"
+                    )
+        for (ten, pat), e_items in by_entity_key.items():
+            types_set = {x["authorization_type"] for x in e_items}
+            if len(types_set) > 1:
+                for qi in e_items:
+                    msg = f"Overlapping cross-type proposals for '{pat}' in {ten}: {', '.join(sorted(types_set))}"
+                    if msg not in qi["overlap_warnings"]:
+                        qi["overlap_warnings"].append(msg)
+                        overlap_count += 1
+
+        # Default sort: incident impact descending, then gaps/explicit auth first
+        queue_items.sort(
+            key=lambda x: (
+                -int(x.get("incident_impact_count") or 0),
+                0 if x.get("item_kind") == "AUTHORIZATION_GAP" else 1,
+                str(x.get("tenant") or ""),
+                str(x.get("authorization_type") or ""),
+            )
+        )
+
+        by_epistemic: Dict[str, int] = {}
+        by_type: Dict[str, int] = {}
+        by_tenant: Dict[str, int] = {}
+        for x in queue_items:
+            ec = str(x.get("epistemic_category") or "UNKNOWN")
+            at = str(x.get("authorization_type") or "UNKNOWN")
+            tn = str(x.get("tenant") or "DEFAULT")
+            by_epistemic[ec] = by_epistemic.get(ec, 0) + 1
+            by_type[at] = by_type.get(at, 0) + 1
+            by_tenant[tn] = by_tenant.get(tn, 0) + 1
 
         return {
             "total": len(queue_items),
             "pending_proposals": sum(1 for x in queue_items if x["item_kind"] == "PROPOSED_RECORD"),
             "unresolved_gaps": sum(1 for x in queue_items if x["item_kind"] == "AUTHORIZATION_GAP"),
             "batch_approvable_count": sum(1 for x in queue_items if x["batch_approvable"]),
+            "overlap_count": overlap_count,
+            "by_epistemic_category": by_epistemic,
+            "by_authorization_type": by_type,
+            "by_tenant": by_tenant,
             "items": queue_items,
         }
 

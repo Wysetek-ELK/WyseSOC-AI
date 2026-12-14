@@ -37,6 +37,7 @@ export function ManualActionCenterPanel({
   const [summary, setSummary] = useState<Record<string, any> | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [bucketFilter, setBucketFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("OPEN");
   const [loading, setLoading] = useState(false);
   const [reconciling, setReconciling] = useState(false);
@@ -147,6 +148,42 @@ export function ManualActionCenterPanel({
         </div>
       )}
 
+      {/* 5-Bucket Operational Workflow Summary */}
+      {summary?.by_workflow_bucket && (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono">
+          {[
+            { key: "READY_FOR_HUMAN_APPROVAL", label: "Ready for Human Approval", cls: "border-emerald-800/60 bg-emerald-950/25 text-emerald-300" },
+            { key: "REQUIRES_ADDITIONAL_EVIDENCE", label: "Requires Additional Evidence", cls: "border-amber-800/60 bg-amber-950/25 text-amber-300" },
+            { key: "REQUIRES_EXTERNAL_FORTISIEM_ACCESS", label: "Requires FortiSIEM Access", cls: "border-cyan-800/60 bg-cyan-950/25 text-cyan-300" },
+            { key: "BLOCKED_BY_DEPENDENCIES", label: "Blocked by Dependencies", cls: "border-rose-800/60 bg-rose-950/25 text-rose-300" },
+            { key: "AUTOMATICALLY_RESOLVED", label: "Automatically Resolved", cls: "border-slate-700 bg-slate-900/60 text-slate-300" },
+          ].map((b) => {
+            const info = summary.by_workflow_bucket[b.key] || { count: 0, incident_impact: 0 };
+            const active = bucketFilter === b.key;
+            return (
+              <button
+                key={b.key}
+                type="button"
+                onClick={() => {
+                  if (b.key === "AUTOMATICALLY_RESOLVED") {
+                    setStatusFilter("AUTO_RESOLVED");
+                    setBucketFilter("ALL");
+                  } else {
+                    setStatusFilter("OPEN");
+                    setBucketFilter(active ? "ALL" : b.key);
+                  }
+                }}
+                className={`p-2 rounded border text-left transition-colors ${b.cls} ${active ? "ring-1 ring-white/60" : ""}`}
+              >
+                <span className="block text-[9px] text-slate-400 truncate">{b.label}</span>
+                <strong className="text-sm">{info.count ?? 0}</strong>
+                <span className="block text-[9px] text-slate-400">{info.incident_impact ?? 0} inc impact</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <select
@@ -165,6 +202,18 @@ export function ManualActionCenterPanel({
           {["P0", "P1", "P2", "P3"].map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <select
+          value={bucketFilter}
+          onChange={(e) => setBucketFilter(e.target.value)}
+          className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-200"
+        >
+          <option value="ALL">All Workflow Buckets</option>
+          <option value="READY_FOR_HUMAN_APPROVAL">Ready for Human Approval</option>
+          <option value="REQUIRES_ADDITIONAL_EVIDENCE">Requires Additional Evidence</option>
+          <option value="REQUIRES_EXTERNAL_FORTISIEM_ACCESS">Requires FortiSIEM Access</option>
+          <option value="BLOCKED_BY_DEPENDENCIES">Blocked by Dependencies</option>
+          <option value="AUTOMATICALLY_RESOLVED">Automatically Resolved</option>
+        </select>
+        <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-200"
@@ -176,13 +225,17 @@ export function ManualActionCenterPanel({
         </select>
       </div>
 
-      {actions.length === 0 ? (
+      {(() => {
+        const visibleActions = bucketFilter === "ALL"
+          ? actions
+          : actions.filter((a) => a.workflow_bucket === bucketFilter);
+        return visibleActions.length === 0 ? (
         <div className="p-6 rounded-lg border border-slate-800 bg-slate-900/40 text-center text-xs text-slate-400">
           {loading ? "Loading consolidated manual actions..." : "No manual actions match the selected filters."}
         </div>
       ) : (
         <div className="space-y-2.5">
-          {actions.map((a) => (
+          {visibleActions.map((a) => (
             <div key={a.action_id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/60 space-y-2 text-xs">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -244,6 +297,11 @@ export function ManualActionCenterPanel({
                 <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                   <span className="text-slate-500">Recommended Resolution:</span> {a.recommended_resolution}
                 </div>
+                {a.completion_criteria && (
+                  <div className="min-w-0 break-words [overflow-wrap:anywhere]">
+                    <span className="text-slate-500">Completion Criteria:</span> {a.completion_criteria}
+                  </div>
+                )}
                 <div className="min-w-0 break-words [overflow-wrap:anywhere] font-mono text-[10px] text-slate-400">
                   Role: {a.responsible_role} • Coverage Impact: {a.incident_coverage_impact} incident(s) • Rules: {(a.affected_rules || []).slice(0, 4).join(", ") || "N/A"}
                 </div>
@@ -292,7 +350,8 @@ export function ManualActionCenterPanel({
             </div>
           ))}
         </div>
-      )}
+      );
+      })()}
     </div>
   );
 }

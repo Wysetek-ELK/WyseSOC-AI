@@ -97,8 +97,33 @@ export function Ais32IntelligencePanel({
   const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
   const [orgTypeFilter, setOrgTypeFilter] = useState("ALL");
   const [orgSearch, setOrgSearch] = useState("");
-  const [orgSubView, setOrgSubView] = useState<"records" | "review_queue" | "audit">("records");
+  const [orgSubView, setOrgSubView] = useState<"records" | "review_queue" | "audit">(() => {
+    if (typeof window !== "undefined") {
+      const sv = new URLSearchParams(window.location.search).get("subview");
+      if (sv === "review_queue" || sv === "audit") return sv;
+    }
+    return "records";
+  });
   const [reviewQueueItems, setReviewQueueItems] = useState<Array<Record<string, any>>>([]);
+  const [reviewQueueSummary, setReviewQueueSummary] = useState<Record<string, any> | null>(null);
+  const [queueTypeFilter, setQueueTypeFilter] = useState("ALL");
+  const [queueSortBy, setQueueSortBy] = useState<"incident_impact" | "type" | "tenant">("incident_impact");
+  const [queueGroupByTenant, setQueueGroupByTenant] = useState(true);
+  const [expandedEvidenceQueueId, setExpandedEvidenceQueueId] = useState<string | null>(null);
+  const [editingQueueId, setEditingQueueId] = useState<string | null>(null);
+  const [editQueuePattern, setEditQueuePattern] = useState("");
+  const [editQueueRules, setEditQueueRules] = useState("");
+  const [editQueueDesc, setEditQueueDesc] = useState("");
+  const [editQueueEvidence, setEditQueueEvidence] = useState("");
+  const [editQueueValidUntil, setEditQueueValidUntil] = useState("");
+  const [authConfirmDialog, setAuthConfirmDialog] = useState<{
+    mode: "SINGLE" | "BATCH";
+    action: "APPROVE" | "REJECT" | "REQUEST_EVIDENCE";
+    recordIds: string[];
+    itemsPreview: Array<Record<string, any>>;
+    tenantLabel: string;
+  } | null>(null);
+  const [authConfirmEvidence, setAuthConfirmEvidence] = useState("");
   const [selectedQueueRecordIds, setSelectedQueueRecordIds] = useState<string[]>([]);
   const [batchEvidence, setBatchEvidence] = useState("");
   const [batchSubmitting, setBatchSubmitting] = useState(false);
@@ -192,6 +217,7 @@ export function Ais32IntelligencePanel({
         setOrgTypes(tRes.supported_types || []);
         syncOrgState(oRes);
         setReviewQueueItems(qRes.items || []);
+        setReviewQueueSummary(qRes || null);
         if (isAdmin) {
           await loadAuditHistory(auditRecordFilterId);
         }
@@ -310,6 +336,7 @@ export function Ais32IntelligencePanel({
     ]);
     syncOrgState(oRes);
     setReviewQueueItems(qRes.items || []);
+    setReviewQueueSummary(qRes || null);
     if (isAdmin) {
       await loadAuditHistory(auditRecordFilterId);
     }
@@ -378,26 +405,81 @@ export function Ais32IntelligencePanel({
     }
   };
 
-  const handleBatchDecideQueue = async (action: "APPROVE" | "REJECT" | "REQUEST_EVIDENCE") => {
-    if (selectedQueueRecordIds.length === 0) return;
+  const handleConfirmAuthDecision = async () => {
+    if (!authConfirmDialog) return;
+    const evText = authConfirmEvidence.trim();
+    const needsExplicitEvidence =
+      authConfirmDialog.action === "APPROVE" &&
+      authConfirmDialog.itemsPreview.some(
+        (it) =>
+          it.authorization_classification === "EXPLICIT_AUTHORIZATION" &&
+          !String(it.supporting_evidence || "").trim()
+      );
+    if (needsExplicitEvidence && evText.length < 3) {
+      setErrorMsg("Authoritative supporting evidence / ticket reference is required to approve EXPLICIT_AUTHORIZATION records.");
+      return;
+    }
     setBatchSubmitting(true);
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await ais32Api.batchDecideOrgContext({
-        record_ids: selectedQueueRecordIds,
-        action,
-        reason: batchEvidence.trim(),
-        supporting_evidence: batchEvidence.trim(),
-      });
-      setSelectedQueueRecordIds([]);
+      if (authConfirmDialog.mode === "SINGLE" && authConfirmDialog.recordIds.length === 1) {
+        const rid = authConfirmDialog.recordIds[0];
+        if (evText && authConfirmDialog.action === "APPROVE") {
+          await ais32Api.updateOrgContext(rid, {
+            metadata_json: { supporting_evidence: evText },
+          });
+        }
+        await ais32Api.decideOrgContext(rid, {
+          action: authConfirmDialog.action,
+          reason: evText,
+        });
+        setStatusMsg(`Updated record decision to ${authConfirmDialog.action} and reconciled Manual Action Center.`);
+      } else {
+        const res = await ais32Api.batchDecideOrgContext({
+          record_ids: authConfirmDialog.recordIds,
+          action: authConfirmDialog.action,
+          reason: evText,
+          supporting_evidence: evText,
+        });
+        setSelectedQueueRecordIds([]);
+        setStatusMsg(`Batch ${authConfirmDialog.action} applied to ${res.processed_count ?? 0} record(s) for tenant '${res.tenant}'.`);
+      }
+      await ais32Api.reconcileManualActions().catch(() => null);
+      setAuthConfirmDialog(null);
+      setAuthConfirmEvidence("");
       setBatchEvidence("");
-      setStatusMsg(`Batch ${action} applied to ${res.processed_count ?? 0} record(s) for tenant '${res.tenant}'.`);
       await refreshOrgList();
     } catch (err: any) {
-      setErrorMsg(err?.message || `Batch ${action.toLowerCase()} failed`);
+      setErrorMsg(err?.message || `Authorization ${authConfirmDialog.action.toLowerCase()} failed`);
     } finally {
       setBatchSubmitting(false);
+    }
+  };
+
+  const handleSaveQueueScopeEdit = async (e: React.FormEvent, recordId: string) => {
+    e.preventDefault();
+    setUpdatingOrg(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const rulesScope = editQueueRules.split(",").map((s) => s.trim()).filter(Boolean);
+      await ais32Api.updateOrgContext(recordId, {
+        match_pattern: editQueuePattern.trim() || undefined,
+        description: editQueueDesc.trim(),
+        valid_until: editQueueValidUntil.trim() ? new Date(editQueueValidUntil).toISOString() : undefined,
+        metadata_json: {
+          supporting_evidence: editQueueEvidence.trim(),
+          allowed_rules: rulesScope,
+        },
+      });
+      setEditingQueueId(null);
+      setStatusMsg("Updated proposed authorization scope and supporting evidence.");
+      await refreshOrgList();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to update proposed authorization scope");
+    } finally {
+      setUpdatingOrg(false);
     }
   };
 
@@ -1347,6 +1429,65 @@ export function Ais32IntelligencePanel({
               </span>
             </div>
           )}
+
+          {/* Dedicated Authorization Approval Confirmation Dialog */}
+          {authConfirmDialog && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              data-testid="org-auth-confirm-dialog"
+            >
+              <div className="w-full max-w-xl rounded-xl border border-indigo-800 bg-slate-950 p-4 space-y-3 shadow-2xl text-xs">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span className="font-bold text-slate-100">
+                    Confirm Authorization Decision: {authConfirmDialog.action} ({authConfirmDialog.recordIds.length} record(s), Tenant: {authConfirmDialog.tenantLabel})
+                  </span>
+                  <button type="button" onClick={() => setAuthConfirmDialog(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-2 rounded bg-cyan-950/30 border border-cyan-800/60 text-[11px] text-cyan-200">
+                  Epistemic Policy: Approving a <strong>CONFIGURED_TECHNICAL_PERMISSION</strong> (firewall permit) records policy visibility only and NEVER automatically creates an organizational authorization. Explicit authorizations require authoritative supporting evidence.
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 font-mono text-[10px] border border-slate-800 rounded p-2 bg-slate-900/60">
+                  {authConfirmDialog.itemsPreview.map((it) => (
+                    <div key={it.queue_item_id} className="flex justify-between gap-2 text-slate-300">
+                      <span className="truncate">{it.authorization_type} • {it.proposed_scope?.match_pattern || it.proposed_scope?.context_value}</span>
+                      <span className="shrink-0 text-indigo-300">{it.epistemic_category}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-semibold text-slate-200">
+                    Supporting Evidence / Reason / Ticket Reference
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={authConfirmEvidence}
+                    onChange={(e) => setAuthConfirmEvidence(e.target.value)}
+                    placeholder="e.g., CHG-4412, CMDB ticket, or evidence request reason..."
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-1 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setAuthConfirmDialog(null)}
+                    className="px-3 py-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={batchSubmitting}
+                    onClick={handleConfirmAuthDecision}
+                    className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold"
+                  >
+                    {batchSubmitting ? "Applying..." : `Confirm ${authConfirmDialog.action}`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2046,144 +2187,406 @@ export function Ais32IntelligencePanel({
             </>
           ) : orgSubView === "review_queue" ? (
             <div className="space-y-3" data-testid="org-authorization-review-queue">
-              {isAdmin && !isViewer && (
-                <div className="p-2.5 rounded-lg border border-amber-900/50 bg-amber-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="text-[11px] text-amber-200">
-                    Centralized Authorization Review Queue ({selectedQueueRecordIds.length} selected for same-tenant batch action)
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={batchEvidence}
-                      onChange={(e) => setBatchEvidence(e.target.value)}
-                      placeholder="Supporting evidence / ticket ref (required for explicit auth)..."
-                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 text-[11px] min-w-[260px]"
-                    />
-                    <button
-                      type="button"
-                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
-                      onClick={() => handleBatchDecideQueue("APPROVE")}
-                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-[11px] font-semibold"
-                    >
-                      Batch Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
-                      onClick={() => handleBatchDecideQueue("REQUEST_EVIDENCE")}
-                      className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white text-[11px]"
-                    >
-                      Request Evidence
-                    </button>
-                    <button
-                      type="button"
-                      disabled={batchSubmitting || selectedQueueRecordIds.length === 0}
-                      onClick={() => handleBatchDecideQueue("REJECT")}
-                      className="px-2.5 py-1 rounded bg-rose-800 hover:bg-rose-700 disabled:opacity-40 text-white text-[11px]"
-                    >
-                      Batch Reject
-                    </button>
-                  </div>
+              {/* 4-Tier Epistemic Distinction Legend */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 text-[10px]">
+                <div className="p-2 rounded border border-slate-800 bg-slate-900/60">
+                  <strong className="text-slate-200 block">1. Verified Inventory</strong>
+                  <span className="text-slate-400">CMDB/IP assets. Non-authorizing.</span>
                 </div>
-              )}
-              <div className="space-y-2 max-h-[60vh] overflow-auto">
-                {reviewQueueItems.filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter).length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400 border border-slate-800 rounded-lg">
-                    No pending authorization review queue items for current tenant filter.
-                  </div>
-                ) : (
-                  reviewQueueItems
-                    .filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter)
-                    .map((q) => {
-                      const recId = q.record_id ? String(q.record_id) : null;
-                      const isSel = recId ? selectedQueueRecordIds.includes(recId) : false;
-                      return (
-                        <div key={q.queue_item_id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs space-y-1.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {recId && q.batch_approvable && isAdmin && !isViewer && (
-                                <input
-                                  type="checkbox"
-                                  checked={isSel}
-                                  onChange={(e) =>
-                                    setSelectedQueueRecordIds((prev) =>
-                                      e.target.checked ? [...prev, recId] : prev.filter((x) => x !== recId)
-                                    )
-                                  }
-                                />
-                              )}
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-800 text-indigo-300">
-                                {q.tenant}
-                              </span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300">
-                                {q.authorization_type}
-                              </span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
-                                {q.epistemic_category}
-                              </span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300">
-                                {q.approval_eligibility}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              {recId && isAdmin && !isViewer ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDecideOrg(recId, "APPROVE")}
-                                    className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold"
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDecideOrg(recId, "REQUEST_EVIDENCE")}
-                                    className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-white text-[10px]"
-                                  >
-                                    Request Evidence
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDecideOrg(recId, "REJECT")}
-                                    className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
-                                  >
-                                    Reject
-                                  </button>
-                                </>
-                              ) : !isViewer ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrefillGapOnboarding(q)}
-                                  className="px-2 py-0.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-[10px] font-semibold"
-                                >
-                                  Onboard Authorization
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
-                            <div className="min-w-0 break-words">
-                              <span className="text-slate-500">Proposed Scope:</span>{" "}
-                              {JSON.stringify(q.proposed_scope || {})}
-                            </div>
-                            <div className="min-w-0 break-words">
-                              <span className="text-slate-500">Missing Info:</span>{" "}
-                              {(q.missing_information || []).join("; ") || "None"}
-                            </div>
-                            <div className="min-w-0 break-words">
-                              <span className="text-slate-500">Affected Incidents ({(q.affected_incidents || []).length}):</span>{" "}
-                              {(q.affected_incidents || []).slice(0, 8).join(", ") || "None"} •{" "}
-                              <span className="text-slate-500">Rules:</span> {(q.affected_rules || []).slice(0, 4).join(", ") || "N/A"}
-                            </div>
-                            <div className="min-w-0 break-words">
-                              <span className="text-slate-500">Recommended Resolution:</span> {q.recommended_resolution}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                )}
+                <div className="p-2 rounded border border-slate-800 bg-slate-900/60">
+                  <strong className="text-amber-300 block">2. Observed Activity</strong>
+                  <span className="text-slate-400">SIEM telemetry / gaps. Not authorized.</span>
+                </div>
+                <div className="p-2 rounded border border-cyan-900/60 bg-cyan-950/20">
+                  <strong className="text-cyan-300 block">3. Configured Tech Permission</strong>
+                  <span className="text-slate-400">Firewall permit policy != org auth.</span>
+                </div>
+                <div className="p-2 rounded border border-indigo-900/60 bg-indigo-950/20">
+                  <strong className="text-indigo-300 block">4. Explicit Org Authorization</strong>
+                  <span className="text-slate-400">Requires evidence + human sign-off.</span>
+                </div>
               </div>
+
+              {/* Filter, Sort & Grouping Controls */}
+              {(() => {
+                const queueTypes = Array.from(new Set(reviewQueueItems.map((q) => String(q.authorization_type || "")).filter(Boolean))).sort();
+                const visibleQueue = reviewQueueItems
+                  .filter((q) => orgTenantFilter === "ALL" || q.tenant === orgTenantFilter)
+                  .filter((q) => queueTypeFilter === "ALL" || q.authorization_type === queueTypeFilter)
+                  .slice()
+                  .sort((a, b) => {
+                    if (queueSortBy === "type") return String(a.authorization_type || "").localeCompare(String(b.authorization_type || ""));
+                    if (queueSortBy === "tenant") return String(a.tenant || "").localeCompare(String(b.tenant || ""));
+                    return Number(b.incident_impact_count || 0) - Number(a.incident_impact_count || 0);
+                  });
+
+                const selectedPreview = visibleQueue.filter((q) => q.record_id && selectedQueueRecordIds.includes(String(q.record_id)));
+                const selectedTenants = Array.from(new Set(selectedPreview.map((q) => String(q.tenant))));
+                const groupedEntries: Array<[string, Array<Record<string, any>>]> = queueGroupByTenant
+                  ? Object.entries(
+                      visibleQueue.reduce((acc: Record<string, Array<Record<string, any>>>, q) => {
+                        const t = String(q.tenant || "DEFAULT");
+                        acc[t] = acc[t] || [];
+                        acc[t].push(q);
+                        return acc;
+                      }, {})
+                    )
+                  : [["ALL_FILTERED", visibleQueue]];
+
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label="Queue Authorization Type Filter"
+                          value={queueTypeFilter}
+                          onChange={(e) => setQueueTypeFilter(e.target.value)}
+                          className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                        >
+                          <option value="ALL">All Authorization Types ({reviewQueueItems.length})</option>
+                          {queueTypes.map((t) => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Queue Sort Order"
+                          value={queueSortBy}
+                          onChange={(e) => setQueueSortBy(e.target.value as any)}
+                          className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                        >
+                          <option value="incident_impact">Sort: Incident Impact (High-Low)</option>
+                          <option value="type">Sort: Authorization Type</option>
+                          <option value="tenant">Sort: Tenant</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1 text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={queueGroupByTenant}
+                            onChange={(e) => setQueueGroupByTenant(e.target.checked)}
+                          />
+                          Group by Tenant
+                        </label>
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        {visibleQueue.length} shown • {reviewQueueSummary?.unresolved_gaps ?? 0} gap(s) • {reviewQueueSummary?.overlap_count ?? 0} overlap flag(s)
+                      </div>
+                    </div>
+
+                    {isAdmin && !isViewer && (
+                      <div className="p-2.5 rounded-lg border border-amber-900/50 bg-amber-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="text-[11px] text-amber-200">
+                          Batch Selection ({selectedQueueRecordIds.length} selected{selectedTenants.length > 0 ? ` • Tenant: ${selectedTenants.join(", ")}` : ""})
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={batchEvidence}
+                            onChange={(e) => setBatchEvidence(e.target.value)}
+                            placeholder="Supporting evidence / ticket ref (optional pre-fill)..."
+                            className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200 text-[11px] min-w-[230px]"
+                          />
+                          <button
+                            type="button"
+                            disabled={batchSubmitting || selectedQueueRecordIds.length === 0 || selectedTenants.length > 1}
+                            onClick={() => {
+                              setAuthConfirmEvidence(batchEvidence);
+                              setAuthConfirmDialog({
+                                mode: "BATCH",
+                                action: "APPROVE",
+                                recordIds: selectedQueueRecordIds,
+                                itemsPreview: selectedPreview,
+                                tenantLabel: selectedTenants[0] || "DEFAULT",
+                              });
+                            }}
+                            className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-[11px] font-semibold"
+                          >
+                            Batch Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={batchSubmitting || selectedQueueRecordIds.length === 0 || selectedTenants.length > 1}
+                            onClick={() => {
+                              setAuthConfirmEvidence(batchEvidence);
+                              setAuthConfirmDialog({
+                                mode: "BATCH",
+                                action: "REQUEST_EVIDENCE",
+                                recordIds: selectedQueueRecordIds,
+                                itemsPreview: selectedPreview,
+                                tenantLabel: selectedTenants[0] || "DEFAULT",
+                              });
+                            }}
+                            className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white text-[11px]"
+                          >
+                            Request Evidence
+                          </button>
+                          <button
+                            type="button"
+                            disabled={batchSubmitting || selectedQueueRecordIds.length === 0 || selectedTenants.length > 1}
+                            onClick={() => {
+                              setAuthConfirmEvidence(batchEvidence);
+                              setAuthConfirmDialog({
+                                mode: "BATCH",
+                                action: "REJECT",
+                                recordIds: selectedQueueRecordIds,
+                                itemsPreview: selectedPreview,
+                                tenantLabel: selectedTenants[0] || "DEFAULT",
+                              });
+                            }}
+                            className="px-2.5 py-1 rounded bg-rose-800 hover:bg-rose-700 disabled:opacity-40 text-white text-[11px]"
+                          >
+                            Batch Reject
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-3 max-h-[60vh] overflow-auto">
+                      {visibleQueue.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-slate-400 border border-slate-800 rounded-lg">
+                          No pending authorization review queue items match current filters.
+                        </div>
+                      ) : (
+                        groupedEntries.map(([grpTenant, grpItems]) => {
+                          const compatIds = grpItems
+                            .filter((q) => q.record_id && q.batch_approvable)
+                            .map((q) => String(q.record_id));
+                          return (
+                            <div key={grpTenant} className="space-y-2">
+                              {queueGroupByTenant && (
+                                <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800 text-[11px]">
+                                  <span className="font-mono font-bold text-indigo-300">
+                                    Tenant: {grpTenant} ({grpItems.length} item(s))
+                                  </span>
+                                  {isAdmin && !isViewer && compatIds.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const allIn = compatIds.every((id) => selectedQueueRecordIds.includes(id));
+                                        setSelectedQueueRecordIds(allIn ? [] : compatIds);
+                                      }}
+                                      className="px-2 py-0.5 rounded border border-indigo-700 bg-indigo-950/60 text-indigo-200 text-[10px]"
+                                    >
+                                      {compatIds.every((id) => selectedQueueRecordIds.includes(id))
+                                        ? "Clear Tenant Selection"
+                                        : `Select Compatible (${compatIds.length})`}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              {grpItems.map((q) => {
+                                const recId = q.record_id ? String(q.record_id) : null;
+                                const isSel = recId ? selectedQueueRecordIds.includes(recId) : false;
+                                const evPrevOpen = expandedEvidenceQueueId === q.queue_item_id;
+                                const isEditingQ = recId && editingQueueId === recId;
+                                return (
+                                  <div key={q.queue_item_id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs space-y-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {recId && q.batch_approvable && isAdmin && !isViewer && (
+                                          <input
+                                            type="checkbox"
+                                            checked={isSel}
+                                            onChange={(e) =>
+                                              setSelectedQueueRecordIds((prev) =>
+                                                e.target.checked ? [...prev, recId] : prev.filter((x) => x !== recId)
+                                              )
+                                            }
+                                          />
+                                        )}
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-800 text-indigo-300">
+                                          {q.tenant}
+                                        </span>
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300">
+                                          {q.authorization_type}
+                                        </span>
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                                          {q.epistemic_category}
+                                        </span>
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300">
+                                          Impact: {q.incident_impact_count ?? (q.affected_incidents || []).length} inc
+                                        </span>
+                                        {(q.overlap_warnings || []).length > 0 && (
+                                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-800 text-rose-300">
+                                            OVERLAP
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setExpandedEvidenceQueueId(evPrevOpen ? null : q.queue_item_id)}
+                                          className="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-300 text-[10px]"
+                                        >
+                                          {evPrevOpen ? "Hide Evidence" : "Evidence Preview"}
+                                        </button>
+                                        {recId && isAdmin && !isViewer ? (
+                                          <>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (isEditingQ) {
+                                                  setEditingQueueId(null);
+                                                } else {
+                                                  setEditingQueueId(recId);
+                                                  setEditQueuePattern(String(q.proposed_scope?.match_pattern || ""));
+                                                  setEditQueueRules(Array.isArray(q.proposed_scope?.allowed_rules) ? q.proposed_scope.allowed_rules.join(", ") : "");
+                                                  setEditQueueDesc(String(q.proposed_scope?.description || ""));
+                                                  setEditQueueEvidence(String(q.supporting_evidence || ""));
+                                                  setEditQueueValidUntil(q.proposed_scope?.valid_until ? String(q.proposed_scope.valid_until).slice(0, 10) : "");
+                                                }
+                                              }}
+                                              className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px]"
+                                            >
+                                              {isEditingQ ? "Cancel Edit" : "Edit Scope"}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setAuthConfirmEvidence(String(q.supporting_evidence || ""));
+                                                setAuthConfirmDialog({
+                                                  mode: "SINGLE",
+                                                  action: "APPROVE",
+                                                  recordIds: [recId],
+                                                  itemsPreview: [q],
+                                                  tenantLabel: String(q.tenant),
+                                                });
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold"
+                                            >
+                                              Approve
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setAuthConfirmEvidence("");
+                                                setAuthConfirmDialog({
+                                                  mode: "SINGLE",
+                                                  action: "REQUEST_EVIDENCE",
+                                                  recordIds: [recId],
+                                                  itemsPreview: [q],
+                                                  tenantLabel: String(q.tenant),
+                                                });
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-white text-[10px]"
+                                            >
+                                              Request Evidence
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setAuthConfirmEvidence("");
+                                                setAuthConfirmDialog({
+                                                  mode: "SINGLE",
+                                                  action: "REJECT",
+                                                  recordIds: [recId],
+                                                  itemsPreview: [q],
+                                                  tenantLabel: String(q.tenant),
+                                                });
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
+                                            >
+                                              Reject
+                                            </button>
+                                          </>
+                                        ) : !isViewer ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => handlePrefillGapOnboarding(q)}
+                                            className="px-2 py-0.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-[10px] font-semibold"
+                                          >
+                                            Onboard Authorization
+                                          </button>
+                                        ) : null}
+                                      </div>
+                                    </div>
+                                    {(q.overlap_warnings || []).length > 0 && (
+                                      <div className="p-1.5 rounded bg-rose-950/30 border border-rose-800/50 text-[10px] text-rose-200">
+                                        {q.overlap_warnings.join(" • ")}
+                                      </div>
+                                    )}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+                                      <div className="min-w-0 break-words">
+                                        <span className="text-slate-500">Proposed Scope:</span>{" "}
+                                        {JSON.stringify(q.proposed_scope || {})}
+                                      </div>
+                                      <div className="min-w-0 break-words">
+                                        <span className="text-slate-500">Missing Info:</span>{" "}
+                                        {(q.missing_information || []).join("; ") || "None"}
+                                      </div>
+                                      <div className="min-w-0 break-words">
+                                        <span className="text-slate-500">Affected Incidents ({(q.affected_incidents || []).length}):</span>{" "}
+                                        {(q.affected_incidents || []).slice(0, 8).join(", ") || "None"} •{" "}
+                                        <span className="text-slate-500">Rules:</span> {(q.affected_rules || []).slice(0, 4).join(", ") || "N/A"}
+                                      </div>
+                                      <div className="min-w-0 break-words">
+                                        <span className="text-slate-500">Recommended Resolution:</span> {q.recommended_resolution}
+                                      </div>
+                                    </div>
+                                    {evPrevOpen && q.evidence_preview && (
+                                      <div className="p-2 rounded bg-slate-950/80 border border-slate-800 text-[10px] space-y-1 text-slate-300">
+                                        <div className="text-cyan-300 font-semibold">{q.evidence_preview.epistemic_distinction_note}</div>
+                                        <div className="font-mono">
+                                          Source: {q.evidence_preview.source_system} • Reliability: {q.evidence_preview.source_reliability} • Ports: {(q.evidence_preview.observed_ports || []).join(", ") || "N/A"}
+                                        </div>
+                                        <div>Supporting Evidence: {q.evidence_preview.supporting_evidence || "None provided yet"}</div>
+                                      </div>
+                                    )}
+                                    {isEditingQ && (
+                                      <form onSubmit={(e) => handleSaveQueueScopeEdit(e, recId!)} className="grid grid-cols-1 md:grid-cols-12 gap-1.5 p-2 rounded bg-slate-950 border border-indigo-900/60 text-[10px]">
+                                        <input
+                                          type="text"
+                                          value={editQueuePattern}
+                                          onChange={(e) => setEditQueuePattern(e.target.value)}
+                                          placeholder="Editable match pattern / CIDR / entity"
+                                          className="md:col-span-4 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                                        />
+                                        <input
+                                          type="text"
+                                          value={editQueueRules}
+                                          onChange={(e) => setEditQueueRules(e.target.value)}
+                                          placeholder="Allowed rules (comma-sep)"
+                                          className="md:col-span-4 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                                        />
+                                        <input
+                                          type="date"
+                                          value={editQueueValidUntil}
+                                          onChange={(e) => setEditQueueValidUntil(e.target.value)}
+                                          className="md:col-span-2 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                                        />
+                                        <button
+                                          type="submit"
+                                          disabled={updatingOrg}
+                                          className="md:col-span-2 px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white font-semibold"
+                                        >
+                                          {updatingOrg ? "Saving..." : "Save Scope"}
+                                        </button>
+                                        <input
+                                          type="text"
+                                          value={editQueueEvidence}
+                                          onChange={(e) => setEditQueueEvidence(e.target.value)}
+                                          placeholder="Supporting evidence / ticket ref"
+                                          className="md:col-span-6 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                                        />
+                                        <input
+                                          type="text"
+                                          value={editQueueDesc}
+                                          onChange={(e) => setEditQueueDesc(e.target.value)}
+                                          placeholder="Scope justification / description"
+                                          className="md:col-span-6 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200"
+                                        />
+                                      </form>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           ) : (
             <div className="space-y-2" data-testid="org-context-audit-history">
@@ -2265,6 +2668,65 @@ export function Ais32IntelligencePanel({
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* Dedicated Authorization Approval Confirmation Dialog */}
+          {authConfirmDialog && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              data-testid="org-auth-confirm-dialog"
+            >
+              <div className="w-full max-w-xl rounded-xl border border-indigo-800 bg-slate-950 p-4 space-y-3 shadow-2xl text-xs">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span className="font-bold text-slate-100">
+                    Confirm Authorization Decision: {authConfirmDialog.action} ({authConfirmDialog.recordIds.length} record(s), Tenant: {authConfirmDialog.tenantLabel})
+                  </span>
+                  <button type="button" onClick={() => setAuthConfirmDialog(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-2 rounded bg-cyan-950/30 border border-cyan-800/60 text-[11px] text-cyan-200">
+                  Epistemic Policy: Approving a <strong>CONFIGURED_TECHNICAL_PERMISSION</strong> (firewall permit) records policy visibility only and NEVER automatically creates an organizational authorization. Explicit authorizations require authoritative supporting evidence.
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 font-mono text-[10px] border border-slate-800 rounded p-2 bg-slate-900/60">
+                  {authConfirmDialog.itemsPreview.map((it) => (
+                    <div key={it.queue_item_id} className="flex justify-between gap-2 text-slate-300">
+                      <span className="truncate">{it.authorization_type} • {it.proposed_scope?.match_pattern || it.proposed_scope?.context_value}</span>
+                      <span className="shrink-0 text-indigo-300">{it.epistemic_category}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-semibold text-slate-200">
+                    Supporting Evidence / Reason / Ticket Reference
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={authConfirmEvidence}
+                    onChange={(e) => setAuthConfirmEvidence(e.target.value)}
+                    placeholder="e.g., CHG-4412, CMDB ticket, or evidence request reason..."
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-1 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setAuthConfirmDialog(null)}
+                    className="px-3 py-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={batchSubmitting}
+                    onClick={handleConfirmAuthDecision}
+                    className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold"
+                  >
+                    {batchSubmitting ? "Applying..." : `Confirm ${authConfirmDialog.action}`}
+                  </button>
+                </div>
               </div>
             </div>
           )}
