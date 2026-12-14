@@ -193,6 +193,13 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "Denied outbound IPS signature (`PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY`) with `action=dropped`/`blocked` and `bytes_received=0` NEVER establishes `operational_impact=CONFIRMED`; without corroborated external malicious TI or confirmed internal compromise -> MUST output `REQUIRES_ATTENTION` (`operational_impact='NOT_DETECTED'`, `authorization_status='UNKNOWN'`). "
         "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
     ),
+    "NETWORK_RECONNAISSANCE": (
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Never use distinct port count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
+        "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
+        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with bidirectional bytes and zero TI/policy prohibition -> `FALSE_POSITIVE` (normal web/DNS traffic); "
+        "(3) Multi-port probing targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900` — NEVER ports `53, 587, 3333` or random ephemeral ports) OR corroborated TI IOCs without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`; "
+        "(4) Unanswered/timeout/rst scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
+    ),
     "NETWORK_SCAN": (
         "ARCHETYPE (NETWORK_SCAN): Never use distinct port count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
         "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
@@ -201,7 +208,7 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "(4) Unanswered/timeout/denied scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "WEB_FILTER_POLICY": (
-        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`security.action=blocked`/`denied`, `bytes_received_total=0`) ONLY to ordinary benign categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE`. "
+        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`security.action=blocked`/`denied`, `bytes_received_total=0`) ONLY to ordinary benign categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE` (NEVER claim traffic is 'allowed by policy' unless `Section 5` shows verified policy). "
         "ONLY when `FACT-HIGH-RISK-WEB-CATEGORIES` or `webCategory` contains a high-risk/bypass category (`Proxy Avoidance`, `Anonymizer`, `Phishing`, `Malicious`, `Botnet`, `Hacking`, `Cryptomining`, `Dynamic DNS`), OR traffic is permitted (`allowed`/`pass`) to a high-risk category, OR corroborated TI IOC exists -> `TRUE_POSITIVE`. "
         "If `MISSING_CORE_FIELD:security.action` is flagged (e.g. `raw_events=0`), NEVER invent or claim 'Blocked request' -> output `REQUIRES_ATTENTION`."
     ),

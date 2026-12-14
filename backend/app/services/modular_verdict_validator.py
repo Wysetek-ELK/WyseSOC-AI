@@ -732,16 +732,37 @@ class ModularVerdictValidator:
                     and bool(fw_fact)
                     and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
                 )
+                restricted_recon_ports = {"21", "22", "23", "25", "110", "111", "135", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                obs_ports_recon = (
+                    {str(p).strip() for p in ports_fact.keys()}
+                    if isinstance(ports_fact, dict) and ports_fact
+                    else set()
+                )
+                reason_l_recon = model_reason.lower()
+                hallucinated_restricted_recon = (
+                    use_ais42f
+                    and ("restricted" in reason_l_recon and "port" in reason_l_recon)
+                    and bool(obs_ports_recon)
+                    and not (obs_ports_recon & restricted_recon_ports)
+                )
                 int_to_ext_unanswered_scan = (
                     use_ais42f
                     and isinstance(scope_fact, dict)
                     and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_EXTERNAL"}
-                    and (br_fact is None or br_fact == 0)
                     and isinstance(fw_fact, dict)
                     and bool(fw_fact)
-                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "timeout") for k in fw_fact.keys())
+                    and all(str(k).lower() in ("deny", "denied", "block", "blocked", "drop", "dropped", "timeout", "server-rst", "client-rst") for k in fw_fact.keys())
+                    and ((br_fact is None or br_fact == 0) or not (obs_ports_recon & restricted_recon_ports))
                 )
-                if au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim and only_web_dns_ports and no_fw_deny and (isinstance(br_fact, (int, float)) and br_fact > 0):
+                if hallucinated_restricted_recon:
+                    final_verdict = "REQUIRES_ATTENTION"
+                    validation_status = "REJECTED"
+                    reason_codes.append("HALLUCINATED_RESTRICTED_PORT")
+                    failed_check = "NETWORK_SCAN_RESTRICTED_PORT_GROUNDING"
+                    failure_severity = "HIGH"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = "Claimed restricted admin service ports are absent from observed destination port distribution."
+                elif au_raw != "VERIFIED_UNAUTHORIZED" and not has_ti_claim and only_web_dns_ports and no_fw_deny and (isinstance(br_fact, (int, float)) and br_fact > 0):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "INSUFFICIENT_EVIDENCE"
                     reason_codes.append("TP_CRITERIA_UNSATISFIED")
