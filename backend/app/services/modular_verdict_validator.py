@@ -546,6 +546,7 @@ class ModularVerdictValidator:
         # 7. Archetype-Aware Criteria & Authorization Validation (No endpoint coupling!)
         available_fields = {r.source_field for r in normalization_result.records if r.observed_value not in (None, "", "null")}
         grounded_claims = [c for c in claim_grounding.claims if c.is_grounded]
+        au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
         has_org_auth = bool(org_context and org_context.get("authorizes_activity") is True)
         has_org_prohibition = bool(
             org_context
@@ -927,7 +928,7 @@ class ModularVerdictValidator:
                         "Blocked/dropped IPS attempt with zero received bytes cannot assert operational_impact=CONFIRMED."
                     )
                 elif (
-                    ("out_deny" in rule_id_l or "ips_out_deny" in rule_id_l)
+                    (use_ais42f or "out_deny" in rule_id_l or "ips_out_deny" in rule_id_l)
                     and all_dropped_ips
                     and (br_fact_ips is None or br_fact_ips == 0)
                     and not has_ti_ips
@@ -1390,8 +1391,7 @@ class ModularVerdictValidator:
                                     or (isinstance(facts_map.get("FACT-DIST-BYTES-RECV"), (int, float)) and facts_map["FACT-DIST-BYTES-RECV"] == 0)
                                 )
                                 has_specific_benign_evidence = (not (use_ais42f and has_high_risk_web_cat)) and bool(
-                                    (has_web_cat and has_zero_recv)
-                                    or (use_ais42d and has_web_cat and is_blocked_web)
+                                    has_web_cat and has_zero_recv and (is_blocked_web or not use_ais42d)
                                 )
                             elif canon_arch == "AUTHENTICATION_SECURITY":
                                 ev_types_fp = cls._event_level_event_types(normalization_result.records, rule_id_l)
@@ -1672,7 +1672,13 @@ class ModularVerdictValidator:
                                     )
                                     for c in grounded_claims
                                 )
-                                if web_ports_only and no_deny and browsing_svc and isinstance(br_fact, (int, float)) and br_fact > 0 and has_web_scan_claim:
+                                dst_ip_cnt_recon = facts_map.get("FACT-DIST-DEST-IPS")
+                                bounded_dst_fanout = (
+                                    not use_ais42f
+                                    or not isinstance(dst_ip_cnt_recon, (int, float))
+                                    or int(dst_ip_cnt_recon) <= 25
+                                )
+                                if web_ports_only and no_deny and browsing_svc and bounded_dst_fanout and isinstance(br_fact, (int, float)) and br_fact > 0 and has_web_scan_claim:
                                     has_specific_benign_evidence = True
                         else:
                             # Allow FP if grounded claims show specific benign web/policy/telemetry justification

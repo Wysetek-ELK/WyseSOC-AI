@@ -328,3 +328,75 @@ def test_deterministic_high_risk_web_and_sample_cap_facts():
     fact_ids = {f.fact_id for f in facts}
     assert "FACT-HIGH-RISK-WEB-CATEGORIES" in fact_ids
     assert "FACT-DIST-SAMPLE-CAP-TRIGGER" in fact_ids
+
+
+def test_validator_web_filter_tp_and_dropped_ips_no_nameerror():
+    from app.services.evidence_preflight_validator import EvidencePreflightValidator
+    from app.services.model_claim_extractor import ModelClaimExtractor
+    from app.services.modular_verdict_validator import ModularVerdictValidator
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+    from app.services.universal_prompt_engine import UniversalPromptEngine
+
+    rule = Rule(
+        rule_id="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        name="Website access policy violation: Same Source Same Dest",
+        event_type="PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        severity="MEDIUM",
+        status="ENABLED",
+        source_type="AUTHORITATIVE_XML",
+        current_version_number=1,
+        pattern_logic="IF Event Type = FortiGate-web-ftgd-cat-blk WHERE COUNT(*) >= 5 GROUP BY Source IP Time window: in any 5 minute time window",
+        raw_rule_text="IF Event Type = FortiGate-web-ftgd-cat-blk WHERE COUNT(*) >= 5 GROUP BY Source IP Time window: in any 5 minute time window",
+        organization_scope="GLOBAL",
+    )
+    inc = Incident(
+        incident_id="9916135",
+        title="Website access policy violation",
+        event_type=rule.rule_id,
+        customer="GDC_NOC",
+        raw_payload={"incidentId": "9916135", "eventType": rule.rule_id},
+    )
+    ev_list = [
+        {
+            "event_id": f"wf-{i}",
+            "event_type": "FortiGate-web-ftgd-cat-blk",
+            "raw_log": 'srcip=172.25.28.36 dstip=142.251.156.7 dstport=443 action="blocked" catdesc="Advertising" sentbyte=100 rcvdbyte=0',
+        }
+        for i in range(6)
+    ]
+    norm_res, _, _ = UniversalPromptEngine.prepare_canonical_incident(
+        incident=inc, rule=rule, fortisiem_incident_id="9916135", raw_events_override=ev_list
+    )
+    norm_events, _, _ = DeterministicEvidenceNormalizer.normalize_events(incident_id="9916135", raw_events=ev_list)
+    _, facts = DeterministicMathEngine.compute_multi_event_distribution_summary(events=norm_events, incident_metadata={})
+    dyn_contract = RuleIntelligenceEngine.build_dynamic_contract(rule=rule)
+    leg_contract = RuleIntelligenceEngine.to_legacy_evidence_contract(dyn_contract, force_approved_for_eval=True)
+    preflight = EvidencePreflightValidator.validate_preflight("9916135", leg_contract, norm_res, allow_simulation=True)
+    act_ev_id = next(r.evidence_id for r in norm_res.records if r.source_field == "security.action")
+    mo = {
+        "verdict": "TRUE_POSITIVE",
+        "confidence": 80,
+        "detection_validity": "CONFIRMED",
+        "activity_characterization": "SUSPICIOUS",
+        "operational_impact": "NOT_DETECTED",
+        "authorization_status": "UNKNOWN",
+        "reason": "Blocked advertising access without authorization.",
+        "supporting_claims": [{"field": "security.action", "asserted_value": "blocked", "evidence_ids": [act_ev_id]}],
+    }
+    cg = ModelClaimExtractor.extract_and_ground_claims("9916135", mo, norm_res, candidate_grounding=True, deterministic_facts=facts)
+    vr = ModularVerdictValidator.validate(
+        incident_id="9916135",
+        proposed_verdict="TRUE_POSITIVE",
+        raw_model_confidence=80.0,
+        preflight=preflight,
+        claim_grounding=cg,
+        normalization_result=norm_res,
+        legacy_contract=leg_contract,
+        dynamic_contract=dyn_contract,
+        org_context={"context_status": "UNKNOWN", "matched_records": []},
+        model_output=mo,
+        candidate_profile="AIS42H-CANDIDATE",
+        deterministic_facts=facts,
+    )
+    assert vr.final_verdict == "REQUIRES_ATTENTION"
+    assert vr.failed_check == "WEB_FILTER_BENIGN_BLOCKED_CHECK"
