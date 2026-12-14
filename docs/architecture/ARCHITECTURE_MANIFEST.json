@@ -1,6 +1,6 @@
 {
   "document_title": "Current Verdictum AI Intelligence Architecture",
-  "architecture_revision": "AIS 4.2f \u2014 Intelligence Semantic Correction, Verified Authorization Onboarding, Contract Certification Closeout & Validator Precision",
+  "architecture_revision": "AIS 4.2g \u2014 Organizational Intelligence Discovery, Assisted Onboarding, Manual Action Reconciliation, Evidence Recovery & Verdict Recovery",
   "repository_path": "docs/architecture/CURRENT_VERDICTUM_AI_INTELLIGENCE_ARCHITECTURE.md",
   "companion_documents": [
     "docs/architecture/VERDICTUM_AI_ENTERPRISE_PRODUCTION_ARCHITECTURE.md",
@@ -9,13 +9,13 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "6318153e9892c20ab7c10e07e78473cb09a4fdc47d74dec83a1221046220b648",
+  "document_sha256": "579a9e9d451d7b4abfcc7320b6b6f57340c56c589cd6c539b49204d76aa0094e",
   "source_git_branch": "feat/vim-1.0-infrastructure-monitoring",
-  "source_git_base_commit": "b616bceb",
-  "last_verified_timestamp": "2026-12-14T04:50:00Z",
+  "source_git_base_commit": "f1fc8ba0",
+  "last_verified_timestamp": "2026-12-14T08:45:00Z",
   "kanban_document_id": "doc-9",
   "kanban_card_id": "VAI-5",
-  "implementation_task_id": "VAI-68",
-  "implementation_phase": "AIS_4_2F_SEMANTIC_VALIDATOR_AND_AUTHORIZATION",
+  "implementation_task_id": "VAI-70",
+  "implementation_phase": "AIS_4_2G_DISCOVERY_ONBOARDING_RECOVERY_AND_CLOSEOUT",
   "permanent_standard_location": "AGENTS.md"
 }
