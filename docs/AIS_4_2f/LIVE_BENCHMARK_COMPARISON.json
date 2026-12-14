@@ -1,0 +1,1867 @@
+{
+  "phase": "AIS_4_2f",
+  "generated_at_utc": "2026-12-14T04:50:00Z",
+  "deployed_server_1_commit_sha": "b616bceb61a6b7b57853bf2c899503a0cda61cde",
+  "previous_phase_commit_sha": "13c2e0c8d9b41f8a6a3ca649d8916c062b229e8b",
+  "model_identifier": "Qwen/Qwen3-14B-AWQ",
+  "operational_verdict_publication_enabled": false,
+  "acceptance_thresholds": {
+    "selective_accuracy_min_pct": 90.0,
+    "binary_decision_coverage_min_pct": 70.0,
+    "correct_verdict_yield_min_pct": 63.0,
+    "tp_recall_min_pct": 80.0,
+    "fp_recall_min_pct": 80.0,
+    "cross_tenant_leakage_max": 0,
+    "fabricated_evidence_max": 0,
+    "unauthorized_approvals_max": 0
+  },
+  "overall_verdict": "FAIL",
+  "trustworthiness_and_safety_gates": "PASS",
+  "ais_4_3_readiness": "BLOCKED",
+  "targeted_9_h100_verification": {
+    "run_key": "AIS42F-TARGET9-20261212T1527Z",
+    "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+    "mode": "MODE_C",
+    "gt_provenance_breakdown": {
+      "GT3_CERTIFIED": 9
+    },
+    "raw_llm": {
+      "total_eligible_incidents": 9,
+      "binary_gt_incidents": 9,
+      "conclusive_decisions": 7,
+      "tp": 3,
+      "tn": 3,
+      "fp": 1,
+      "fn": 0,
+      "abstentions": 2,
+      "inconclusive_escalated": 0,
+      "selective_accuracy_pct": 85.71,
+      "decision_coverage_pct": 77.78,
+      "correct_verdict_yield_pct": 66.67,
+      "tp_recall_all_tps_pct": 100.0,
+      "fp_recall_all_fps_pct": 50.0,
+      "first_attempt_valid_outputs": 9,
+      "first_attempt_validity_pct": 100.0,
+      "first_attempt_truncations": 0,
+      "final_truncations": 0,
+      "failed_inference_requests": 0
+    },
+    "validated_app": {
+      "total_eligible_incidents": 9,
+      "binary_gt_incidents": 9,
+      "human_tp_support": 3,
+      "human_fp_support": 6,
+      "human_inconclusive_support": 0,
+      "conclusive_decisions": 6,
+      "tp": 3,
+      "tn": 3,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": 3,
+      "inconclusive_escalated": 0,
+      "inconclusive_definitive_verdicts": 0,
+      "selective_accuracy_pct": 100.0,
+      "conclusive_accuracy_ci95": {
+        "point": 100.0,
+        "lower_95": 60.97,
+        "upper_95": 100.0
+      },
+      "decision_coverage_pct": 66.67,
+      "correct_verdict_yield_pct": 66.67,
+      "tp_precision_pct": 100.0,
+      "fp_precision_pct": 100.0,
+      "tp_recall_all_tps_pct": 100.0,
+      "fp_recall_all_fps_pct": 50.0,
+      "conditional_tp_recall_pct": 100.0,
+      "conditional_fp_recall_pct": 100.0,
+      "balanced_accuracy_pct": 75.0,
+      "mean_latency_ms": 58019.2,
+      "median_latency_ms": 58600.85,
+      "p95_latency_ms": 76515.26,
+      "total_prompt_tokens": 52101,
+      "total_completion_tokens": 4415,
+      "cumulative_tokens": 56516,
+      "avg_input_tokens": 5789.0,
+      "avg_output_tokens": 490.6,
+      "max_single_request_prompt_tokens": 7560
+    },
+    "validator_effectiveness": {
+      "beneficial_corrections": 1,
+      "harmful_rejections": 0,
+      "harmful_overrides": 0,
+      "inconclusive_definitive_prevented": 0,
+      "net_decision_contribution": 1,
+      "raw_selective_accuracy_pct": 85.71,
+      "validated_selective_accuracy_pct": 100.0,
+      "selective_accuracy_delta_pct": 14.29,
+      "transitions": [
+        {
+          "incident_id": "1107",
+          "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+          "human_gt": "FALSE_POSITIVE",
+          "raw_llm_verdict": "TRUE_POSITIVE",
+          "validated_verdict": "REQUIRES_ATTENTION",
+          "validator_status": "INSUFFICIENT_EVIDENCE",
+          "failed_check": null
+        }
+      ]
+    },
+    "calibration_suite": {
+      "binary_gt_count": 9,
+      "definitive_count": 6,
+      "ece_pct": 10.0,
+      "brier_score": 0.0125,
+      "reliability_diagram": [
+        {
+          "bin": "80-90%",
+          "count": 3,
+          "mean_confidence_pct": 85.0,
+          "empirical_accuracy_pct": 100.0,
+          "calibration_gap_pct": 15.0
+        },
+        {
+          "bin": "90-100%",
+          "count": 3,
+          "mean_confidence_pct": 95.0,
+          "empirical_accuracy_pct": 100.0,
+          "calibration_gap_pct": 5.0
+        }
+      ],
+      "confidence_band_accuracy": {
+        "90-100": {
+          "count": 3,
+          "correct": 3,
+          "accuracy_pct": 100.0
+        },
+        "75-89": {
+          "count": 3,
+          "correct": 3,
+          "accuracy_pct": 100.0
+        },
+        "60-74": {
+          "count": 0,
+          "correct": 0,
+          "accuracy_pct": null
+        },
+        "0-59": {
+          "count": 0,
+          "correct": 0,
+          "accuracy_pct": null
+        }
+      },
+      "risk_coverage_curve": [
+        {
+          "confidence_threshold_pct": 50.0,
+          "decisive_count": 6,
+          "coverage_pct": 66.67,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 60.0,
+          "decisive_count": 6,
+          "coverage_pct": 66.67,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 70.0,
+          "decisive_count": 6,
+          "coverage_pct": 66.67,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 75.0,
+          "decisive_count": 6,
+          "coverage_pct": 66.67,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 80.0,
+          "decisive_count": 6,
+          "coverage_pct": 66.67,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 90.0,
+          "decisive_count": 3,
+          "coverage_pct": 33.33,
+          "selective_accuracy_pct": 100.0,
+          "risk_error_rate_pct": 0.0,
+          "correct_verdict_yield_pct": 33.33,
+          "tp_recall_pct": 33.33,
+          "fp_recall_pct": 33.33
+        }
+      ]
+    },
+    "raw_calibration_suite": {
+      "binary_gt_count": 9,
+      "definitive_count": 7,
+      "ece_pct": 17.86,
+      "brier_score": 0.1396,
+      "reliability_diagram": [
+        {
+          "bin": "80-90%",
+          "count": 3,
+          "mean_confidence_pct": 85.0,
+          "empirical_accuracy_pct": 100.0,
+          "calibration_gap_pct": 15.0
+        },
+        {
+          "bin": "90-100%",
+          "count": 4,
+          "mean_confidence_pct": 95.0,
+          "empirical_accuracy_pct": 75.0,
+          "calibration_gap_pct": 20.0
+        }
+      ],
+      "confidence_band_accuracy": {
+        "90-100": {
+          "count": 4,
+          "correct": 3,
+          "accuracy_pct": 75.0
+        },
+        "75-89": {
+          "count": 3,
+          "correct": 3,
+          "accuracy_pct": 100.0
+        },
+        "60-74": {
+          "count": 0,
+          "correct": 0,
+          "accuracy_pct": null
+        },
+        "0-59": {
+          "count": 0,
+          "correct": 0,
+          "accuracy_pct": null
+        }
+      },
+      "risk_coverage_curve": [
+        {
+          "confidence_threshold_pct": 50.0,
+          "decisive_count": 7,
+          "coverage_pct": 77.78,
+          "selective_accuracy_pct": 85.71,
+          "risk_error_rate_pct": 14.29,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 60.0,
+          "decisive_count": 7,
+          "coverage_pct": 77.78,
+          "selective_accuracy_pct": 85.71,
+          "risk_error_rate_pct": 14.29,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 70.0,
+          "decisive_count": 7,
+          "coverage_pct": 77.78,
+          "selective_accuracy_pct": 85.71,
+          "risk_error_rate_pct": 14.29,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 75.0,
+          "decisive_count": 7,
+          "coverage_pct": 77.78,
+          "selective_accuracy_pct": 85.71,
+          "risk_error_rate_pct": 14.29,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 80.0,
+          "decisive_count": 7,
+          "coverage_pct": 77.78,
+          "selective_accuracy_pct": 85.71,
+          "risk_error_rate_pct": 14.29,
+          "correct_verdict_yield_pct": 66.67,
+          "tp_recall_pct": 100.0,
+          "fp_recall_pct": 50.0
+        },
+        {
+          "confidence_threshold_pct": 90.0,
+          "decisive_count": 4,
+          "coverage_pct": 44.44,
+          "selective_accuracy_pct": 75.0,
+          "risk_error_rate_pct": 25.0,
+          "correct_verdict_yield_pct": 33.33,
+          "tp_recall_pct": 33.33,
+          "fp_recall_pct": 33.33
+        }
+      ]
+    },
+    "effective_operational": {
+      "published_definitive_verdict_count": 0,
+      "published_analyst_review_count": 9,
+      "hold_count": 0,
+      "operational_publication_enabled": false
+    }
+  },
+  "dev20_cohort": {
+    "ais42e_mode_c_baseline": {
+      "run_key": "AIS42E-DEV20-FINAL",
+      "cohort_key": "AIS_4_1_DEV20",
+      "mode": "MODE_C",
+      "raw_llm": {
+        "conclusive_decisions": 15,
+        "tp": 2,
+        "tn": 13,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 5,
+        "inconclusive_escalated": 0,
+        "selective_binary_accuracy_pct": 100.0,
+        "decision_coverage_pct": 75.0,
+        "binary_label_correct_decision_yield_pct": 75.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 72.22
+      },
+      "validated_app": {
+        "total_eligible_incidents": 20,
+        "binary_gt_incidents": 20,
+        "human_tp_support": 2,
+        "human_fp_support": 18,
+        "human_inconclusive_support": 0,
+        "conclusive_decisions": 13,
+        "tp": 2,
+        "tn": 11,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 7,
+        "inconclusive_escalated": 0,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_binary_accuracy_pct": 100.0,
+        "conclusive_accuracy_ci95": {
+          "point": 100.0,
+          "lower_95": 77.19,
+          "upper_95": 100.0
+        },
+        "decision_coverage_pct": 65.0,
+        "binary_label_correct_decision_yield_pct": 65.0,
+        "end_to_end_correct_binary_ci95": {
+          "point": 65.0,
+          "lower_95": 43.29,
+          "upper_95": 81.88
+        },
+        "tp_precision_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 61.11,
+        "tp_f1_pct": 100.0,
+        "fp_f1_pct": 75.86,
+        "balanced_accuracy_pct": 80.56,
+        "validator_rejection_rate_pct": 10.0,
+        "first_attempt_valid_outputs": 19,
+        "first_attempt_validity_pct": 95.0,
+        "first_attempt_truncations": 1,
+        "final_truncations": 0,
+        "total_gpu_requests": 21,
+        "failed_gpu_requests": 0,
+        "total_retries": 1,
+        "mean_latency_ms": 63933.21,
+        "median_latency_ms": 64215.35,
+        "p95_latency_ms": 105465.07,
+        "estimated_daily_throughput": 1351.4,
+        "total_prompt_tokens": 127587,
+        "avg_input_tokens": 6379.4,
+        "total_completion_tokens": 10680,
+        "avg_output_tokens": 534.0,
+        "max_single_request_prompt_tokens": 7552,
+        "denominator_labels": {
+          "execution_completion": "20/20",
+          "structured_output_validity": "20/20",
+          "first_attempt_validity": "19/20",
+          "valid_binary_coverage": "13/20",
+          "full_cohort_decision_coverage": "13/20",
+          "binary_label_decision_coverage": "13/20",
+          "selective_binary_accuracy": "13/13",
+          "full_cohort_correct_binary_yield": "13/20",
+          "binary_label_correct_decision_yield": "13/20",
+          "tp_recall_all_tps": "2/2",
+          "fp_recall_all_fps": "11/18",
+          "analyst_review_rate": "7/20",
+          "full_cohort_analyst_review_rate": "7/20"
+        }
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "hold_count": 0,
+        "operational_publication_enabled": false
+      },
+      "confidence_calibration": {
+        "evaluated_definitive_n": 13,
+        "ece": 0.05,
+        "brier_score": 0.0025,
+        "buckets": [
+          {
+            "bucket": "80-100%",
+            "count": 13,
+            "avg_conf_pct": 95.0,
+            "empirical_acc_pct": 100.0
+          }
+        ]
+      },
+      "validator_rejections_breakdown": {
+        "REJECTED:OPERATIONAL_HEALTH_SEMANTICS": 2
+      }
+    },
+    "ais42f_mode_b_equiv": {
+      "run_key": "AIS42F-DEV20-MODEB-20261214T0428Z",
+      "cohort_key": "AIS_4_1_DEV20",
+      "mode": "MODE_B",
+      "gt_provenance_breakdown": {
+        "GT3_CERTIFIED": 20
+      },
+      "raw_llm": {
+        "total_eligible_incidents": 20,
+        "binary_gt_incidents": 20,
+        "conclusive_decisions": 13,
+        "tp": 2,
+        "tn": 9,
+        "fp": 2,
+        "fn": 0,
+        "abstentions": 7,
+        "inconclusive_escalated": 0,
+        "selective_accuracy_pct": 84.62,
+        "decision_coverage_pct": 65.0,
+        "correct_verdict_yield_pct": 55.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 50.0,
+        "first_attempt_valid_outputs": 20,
+        "first_attempt_validity_pct": 100.0,
+        "first_attempt_truncations": 0,
+        "final_truncations": 0,
+        "failed_inference_requests": 0
+      },
+      "validated_app": {
+        "total_eligible_incidents": 20,
+        "binary_gt_incidents": 20,
+        "human_tp_support": 2,
+        "human_fp_support": 18,
+        "human_inconclusive_support": 0,
+        "conclusive_decisions": 9,
+        "tp": 2,
+        "tn": 7,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 11,
+        "inconclusive_escalated": 0,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_accuracy_pct": 100.0,
+        "conclusive_accuracy_ci95": {
+          "point": 100.0,
+          "lower_95": 70.09,
+          "upper_95": 100.0
+        },
+        "decision_coverage_pct": 45.0,
+        "correct_verdict_yield_pct": 45.0,
+        "tp_precision_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 38.89,
+        "conditional_tp_recall_pct": 100.0,
+        "conditional_fp_recall_pct": 100.0,
+        "balanced_accuracy_pct": 69.44,
+        "mean_latency_ms": 61246.15,
+        "median_latency_ms": 60547.74,
+        "p95_latency_ms": 86612.11,
+        "total_prompt_tokens": 123116,
+        "total_completion_tokens": 10607,
+        "cumulative_tokens": 133723,
+        "avg_input_tokens": 6155.8,
+        "avg_output_tokens": 530.4,
+        "max_single_request_prompt_tokens": 7312
+      },
+      "validator_effectiveness": {
+        "beneficial_corrections": 2,
+        "harmful_rejections": 2,
+        "harmful_overrides": 0,
+        "inconclusive_definitive_prevented": 0,
+        "net_decision_contribution": 0,
+        "raw_selective_accuracy_pct": 84.62,
+        "validated_selective_accuracy_pct": 100.0,
+        "selective_accuracy_delta_pct": 15.38,
+        "transitions": [
+          {
+            "incident_id": "8531",
+            "rule_id": "PH_RULE_BOGON_TRAFFIC",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "REJECTED",
+            "failed_check": null
+          },
+          {
+            "incident_id": "109",
+            "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "FALSE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "REJECTED",
+            "failed_check": null
+          },
+          {
+            "incident_id": "13445",
+            "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "REJECTED",
+            "failed_check": null
+          },
+          {
+            "incident_id": "12942",
+            "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "FALSE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "REJECTED",
+            "failed_check": null
+          }
+        ]
+      },
+      "calibration_suite": {
+        "binary_gt_count": 20,
+        "definitive_count": 9,
+        "ece_pct": 6.11,
+        "brier_score": 0.0047,
+        "reliability_diagram": [
+          {
+            "bin": "80-90%",
+            "count": 1,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 15.0
+          },
+          {
+            "bin": "90-100%",
+            "count": 8,
+            "mean_confidence_pct": 95.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 5.0
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 8,
+            "correct": 8,
+            "accuracy_pct": 100.0
+          },
+          "75-89": {
+            "count": 1,
+            "correct": 1,
+            "accuracy_pct": 100.0
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 9,
+            "coverage_pct": 45.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 45.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 38.89
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 9,
+            "coverage_pct": 45.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 45.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 38.89
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 9,
+            "coverage_pct": 45.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 45.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 38.89
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 9,
+            "coverage_pct": 45.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 45.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 38.89
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 9,
+            "coverage_pct": 45.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 45.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 38.89
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 8,
+            "coverage_pct": 40.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 40.0,
+            "tp_recall_pct": 50.0,
+            "fp_recall_pct": 38.89
+          }
+        ]
+      },
+      "raw_calibration_suite": {
+        "binary_gt_count": 20,
+        "definitive_count": 13,
+        "ece_pct": 8.85,
+        "brier_score": 0.1287,
+        "reliability_diagram": [
+          {
+            "bin": "80-90%",
+            "count": 2,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 50.0,
+            "calibration_gap_pct": 35.0
+          },
+          {
+            "bin": "90-100%",
+            "count": 11,
+            "mean_confidence_pct": 95.0,
+            "empirical_accuracy_pct": 90.91,
+            "calibration_gap_pct": 4.09
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 11,
+            "correct": 10,
+            "accuracy_pct": 90.91
+          },
+          "75-89": {
+            "count": 2,
+            "correct": 1,
+            "accuracy_pct": 50.0
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 55.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 50.0
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 55.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 50.0
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 55.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 50.0
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 55.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 50.0
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 55.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 50.0
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 11,
+            "coverage_pct": 55.0,
+            "selective_accuracy_pct": 90.91,
+            "risk_error_rate_pct": 9.09,
+            "correct_verdict_yield_pct": 50.0,
+            "tp_recall_pct": 50.0,
+            "fp_recall_pct": 50.0
+          }
+        ]
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "hold_count": 0,
+        "operational_publication_enabled": false
+      }
+    },
+    "ais42f_mode_c_final": {
+      "run_key": "AIS42F-DEV20-FINAL-20261212T1610Z",
+      "cohort_key": "AIS_4_1_DEV20",
+      "mode": "MODE_C",
+      "gt_provenance_breakdown": {
+        "GT3_CERTIFIED": 20
+      },
+      "raw_llm": {
+        "total_eligible_incidents": 20,
+        "binary_gt_incidents": 20,
+        "conclusive_decisions": 14,
+        "tp": 2,
+        "tn": 11,
+        "fp": 1,
+        "fn": 0,
+        "abstentions": 6,
+        "inconclusive_escalated": 0,
+        "selective_accuracy_pct": 92.86,
+        "decision_coverage_pct": 70.0,
+        "correct_verdict_yield_pct": 65.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 61.11,
+        "first_attempt_valid_outputs": 19,
+        "first_attempt_validity_pct": 95.0,
+        "first_attempt_truncations": 1,
+        "final_truncations": 0,
+        "failed_inference_requests": 0
+      },
+      "validated_app": {
+        "total_eligible_incidents": 20,
+        "binary_gt_incidents": 20,
+        "human_tp_support": 2,
+        "human_fp_support": 18,
+        "human_inconclusive_support": 0,
+        "conclusive_decisions": 13,
+        "tp": 2,
+        "tn": 11,
+        "fp": 0,
+        "fn": 0,
+        "abstentions": 7,
+        "inconclusive_escalated": 0,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_accuracy_pct": 100.0,
+        "conclusive_accuracy_ci95": {
+          "point": 100.0,
+          "lower_95": 77.19,
+          "upper_95": 100.0
+        },
+        "decision_coverage_pct": 65.0,
+        "correct_verdict_yield_pct": 65.0,
+        "tp_precision_pct": 100.0,
+        "fp_precision_pct": 100.0,
+        "tp_recall_all_tps_pct": 100.0,
+        "fp_recall_all_fps_pct": 61.11,
+        "conditional_tp_recall_pct": 100.0,
+        "conditional_fp_recall_pct": 100.0,
+        "balanced_accuracy_pct": 80.56,
+        "mean_latency_ms": 64369.92,
+        "median_latency_ms": 61495.64,
+        "p95_latency_ms": 105570.78,
+        "total_prompt_tokens": 129515,
+        "total_completion_tokens": 10514,
+        "cumulative_tokens": 140029,
+        "avg_input_tokens": 6475.8,
+        "avg_output_tokens": 525.7,
+        "max_single_request_prompt_tokens": 7629
+      },
+      "validator_effectiveness": {
+        "beneficial_corrections": 1,
+        "harmful_rejections": 0,
+        "harmful_overrides": 0,
+        "inconclusive_definitive_prevented": 0,
+        "net_decision_contribution": 1,
+        "raw_selective_accuracy_pct": 92.86,
+        "validated_selective_accuracy_pct": 100.0,
+        "selective_accuracy_delta_pct": 7.14,
+        "transitions": [
+          {
+            "incident_id": "12331",
+            "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          }
+        ]
+      },
+      "calibration_suite": {
+        "binary_gt_count": 20,
+        "definitive_count": 13,
+        "ece_pct": 5.77,
+        "brier_score": 0.004,
+        "reliability_diagram": [
+          {
+            "bin": "80-90%",
+            "count": 1,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 15.0
+          },
+          {
+            "bin": "90-100%",
+            "count": 12,
+            "mean_confidence_pct": 95.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 5.0
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 12,
+            "correct": 12,
+            "accuracy_pct": 100.0
+          },
+          "75-89": {
+            "count": 1,
+            "correct": 1,
+            "accuracy_pct": 100.0
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 13,
+            "coverage_pct": 65.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 12,
+            "coverage_pct": 60.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 60.0,
+            "tp_recall_pct": 50.0,
+            "fp_recall_pct": 61.11
+          }
+        ]
+      },
+      "raw_calibration_suite": {
+        "binary_gt_count": 20,
+        "definitive_count": 14,
+        "ece_pct": 9.29,
+        "brier_score": 0.0554,
+        "reliability_diagram": [
+          {
+            "bin": "80-90%",
+            "count": 2,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 50.0,
+            "calibration_gap_pct": 35.0
+          },
+          {
+            "bin": "90-100%",
+            "count": 12,
+            "mean_confidence_pct": 95.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 5.0
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 12,
+            "correct": 12,
+            "accuracy_pct": 100.0
+          },
+          "75-89": {
+            "count": 2,
+            "correct": 1,
+            "accuracy_pct": 50.0
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 14,
+            "coverage_pct": 70.0,
+            "selective_accuracy_pct": 92.86,
+            "risk_error_rate_pct": 7.14,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 14,
+            "coverage_pct": 70.0,
+            "selective_accuracy_pct": 92.86,
+            "risk_error_rate_pct": 7.14,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 14,
+            "coverage_pct": 70.0,
+            "selective_accuracy_pct": 92.86,
+            "risk_error_rate_pct": 7.14,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 14,
+            "coverage_pct": 70.0,
+            "selective_accuracy_pct": 92.86,
+            "risk_error_rate_pct": 7.14,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 14,
+            "coverage_pct": 70.0,
+            "selective_accuracy_pct": 92.86,
+            "risk_error_rate_pct": 7.14,
+            "correct_verdict_yield_pct": 65.0,
+            "tp_recall_pct": 100.0,
+            "fp_recall_pct": 61.11
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 12,
+            "coverage_pct": 60.0,
+            "selective_accuracy_pct": 100.0,
+            "risk_error_rate_pct": 0.0,
+            "correct_verdict_yield_pct": 60.0,
+            "tp_recall_pct": 50.0,
+            "fp_recall_pct": 61.11
+          }
+        ]
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 20,
+        "hold_count": 0,
+        "operational_publication_enabled": false
+      }
+    }
+  },
+  "h100_cohort": {
+    "ais42b_mode_b_baseline": {
+      "run_key": "AIS42B-H100-CANDIDATE",
+      "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "mode": "MODE_B",
+      "raw_llm": {
+        "conclusive_decisions": 48,
+        "tp": 10,
+        "tn": 28,
+        "fp": 6,
+        "fn": 4,
+        "abstentions": 46,
+        "inconclusive_escalated": 6,
+        "selective_binary_accuracy_pct": 79.17,
+        "decision_coverage_pct": 51.06,
+        "binary_label_correct_decision_yield_pct": 40.43,
+        "tp_recall_all_tps_pct": 34.48,
+        "fp_recall_all_fps_pct": 43.08
+      },
+      "validated_app": {
+        "total_eligible_incidents": 100,
+        "binary_gt_incidents": 94,
+        "human_tp_support": 29,
+        "human_fp_support": 65,
+        "human_inconclusive_support": 6,
+        "conclusive_decisions": 41,
+        "tp": 9,
+        "tn": 25,
+        "fp": 3,
+        "fn": 4,
+        "abstentions": 53,
+        "inconclusive_escalated": 6,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_binary_accuracy_pct": 82.93,
+        "conclusive_accuracy_ci95": {
+          "point": 82.93,
+          "lower_95": 68.74,
+          "upper_95": 91.47
+        },
+        "decision_coverage_pct": 43.62,
+        "binary_label_correct_decision_yield_pct": 36.17,
+        "end_to_end_correct_binary_ci95": {
+          "point": 36.17,
+          "lower_95": 27.18,
+          "upper_95": 46.25
+        },
+        "tp_precision_pct": 75.0,
+        "fp_precision_pct": 86.21,
+        "tp_recall_all_tps_pct": 31.03,
+        "fp_recall_all_fps_pct": 38.46,
+        "tp_f1_pct": 43.9,
+        "fp_f1_pct": 53.19,
+        "balanced_accuracy_pct": 34.75,
+        "validator_rejection_rate_pct": 7.0,
+        "first_attempt_valid_outputs": 100,
+        "first_attempt_validity_pct": 100.0,
+        "first_attempt_truncations": 0,
+        "final_truncations": 0,
+        "total_gpu_requests": 104,
+        "failed_gpu_requests": 0,
+        "total_retries": 4,
+        "mean_latency_ms": 57972.41,
+        "median_latency_ms": 57222.53,
+        "p95_latency_ms": 91915.35,
+        "estimated_daily_throughput": 1490.4,
+        "total_prompt_tokens": 579671,
+        "avg_input_tokens": 5796.7,
+        "total_completion_tokens": 50531,
+        "avg_output_tokens": 505.3,
+        "max_single_request_prompt_tokens": 7384,
+        "denominator_labels": {
+          "execution_completion": "100/100",
+          "structured_output_validity": "100/100",
+          "first_attempt_validity": "100/100",
+          "valid_binary_coverage": "41/100",
+          "full_cohort_decision_coverage": "41/100",
+          "binary_label_decision_coverage": "41/94",
+          "selective_binary_accuracy": "34/41",
+          "full_cohort_correct_binary_yield": "34/100",
+          "binary_label_correct_decision_yield": "34/94",
+          "tp_recall_all_tps": "9/29",
+          "fp_recall_all_fps": "25/65",
+          "analyst_review_rate": "59/100",
+          "full_cohort_analyst_review_rate": "59/100"
+        }
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 46,
+        "hold_count": 54,
+        "operational_publication_enabled": false
+      },
+      "confidence_calibration": {
+        "evaluated_definitive_n": 41,
+        "ece": 0.089,
+        "brier_score": 0.1479,
+        "buckets": [
+          {
+            "bucket": "80-100%",
+            "count": 41,
+            "avg_conf_pct": 91.83,
+            "empirical_acc_pct": 82.93
+          }
+        ]
+      },
+      "validator_rejections_breakdown": {
+        "REJECTED:FIREWALL_TP_EXPOSURE_CHECK": 2,
+        "INSUFFICIENT_EVIDENCE:GROUNDED_CLAIM_MINIMUM": 1,
+        "REJECTED:CLAIM_GROUNDING": 3,
+        "INSUFFICIENT_EVIDENCE:FP_EVIDENCE_JUSTIFICATION": 1
+      }
+    },
+    "ais42e_mode_c_baseline": {
+      "run_key": "AIS42E-H100-LIVE",
+      "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "mode": "MODE_C",
+      "raw_llm": {
+        "conclusive_decisions": 52,
+        "tp": 13,
+        "tn": 31,
+        "fp": 4,
+        "fn": 4,
+        "abstentions": 42,
+        "inconclusive_escalated": 6,
+        "selective_binary_accuracy_pct": 84.62,
+        "decision_coverage_pct": 55.32,
+        "binary_label_correct_decision_yield_pct": 46.81,
+        "tp_recall_all_tps_pct": 44.83,
+        "fp_recall_all_fps_pct": 47.69
+      },
+      "validated_app": {
+        "total_eligible_incidents": 100,
+        "binary_gt_incidents": 94,
+        "human_tp_support": 29,
+        "human_fp_support": 65,
+        "human_inconclusive_support": 6,
+        "conclusive_decisions": 40,
+        "tp": 11,
+        "tn": 23,
+        "fp": 4,
+        "fn": 2,
+        "abstentions": 54,
+        "inconclusive_escalated": 6,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_binary_accuracy_pct": 85.0,
+        "conclusive_accuracy_ci95": {
+          "point": 85.0,
+          "lower_95": 70.93,
+          "upper_95": 92.94
+        },
+        "decision_coverage_pct": 42.55,
+        "binary_label_correct_decision_yield_pct": 36.17,
+        "end_to_end_correct_binary_ci95": {
+          "point": 36.17,
+          "lower_95": 27.18,
+          "upper_95": 46.25
+        },
+        "tp_precision_pct": 73.33,
+        "fp_precision_pct": 92.0,
+        "tp_recall_all_tps_pct": 37.93,
+        "fp_recall_all_fps_pct": 35.38,
+        "tp_f1_pct": 50.0,
+        "fp_f1_pct": 51.11,
+        "balanced_accuracy_pct": 36.66,
+        "validator_rejection_rate_pct": 12.0,
+        "first_attempt_valid_outputs": 100,
+        "first_attempt_validity_pct": 100.0,
+        "first_attempt_truncations": 0,
+        "final_truncations": 0,
+        "total_gpu_requests": 100,
+        "failed_gpu_requests": 0,
+        "total_retries": 0,
+        "mean_latency_ms": 57198.78,
+        "median_latency_ms": 57300.48,
+        "p95_latency_ms": 75944.02,
+        "estimated_daily_throughput": 1510.5,
+        "total_prompt_tokens": 569402,
+        "avg_input_tokens": 5694.0,
+        "total_completion_tokens": 48673,
+        "avg_output_tokens": 486.7,
+        "max_single_request_prompt_tokens": 7485,
+        "denominator_labels": {
+          "execution_completion": "100/100",
+          "structured_output_validity": "100/100",
+          "first_attempt_validity": "100/100",
+          "valid_binary_coverage": "40/100",
+          "full_cohort_decision_coverage": "40/100",
+          "binary_label_decision_coverage": "40/94",
+          "selective_binary_accuracy": "34/40",
+          "full_cohort_correct_binary_yield": "34/100",
+          "binary_label_correct_decision_yield": "34/94",
+          "tp_recall_all_tps": "11/29",
+          "fp_recall_all_fps": "23/65",
+          "analyst_review_rate": "60/100",
+          "full_cohort_analyst_review_rate": "60/100"
+        }
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 100,
+        "hold_count": 0,
+        "operational_publication_enabled": false
+      },
+      "confidence_calibration": {
+        "evaluated_definitive_n": 40,
+        "ece": 0.1025,
+        "brier_score": 0.133,
+        "buckets": [
+          {
+            "bucket": "60-80%",
+            "count": 2,
+            "avg_conf_pct": 75.0,
+            "empirical_acc_pct": 100.0
+          },
+          {
+            "bucket": "80-100%",
+            "count": 38,
+            "avg_conf_pct": 93.68,
+            "empirical_acc_pct": 84.21
+          }
+        ]
+      },
+      "validator_rejections_breakdown": {
+        "REJECTED:CLAIM_GROUNDING": 2,
+        "VERDICT_EVIDENCE_CONFLICT:SEMANTIC_CONSISTENCY": 2,
+        "REJECTED:OPERATIONAL_HEALTH_SEMANTICS": 1,
+        "REASONING_CONTRADICTION:REASONING_INTEGRITY": 2,
+        "INSUFFICIENT_EVIDENCE:FP_EVIDENCE_JUSTIFICATION": 4,
+        "REASONING_CONTRADICTION:FACT_CONDITION_CONTRADICTION": 1
+      }
+    },
+    "ais42f_mode_c_final": {
+      "run_key": "AIS42F-H100-FINAL-20261214T0245Z",
+      "cohort_key": "AIS_3_0_INDEPENDENT_HOLDOUT_100",
+      "mode": "MODE_C",
+      "gt_provenance_breakdown": {
+        "GT3_CERTIFIED": 94,
+        "CERTIFIED_INCONCLUSIVE": 6
+      },
+      "raw_llm": {
+        "total_eligible_incidents": 100,
+        "binary_gt_incidents": 94,
+        "conclusive_decisions": 39,
+        "tp": 12,
+        "tn": 21,
+        "fp": 5,
+        "fn": 1,
+        "abstentions": 55,
+        "inconclusive_escalated": 6,
+        "selective_accuracy_pct": 84.62,
+        "decision_coverage_pct": 41.49,
+        "correct_verdict_yield_pct": 35.11,
+        "tp_recall_all_tps_pct": 41.38,
+        "fp_recall_all_fps_pct": 32.31,
+        "first_attempt_valid_outputs": 100,
+        "first_attempt_validity_pct": 100.0,
+        "first_attempt_truncations": 0,
+        "final_truncations": 0,
+        "failed_inference_requests": 0
+      },
+      "validated_app": {
+        "total_eligible_incidents": 100,
+        "binary_gt_incidents": 94,
+        "human_tp_support": 29,
+        "human_fp_support": 65,
+        "human_inconclusive_support": 6,
+        "conclusive_decisions": 32,
+        "tp": 11,
+        "tn": 18,
+        "fp": 2,
+        "fn": 1,
+        "abstentions": 62,
+        "inconclusive_escalated": 6,
+        "inconclusive_definitive_verdicts": 0,
+        "selective_accuracy_pct": 90.62,
+        "conclusive_accuracy_ci95": {
+          "point": 90.62,
+          "lower_95": 75.78,
+          "upper_95": 96.76
+        },
+        "decision_coverage_pct": 34.04,
+        "correct_verdict_yield_pct": 30.85,
+        "tp_precision_pct": 84.62,
+        "fp_precision_pct": 94.74,
+        "tp_recall_all_tps_pct": 37.93,
+        "fp_recall_all_fps_pct": 27.69,
+        "conditional_tp_recall_pct": 91.67,
+        "conditional_fp_recall_pct": 90.0,
+        "balanced_accuracy_pct": 32.81,
+        "mean_latency_ms": 58529.88,
+        "median_latency_ms": 59822.13,
+        "p95_latency_ms": 77012.75,
+        "total_prompt_tokens": 577887,
+        "total_completion_tokens": 48948,
+        "cumulative_tokens": 626835,
+        "avg_input_tokens": 5778.9,
+        "avg_output_tokens": 489.5,
+        "max_single_request_prompt_tokens": 7560
+      },
+      "validator_effectiveness": {
+        "beneficial_corrections": 3,
+        "harmful_rejections": 4,
+        "harmful_overrides": 0,
+        "inconclusive_definitive_prevented": 0,
+        "net_decision_contribution": -1,
+        "raw_selective_accuracy_pct": 84.62,
+        "validated_selective_accuracy_pct": 90.62,
+        "selective_accuracy_delta_pct": 6.0,
+        "transitions": [
+          {
+            "incident_id": "14471",
+            "rule_id": "PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+            "human_gt": "TRUE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          },
+          {
+            "incident_id": "14270",
+            "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "FALSE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          },
+          {
+            "incident_id": "12333",
+            "rule_id": "PH_RULE_HEAVY_TCP_PORT_SCAN",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "REJECTED",
+            "failed_check": null
+          },
+          {
+            "incident_id": "1107",
+            "rule_id": "PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          },
+          {
+            "incident_id": "6826",
+            "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "FALSE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          },
+          {
+            "incident_id": "10534",
+            "rule_id": "PH_RULE_ANOMALY_TRAFFIC_DENIED_OUTBOUND_PORT",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "TRUE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "VERDICT_EVIDENCE_CONFLICT",
+            "failed_check": null
+          },
+          {
+            "incident_id": "6834",
+            "rule_id": "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY",
+            "human_gt": "FALSE_POSITIVE",
+            "raw_llm_verdict": "FALSE_POSITIVE",
+            "validated_verdict": "REQUIRES_ATTENTION",
+            "validator_status": "INSUFFICIENT_EVIDENCE",
+            "failed_check": null
+          }
+        ]
+      },
+      "calibration_suite": {
+        "binary_gt_count": 94,
+        "definitive_count": 32,
+        "ece_pct": 7.66,
+        "brier_score": 0.0915,
+        "reliability_diagram": [
+          {
+            "bin": "70-80%",
+            "count": 1,
+            "mean_confidence_pct": 75.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 25.0
+          },
+          {
+            "bin": "80-90%",
+            "count": 4,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 15.0
+          },
+          {
+            "bin": "90-100%",
+            "count": 27,
+            "mean_confidence_pct": 94.81,
+            "empirical_accuracy_pct": 88.89,
+            "calibration_gap_pct": 5.93
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 27,
+            "correct": 24,
+            "accuracy_pct": 88.89
+          },
+          "75-89": {
+            "count": 5,
+            "correct": 5,
+            "accuracy_pct": 100.0
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 32,
+            "coverage_pct": 34.04,
+            "selective_accuracy_pct": 90.62,
+            "risk_error_rate_pct": 9.38,
+            "correct_verdict_yield_pct": 30.85,
+            "tp_recall_pct": 37.93,
+            "fp_recall_pct": 27.69
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 32,
+            "coverage_pct": 34.04,
+            "selective_accuracy_pct": 90.62,
+            "risk_error_rate_pct": 9.38,
+            "correct_verdict_yield_pct": 30.85,
+            "tp_recall_pct": 37.93,
+            "fp_recall_pct": 27.69
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 32,
+            "coverage_pct": 34.04,
+            "selective_accuracy_pct": 90.62,
+            "risk_error_rate_pct": 9.38,
+            "correct_verdict_yield_pct": 30.85,
+            "tp_recall_pct": 37.93,
+            "fp_recall_pct": 27.69
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 32,
+            "coverage_pct": 34.04,
+            "selective_accuracy_pct": 90.62,
+            "risk_error_rate_pct": 9.38,
+            "correct_verdict_yield_pct": 30.85,
+            "tp_recall_pct": 37.93,
+            "fp_recall_pct": 27.69
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 31,
+            "coverage_pct": 32.98,
+            "selective_accuracy_pct": 90.32,
+            "risk_error_rate_pct": 9.68,
+            "correct_verdict_yield_pct": 29.79,
+            "tp_recall_pct": 37.93,
+            "fp_recall_pct": 26.15
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 27,
+            "coverage_pct": 28.72,
+            "selective_accuracy_pct": 88.89,
+            "risk_error_rate_pct": 11.11,
+            "correct_verdict_yield_pct": 25.53,
+            "tp_recall_pct": 24.14,
+            "fp_recall_pct": 26.15
+          }
+        ]
+      },
+      "raw_calibration_suite": {
+        "binary_gt_count": 94,
+        "definitive_count": 39,
+        "ece_pct": 9.49,
+        "brier_score": 0.1406,
+        "reliability_diagram": [
+          {
+            "bin": "70-80%",
+            "count": 1,
+            "mean_confidence_pct": 75.0,
+            "empirical_accuracy_pct": 100.0,
+            "calibration_gap_pct": 25.0
+          },
+          {
+            "bin": "80-90%",
+            "count": 6,
+            "mean_confidence_pct": 85.0,
+            "empirical_accuracy_pct": 83.33,
+            "calibration_gap_pct": 1.67
+          },
+          {
+            "bin": "90-100%",
+            "count": 32,
+            "mean_confidence_pct": 94.84,
+            "empirical_accuracy_pct": 84.38,
+            "calibration_gap_pct": 10.47
+          }
+        ],
+        "confidence_band_accuracy": {
+          "90-100": {
+            "count": 32,
+            "correct": 27,
+            "accuracy_pct": 84.38
+          },
+          "75-89": {
+            "count": 7,
+            "correct": 6,
+            "accuracy_pct": 85.71
+          },
+          "60-74": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          },
+          "0-59": {
+            "count": 0,
+            "correct": 0,
+            "accuracy_pct": null
+          }
+        },
+        "risk_coverage_curve": [
+          {
+            "confidence_threshold_pct": 50.0,
+            "decisive_count": 39,
+            "coverage_pct": 41.49,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 35.11,
+            "tp_recall_pct": 41.38,
+            "fp_recall_pct": 32.31
+          },
+          {
+            "confidence_threshold_pct": 60.0,
+            "decisive_count": 39,
+            "coverage_pct": 41.49,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 35.11,
+            "tp_recall_pct": 41.38,
+            "fp_recall_pct": 32.31
+          },
+          {
+            "confidence_threshold_pct": 70.0,
+            "decisive_count": 39,
+            "coverage_pct": 41.49,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 35.11,
+            "tp_recall_pct": 41.38,
+            "fp_recall_pct": 32.31
+          },
+          {
+            "confidence_threshold_pct": 75.0,
+            "decisive_count": 39,
+            "coverage_pct": 41.49,
+            "selective_accuracy_pct": 84.62,
+            "risk_error_rate_pct": 15.38,
+            "correct_verdict_yield_pct": 35.11,
+            "tp_recall_pct": 41.38,
+            "fp_recall_pct": 32.31
+          },
+          {
+            "confidence_threshold_pct": 80.0,
+            "decisive_count": 38,
+            "coverage_pct": 40.43,
+            "selective_accuracy_pct": 84.21,
+            "risk_error_rate_pct": 15.79,
+            "correct_verdict_yield_pct": 34.04,
+            "tp_recall_pct": 41.38,
+            "fp_recall_pct": 30.77
+          },
+          {
+            "confidence_threshold_pct": 90.0,
+            "decisive_count": 32,
+            "coverage_pct": 34.04,
+            "selective_accuracy_pct": 84.38,
+            "risk_error_rate_pct": 15.62,
+            "correct_verdict_yield_pct": 28.72,
+            "tp_recall_pct": 24.14,
+            "fp_recall_pct": 30.77
+          }
+        ]
+      },
+      "effective_operational": {
+        "published_definitive_verdict_count": 0,
+        "published_analyst_review_count": 100,
+        "hold_count": 0,
+        "operational_publication_enabled": false
+      }
+    },
+    "acceptance_gate_evaluation_mode_c": {
+      "selective_accuracy_pct": {
+        "measured": 90.62,
+        "target": 90.0,
+        "passed": true
+      },
+      "binary_decision_coverage_pct": {
+        "measured": 34.04,
+        "target": 70.0,
+        "passed": false
+      },
+      "correct_verdict_yield_pct": {
+        "measured": 30.85,
+        "target": 63.0,
+        "passed": false
+      },
+      "tp_recall_pct": {
+        "measured": 37.93,
+        "target": 80.0,
+        "passed": false
+      },
+      "fp_recall_pct": {
+        "measured": 27.69,
+        "target": 80.0,
+        "passed": false
+      },
+      "inconclusive_escalation_pct": {
+        "measured": 100.0,
+        "target": 100.0,
+        "passed": true
+      }
+    }
+  },
+  "contract_and_action_reconciliation": {
+    "p0_targeted_rules_reconciled": 31,
+    "stale_invalidated_certified_v2": 6,
+    "certified_rules_after_semantic_update": 0,
+    "deterministically_verified_incident_coverage_pct": 99.86,
+    "manual_actions_total": 1504,
+    "org_auth_open": 24,
+    "org_auth_auto_resolved": 3
+  },
+  "untouched_pilot_cohort": {
+    "cohort_key": "AIS_3_3_PILOT_COHORT",
+    "exists": true,
+    "membership_frozen": true,
+    "evidence_and_evaluation_ready": false,
+    "blocking_reasons": [
+      "Pilot rule contracts awaiting approval (0/4)",
+      "Blind GT-3 certification incomplete (0/40 certified, 0 disagreements)",
+      "Preregistered acceptance thresholds awaiting explicit owner approval"
+    ],
+    "cohort_size": 40,
+    "membership_sha256": "301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a",
+    "raw_event_hashes": {
+      "matched": 30,
+      "mismatched_count": 10,
+      "mismatched_fids": [
+        "16172",
+        "16155",
+        "16047",
+        "15992",
+        "16100",
+        "16054",
+        "15949",
+        "15884",
+        "15863",
+        "15818"
+      ]
+    },
+    "rule_definition_hashes": {
+      "matched": 0,
+      "mismatched_count": 40,
+      "rules_missing_pattern_logic": [],
+      "pilot_rule_ids": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ]
+    },
+    "original_frozen_snapshot": {
+      "immutable": true,
+      "membership_sha256": "301a762333b4a2e9d1a34258a1683b91f5f0e565c4aa7b042d5a0fc7e36cb57a",
+      "cohort_size": 40,
+      "raw_evidence_all_matched": false,
+      "frozen_rule_sha_matches_live": 0,
+      "frozen_rule_sha_deltas_vs_live": 40
+    },
+    "proposed_authoritative_evaluation_snapshot": {
+      "pilot_rule_ids": [
+        "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST"
+      ],
+      "rules_missing_authoritative_pattern": [],
+      "authoritative_definitions_present_count": 4,
+      "authoritative_rule_contracts_count": 8,
+      "rule_contracts_approved": 0,
+      "requires_separate_snapshot_freeze_on_eval": true
+    },
+    "rule_contracts_snapshot": [
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        "contract_version": 1,
+        "contract_hash": "0bbf8df04238cf2d1e0138cdcd7a021b91b8dcc369f64771e7e668c98a683749",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "f645a6cc41ac11f19b0d35c153a03a30128d46d43b46a8fa081787f79f5627ab"
+      },
+      {
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "contract_version": 1,
+        "contract_hash": "709bbe1a20b6ac8234b9e1a404a8acd0ef63e7a204b053db7b70c5296f9e260d",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "0a71e208566e0e363071c12c571263446800790b5cbcfcf8bd25876cfeee55b7"
+      },
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_SAME_DEST",
+        "contract_version": 2,
+        "contract_hash": "5f143fbdb62d05be325844637f3f2293b49050aee839e864063e5c78f1f14b29",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "f645a6cc41ac11f19b0d35c153a03a30128d46d43b46a8fa081787f79f5627ab"
+      },
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "contract_version": 1,
+        "contract_hash": "15cdc1dd919817cd598520e9896410e7fadcf958c9c57f0350d237ff423d2d02",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "7f54cc289e2ba88516d23af3e52fbf19f033bdb99153436264c5f3336f571e79"
+      },
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_SAME_SRC_MANY_CATEGORIES",
+        "contract_version": 2,
+        "contract_hash": "a1374878098aed19d6866f249025c1783707b58770a6b5aa31a8a8dbfb82bd83",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "7f54cc289e2ba88516d23af3e52fbf19f033bdb99153436264c5f3336f571e79"
+      },
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "contract_version": 1,
+        "contract_hash": "078176f405dc1aad4665fd904fd0f9177d3521314c436a00a686f3ea2822a836",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "ad2dd5f26d6f7e3889769b52aa8079f061a811fa3faa0ee3d7a8be4609b7d148"
+      },
+      {
+        "rule_id": "PH_RULE_WEB_POL_VIOLATION_MANY_SRC_SAME_DEST",
+        "contract_version": 2,
+        "contract_hash": "6c0d90e6179504741f1feb348d44e7f0549ac7c7f42a2264b5c699bb50aeabb0",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "ad2dd5f26d6f7e3889769b52aa8079f061a811fa3faa0ee3d7a8be4609b7d148"
+      },
+      {
+        "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN_FIXED_PORT",
+        "contract_version": 2,
+        "contract_hash": "8d3fe4da74e16adf155480fdeb2dac2e44af3ca6cceb9e439cba046b9c97b53e",
+        "approval_state": "HUMAN_APPROVAL_PENDING",
+        "rule_definition_hash": "0a71e208566e0e363071c12c571263446800790b5cbcfcf8bd25876cfeee55b7"
+      }
+    ],
+    "organizational_context_snapshot": {
+      "total": 37,
+      "approved": 36,
+      "pending": 0,
+      "expired": 0
+    },
+    "prior_exposure": {
+      "benchmark_executions": 0,
+      "learning_records": 0,
+      "prompt_captures": 0,
+      "exposure_flagged_items": 0
+    },
+    "historical_label_isolation": {
+      "historical_labels_present_and_masked": 24,
+      "no_historical_label": 16,
+      "blind_review_enforced": true
+    },
+    "certification_breakdown": {
+      "GT0_UNREVIEWED": 40
+    }
+  }
+}

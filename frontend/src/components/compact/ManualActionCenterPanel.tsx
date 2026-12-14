@@ -14,6 +14,7 @@ import { ais32Api } from "@/lib/api";
 interface ManualActionCenterPanelProps {
   isAdmin: boolean;
   userCustomer?: string | null;
+  onNavigateTarget?: (navigationPath: string, action: Record<string, unknown>) => boolean | void;
 }
 
 const CATEGORIES = [
@@ -30,6 +31,7 @@ const CATEGORIES = [
 export function ManualActionCenterPanel({
   isAdmin,
   userCustomer,
+  onNavigateTarget,
 }: ManualActionCenterPanelProps) {
   const [actions, setActions] = useState<Array<Record<string, any>>>([]);
   const [summary, setSummary] = useState<Record<string, any> | null>(null);
@@ -209,23 +211,40 @@ export function ManualActionCenterPanel({
                 </div>
                 <Link
                   href={a.navigation_path || "/agent-intelligence-studio"}
-                  className="px-2.5 py-1 rounded border border-cyan-800 bg-cyan-950/60 hover:bg-cyan-900 text-cyan-200 text-[11px] font-semibold inline-flex items-center gap-1"
+                  prefetch={false}
+                  onClick={(e) => {
+                    const targetPath = a.navigation_path || "/agent-intelligence-studio";
+                    if (
+                      onNavigateTarget &&
+                      !e.metaKey &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey &&
+                      e.button === 0
+                    ) {
+                      const handled = onNavigateTarget(targetPath, a);
+                      if (handled) {
+                        e.preventDefault();
+                      }
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded border border-cyan-800 bg-cyan-950/60 hover:bg-cyan-900 text-cyan-200 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   Open Target View <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-slate-300">
-                <div>
+                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                   <span className="text-slate-500">Blocking Reason:</span> {a.blocking_reason}
                 </div>
-                <div>
+                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                   <span className="text-slate-500">Required Evidence:</span> {a.required_evidence}
                 </div>
-                <div>
+                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                   <span className="text-slate-500">Recommended Resolution:</span> {a.recommended_resolution}
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="min-w-0 break-words [overflow-wrap:anywhere] font-mono text-[10px] text-slate-400">
                   Role: {a.responsible_role} • Coverage Impact: {a.incident_coverage_impact} incident(s) • Rules: {(a.affected_rules || []).slice(0, 4).join(", ") || "N/A"}
                 </div>
               </div>

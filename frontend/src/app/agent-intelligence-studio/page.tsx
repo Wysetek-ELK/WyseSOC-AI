@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   FileCode,
   FileCode2,
@@ -85,6 +86,11 @@ import { deriveOperationalStatus, deriveSiemRuleStatus } from "@/lib/diagnostics
 import { copyToClipboard as copyTextToClipboard } from "@/lib/clipboard";
 
 function AgentIntelligenceStudioContent() {
+  const searchParams = useSearchParams();
+  const searchParamsKey = searchParams.toString();
+  const rulesRef = useRef<RuleItem[]>([]);
+  const hasMountedNavRef = useRef(false);
+
   // Navigation / View mode
   const [viewMode, setViewMode] = useState<"table" | "studio">("table");
   const [landingTab, setLandingTab] = useState<
@@ -371,6 +377,92 @@ function AgentIntelligenceStudioContent() {
     }
   };
 
+  const applyNavigationParams = (
+    params: URLSearchParams,
+    availableRules: RuleItem[],
+    options?: { resetRulesWhenEmpty?: boolean }
+  ) => {
+    const ruleParam = params.get("rule_id") || params.get("ruleId");
+    const tabParam = params.get("tab");
+    const modalParam = params.get("modal");
+
+    if (tabParam === "acceptance_thresholds" || modalParam === "acceptance_thresholds") {
+      setViewMode("table");
+      setShowAcceptanceThresholdsModal(true);
+    }
+
+    if (ruleParam) {
+      const matched = (availableRules || []).find(
+        (r: RuleItem) => r.id === ruleParam || r.rule_id === ruleParam
+      );
+      setSelectedRuleId(matched ? matched.id : ruleParam);
+      setViewMode("studio");
+    } else if (
+      tabParam === "organizational_intelligence" ||
+      tabParam === "org_intelligence" ||
+      tabParam === "org_context"
+    ) {
+      setViewMode("table");
+      setLandingTab("organizational_intelligence");
+    } else if (
+      tabParam === "contracts" ||
+      tabParam === "rule_contracts" ||
+      tabParam === "batch_certification"
+    ) {
+      setViewMode("table");
+      setLandingTab("contracts");
+    } else if (
+      tabParam === "manual_actions" ||
+      tabParam === "manual_action_center"
+    ) {
+      setViewMode("table");
+      setLandingTab("manual_actions");
+    } else if (options?.resetRulesWhenEmpty && !tabParam && !modalParam) {
+      setViewMode("table");
+      setLandingTab("rules");
+    }
+
+    if (tabParam) {
+      if (tabParam === "overview" || tabParam === "review" || tabParam === "incidents") {
+        setPrimaryTab("incidents");
+      } else if (tabParam === "test_ai" || tabParam === "test" || tabParam === "ai_evaluation") {
+        setPrimaryTab("ai_evaluation");
+      } else if (tabParam === "learning" || tabParam === "accuracy") {
+        setPrimaryTab("accuracy");
+        setStudioTab("learning");
+      } else if (
+        [
+          "overview_admin",
+          "editor",
+          "intelligence",
+          "contract",
+          "quality",
+          "simulation",
+          "drift",
+          "history",
+          "manage_versions",
+          "xml",
+          "diagnostics",
+          "prompt_inspector",
+          "governance",
+          "advanced",
+          "settings",
+        ].includes(tabParam)
+      ) {
+        setPrimaryTab("settings");
+        if (tabParam !== "advanced" && tabParam !== "settings") {
+          setAdvancedSection(tabParam as any);
+          setStudioTab(tabParam as any);
+        }
+      }
+    }
+  };
+
+  // Keep rulesRef synced for URL navigation updates
+  useEffect(() => {
+    rulesRef.current = rules;
+  }, [rules]);
+
   // Initial data loading & URL query parameter check
   useEffect(() => {
     async function init() {
@@ -400,64 +492,25 @@ function AgentIntelligenceStudioContent() {
       }
 
       const [fetchedRules] = await Promise.all([loadRules(), loadSummaries()]);
+      rulesRef.current = fetchedRules || [];
 
       if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        const ruleParam = params.get("rule_id") || params.get("ruleId");
-        const tabParam = params.get("tab");
-        const modalParam = params.get("modal");
-
-        if (tabParam === "acceptance_thresholds" || modalParam === "acceptance_thresholds") {
-          setViewMode("table");
-          setShowAcceptanceThresholdsModal(true);
-        }
-
-        if (ruleParam) {
-          const matched = (fetchedRules || []).find((r: RuleItem) => r.id === ruleParam || r.rule_id === ruleParam);
-          setSelectedRuleId(matched ? matched.id : ruleParam);
-          setViewMode("studio");
-        } else if (
-          tabParam === "organizational_intelligence" ||
-          tabParam === "org_intelligence" ||
-          tabParam === "org_context"
-        ) {
-          setViewMode("table");
-          setLandingTab("organizational_intelligence");
-        } else if (
-          tabParam === "contracts" ||
-          tabParam === "rule_contracts" ||
-          tabParam === "batch_certification"
-        ) {
-          setViewMode("table");
-          setLandingTab("contracts");
-        } else if (
-          tabParam === "manual_actions" ||
-          tabParam === "manual_action_center"
-        ) {
-          setViewMode("table");
-          setLandingTab("manual_actions");
-        }
-
-        if (tabParam) {
-          if (tabParam === "overview" || tabParam === "review" || tabParam === "incidents") {
-            setPrimaryTab("incidents");
-          } else if (tabParam === "test_ai" || tabParam === "test" || tabParam === "ai_evaluation") {
-            setPrimaryTab("ai_evaluation");
-          } else if (tabParam === "learning" || tabParam === "accuracy") {
-            setPrimaryTab("accuracy");
-            setStudioTab("learning");
-          } else if (["overview_admin", "editor", "intelligence", "contract", "quality", "simulation", "drift", "history", "manage_versions", "xml", "diagnostics", "prompt_inspector", "governance", "advanced", "settings"].includes(tabParam)) {
-            setPrimaryTab("settings");
-            if (tabParam !== "advanced" && tabParam !== "settings") {
-              setAdvancedSection(tabParam as any);
-              setStudioTab(tabParam as any);
-            }
-          }
-        }
+        applyNavigationParams(new URLSearchParams(window.location.search), rulesRef.current);
       }
     }
     init();
   }, []);
+
+  // React to subsequent URL query parameter updates (e.g., same-route Next.js <Link> or popstate)
+  useEffect(() => {
+    if (!hasMountedNavRef.current) {
+      hasMountedNavRef.current = true;
+      return;
+    }
+    applyNavigationParams(new URLSearchParams(searchParamsKey), rulesRef.current, {
+      resetRulesWhenEmpty: true,
+    });
+  }, [searchParamsKey]);
 
   const loadVersionIntoForm = (v: PromptVersion) => {
     setEditCommon(v.common_prompt || "");
@@ -945,6 +998,25 @@ function AgentIntelligenceStudioContent() {
       url.searchParams.delete("versionId");
       url.searchParams.set("tab", "organizational_intelligence");
       window.history.pushState({}, "", url.toString());
+    }
+  };
+
+  const handleNavigateManualActionTarget = (navigationPath: string): boolean => {
+    if (typeof window === "undefined") return false;
+    try {
+      const parsed = new URL(navigationPath, window.location.origin);
+      if (parsed.pathname !== "/agent-intelligence-studio") {
+        return false;
+      }
+      applyNavigationParams(parsed.searchParams, rulesRef.current, {
+        resetRulesWhenEmpty: true,
+      });
+      window.history.pushState({}, "", `${parsed.pathname}${parsed.search}${parsed.hash}`);
+      document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return true;
+    } catch {
+      return false;
     }
   };
 
@@ -1556,6 +1628,7 @@ function AgentIntelligenceStudioContent() {
           <ManualActionCenterPanel
             isAdmin={isAdmin}
             userCustomer={currentUser?.customer}
+            onNavigateTarget={handleNavigateManualActionTarget}
           />
         ) : (
           <>
@@ -5427,7 +5500,24 @@ function AgentIntelligenceStudioContent() {
       {/* Cycle 5 Acceptance Thresholds & Holdout Governance Modal */}
       <AcceptanceThresholdsModal
         isOpen={showAcceptanceThresholdsModal}
-        onClose={() => setShowAcceptanceThresholdsModal(false)}
+        onClose={() => {
+          setShowAcceptanceThresholdsModal(false);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (
+              url.searchParams.get("tab") === "acceptance_thresholds" ||
+              url.searchParams.get("modal") === "acceptance_thresholds"
+            ) {
+              url.searchParams.delete("modal");
+              if (landingTab === "rules") {
+                url.searchParams.delete("tab");
+              } else {
+                url.searchParams.set("tab", landingTab);
+              }
+              window.history.replaceState({}, "", url.toString());
+            }
+          }
+        }}
         isAuthorizedApprover={isThresholdApprover}
         cohortKey="AIS_3_0_INDEPENDENT_HOLDOUT_100"
         onDecisionSaved={(res) => setThresholdStatusSummary(String(res?.status || ""))}
