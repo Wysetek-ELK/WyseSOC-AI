@@ -558,7 +558,10 @@ class UniversalPromptEngine:
     """
 
     @staticmethod
-    def extract_sanitized_events_and_summary(inc: Optional[Incident]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    def extract_sanitized_events_and_summary(
+        inc: Optional[Incident],
+        raw_events_override: Optional[List[Dict[str, Any]]] = None,
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """
         Canonical event extractor handling both populated `Incident.events` and
         aggregated `Incident.raw_payload` fallback while recursively stripping resolution,
@@ -598,6 +601,19 @@ class UniversalPromptEngine:
                     "rawMessage": ev.raw_log or "",
                     "attribute": ev_attrs,
                 })
+        elif raw_events_override:
+            for idx, item_raw in enumerate(raw_events_override, start=1):
+                if isinstance(item_raw, dict):
+                    clean_raw = _strip_dict(item_raw)
+                    attrs_src = clean_raw.get("attribute") or clean_raw.get("attributes") or clean_raw
+                    attrs_flat = _strip_dict(dict(attrs_src)) if isinstance(attrs_src, dict) else {}
+                    raw_events.append({
+                        "eventId": str(clean_raw.get("eventId") or clean_raw.get("event_id") or clean_raw.get("id") or f"pres-{idx}"),
+                        "eventType": clean_raw.get("eventType") or clean_raw.get("event_type") or inc.event_type,
+                        "receiveTime": clean_raw.get("receiveTime") or clean_raw.get("receive_time") or clean_raw.get("incidentFirstSeen") or inc.first_seen_epoch,
+                        "rawMessage": str(clean_raw.get("rawMessage") or clean_raw.get("raw_log") or attrs_flat.get("rawMessage") or ""),
+                        "attribute": attrs_flat,
+                    })
         elif raw_payload:
             raw_list = raw_payload if isinstance(raw_payload, list) else [raw_payload]
             for idx, item_raw in enumerate(raw_list, start=1):
@@ -654,10 +670,14 @@ class UniversalPromptEngine:
         incident: Incident,
         rule: Optional[Rule],
         fortisiem_incident_id: Optional[str] = None,
+        raw_events_override: Optional[List[Dict[str, Any]]] = None,
     ) -> Tuple[EvidenceNormalizationResult, Dict[str, Any], List[Dict[str, Any]]]:
         """Produces strictly blind canonical evidence + sanitized model-facing payload."""
         fid = str(fortisiem_incident_id or getattr(incident, "incident_id", "") or getattr(incident, "id", ""))
-        raw_events, safe_summary = cls.extract_sanitized_events_and_summary(incident)
+        raw_events, safe_summary = cls.extract_sanitized_events_and_summary(
+            incident,
+            raw_events_override=raw_events_override,
+        )
         inc_dict = {
             **safe_summary,
             "incidentId": fid,
@@ -798,6 +818,7 @@ class UniversalPromptEngine:
         historical_version_status: Optional[str] = None,
         rule_provenance: Optional[Dict[str, Any]] = None,
         candidate_profile: Optional[str] = None,
+        raw_events_override: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """
         Builds the canonical budgeted prompt for MODE_A (neutral baseline) or MODE_B (universal rule-aware),
@@ -805,7 +826,7 @@ class UniversalPromptEngine:
         Shared as the single canonical prompt engine across Production Triage (`verdict_pipeline.py`)
         and Independent Benchmark Mode B/C (`ais32_benchmark_service.py`).
         """
-        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
+        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith(("AIS42F-", "AIS42G-", "AIS42H-")))
         is_ais42e = is_ais42f or bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
         is_ais42d = is_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
         is_ais42c = is_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
@@ -839,6 +860,7 @@ class UniversalPromptEngine:
             incident=incident,
             rule=rule,
             fortisiem_incident_id=fortisiem_incident_id,
+            raw_events_override=raw_events_override,
         )
         orig_records = list(payload_dict.get("canonical_evidence") or [])
         prioritized_records, critical_records = cls.prioritize_evidence_records(orig_records, contract)

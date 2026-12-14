@@ -707,7 +707,8 @@ class AIS32BenchmarkService:
                 from app.services.agents.dynamic_prompt_engine import DynamicPromptEngine
                 from app.schemas.intelligence_package import VerifiedIntelligencePackage
 
-                eff_prof = candidate_profile or "AIS42D-CANDIDATE"
+                eff_prof = candidate_profile or "AIS42H-CANDIDATE"
+                candidate_profile = eff_prof
                 reqs_c = await AgentUnderstand.run(db, incident=inc, rule=rule, candidate_profile=eff_prof)
                 bundle_c = await AgentInvestigate.run(
                     db,
@@ -1183,6 +1184,14 @@ class AIS32BenchmarkService:
                     if isinstance(item, dict) and item.get("evidence_id"):
                         canonical_ev_ids.add(str(item["evidence_id"]))
 
+                auth_dim_required = (
+                    any(
+                        d.dimension == "ORGANIZATIONAL_AUTHORIZATION" and d.state.value != "NOT_APPLICABLE"
+                        for d in (vctx_c.dimension_results or [])
+                    )
+                    if mode_u == "MODE_C" and vctx_c is not None
+                    else None
+                )
                 gov_audit = VerdictGovernanceEngine.govern(
                     package=intel_pkg,
                     llm_response={
@@ -1195,7 +1204,7 @@ class AIS32BenchmarkService:
                     prompt_version=composed["prompt_version"],
                     enforce_approved_contract=False,
                     raw_llm_response_ref=str(raw_env.get("vllm_response_id") or ""),
-                    requires_authorization_check=None,
+                    requires_authorization_check=auth_dim_required,
                     detection_objective_established=None,
                     valid_canonical_evidence_ids=canonical_ev_ids,
                     finish_reason=raw_env.get("finish_reason"),

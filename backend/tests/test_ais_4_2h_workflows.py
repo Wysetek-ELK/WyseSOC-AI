@@ -238,3 +238,72 @@ def test_fortisiem_capability_classification_and_negation_and_byte_variance():
         incident_metadata={"incidentCount": 3915},
     )
     assert det["perimeter_probe_profile"] == "DOMESTIC_INFRA_DENIED_NOISE"
+
+
+@pytest.mark.asyncio
+async def test_preserved_snapshot_reuse_when_local_db_events_empty():
+    from app.services.agents.agent_investigate import AgentInvestigate, EvidencePreservationService
+    from app.services.agents.agent_understand import AgentUnderstand
+    from app.services.agents.agent_verify import AgentVerify
+    from app.schemas.four_agent import EvidenceAvailabilityClass
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+
+    db = await _make_db()
+    try:
+        rule = Rule(
+            rule_id="PH_RULE_TEST_FW_DENY_SNAP",
+            name="Firewall High Deny Burst Snap",
+            event_type="PH_RULE_TEST_FW_DENY_SNAP",
+            severity="MEDIUM",
+            status="ENABLED",
+            source_type="AUTHORITATIVE_XML",
+            current_version_number=1,
+            pattern_logic="IF Event Type IN (PH_DEV_MON_NET_FW_DENY) AND Action = DENY WHERE COUNT(*) >= 5 GROUP BY Source IP Time window: in any 5 minute time window",
+            raw_rule_text="IF Event Type IN (PH_DEV_MON_NET_FW_DENY) AND Action = DENY WHERE COUNT(*) >= 5 GROUP BY Source IP Time window: in any 5 minute time window",
+            organization_scope="GLOBAL",
+        )
+        db.add(rule)
+        await db.flush()
+        inc = Incident(
+            incident_id="995540",
+            title="Firewall Deny Test",
+            event_type=rule.rule_id,
+            customer="Demo-SOC",
+            rule_id=rule.id,
+        )
+        db.add(inc)
+        await db.flush()
+        recovered = [
+            {
+                "eventId": f"ev-{i}",
+                "eventType": "FortiGate-traffic-denied",
+                "receiveTime": 1796365695000 + i * 1000,
+                "rawMessage": f'srcip=10.1.1.5 dstip=8.8.8.8 dstport={2000 + i} action="deny"',
+                "attribute": {"srcIpAddr": "10.1.1.5", "destIpAddr": "8.8.8.8", "destIpPort": str(2000 + i), "action": "deny", "sentBytes": "0", "recvBytes": "0"},
+            }
+            for i in range(6)
+        ]
+        await EvidencePreservationService.preserve_incident_evidence(
+            db,
+            incident=inc,
+            rule=rule,
+            raw_events=recovered,
+            availability_status=EvidenceAvailabilityClass.EVIDENCE_PRESENT,
+            genuine_event_count=6,
+            commit=True,
+        )
+        reqs = await AgentUnderstand.run(db, incident=inc, rule=rule, candidate_profile="AIS42H-CANDIDATE")
+        bundle = await AgentInvestigate.run(db, incident=inc, rule=rule, requirements=reqs, allow_live_siem_query=False)
+        assert bundle.evidence_availability_class == EvidenceAvailabilityClass.EVIDENCE_PRESENT
+        assert len(bundle.raw_events) == 6
+        assert "evidence_preservation_store_cache" in bundle.tools_invoked
+
+        dyn_contract, _ = await RuleIntelligenceEngine.get_or_build_contract_for_rule(db, rule)
+        vctx = AgentVerify.run(incident=inc, rule=rule, contract=dyn_contract, requirements=reqs, bundle=bundle, allow_reinvestigation_request=False)
+        pop_comp = vctx.intelligence_package_dict.get("population_completeness") or {}
+        assert int(pop_comp.get("supplied_raw_event_count") or 0) == 6
+        norm_ev_list = vctx.intelligence_package_dict.get("normalized_evidence") or []
+        assert len(norm_ev_list) == 6
+        assert any(r.get("destination_port") == 2000 for r in norm_ev_list)
+    finally:
+        await db.close()

@@ -91,6 +91,7 @@ class FourAgentOrchestrator:
         enforce_approved_contract: bool = False,
         persist_trace: bool = True,
     ) -> FourAgentWorkflowResult:
+        candidate_profile = candidate_profile or "AIS42H-CANDIDATE"
         async with cls._get_semaphore():
             return await cls._execute_bounded(
                 db,
@@ -376,6 +377,7 @@ class FourAgentOrchestrator:
                 incident=incident,
                 rule=rule,
                 fortisiem_incident_id=inc_id,
+                raw_events_override=(evidence_bundle.raw_events if evidence_bundle.raw_events else None),
             )
 
         legacy_contract = RuleIntelligenceEngine.to_legacy_evidence_contract(

@@ -116,6 +116,7 @@ class AgentVerify:
             incident=incident,
             rule=rule,
             fortisiem_incident_id=requirements.incident_id,
+            raw_events_override=(bundle.raw_events if bundle.raw_events else None),
         )
         prioritized_recs, _ = UniversalPromptEngine.prioritize_evidence_records(
             list(norm_payload.get("canonical_evidence") or []),

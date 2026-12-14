@@ -512,8 +512,26 @@ class AgentInvestigate:
 
         siem_probe: Optional[Dict[str, Any]] = None
         siem_recovered_cnt = 0
+        if local_db_event_count == 0:
+            pres_row = (
+                await db.execute(
+                    select(EvidencePreservationSnapshot)
+                    .where(
+                        EvidencePreservationSnapshot.customer == tenant,
+                        EvidencePreservationSnapshot.fortisiem_incident_id == requirements.incident_id,
+                        EvidencePreservationSnapshot.raw_event_count > 0,
+                    )
+                    .order_by(desc(EvidencePreservationSnapshot.created_at))
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if pres_row is not None and isinstance(pres_row.raw_events_json, list) and pres_row.raw_events_json:
+                raw_events = list(pres_row.raw_events_json)
+                siem_recovered_cnt = int(pres_row.raw_event_count or len(raw_events))
+                tools_invoked.append("evidence_preservation_store_cache")
         if (
             allow_live_siem_query
+            and siem_recovered_cnt == 0
             and (
                 local_db_event_count == 0
                 or any(r.target_type == "RAW_EVENTS" for r in (targeted_requests or []))
@@ -581,6 +599,7 @@ class AgentInvestigate:
             incident=incident,
             rule=rule,
             fortisiem_incident_id=requirements.incident_id,
+            raw_events_override=(raw_events if local_db_event_count == 0 and siem_recovered_cnt > 0 else None),
         )
         observed_entities = {
             "ips": list(

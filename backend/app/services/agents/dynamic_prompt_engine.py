@@ -337,7 +337,7 @@ class DynamicPromptEngine:
         Reuses UniversalPromptEngine for canonical payload preparation, remote /tokenize parity,
         and deterministic multi-step compaction.
         """
-        is_42f = str(candidate_profile or "").startswith("AIS42F-")
+        is_42f = str(candidate_profile or "").startswith(("AIS42F-", "AIS42G-", "AIS42H-"))
         is_42e = is_42f or str(candidate_profile or "").startswith("AIS42E-")
         is_42d = str(candidate_profile or "").startswith("AIS42D-")
         eff_prompt_ver = (
@@ -398,6 +398,7 @@ class DynamicPromptEngine:
             historical_version_status=evidence_bundle.historical_version_status,
             rule_provenance=evidence_bundle.rule_provenance,
             candidate_profile=candidate_profile,
+            raw_events_override=(evidence_bundle.raw_events if evidence_bundle and evidence_bundle.raw_events else None),
         )
 
         base_sys = str(composed.get("sys_prompt") or composed.get("system_prompt") or "")
