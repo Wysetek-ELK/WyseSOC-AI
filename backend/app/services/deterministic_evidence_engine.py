@@ -839,12 +839,34 @@ class DeterministicMathEngine:
         else:
             perimeter_probe_profile = "STANDARD"
 
+        high_risk_web_cats = {
+            str(k): int(v)
+            for k, v in web_cats.items()
+            if any(
+                tok in str(k).lower()
+                for tok in (
+                    "proxy avoidance",
+                    "anonymizer",
+                    "phishing",
+                    "malicious",
+                    "botnet",
+                    "command and control",
+                    "hacking",
+                    "cryptomining",
+                    "dynamic dns",
+                )
+            )
+        }
+        sample_cap_trigger = bool(observed_count == 100 and orig_trig is not None and int(orig_trig) > observed_count)
+
         summary: Dict[str, Any] = {
             "total_observed_events": observed_count,
             "supplied_input_events": supplied_count,
             "original_trigger_count": orig_trig,
             "completeness_status": comp_label,
             "sample_cap_100_detected": bool(observed_count == 100 and comp_label != "COMPLETE_OBSERVED_POPULATION"),
+            "sample_cap_threshold_met": sample_cap_trigger,
+            "high_risk_web_categories": high_risk_web_cats,
             "distinct_source_ip_count": len(src_ips),
             "source_ip_distribution": _top_map(src_ips, 10),
             "distinct_destination_ip_count": len(dst_ips),
@@ -953,13 +975,26 @@ class DeterministicMathEngine:
             ("FACT-DIST-EVENT-TYPES", "event_type_distribution", _top_map(ev_types, 8), "events_by_type", "value_counts(event_type)", ""),
             ("FACT-DIST-DEST-DOMAINS", "destination_hostname_distribution", _top_map(dst_hosts, 8), "events_by_domain", "value_counts(destination_hostname)", ""),
             ("FACT-DIST-WEB-CATEGORIES", "website_category_distribution", _top_map(web_cats, 8), "events_by_category", "value_counts(website_category)", ""),
+        ]
+        if high_risk_web_cats:
+            fact_specs.append(("FACT-HIGH-RISK-WEB-CATEGORIES", "high_risk_web_categories", high_risk_web_cats, "events", "filter(high_risk_web_category)", ""))
+        if sample_cap_trigger:
+            fact_specs.append((
+                "FACT-DIST-SAMPLE-CAP-TRIGGER",
+                "sample_cap_threshold_met",
+                f"Sample capped at {observed_count} events from original_trigger_count={orig_trig}; rule trigger count already met at source.",
+                "trigger_status",
+                "sample_cap_check(observed,orig_trigger)",
+                "",
+            ))
+        fact_specs.extend([
             ("FACT-DIST-SRC-COUNTRIES", "source_country_distribution", _top_map(src_countries, 8), "events_by_src_country", "value_counts(source_country)", ""),
             ("FACT-DIST-DEST-COUNTRIES", "destination_country_distribution", _top_map(dst_countries, 8), "events_by_country", "value_counts(destination_country)", ""),
             ("FACT-DIST-DEST-ORGS", "destination_org_distribution", _top_map(dst_orgs, 8), "events_by_org", "value_counts(destination_org)", ""),
             ("FACT-DIST-SERVICES", "service_distribution", _top_map(services, 8), "events_by_service", "value_counts(service)", ""),
             ("FACT-DIST-POLICIES", "policy_distribution", _top_map(policies, 8), "events_by_policy", "value_counts(policy_name)", ""),
             ("FACT-DIST-SEVERITIES", "event_severity_distribution", _top_map(severities, 6), "events_by_severity", "value_counts(eventSeverity)", ""),
-        ]
+        ])
         if sent_vals:
             fact_specs.append(("FACT-DIST-BYTES-SENT", "network.bytes_out_total", sum(sent_vals), "bytes", "sum(bytes_sent)", ""))
         if recv_vals:

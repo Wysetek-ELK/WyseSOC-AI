@@ -923,12 +923,25 @@ class ModularVerdictValidator:
                         "Denied outbound IPS signature with zero received bytes and no external threat intelligence "
                         "or verified compromise requires analyst verification rather than assuming TRUE_POSITIVE."
                     )
-            elif use_c3 and canon_arch == "FIREWALL_SECURITY":
+            elif use_c3 and canon_arch in ("FIREWALL_SECURITY", "NETWORK_SCAN"):
                 scope_fact = facts_map.get("FACT-DIST-TRAFFIC-SCOPE")
                 bs_fact = facts_map.get("FACT-DIST-BYTES-SENT")
                 br_fact = facts_map.get("FACT-DIST-BYTES-RECV")
                 fw_fact = facts_map.get("FACT-DIST-FW-ACTIONS")
                 ports_fact_fw = facts_map.get("FACT-DIST-DEST-PORTS")
+                reason_l_fw = model_reason.lower()
+                restricted_ports_strict = {"21", "22", "23", "25", "110", "111", "135", "139", "143", "445", "1433", "3306", "3389", "5900"}
+                obs_ports_fw = (
+                    {str(p).strip() for p in ports_fact_fw.keys()}
+                    if isinstance(ports_fact_fw, dict) and ports_fact_fw
+                    else set()
+                )
+                hallucinated_restricted_port = (
+                    use_ais42f
+                    and ("restricted" in reason_l_fw and "port" in reason_l_fw)
+                    and bool(obs_ports_fw)
+                    and not (obs_ports_fw & restricted_ports_strict)
+                )
                 strictly_int_zero_deny = (
                     isinstance(scope_fact, dict)
                     and set(str(k).upper() for k in scope_fact.keys()) == {"INTERNAL_TO_INTERNAL"}
@@ -985,23 +998,30 @@ class ModularVerdictValidator:
                     and not has_ti_fw
                     and not has_org_prohibition
                 )
-                if strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp or is_netbios_137_noise_tp:
+                if hallucinated_restricted_port or (
+                    canon_arch == "FIREWALL_SECURITY"
+                    and (strictly_int_zero_deny or is_single_non_restricted_out_deny or is_uncorroborated_bogon_tp or is_netbios_137_noise_tp)
+                ):
                     final_verdict = "REQUIRES_ATTENTION"
                     validation_status = "REJECTED"
-                    reason_codes.append("TP_CRITERIA_UNSATISFIED")
-                    failed_check = "FIREWALL_TP_EXPOSURE_CHECK"
+                    reason_codes.append("HALLUCINATED_RESTRICTED_PORT" if hallucinated_restricted_port else "TP_CRITERIA_UNSATISFIED")
+                    failed_check = "FIREWALL_RESTRICTED_PORT_GROUNDING" if hallucinated_restricted_port else "FIREWALL_TP_EXPOSURE_CHECK"
                     failure_severity = "HIGH"
                     failure_classification = "CONTRADICTION"
                     action_directive = (
-                        "Unroutable/bogon destination traffic with zero received bytes, timeout/deny action, and zero threat intelligence "
-                        "cannot substantiate TRUE_POSITIVE."
-                        if is_uncorroborated_bogon_tp
+                        "Claimed restricted admin service ports are not present in observed destination port distribution."
+                        if hallucinated_restricted_port
                         else (
-                            "Denied zero-byte outbound traffic on a single non-restricted application port without threat intelligence "
-                            "or policy prohibition cannot substantiate TRUE_POSITIVE."
-                            if is_single_non_restricted_out_deny
-                            else "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                            "Unroutable/bogon destination traffic with zero received bytes, timeout/deny action, and zero threat intelligence "
                             "cannot substantiate TRUE_POSITIVE."
+                            if is_uncorroborated_bogon_tp
+                            else (
+                                "Denied zero-byte outbound traffic on a single non-restricted application port without threat intelligence "
+                                "or policy prohibition cannot substantiate TRUE_POSITIVE."
+                                if is_single_non_restricted_out_deny
+                                else "Strictly internal-to-internal denied zero-byte traffic without external exposure or exploit indicators "
+                                "cannot substantiate TRUE_POSITIVE."
+                            )
                         )
                     )
             elif use_ais42b and canon_arch == "OPERATIONAL_MONITORING":
@@ -1222,6 +1242,34 @@ class ModularVerdictValidator:
                             has_specific_benign_evidence = False
                             # Strict C3 non-auth FP validation: never accept normalized field names or internal scope alone.
                             if canon_arch == "WEB_FILTER_POLICY":
+                                high_risk_cat_tokens = (
+                                    "proxy avoidance",
+                                    "anonymizer",
+                                    "phishing",
+                                    "malicious",
+                                    "botnet",
+                                    "command and control",
+                                    "hacking",
+                                    "cryptomining",
+                                    "dynamic dns",
+                                )
+                                web_cats_fact = facts_map.get("FACT-DIST-WEB-CATEGORIES") or {}
+                                hr_web_fact = facts_map.get("FACT-HIGH-RISK-WEB-CATEGORIES") or {}
+                                has_high_risk_web_cat = (
+                                    (isinstance(hr_web_fact, dict) and bool(hr_web_fact))
+                                    or (
+                                        isinstance(web_cats_fact, dict)
+                                        and any(
+                                            any(tok in str(k).lower() for tok in high_risk_cat_tokens)
+                                            for k in web_cats_fact.keys()
+                                        )
+                                    )
+                                    or any(
+                                        str(r.source_field or "").lower() in ("webcategory", "website_category")
+                                        and any(tok in str(r.observed_value or "").lower() for tok in high_risk_cat_tokens)
+                                        for r in normalization_result.records
+                                    )
+                                )
                                 has_web_cat = any(
                                     str(c.field or "").lower() in (
                                         "webcategory", "website_category_distribution",
@@ -1244,7 +1292,7 @@ class ModularVerdictValidator:
                                     )
                                     or (isinstance(facts_map.get("FACT-DIST-BYTES-RECV"), (int, float)) and facts_map["FACT-DIST-BYTES-RECV"] == 0)
                                 )
-                                has_specific_benign_evidence = bool(
+                                has_specific_benign_evidence = (not (use_ais42f and has_high_risk_web_cat)) and bool(
                                     (has_web_cat and has_zero_recv)
                                     or (use_ais42d and has_web_cat and is_blocked_web)
                                 )

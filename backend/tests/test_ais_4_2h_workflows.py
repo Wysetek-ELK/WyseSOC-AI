@@ -307,3 +307,24 @@ async def test_preserved_snapshot_reuse_when_local_db_events_empty():
         assert any(r.get("destination_port") == 2000 for r in norm_ev_list)
     finally:
         await db.close()
+
+
+def test_deterministic_high_risk_web_and_sample_cap_facts():
+    ev_list = [
+        {
+            "event_id": f"w-{i}",
+            "event_type": "FortiGate-web-ftgd-cat-blk",
+            "raw_log": f'srcip=172.25.28.36 dstip=142.251.156.7 dstport=443 action="blocked" catdesc="{"Proxy Avoidance" if i == 0 else "Advertising"}" sentbyte=100 rcvdbyte=0',
+        }
+        for i in range(100)
+    ]
+    norm_events, _, _ = DeterministicEvidenceNormalizer.normalize_events(incident_id="14259", raw_events=ev_list)
+    det, facts = DeterministicMathEngine.compute_multi_event_distribution_summary(
+        events=norm_events,
+        incident_metadata={"incidentCount": 578},
+    )
+    assert "Proxy Avoidance" in (det.get("high_risk_web_categories") or {})
+    assert det.get("sample_cap_threshold_met") is True
+    fact_ids = {f.fact_id for f in facts}
+    assert "FACT-HIGH-RISK-WEB-CATEGORIES" in fact_ids
+    assert "FACT-DIST-SAMPLE-CAP-TRIGGER" in fact_ids

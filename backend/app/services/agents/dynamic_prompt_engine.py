@@ -183,9 +183,10 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "(a) `Section 5` verified `grants_auth=True, in_scope=True` -> `FALSE_POSITIVE`; "
         "(b) strictly `INTERNAL_TO_INTERNAL` denied zero-byte traffic with zero TI/exploit (including port 7680 or UDP/137 NetBIOS noise) -> `FALSE_POSITIVE`; "
         "(c) RFC 5737 / RFC 6890 bogon/special-use (`192.0.0.*`/`192.0.2.*`/`198.51.100.*`/`203.0.113.*`) with `bytes_received_total=0` and `timeout`/`deny` (or port-53/browsing) and zero TI -> `FALSE_POSITIVE`; "
-        "(d) `perimeter_probe=FOREIGN_MULTI_PORT_DENIED_PROBE` OR `EXTERNAL_TO_INTERNAL` / perimeter denied probe targeting restricted service ports (`21,22,23,135,445,1433,3306,3389,5900`) OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked); "
-        "(e) `EXTERNAL_TO_EXTERNAL` / WAN-inbound or `INTERNAL_TO_EXTERNAL` denied traffic (e.g., port `443`, `9004`, `8801`, `5004`, `3481`, `5228`) WITHOUT verified `SECURITY_POLICY` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`). "
-        "NOTE: `100` raw events is an API sample cap (`sample_cap_100_detected`): NEVER claim a rule threshold (>100) was not met when `original_trigger_count >= threshold`. NEVER claim 'zero bytes' if `FACT-DIST-BYTES-RECV > 0` or 'internal-to-internal' if `EXTERNAL` is in `traffic_scope`."
+        "(d) `EXTERNAL_TO_INTERNAL` / perimeter denied probe targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900` — NEVER ports `53,80,443,587,9004` or random ephemeral ports `>1024`) OR explicit TI IOC -> `TRUE_POSITIVE` (`operational_impact=NOT_DETECTED` when blocked); "
+        "(e) `EXTERNAL_TO_EXTERNAL`, `EXTERNAL_TO_INTERNAL` / `INTERNAL_TO_EXTERNAL` denied or ephemeral-port scans WITHOUT restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900`), WITHOUT TI IOCs, and WITHOUT verified `SECURITY_POLICY` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`); "
+        "(f) `perimeter_probe_profile=DOMESTIC_INFRA_DENIED_NOISE` (same domestic country, non-restricted ports, zero bytes, zero TI) -> `FALSE_POSITIVE`. "
+        "NOTE: `100` raw events (`sample_cap_100_detected=True` / `FACT-DIST-SAMPLE-CAP-TRIGGER`) is an API cap while `original_trigger_count` already met the rule threshold at source: NEVER claim rule threshold (>100) was not met when `100` events are supplied! NEVER claim 'zero bytes' if `FACT-DIST-BYTES-RECV > 0` or 'internal-to-internal' if `EXTERNAL` is in `traffic_scope`."
     ),
     "IPS_IDS": (
         "ARCHETYPE (IPS_IDS): Check `Section 5` first: if `AUTHORIZED_SCANNER`/`AUTHORIZED_TESTING_WINDOW`/`MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) covers source/target -> `FALSE_POSITIVE`. "
@@ -193,7 +194,8 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
     ),
     "WEB_FILTER_POLICY": (
-        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`security.action=blocked`/`denied` present in telemetry, `bytes_received_total=0`) to ordinary benign categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Business, Streaming) without threat-intel or bypass -> `FALSE_POSITIVE`. "
+        "ARCHETYPE (WEB_FILTER_POLICY): ANY high-risk/bypass category (`Proxy Avoidance`, `Anonymizer`, `Phishing`, `Malicious`, `Botnet`, `Hacking`, `Cryptomining`, `Dynamic DNS`) in `webCategory`, `FACT-DIST-WEB-CATEGORIES`, or `FACT-HIGH-RISK-WEB-CATEGORIES` -> `TRUE_POSITIVE` (NEVER classify `FALSE_POSITIVE` when `Proxy Avoidance` or bypass is present even alongside `Advertising` or `Freeware`). "
+        "Blocked outbound requests (`security.action=blocked`/`denied` present in telemetry, `bytes_received_total=0`) ONLY to ordinary benign categories (Advertising, Shopping, Society/Lifestyles, Entertainment, Business, Streaming) without high-risk/bypass categories, threat-intel, or bypass -> `FALSE_POSITIVE`. "
         "If `MISSING_CORE_FIELD:security.action` is flagged (e.g. `raw_events=0`), NEVER invent or claim 'Blocked request' -> output `REQUIRES_ATTENTION`. "
         "Permitted (`allowed`/`pass`) high-risk/malicious category, active proxy bypass, or corroborated TI match -> `TRUE_POSITIVE`."
     ),
