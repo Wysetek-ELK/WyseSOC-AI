@@ -346,6 +346,46 @@ def test_ipsec_tunnel_misfire_14270_6826_and_5590_timeout_scan():
     )
     assert val_vpn.final_verdict == "FALSE_POSITIVE"
 
+    # 1b. #6826/#6834: incident-level TOP event_type="PH_RULE_..." alongside FortiGate-ipsec-tunnel-up
+    # and bytes-only supporting_claims must still validate as FALSE_POSITIVE.
+    recs_6826 = [
+        _rec("6826", "EV-6826-TOP-et", "security.event_type", "PH_RULE_VPN_LOGON_SUCCESS_OUTSIDE_COUNTRY", "SECURITY_EVENT", ev_src="TOP"),
+        _rec("6826", "EV-6826-1-et", "security.event_type", "FortiGate-ipsec-tunnel-up", "SECURITY_EVENT", ev_src="1"),
+        _rec("6826", "EV-6826-1-act", "security.action", "tunnel-up", "SECURITY_EVENT", ev_src="1"),
+        _rec("6826", "EV-6826-1-bi", "network.bytes_in", "0", "NETWORK_CONNECTION", ev_src="1"),
+        _rec("6826", "EV-6826-1-bo", "network.bytes_out", "0", "NETWORK_CONNECTION", ev_src="1"),
+    ]
+    norm_6826 = _norm("6826", recs_6826)
+    preflight_6826 = EvidencePreflightValidator.validate_preflight("6826", legacy_vpn, norm_6826, allow_simulation=True)
+    mo_6826 = {
+        "proposed_verdict": "FALSE_POSITIVE",
+        "detection_validity": "NOT_CONFIRMED",
+        "activity_characterization": "BENIGN_AUTHORIZED",
+        "authorization_status": "NOT_APPLICABLE",
+        "operational_impact": "NOT_DETECTED",
+        "confidence": 95,
+        "reason": "The event is an IPsec tunnel-up from India to India with 0 bytes transferred; tunnel-misfire exception applies.",
+        "supporting_claims": [
+            {"field": "network.bytes_in", "asserted_value": "0", "claim_text": "No bytes received.", "evidence_ids": ["EV-6826-1-bi"]},
+            {"field": "network.bytes_out", "asserted_value": "0", "claim_text": "No bytes sent.", "evidence_ids": ["EV-6826-1-bo"]},
+        ],
+    }
+    g_6826 = ModelClaimExtractor.extract_and_ground_claims("6826", mo_6826, norm_6826, candidate_grounding=True, resolve_canonical_fields=True)
+    val_6826 = ModularVerdictValidator.validate(
+        incident_id="6826",
+        proposed_verdict="FALSE_POSITIVE",
+        raw_model_confidence=95.0,
+        model_output=mo_6826,
+        preflight=preflight_6826,
+        claim_grounding=g_6826,
+        legacy_contract=legacy_vpn,
+        dynamic_contract=contract_vpn,
+        normalization_result=norm_6826,
+        allow_provisional_contracts=True,
+        candidate_profile="AIS42F-CANDIDATE",
+    )
+    assert val_6826.final_verdict == "FALSE_POSITIVE"
+
     # 2. #5590: INTERNAL_TO_EXTERNAL unanswered timeout scan without AUTHORIZED_SCANNER or TI -> REQUIRES_ATTENTION
     recs_5590 = [
         _rec("5590", "EV-5590-1-et", "security.event_type", "FortiGate-traffic-end-forward-timeout", "SECURITY_EVENT", ev_src="1"),

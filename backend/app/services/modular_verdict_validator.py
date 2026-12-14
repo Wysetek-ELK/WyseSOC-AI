@@ -167,6 +167,21 @@ class ModularVerdictValidator:
 
     VALIDATOR_VERSION = "3.2.0"
 
+    @staticmethod
+    def _event_level_event_types(records: Any, rule_id_l: str = "") -> set[str]:
+        """Return observed raw event types excluding incident-level rule identifiers."""
+        raw_ets = {
+            str(r.observed_value or "").lower().strip()
+            for r in records
+            if str(getattr(r, "source_field", "") or "").lower() in ("security.event_type", "security.raw_event_type")
+            and str(getattr(r, "observed_value", "") or "").strip()
+        }
+        non_rule = {
+            et for et in raw_ets
+            if not et.startswith("ph_rule_") and (not rule_id_l or et != rule_id_l)
+        }
+        return non_rule or raw_ets
+
     @classmethod
     def get_module_registry(cls) -> List[Dict[str, Any]]:
         return [
@@ -757,11 +772,7 @@ class ModularVerdictValidator:
                 # Successful-logon anomaly rules without failures, lockouts, cleartext ports, TI, or prohibition require authorization verification
                 au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
                 if use_ais42e and "outside_country" in rule_id_l:
-                    ev_types_l = {
-                        str(r.observed_value or "").lower().strip()
-                        for r in normalization_result.records
-                        if str(r.source_field or "").lower() in ("security.event_type", "security.raw_event_type")
-                    }
+                    ev_types_l = cls._event_level_event_types(normalization_result.records, rule_id_l)
                     is_tunnel_only = bool(ev_types_l) and all(
                         "ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et
                         for et in ev_types_l
@@ -1243,11 +1254,7 @@ class ModularVerdictValidator:
                                     or (use_ais42d and has_web_cat and is_blocked_web)
                                 )
                             elif canon_arch == "AUTHENTICATION_SECURITY":
-                                ev_types_fp = {
-                                    str(r.observed_value or "").lower().strip()
-                                    for r in normalization_result.records
-                                    if str(r.source_field or "").lower() in ("security.event_type", "security.raw_event_type")
-                                }
+                                ev_types_fp = cls._event_level_event_types(normalization_result.records, rule_id_l)
                                 is_tunnel_fp_tel = bool(ev_types_fp) and all(
                                     "ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et
                                     for et in ev_types_fp
