@@ -317,6 +317,19 @@ class ManualActionCenterService:
                 for r in ((rec.metadata_json or {}).get("allowed_rules") or [])
                 if str(r).strip()
             })
+            pending_obs_set: Set[str] = set()
+            for rec in recs:
+                meta_rec = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+                for raw_ent in [
+                    *(meta_rec.get("observed_entities") or []),
+                    *(meta_rec.get("allowed_ips") or []),
+                    *(meta_rec.get("allowed_hosts") or []),
+                    rec.match_pattern,
+                ]:
+                    ent_s = str(raw_ent or "").strip()
+                    if ent_s and ent_s != "*":
+                        pending_obs_set.add(ent_s)
+            pending_obs = sorted(pending_obs_set)[:20]
             incs_aff: List[str] = []
             for rec in recs:
                 for iid in ((rec.metadata_json or {}).get("affected_incidents") or []):
@@ -342,6 +355,8 @@ class ManualActionCenterService:
                 "metadata": {
                     "context_type": ctype,
                     "record_ids": [r.id for r in recs],
+                    "observed_entities": pending_obs,
+                    "observed_entities_status": {e: "PENDING_RECORD" for e in pending_obs},
                     "reconciled_inventory_count": len(inventory_by_customer.get(cust, [])),
                     "inventory_grants_authorization": False,
                 },

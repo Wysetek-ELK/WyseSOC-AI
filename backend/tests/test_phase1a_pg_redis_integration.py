@@ -356,11 +356,25 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             )
             assert one_ok.approval_status == "APPROVED"
             await ManualActionCenterService.reconcile_actions(s1, actor_username="admin_pg", persist=True)
-            gap_row = (
-                await s1.execute(text("SELECT status, metadata_json FROM manual_action_items WHERE category = 'ORGANIZATIONAL_AUTHORIZATION' AND customer = 'PG-Tenant-A'"))
-            ).fetchone()
+            org_rows = (
+                await s1.execute(
+                    text(
+                        "SELECT dedup_key, status, metadata_json FROM manual_action_items "
+                        "WHERE category = 'ORGANIZATIONAL_AUTHORIZATION' AND customer = 'PG-Tenant-A'"
+                    )
+                )
+            ).fetchall()
+            by_dedup = {row[0]: (row[1], row[2]) for row in org_rows}
+            gap_row = by_dedup.get("ORG:AUTHORIZED_SCANNER:PG-Tenant-A")
             assert gap_row is not None and gap_row[0] == "OPEN"
+            assert "observed_entities" in gap_row[1]
             assert set(gap_row[1]["observed_entities"]) == set(seven_ips[1:])
+            assert gap_row[1].get("observed_entities_status", {}).get(seven_ips[0]) == "APPROVED"
+
+            pending_row = by_dedup.get("ORG:AUTHORIZED_SCANNER:TENANT_WIDE")
+            assert pending_row is not None and pending_row[0] == "OPEN"
+            assert "172.26.30.99" in (pending_row[1].get("observed_entities") or [])
+            assert exp_rec.id in (pending_row[1].get("record_ids") or [])
     finally:
         settings.REDIS_URL = prev_redis_url
         async with engine.begin() as conn:
