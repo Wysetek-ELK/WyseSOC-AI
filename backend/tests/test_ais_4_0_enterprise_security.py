@@ -15,6 +15,7 @@ from app.models.incident import Incident
 from app.models.investigation import Investigation
 from app.models.rule import Rule
 from app.models.user import User
+from app.services.audit_service import AuditService
 from app.services.token_revocation_service import TokenRevocationService, _MEM_LOGIN_FAILS
 from app.utils.security import create_access_token, create_refresh_token, decode_access_token, get_password_hash
 
@@ -254,3 +255,100 @@ def test_no_duplicate_api_api_routes_and_celery_beat_configured():
     from app.workers.celery_app import celery_app
     if celery_app is not None:
         assert "cleanup-expired-auth-and-locks-every-15m" in (celery_app.conf.beat_schedule or {})
+
+
+@pytest.mark.asyncio
+async def test_user_audit_signing_and_real_jwt_invalidation_rejection(
+    client: AsyncClient, admin_token: str, db_session: AsyncSession
+):
+    from datetime import timedelta as _td
+
+    _MEM_LOGIN_FAILS.clear()
+    # 1. Create two tenant-scoped users via Admin API -> AuditLog USER_CREATE must be HMAC-signed
+    u1_res = await client.post(
+        "/api/users",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "username": "analyst_c_verify",
+            "email": "analyst_c_verify@example.com",
+            "password": "StrongUserPass!23",
+            "role": "SOC_Manager",
+            "customer": "Demo-SOC",
+        },
+    )
+    assert u1_res.status_code == 201
+    u1_id = u1_res.json()["id"]
+
+    u2_res = await client.post(
+        "/api/users",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "username": "tenant_b_verify",
+            "email": "tenant_b_verify@example.com",
+            "password": "StrongUserPass!23",
+            "role": "SOC Analyst",
+            "customer": "GDC_NOC",
+        },
+    )
+    assert u2_res.status_code == 201
+
+    # 2. Login as analyst_c_verify and obtain real signed JWT before deactivation
+    login_u1 = await client.post(
+        "/api/auth/login",
+        json={"username": "analyst_c_verify", "password": "StrongUserPass!23"},
+    )
+    assert login_u1.status_code == 200
+    tok_pre = login_u1.json()["access_token"]
+    assert (await client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok_pre}"})).status_code == 200
+
+    # Cross-tenant restriction verified on real API
+    login_u2 = await client.post(
+        "/api/auth/login",
+        json={"username": "tenant_b_verify", "password": "StrongUserPass!23"},
+    )
+    tok_u2 = login_u2.json()["access_token"]
+    assert (
+        await client.get(
+            "/api/ais32/manual-actions?customer=GDC_NOC",
+            headers={"Authorization": f"Bearer {tok_pre}"},
+        )
+    ).status_code == 403
+    assert (
+        await client.get(
+            "/api/ais32/manual-actions?customer=Demo-SOC",
+            headers={"Authorization": f"Bearer {tok_u2}"},
+        )
+    ).status_code == 403
+
+    # 3. Deactivate analyst_c_verify via Admin PATCH -> real auth rejects inactive user with HTTP 403
+    deact = await client.patch(
+        f"/api/users/{u1_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"is_active": False},
+    )
+    assert deact.status_code == 200
+    me_inactive = await client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok_pre}"})
+    assert me_inactive.status_code == 403
+
+    # 4. Simulate pre-cutoff token against reactivated user (token_invalid_before > iat_ts) -> HTTP 401
+    u1_row = (await db_session.execute(select(User).where(User.id == u1_id))).scalar_one()
+    u1_row.is_active = True
+    u1_row.token_invalid_before = u1_row.token_invalid_before + _td(minutes=5)
+    await db_session.commit()
+    me_revoked = await client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok_pre}"})
+    assert me_revoked.status_code == 401
+
+    # 5. Future USER_CREATE and USER_UPDATE AuditLog records MUST verify HMAC signature cleanly
+    audits = (
+        await db_session.execute(
+            select(AuditLog).where(
+                AuditLog.resource_id.in_(["analyst_c_verify", "tenant_b_verify"]),
+                AuditLog.action.in_(["USER_CREATE", "USER_UPDATE"]),
+            )
+        )
+    ).scalars().all()
+    assert len(audits) >= 3
+    for rec in audits:
+        assert rec.signature
+        assert rec.key_id
+        assert AuditService.verify_record(rec) is True

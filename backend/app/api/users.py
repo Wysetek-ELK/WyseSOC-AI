@@ -1,4 +1,4 @@
-from typing import List
+from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -7,10 +7,42 @@ from app.database import get_db
 from app.models.user import User
 from app.models.audit import AuditLog
 from app.schemas.auth import UserCreate, UserResponse, UserUpdate
+from app.services.audit_service import AuditService, compute_audit_signature
+from app.utils.datetime_utils import utc_now
 from app.utils.security import get_password_hash
 from app.api.deps import get_admin_user
 
 router = APIRouter(prefix="/users", tags=["User Administration"])
+
+
+def _build_signed_user_audit(
+    actor: User,
+    *,
+    action: str,
+    target_username: str,
+    details: Dict[str, Any],
+) -> AuditLog:
+    """Builds an HMAC-signed AuditLog entry for User Administration mutations."""
+    now = utc_now()
+    sig = compute_audit_signature(
+        user_id=actor.id,
+        action=action,
+        resource_type="USER",
+        resource_id=target_username,
+        created_at=now,
+        details=details,
+    )
+    return AuditLog(
+        user_id=actor.id,
+        username=actor.username,
+        action=action,
+        resource_type="USER",
+        resource_id=target_username,
+        details=details,
+        created_at=now,
+        signature=sig,
+        key_id=AuditService.KEY_ID,
+    )
 
 
 @router.get("", response_model=List[UserResponse])
@@ -61,12 +93,10 @@ async def create_user(
     if customer_val:
         audit_details["customer"] = customer_val
 
-    audit = AuditLog(
-        user_id=current_admin.id,
-        username=current_admin.username,
+    audit = _build_signed_user_audit(
+        current_admin,
         action="USER_CREATE",
-        resource_type="USER",
-        resource_id=new_user.username,
+        target_username=new_user.username,
         details=audit_details,
     )
     db.add(audit)
@@ -144,12 +174,10 @@ async def update_user(
         await TokenRevocationService.invalidate_user_sessions(db, user)
 
     updated_fields = sorted(fields_set)
-    audit = AuditLog(
-        user_id=current_admin.id,
-        username=current_admin.username,
+    audit = _build_signed_user_audit(
+        current_admin,
         action="USER_UPDATE",
-        resource_type="USER",
-        resource_id=user.username,
+        target_username=user.username,
         details={
             "updated_fields": updated_fields,
             **({"password_reset_by_admin": True} if "password" in fields_set and user_update.password is not None else {}),

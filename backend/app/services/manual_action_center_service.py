@@ -1441,6 +1441,46 @@ class ManualActionCenterService:
             "protected_skipped_count": len(skipped_protected),
         }
 
+    @staticmethod
+    def _is_complete_duplicate_coverage(candidate: Any, open_gap: Any) -> bool:
+        """
+        Validates whether an active OPEN ManualActionItem completely supersedes a
+        historical gap across tenant, context_type, activity_scope, rules, entities,
+        and incidents. Returns False on any partial or uncertain coverage.
+        """
+        c_cust = str(getattr(candidate, "customer", "") or "").strip()
+        o_cust = str(getattr(open_gap, "customer", "") or "").strip()
+        if not c_cust or c_cust != o_cust or getattr(candidate, "action_id", None) == getattr(open_gap, "action_id", None):
+            return False
+        c_meta = getattr(candidate, "metadata_json", None) if isinstance(getattr(candidate, "metadata_json", None), dict) else {}
+        o_meta = getattr(open_gap, "metadata_json", None) if isinstance(getattr(open_gap, "metadata_json", None), dict) else {}
+        c_ctype = str(c_meta.get("context_type") or "").upper().strip()
+        o_ctype = str(o_meta.get("context_type") or "").upper().strip()
+        if not c_ctype or c_ctype != o_ctype:
+            return False
+        c_scope = str(c_meta.get("activity_scope") or "").strip()
+        o_scope = str(o_meta.get("activity_scope") or "").strip()
+        if c_scope and o_scope and c_scope != o_scope and o_scope != "TENANT_WIDE":
+            c_scope_set = {x.strip() for x in c_scope.split(",") if x.strip()}
+            o_scope_set = {x.strip() for x in o_scope.split(",") if x.strip()}
+            if not c_scope_set.issubset(o_scope_set):
+                return False
+        c_rules = {str(x).strip() for x in (getattr(candidate, "affected_rules_json", None) or []) if str(x).strip()}
+        o_rules = {str(x).strip() for x in (getattr(open_gap, "affected_rules_json", None) or []) if str(x).strip()}
+        c_ents = {str(x).strip() for x in (c_meta.get("observed_entities") or []) if str(x).strip()}
+        o_ents = {str(x).strip() for x in (o_meta.get("observed_entities") or []) if str(x).strip()}
+        c_incs = {str(x).strip() for x in (getattr(candidate, "affected_incidents_json", None) or []) if str(x).strip()}
+        o_incs = {str(x).strip() for x in (getattr(open_gap, "affected_incidents_json", None) or []) if str(x).strip()}
+        if not (c_rules or c_ents or c_incs):
+            return False
+        if c_rules and not c_rules.issubset(o_rules):
+            return False
+        if c_ents and not c_ents.issubset(o_ents):
+            return False
+        if c_incs and not c_incs.issubset(o_incs):
+            return False
+        return True
+
     @classmethod
     async def classify_historical_auto_resolved_org_gaps(
         cls,
@@ -1568,20 +1608,11 @@ class ManualActionCenterService:
                 rec_action = "KEEP_RESOLVED"
                 rationale = "Authoritative provenance-verified EXPLICIT_AUTHORIZATION covers tenant/entities/rules."
             else:
-                # 2. Check if superseding active OPEN MA-ORG gap already covers the same (tenant, ctype, rules/scope)
+                # 2. Check if superseding active OPEN MA-ORG gap completely covers tenant, type, scope, rules, entities & incidents
                 superseding_open = next(
                     (
                         og for og in open_org_gaps
-                        if og.customer == g.customer
-                        and og.action_id != g.action_id
-                        and (
-                            not ctype
-                            or str((og.metadata_json or {}).get("context_type") or "").upper() == ctype
-                        )
-                        and (
-                            (aff_rules and set(aff_rules).issubset(set(str(x) for x in (og.affected_rules_json or []))))
-                            or (obs_entities and set(obs_entities).issubset(set(str(x) for x in ((og.metadata_json or {}).get("observed_entities") or []))))
-                        )
+                        if cls._is_complete_duplicate_coverage(g, og)
                     ),
                     None,
                 )

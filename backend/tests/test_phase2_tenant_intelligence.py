@@ -706,6 +706,46 @@ async def test_phase2_four_agent_integration_compact_prompt_and_workload_reconci
             await db.refresh(hist_still_open)
             assert hist_still_open.status == "OPEN"
 
+            # Complete duplicate validation keeps partial-entity/incident overlap OPEN instead of DUPLICATE_OR_OBSOLETE
+            part_hist = ManualActionItem(
+                id=str(uuid.uuid4()),
+                action_id="HIST-PARTIAL-DUP-1",
+                category="ORGANIZATIONAL_AUTHORIZATION",
+                priority="P0",
+                customer="Tenant-4A",
+                dedup_key="HIST-PARTIAL-DUP-1",
+                title="Partial overlap historical gap",
+                blocking_reason="Missing auth for IP .99",
+                required_evidence="Ticket",
+                recommended_resolution="Onboard",
+                responsible_role="Administrator",
+                navigation_path="/agent-intelligence-studio",
+                affected_rules_json=["PH_RULE_SCAN_TEST"],
+                affected_incidents_json=["9001"],
+                status="AUTO_RESOLVED",
+                metadata_json={"context_type": "AUTHORIZED_SCANNER", "observed_entities": ["10.77.2.99"]},
+            )
+            smaller_open = ManualActionItem(
+                id=str(uuid.uuid4()),
+                action_id="OPEN-SMALLER-1",
+                category="ORGANIZATIONAL_AUTHORIZATION",
+                priority="P0",
+                customer="Tenant-4A",
+                dedup_key="OPEN-SMALLER-1",
+                title="Smaller open gap",
+                affected_rules_json=["PH_RULE_SCAN_TEST"],
+                affected_incidents_json=["9002"],
+                status="OPEN",
+                metadata_json={"context_type": "AUTHORIZED_SCANNER", "observed_entities": ["10.77.2.1"]},
+            )
+            db.add_all([part_hist, smaller_open])
+            await db.commit()
+            part_res = await ManualActionCenterService.classify_historical_auto_resolved_org_gaps(
+                db, current_user=admin, customer="Tenant-4A"
+            )
+            part_entry = next(i for i in part_res["items"] if i["action_id"] == "HIST-PARTIAL-DUP-1")
+            assert part_entry["disposition"] == "REOPEN_REQUIRED"
+
             # Verify signed AuditLog entries exist and validate
             audits = (await db.execute(select(AuditLog))).scalars().all()
             assert len(audits) >= 2
