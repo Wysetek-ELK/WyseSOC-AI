@@ -1124,7 +1124,7 @@ async def test_phase1a_provenance_method_a_vs_method_b_spoof_and_legacy_quaranti
         assert imp_res["created_count"] == 0
         assert imp_res["error_count"] == 1
 
-        # 3. Method A: Authoritative integration backing (active FortiSIEM RuleDependency in same tenant) verifies cleanly
+        # 3. Method A CANNOT convert RuleDependency, ASSET_INVENTORY, or CMDB identity into EXPLICIT_AUTHORIZATION (Preflight Item 1)
         db.add(
             RuleDependency(
                 dependency_identifier="Qualys_Approved_Scanners",
@@ -1137,15 +1137,66 @@ async def test_phase1a_provenance_method_a_vs_method_b_spoof_and_legacy_quaranti
             )
         )
         await db.commit()
+        cmdb_inv = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="ASSET_INVENTORY",
+            context_value="Qualys Asset .94",
+            match_pattern="172.26.27.94",
+            source_system="FORTISIEM_CMDB",
+            metadata_json={"supporting_evidence": "CMDB-ASSET-94"},
+            created_by="admin1",
+            auto_approve=True,
+            attestation_confirmed=True,
+        )
+        assert cmdb_inv.approval_status == "APPROVED"
+        # Attempting to auto_approve EXPLICIT_AUTHORIZATION via Method A using only RuleDependency + CMDB inventory MUST FAIL
+        with pytest.raises(ValueError, match="Unverified evidence reference"):
+            await OrganizationalContextService.create_context_record(
+                db,
+                customer="Demo-SOC",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="Unauthorized CMDB Scanner .94",
+                match_pattern="172.26.27.94",
+                source_system="FORTISIEM_CMDB",
+                metadata_json={
+                    "supporting_evidence": "CMDB-DEP-QUALYS-94",
+                    "dependency_group_name": "Qualys_Approved_Scanners",
+                    "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+                },
+                created_by="admin1",
+                auto_approve=True,
+                attestation_confirmed=False,
+            )
+
+        # Method A succeeds ONLY when backed by an already-verified EXPLICIT_AUTHORIZATION activity-permission parent covering the scope
+        parent_scanner_range = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="AUTHORIZED_SCANNER",
+            context_value="Approved Tenant /24 VAPT Range",
+            match_pattern="172.26.27.0/24",
+            source_system="MANUAL_ADMIN",
+            metadata_json={
+                "supporting_evidence": "CAB-VAPT-PARENT-2026",
+                "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+            },
+            created_by="admin1",
+            auto_approve=True,
+            attestation_confirmed=True,
+        )
         meth_a_rec = await OrganizationalContextService.create_context_record(
             db,
             customer="Demo-SOC",
             context_type="AUTHORIZED_SCANNER",
-            context_value="CMDB Verified Scanner .94",
+            context_value="Child Scanner .94",
             match_pattern="172.26.27.94",
-            source_system="FORTISIEM_CMDB",
-            metadata_json={"supporting_evidence": "CMDB-DEP-QUALYS-94", "dependency_group_name": "Qualys_Approved_Scanners"},
-            created_by="admin1",
+            source_system="SERVICENOW_CMDB",
+            metadata_json={
+                "supporting_evidence": f"PARENT:{parent_scanner_range.id}",
+                "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+            },
+            created_by="admin2",
             auto_approve=True,
             attestation_confirmed=False,
         )
@@ -1153,14 +1204,14 @@ async def test_phase1a_provenance_method_a_vs_method_b_spoof_and_legacy_quaranti
         assert prov_a["verification_method"] == "AUTHORITATIVE_SOURCE"
         assert prov_a["verification_status"] == "VERIFIED"
 
-        # 4. Legacy APPROVED record without structured provenance is quarantined non-destructively
+        # 4. Legacy APPROVED record without structured provenance is quarantined non-destructively (outside /24 parent)
         db.add(
             OrganizationalContextRecord(
                 id="legacy-no-prov-1",
                 customer="Demo-SOC",
                 context_type="AUTHORIZED_SCANNER",
                 context_value="Legacy Ticket Only Scanner",
-                match_pattern="172.26.27.95",
+                match_pattern="172.26.99.95",
                 dedup_hash="legacy-no-prov-hash",
                 approval_status="APPROVED",
                 verification_status="VERIFIED",
@@ -1175,7 +1226,7 @@ async def test_phase1a_provenance_method_a_vs_method_b_spoof_and_legacy_quaranti
             db,
             customer="Demo-SOC",
             allowed_context_types=["AUTHORIZED_SCANNER"],
-            observed_entities={"ips": ["172.26.27.95"], "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN"},
+            observed_entities={"ips": ["172.26.99.95"], "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN"},
         )
         assert res_legacy["authorizes_activity"] is False
         assert res_legacy["matched_records"][0]["authorization_classification"] == "UNVERIFIED_LEGACY_REVALIDATION_REQUIRED"
@@ -1184,7 +1235,7 @@ async def test_phase1a_provenance_method_a_vs_method_b_spoof_and_legacy_quaranti
         reval_groups = await OrganizationalContextService.build_legacy_revalidation_groups(db, customer="Demo-SOC")
         assert reval_groups["unverified_legacy_count"] == 1
         assert reval_groups["consolidated_group_count"] == 1
-        assert reval_groups["groups"][0]["entity_pattern"] == "172.26.27.95"
+        assert reval_groups["groups"][0]["entity_pattern"] == "172.26.99.95"
     finally:
         await db.close()
         await engine.dispose()
@@ -1217,6 +1268,79 @@ async def test_phase1a_historical_default_risk_maker_checker_barrier13_and_adver
             incident_timestamp=now - timedelta(days=3),
         )
         assert past_res["authorizes_activity"] is False
+
+        # 1b. Backdated valid_from + historical_applicability=True WITHOUT verified historical_evidence_reference MUST STILL DENY (Preflight Item 2)
+        backdated_unverified = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="AUTHORIZED_SCANNER",
+            context_value="Backdated No Proof Scanner",
+            match_pattern="172.26.28.11",
+            valid_from=now - timedelta(days=30),
+            valid_until=now + timedelta(days=30),
+            metadata_json={
+                "supporting_evidence": "CHG-CURRENT-ONLY",
+                "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+                "historical_applicability": True,
+                "historical_period_verified": True,  # Attempted flag without historical_evidence_reference!
+            },
+            created_by="admin1",
+            auto_approve=False,
+        )
+        await OrganizationalContextService.approve_or_revoke_record(
+            db,
+            record_id=backdated_unverified.id,
+            action="APPROVE",
+            actor_username="admin2",
+            is_admin=True,
+            reason="CHG-CURRENT-ONLY",
+            attestation_confirmed=True,
+        )
+        backdated_denied = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=["AUTHORIZED_SCANNER"],
+            observed_entities={"ips": ["172.26.28.11"], "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN"},
+            incident_timestamp=now - timedelta(days=5),
+        )
+        assert backdated_denied["authorizes_activity"] is False
+
+        # With explicit verified historical_evidence_reference covering that prior period, retroactive authorization succeeds
+        backdated_verified = await OrganizationalContextService.create_context_record(
+            db,
+            customer="Demo-SOC",
+            context_type="AUTHORIZED_SCANNER",
+            context_value="Backdated Verified Scanner",
+            match_pattern="172.26.28.12",
+            valid_from=now - timedelta(days=30),
+            valid_until=now + timedelta(days=30),
+            metadata_json={
+                "supporting_evidence": "CHG-HIST-PERIOD-2026",
+                "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+                "historical_applicability": True,
+                "historical_period_verified": True,
+                "historical_evidence_reference": "CAB-RETRO-ARCHIVE-2026-Q4",
+            },
+            created_by="admin1",
+            auto_approve=False,
+        )
+        await OrganizationalContextService.approve_or_revoke_record(
+            db,
+            record_id=backdated_verified.id,
+            action="APPROVE",
+            actor_username="admin2",
+            is_admin=True,
+            reason="CAB-RETRO-ARCHIVE-2026-Q4",
+            attestation_confirmed=True,
+        )
+        backdated_ok = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Demo-SOC",
+            allowed_context_types=["AUTHORIZED_SCANNER"],
+            observed_entities={"ips": ["172.26.28.12"], "rule_id": "PH_RULE_HEAVY_TCP_HOST_SCAN"},
+            incident_timestamp=now - timedelta(days=5),
+        )
+        assert backdated_ok["authorizes_activity"] is True
 
         # 2. High-risk AUTHORIZED_DATA_TRANSFER enforces dual-signoff even if client sends requires_dual_signoff=False
         with pytest.raises(PermissionError, match="Separation of duties violation"):

@@ -168,7 +168,7 @@ async def test_org_context_scope_prohibited_software_and_incident_timestamp():
             customer="TENANT1",
             allowed_context_types=["APPROVED_ADMIN_TOOL", "PROHIBITED_SOFTWARE"],
             observed_entities={"processes": ["C:\\Program Files\\UltraViewer\\UltraViewer_Service.exe"], "hosts": ["IT-ADMIN-01"], "users": ["itadmin"]},
-            incident_timestamp=now,
+            incident_timestamp=utc_now(),
         )
         assert in_scope["context_status"] == "VERIFIED_MATCH"
         assert in_scope["authorizes_activity"] is True
@@ -180,7 +180,7 @@ async def test_org_context_scope_prohibited_software_and_incident_timestamp():
             customer="TENANT1",
             allowed_context_types=["APPROVED_ADMIN_TOOL"],
             observed_entities={"processes": ["UltraViewer_Service.exe"], "hosts": ["FINANCE-LAPTOP-09"], "users": ["jdoe"]},
-            incident_timestamp=now,
+            incident_timestamp=utc_now(),
         )
         assert out_scope["context_status"] == "VERIFIED_MATCH"
         assert out_scope["authorizes_activity"] is False

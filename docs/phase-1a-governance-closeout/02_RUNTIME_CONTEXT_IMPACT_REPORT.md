@@ -39,17 +39,26 @@ Upon deploying Phase 1a code to Server 1, existing `ais32_organizational_context
 ## 4. Operator Read-Only Server 1 Diagnostic Script (`Section 12`)
 
 - **Deliverable Script:** [phase1a_server1_readonly_diagnostics.sh](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh)
-- **Safety Guarantees Verified (`bash -n` exit `0`, Python `ast.parse` OK):**
-  - Discovers PostgreSQL tables via SQLAlchemy Inspector before querying (`BEGIN TRANSACTION READ ONLY` + `SET LOCAL statement_timeout = '10000'`).
-  - Redacts `DATABASE_URL` / `REDIS_URL` credentials and SHA-256 masks non-admin flagged usernames (`u[:2]***(hash8)`); never prints `.env` secrets or raw passwords.
-  - Uses bounded `redis.scan(match="ais32*", count=200)` capped at `200` iterations (never `KEYS *`), inspects queue lengths (`LLEN`) read-only, verifies deployed Git SHA, Alembic current/heads, systemd service status, and `production_automation_policies`.
+- **Safety Guarantees & Preflight Hardening (`bash -n` exit `0`):**
+  - **PostgreSQL-Only Enforcement:** Rejects missing or non-`postgresql://` `DATABASE_URL` (`[FAILED] POSTGRES_TARGET`) so SQLite fallback is prohibited on Server 1.
+  - **Strict Read-Only & Timeouts:** Uses `connect_timeout=5`, `BEGIN TRANSACTION READ ONLY`, `SET LOCAL statement_timeout = '10000'`, and `SET LOCAL lock_timeout = '3000'` before discovering tables via SQLAlchemy Inspector.
+  - **Restrictive File Permissions & Redaction:** Enforces `umask 077` and `chmod 600` on `/tmp/phase1a_server1_diagnostics_<UTC>.txt`; sanitizes exceptions (`sanitize_exc`) stripping URLs and secret assignments; masks flagged usernames (`u[:2]***(hash10)`) and dynamic Redis key tenant/entity tokens (`mask_redis_key`).
+  - **Bounded Redis SCAN & Runtime Config Verification:** Reads `app.config.settings` (`APP_ENV`, `resolved_operating_mode`, `USE_ASYNC_CELERY`, `FORTISIEM_AUTO_POLL_ENABLED`), cross-validates `users.customer` against discovered `known_tenants`, runs bounded `redis.scan(match="ais32*", count=200)` capped at `200` iterations (`socket_connect_timeout=3.0`, `socket_timeout=3.0`; never `KEYS *`), inspects queue lengths (`LLEN`), and prints explicit `[PASS]`/`[WARN]`/`[FAILED]`/`[INCOMPLETE]`/`[UNAVAILABLE]` check summary.
 - **Exact Operator Run Instructions on Server 1 (`172.26.41.240`):**
   ```bash
-  # Copy or pull docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh onto Server 1
-  chmod +x /opt/wysesoc-ai/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh
+  # 1. Copy or sync hardened phase1a_server1_readonly_diagnostics.sh to /opt/wysesoc-ai/docs/phase-1a-governance-closeout/
+  chmod 700 /opt/wysesoc-ai/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh
   /opt/wysesoc-ai/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh /opt/wysesoc-ai
-  # Inspect & share the redacted output report at /tmp/phase1a_server1_diagnostics_<UTC>.txt
+  # 2. Verify restrictive report permissions (0600) and inspect sanitized diagnostic output before sharing
+  ls -l /tmp/phase1a_server1_diagnostics_*.txt
   ```
+- **Isolated Staging PostgreSQL & Redis Integration Execution (When Isolated Targets Are Available):**
+  ```bash
+  export TEST_PG_DATABASE_URL="postgresql+asyncpg://<isolated_user>:<pass>@<pg_host>:5432/<isolated_db>"
+  export TEST_REDIS_URL="redis://<redis_host>:6379/0"
+  ./backend/venv/bin/python -m pytest backend/tests/test_phase1a_pg_redis_integration.py -v
+  ```
+  *(Creates & drops an ephemeral `p1a_iso_*` PostgreSQL schema and ephemeral `ais32:org_ctx:p1a_iso_*` Redis keys without mutating production schemas.)*
 
 ---
 

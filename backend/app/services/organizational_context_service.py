@@ -441,8 +441,47 @@ class OrganizationalContextService:
         if not cls._has_valid_evidence({"supporting_evidence": ref}, reason=ref):
             return False, None
 
-        # 1. Verified FortiSIEM RuleDependency membership match for tenant (or GLOBAL)
+        # Method A only converts/inherits authoritative ACTIVITY PERMISSIONS (never raw CMDB/RuleDependency/inventory identity)
+        req_auth_cls = cls.classify_authorization_classification(context_type, meta)
         pat_clean = str(match_pattern or "").strip()
+        if req_auth_cls == "EXPLICIT_AUTHORIZATION":
+            if not pat_clean:
+                return False, None
+            req_rules = {str(r).strip().lower() for r in (meta.get("allowed_rules") or []) if str(r).strip()}
+            parent_rows = (
+                await db.execute(
+                    select(OrganizationalContextRecord).where(
+                        OrganizationalContextRecord.customer == customer,
+                        OrganizationalContextRecord.context_type == str(context_type or "").upper().strip(),
+                        OrganizationalContextRecord.approval_status == "APPROVED",
+                        OrganizationalContextRecord.verification_status == "VERIFIED",
+                    )
+                )
+            ).scalars().all()
+            now_naive = utc_now().replace(tzinfo=None)
+            for pr in parent_rows:
+                if pr.valid_until is not None:
+                    vu = pr.valid_until.replace(tzinfo=None) if getattr(pr.valid_until, "tzinfo", None) else pr.valid_until
+                    if vu <= now_naive:
+                        continue
+                ok_prov, _ = cls.has_verified_structured_provenance(pr)
+                if not ok_prov:
+                    continue
+                pr_meta = dict(pr.metadata_json or {})
+                pr_rules = {str(r).strip().lower() for r in (pr_meta.get("allowed_rules") or []) if str(r).strip()}
+                if req_rules and pr_rules and not req_rules.issubset(pr_rules):
+                    continue
+                if req_rules and not pr_rules:
+                    continue
+                pr_pat = str(pr.match_pattern or "").strip()
+                if pr_pat and (
+                    pat_clean.lower() == pr_pat.lower()
+                    or _ip_matches_pattern(pat_clean, pr_pat)
+                ):
+                    return True, f"Verified explicit authorization parent '{pr.id}'"
+            return False, None
+
+        # Non-authorizing VERIFIED_INVENTORY / CONFIGURED_TECHNICAL_PERMISSION may verify identity via RuleDependency/CMDB
         if pat_clean and auth_src_u in cls._AUTHORITATIVE_SOURCE_SYSTEMS | {"FORTISIEM_DEPENDENCY", "VERIFIED_CMDB_REGISTER"}:
             from app.models.rule_versioning import RuleDependency
             dep_rows = (
@@ -461,11 +500,10 @@ class OrganizationalContextService:
                 members = [str(m).strip() for m in (getattr(dep, "members_json", None) or []) if str(m).strip()]
                 gname = str(getattr(dep, "dependency_identifier", "") or "").strip().lower()
                 if dep_group_target and gname == dep_group_target and (pat_clean in members or any(_ip_matches_pattern(pat_clean, m) for m in members)):
-                    return True, f"Verified RuleDependency '{dep.dependency_identifier}'"
+                    return True, f"Verified RuleDependency inventory '{dep.dependency_identifier}'"
                 if any(pat_clean.lower() == m.lower() or _ip_matches_pattern(pat_clean, m) for m in members):
-                    return True, f"Verified RuleDependency '{dep.dependency_identifier}'"
+                    return True, f"Verified RuleDependency inventory '{dep.dependency_identifier}'"
 
-            # 2. Verified authoritative CMDB / domain record already approved in tenant registry
             parent_rows = (
                 await db.execute(
                     select(OrganizationalContextRecord).where(
@@ -483,7 +521,7 @@ class OrganizationalContextService:
                     or _ip_matches_pattern(pat_clean, pr_pat)
                     or _ip_matches_pattern(pr_pat, pat_clean)
                 ):
-                    return True, f"Verified authoritative CMDB parent '{pr.id}'"
+                    return True, f"Verified authoritative CMDB inventory parent '{pr.id}'"
 
         return False, None
 
@@ -542,6 +580,13 @@ class OrganizationalContextService:
         rule_scope = [str(x).strip() for x in (updated.get("allowed_rules") or []) if str(x).strip()]
         if not rule_scope and updated.get("rule_id"):
             rule_scope = [str(updated["rule_id"]).strip()]
+        hist_ev_ref = str(updated.get("historical_evidence_reference") or "").strip()
+        hist_verified_flag = bool(
+            updated.get("historical_applicability") is True
+            and updated.get("historical_period_verified") is True
+            and len(hist_ev_ref) >= 3
+            and hist_ev_ref.lower() not in {"n/a", "na", "none", "null", "nil", "tbd", "test", "ok", "yes", "approved", "-", "."}
+        )
         prov_payload = {
             "evidence_type": evidence_type,
             "authoritative_source": authoritative_source,
@@ -558,7 +603,8 @@ class OrganizationalContextService:
                 "allowed_rules": rule_scope,
             },
             "evidence_valid_until": valid_until.isoformat() if valid_until else None,
-            "historical_period_verified": bool(updated.get("historical_period_verified", False)),
+            "historical_period_verified": hist_verified_flag,
+            "historical_evidence_reference": hist_ev_ref if hist_verified_flag else None,
         }
         if method_a_detail:
             prov_payload["authoritative_verification_detail"] = method_a_detail
@@ -1444,23 +1490,26 @@ class OrganizationalContextService:
                     legacy_evidence_ok, legacy_prov_msg = True, None
 
                 hist_applies = bool(rec_meta.get("historical_applicability", False))
-                eff_start_cmp = _naive_utc(rec.valid_from) or _naive_utc(rec.approved_at) or _naive_utc(getattr(rec, "created_at", None))
+                approval_eff_cmp = _naive_utc(rec.approved_at) or _naive_utc(getattr(rec, "created_at", None))
                 hist_ok = True
                 hist_reason: Optional[str] = None
                 if (
                     is_auth_candidate
                     and incident_timestamp is not None
-                    and eff_start_cmp is not None
+                    and approval_eff_cmp is not None
                     and now_cmp is not None
-                    and now_cmp < eff_start_cmp
+                    and now_cmp < approval_eff_cmp
                 ):
                     prov_dict = rec_meta.get("evidence_provenance") if isinstance(rec_meta.get("evidence_provenance"), dict) else {}
-                    hist_verified = bool(prov_dict.get("historical_period_verified")) or (
-                        rec.valid_from is not None and _naive_utc(rec.valid_from) is not None and _naive_utc(rec.valid_from) <= now_cmp
+                    hist_ev_ref = str(prov_dict.get("historical_evidence_reference") or "").strip()
+                    hist_verified = bool(
+                        prov_dict.get("historical_period_verified") is True
+                        and cls._has_valid_evidence(rec_meta, reason=hist_ev_ref)
+                        and len(hist_ev_ref) >= 3
                     )
                     if not (hist_applies and hist_verified):
                         hist_ok = False
-                        hist_reason = "Historical applicability denied: authorization effective window does not cover earlier incident time."
+                        hist_reason = "Historical applicability denied: backdated valid_from without verified historical period evidence cannot retroactively authorize earlier activity."
 
                 grants_auth = (
                     is_auth_candidate

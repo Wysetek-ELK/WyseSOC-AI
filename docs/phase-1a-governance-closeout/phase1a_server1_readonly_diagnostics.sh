@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Verdictum AI (SOC-AI-Agent) — Phase 1a Server 1 Read-Only Diagnostics
+# Verdictum AI (SOC-AI-Agent) — Phase 1a Hardened Read-Only Server 1 Diagnostics
 # Covers OBS-01 (Org Context & Gaps), OBS-02 (User Tenant Scope), OBS-03 (Redis & Workers)
 #
-# STRICT INVARIANTS:
-#   - 100% READ-ONLY (PostgreSQL BEGIN READ ONLY + statement_timeout; Redis SCAN only)
-#   - NEVER prints secrets, passwords, API keys, SECRET_KEY, or raw DB/Redis URLs
-#   - NEVER installs dependencies, restarts services, mutates DB/Redis/Git, or uses KEYS *
-#   - Redacts user PII (hashes/masks usernames & emails if inspected; zero passwords)
+# STRICT HARDENING INVARIANTS:
+#   - Enforces PostgreSQL target only (rejects SQLite fallback)
+#   - 100% READ-ONLY (BEGIN TRANSACTION READ ONLY, statement/lock/connect timeouts)
+#   - Restrictive report file permissions (umask 077, chmod 600)
+#   - Bounded Redis SCAN (never KEYS *); masks dynamic Redis key tenant/entity tokens
+#   - Sanitizes all exception messages; NEVER prints credentials, secrets, or DSNs
+#   - Validates actual tenant references & clearly marks incomplete/failed checks
 # ==============================================================================
 set -uo pipefail
+umask 077
 
 APP_DIR="${1:-/opt/wysesoc-ai}"
 export BACKEND_DIR="${APP_DIR}/backend"
@@ -30,23 +33,25 @@ if [[ -z "${PY_BIN}" ]]; then
   exit 1
 fi
 
+: > "${OUT_FILE}"
+chmod 600 "${OUT_FILE}"
 exec > >(tee "${OUT_FILE}") 2>&1
 
 echo "================================================================================"
-echo "VERDICTUM AI — PHASE 1A READ-ONLY SERVER 1 DIAGNOSTICS"
-echo "Timestamp (UTC): ${TS_UTC}"
-echo "App Directory  : ${APP_DIR}"
-echo "Output File    : ${OUT_FILE}"
+echo "VERDICTUM AI — PHASE 1A HARDENED READ-ONLY SERVER 1 DIAGNOSTICS"
+echo "Timestamp (UTC)  : ${TS_UTC}"
+echo "App Directory    : ${APP_DIR}"
+echo "Report File Mode : $(stat -c '%a' "${OUT_FILE}" 2>/dev/null || echo '0600_umask077')"
 echo "================================================================================"
 
 echo ""
-echo "## [1] REPOSITORY, DEPLOYED SHA & SERVICE STATE"
+echo "## [1] REPOSITORY, DEPLOYED SHA & SYSTEMD SERVICE STATE"
 if command -v git >/dev/null 2>&1 && [[ -d "${APP_DIR}/.git" ]]; then
-  echo "Git Branch     : $(git -C "${APP_DIR}" branch --show-current 2>/dev/null || echo UNAVAILABLE)"
-  echo "Deployed SHA   : $(git -C "${APP_DIR}" rev-parse HEAD 2>/dev/null || echo UNAVAILABLE)"
-  echo "Dirty Files Cnt: $(git -C "${APP_DIR}" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  echo "Git Branch       : $(git -C "${APP_DIR}" branch --show-current 2>/dev/null || echo UNAVAILABLE)"
+  echo "Deployed SHA     : $(git -C "${APP_DIR}" rev-parse HEAD 2>/dev/null || echo UNAVAILABLE)"
+  echo "Dirty Files Cnt  : $(git -C "${APP_DIR}" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 else
-  echo "Git Metadata   : [UNAVAILABLE]"
+  echo "Git Metadata     : [INCOMPLETE/UNAVAILABLE]"
 fi
 
 for svc in ai-verdict-backend.service ai-verdict-frontend.service ai-verdict-worker.service celery redis-server postgresql; do
@@ -57,14 +62,14 @@ for svc in ai-verdict-backend.service ai-verdict-frontend.service ai-verdict-wor
 done
 
 echo ""
-echo "## [2] RUNTIME CONFIGURATION, ALEMBIC HEAD & AUTO-CLOSURE SAFETY (REDACTED)"
+echo "## [2] RUNTIME CONFIGURATION & ALEMBIC HEAD"
 (
   cd "${BACKEND_DIR}" || exit 1
   if [[ -x "./venv/bin/alembic" ]]; then
-    echo "Alembic Current: $(./venv/bin/alembic current 2>/dev/null | tr '\n' ' ' || echo UNAVAILABLE)"
-    echo "Alembic Heads  : $(./venv/bin/alembic heads 2>/dev/null | tr '\n' ' ' || echo UNAVAILABLE)"
+    echo "Alembic Current  : $(./venv/bin/alembic current 2>/dev/null | tr '\n' ' ' || echo UNAVAILABLE)"
+    echo "Alembic Heads    : $(./venv/bin/alembic heads 2>/dev/null | tr '\n' ' ' || echo UNAVAILABLE)"
   else
-    echo "Alembic        : [UNAVAILABLE]"
+    echo "Alembic          : [UNAVAILABLE]"
   fi
 )
 
@@ -73,25 +78,26 @@ echo "## [3] POSTGRESQL OBS-01 & OBS-02 + REDIS OBS-03 READ-ONLY DIAGNOSTICS"
 "${PY_BIN}" - <<'PYCODE'
 import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-backend_dir = Path(os.environ.get("BACKEND_DIR", "/opt/wysesoc-ai/backend"))
-if not backend_dir.exists():
-    backend_dir = Path.cwd() / "backend"
+statuses = {
+    "POSTGRES_TARGET": "NOT_RUN",
+    "RUNTIME_CONFIG": "NOT_RUN",
+    "OBS_01_CONTEXT_INVENTORY": "NOT_RUN",
+    "OBS_02_TENANT_REFERENCES": "NOT_RUN",
+    "AUTO_CLOSURE_SAFETY": "NOT_RUN",
+    "OBS_03_REDIS_SCAN": "NOT_RUN",
+    "OBS_03_WORKER_QUEUES": "NOT_RUN",
+}
 
-env_file = backend_dir / ".env"
-env_vals = {}
-if env_file.exists():
-    for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        k = k.strip()
-        v = v.strip().strip('"').strip("'")
-        env_vals[k] = v
+def sanitize_exc(exc: Exception) -> str:
+    msg = f"{type(exc).__name__}: {exc}"
+    msg = re.sub(r"[A-Za-z0-9_+.-]+://[^\s'\"]+", "<REDACTED_URL>", msg)
+    msg = re.sub(r"(?i)(password|pwd|secret|token|key)\s*[:=]\s*[^\s,;'\"]+", r"\1=<REDACTED>", msg)
+    return msg[:280]
 
 def redact_url(raw: str) -> str:
     if not raw:
@@ -105,170 +111,252 @@ def redact_url(raw: str) -> str:
     except Exception:
         return "<REDACTED>"
 
-def mask_id(val: str) -> str:
+def mask_token(val: str) -> str:
     s = str(val or "").strip()
     if not s:
         return "<EMPTY>"
-    digest = hashlib.sha256(s.encode("utf-8")).hexdigest()[:8]
+    digest = hashlib.sha256(s.encode("utf-8")).hexdigest()[:10]
     return f"{s[:2]}***({digest})" if len(s) > 2 else f"***({digest})"
 
-db_url = env_vals.get("SYNC_DATABASE_URL") or env_vals.get("DATABASE_URL") or os.getenv("SYNC_DATABASE_URL") or os.getenv("DATABASE_URL") or ""
-redis_url = env_vals.get("REDIS_URL") or os.getenv("REDIS_URL") or "redis://localhost:6379/0"
-if db_url.startswith("postgresql+asyncpg://"):
-    db_url = db_url.replace("postgresql+asyncpg://", "postgresql://", 1)
-elif db_url.startswith("sqlite+aiosqlite://"):
-    db_url = db_url.replace("sqlite+aiosqlite://", "sqlite://", 1)
+def mask_redis_key(key: str) -> str:
+    parts = str(key or "").split(":")
+    if len(parts) <= 2:
+        return f"{parts[0]}:<hash:{hashlib.sha256(key.encode('utf-8')).hexdigest()[:10]}>"
+    safe_head = ":".join(parts[:2])
+    safe_tail = parts[-1] if parts[-1] in ("approved", "pending", "meta", "version") else f"h({hashlib.sha256(parts[-1].encode('utf-8')).hexdigest()[:8]})"
+    mid_hash = hashlib.sha256(":".join(parts[2:-1] or [parts[2]]).encode("utf-8")).hexdigest()[:10]
+    return f"{safe_head}:tenant_id({mid_hash}):{safe_tail}"
 
-print(f"DB Target (Redacted)    : {redact_url(db_url)}")
+backend_dir = Path(os.environ.get("BACKEND_DIR", "/opt/wysesoc-ai/backend"))
+if not backend_dir.exists():
+    backend_dir = Path.cwd() / "backend"
+
+env_file = backend_dir / ".env"
+env_vals = {}
+if env_file.exists():
+    for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        env_vals[k.strip()] = v.strip().strip('"').strip("'")
+
+raw_db_url = (
+    env_vals.get("SYNC_DATABASE_URL")
+    or env_vals.get("DATABASE_URL")
+    or os.getenv("SYNC_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+    or ""
+)
+if raw_db_url.startswith("postgres://"):
+    raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
+elif raw_db_url.startswith("postgresql+asyncpg://"):
+    raw_db_url = raw_db_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+elif raw_db_url.startswith("postgresql+psycopg2://"):
+    raw_db_url = raw_db_url.replace("postgresql+psycopg2://", "postgresql://", 1)
+
+redis_url = env_vals.get("REDIS_URL") or os.getenv("REDIS_URL") or "redis://localhost:6379/0"
+
+print(f"DB Target (Redacted)    : {redact_url(raw_db_url)}")
 print(f"Redis Target (Redacted) : {redact_url(redis_url)}")
-print(f"APP_ENV                 : {env_vals.get('APP_ENV', os.getenv('APP_ENV', 'UNSET'))}")
-print(f"PLATFORM_OPERATING_MODE : {env_vals.get('PLATFORM_OPERATING_MODE', os.getenv('PLATFORM_OPERATING_MODE', 'UNSET'))}")
-print(f"USE_ASYNC_CELERY        : {env_vals.get('USE_ASYNC_CELERY', os.getenv('USE_ASYNC_CELERY', 'UNSET'))}")
-print(f"FORTISIEM_AUTO_POLL     : {env_vals.get('FORTISIEM_AUTO_POLL_ENABLED', os.getenv('FORTISIEM_AUTO_POLL_ENABLED', 'UNSET'))}")
 
 sys.path.insert(0, str(backend_dir))
 try:
-    import sqlalchemy as sa
-    engine = sa.create_engine(db_url, pool_pre_ping=True)
-    with engine.connect() as conn:
-        dialect = engine.dialect.name
-        if dialect == "postgresql":
+    from app.config import settings
+    print(f"Runtime APP_ENV         : {settings.APP_ENV}")
+    print(f"Runtime Operating Mode  : {settings.resolved_operating_mode}")
+    print(f"Runtime USE_ASYNC_CELERY: {settings.USE_ASYNC_CELERY}")
+    print(f"Runtime AUTO_POLL       : {settings.FORTISIEM_AUTO_POLL_ENABLED}")
+    statuses["RUNTIME_CONFIG"] = "PASS"
+except Exception as exc:
+    print(f"Runtime Config Inspect  : [WARN] Fallback to redacted .env ({sanitize_exc(exc)})")
+    print(f"ENV APP_ENV             : {env_vals.get('APP_ENV', 'UNSET')}")
+    print(f"ENV PLATFORM_OP_MODE    : {env_vals.get('PLATFORM_OPERATING_MODE', 'UNSET')}")
+    print(f"ENV USE_ASYNC_CELERY    : {env_vals.get('USE_ASYNC_CELERY', 'UNSET')}")
+    statuses["RUNTIME_CONFIG"] = "PARTIAL"
+
+# Enforce strict PostgreSQL target — reject SQLite fallback unconditionally
+if not raw_db_url or not raw_db_url.startswith("postgresql://"):
+    print("[FAILED] POSTGRES_TARGET: Non-PostgreSQL DATABASE_URL rejected; SQLite fallback is prohibited on Server 1.")
+    statuses["POSTGRES_TARGET"] = "FAILED"
+    statuses["OBS_01_CONTEXT_INVENTORY"] = "INCOMPLETE"
+    statuses["OBS_02_TENANT_REFERENCES"] = "INCOMPLETE"
+    statuses["AUTO_CLOSURE_SAFETY"] = "INCOMPLETE"
+else:
+    try:
+        import sqlalchemy as sa
+        engine = sa.create_engine(
+            raw_db_url,
+            pool_pre_ping=True,
+            connect_args={"connect_timeout": 5},
+        )
+        with engine.connect() as conn:
+            if engine.dialect.name != "postgresql":
+                raise RuntimeError(f"Expected postgresql dialect, got {engine.dialect.name}")
             conn.execute(sa.text("BEGIN TRANSACTION READ ONLY"))
             conn.execute(sa.text("SET LOCAL statement_timeout = '10000'"))
-        print(f"\n[PG/DB] Dialect={dialect} (READ-ONLY TRANSACTION ACTIVE)")
+            conn.execute(sa.text("SET LOCAL lock_timeout = '3000'"))
+            pg_ver, pg_db, pg_schema = conn.execute(
+                sa.text("SELECT version(), current_database(), current_schema()")
+            ).fetchone()
+            print(f"[PASS] POSTGRES_TARGET: db={pg_db} schema={pg_schema} ({str(pg_ver).splitlines()[0][:72]})")
+            statuses["POSTGRES_TARGET"] = "PASS"
 
-        insp = sa.inspect(conn)
-        tables = sorted(insp.get_table_names())
-        print(f"[PG/DB] Discovered Tables ({len(tables)}): {', '.join(tables)}")
+            insp = sa.inspect(conn)
+            tables = sorted(insp.get_table_names())
+            print(f"Discovered Tables ({len(tables)}): {', '.join(tables)}")
 
-        if "ais32_organizational_contexts" in tables:
-            cols = {c["name"] for c in insp.get_columns("ais32_organizational_contexts")}
-            print(f"\n### OBS-01a: ais32_organizational_contexts (cols={sorted(cols)})")
-            total = conn.execute(sa.text("SELECT COUNT(*) FROM ais32_organizational_contexts")).scalar()
-            print(f"Total Context Records: {total}")
-            rows = conn.execute(sa.text("""
-                SELECT COALESCE(customer, '<NULL>') AS customer,
-                       COALESCE(context_type, '<NULL>') AS context_type,
-                       COALESCE(approval_status, '<NULL>') AS approval_status,
-                       COALESCE(verification_status, '<NULL>') AS verification_status,
-                       COUNT(*) AS cnt,
-                       SUM(CASE WHEN valid_until IS NOT NULL AND valid_until < CURRENT_TIMESTAMP THEN 1 ELSE 0 END) AS expired_cnt,
-                       SUM(CASE WHEN COALESCE(TRIM(match_pattern), '') = '*' OR COALESCE(TRIM(match_pattern), '') = '' THEN 1 ELSE 0 END) AS wildcard_or_empty_cnt
-                FROM ais32_organizational_contexts
-                GROUP BY customer, context_type, approval_status, verification_status
-                ORDER BY customer, cnt DESC
-            """)).fetchall()
-            for r in rows:
-                print(f"  tenant={r[0]} | type={r[1]} | approval={r[2]} | verify={r[3]} | count={r[4]} | expired={r[5]} | wildcard_empty={r[6]}")
+            known_tenants = set()
+            if "incidents" in tables:
+                for (t_val,) in conn.execute(sa.text("SELECT DISTINCT customer FROM incidents WHERE customer IS NOT NULL")).fetchall():
+                    ts = str(t_val or "").strip()
+                    if ts and ts.upper() not in ("", "DEFAULT", "GLOBAL", "ALL", "UNKNOWN"):
+                        known_tenants.add(ts)
 
-            meta_rows = conn.execute(sa.text("""
-                SELECT id, customer, context_type, approval_status, verification_status, valid_until, metadata_json
-                FROM ais32_organizational_contexts
-            """)).fetchall()
-            prov_stats = {"verified_provenance": 0, "missing_provenance": 0, "empty_evidence": 0, "ambiguous_tenant": 0, "approved_explicit_auth": 0, "approved_unverified_explicit_auth": 0}
-            explicit_types = {
-                "AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM", "AUTHORIZED_DNS_SERVER",
-                "APPROVED_EXTERNAL_DESTINATION", "AUTHORIZED_DATA_TRANSFER", "MAINTENANCE_WINDOW",
-                "AUTHORIZED_TESTING_WINDOW", "APPROVED_CONFIG_CHANGE", "CUSTOMER_EXCEPTION",
-                "TRUSTED_GATEWAY", "WHITELISTED_PROCESS",
-            }
-            for rid, cust, ctype, app_st, ver_st, v_until, meta in meta_rows:
-                m = meta if isinstance(meta, dict) else {}
-                if not cust or str(cust).strip().upper() in ("", "DEFAULT", "GLOBAL", "ALL", "UNKNOWN") or m.get("ownership_ambiguous"):
-                    prov_stats["ambiguous_tenant"] += 1
-                prov = m.get("evidence_provenance")
-                ev = str((prov or {}).get("evidence_reference") if isinstance(prov, dict) else (m.get("supporting_evidence") or m.get("evidence_reference") or "")).strip()
-                if isinstance(prov, dict) and str(prov.get("verification_status") or "").upper() == "VERIFIED":
-                    prov_stats["verified_provenance"] += 1
-                else:
-                    prov_stats["missing_provenance"] += 1
-                if len(ev) < 3:
-                    prov_stats["empty_evidence"] += 1
-                if str(ctype or "").upper() in explicit_types and app_st == "APPROVED":
-                    prov_stats["approved_explicit_auth"] += 1
-                    if not (isinstance(prov, dict) and str(prov.get("verification_status") or "").upper() == "VERIFIED"):
-                        prov_stats["approved_unverified_explicit_auth"] += 1
-            print(f"Provenance Breakdown: {prov_stats}")
-        else:
-            print("[OBS-01a] Table 'ais32_organizational_contexts' NOT FOUND")
+            if "ais32_organizational_contexts" in tables:
+                cols = sorted(c["name"] for c in insp.get_columns("ais32_organizational_contexts"))
+                print(f"\n### OBS-01a: ais32_organizational_contexts (cols={cols})")
+                total = conn.execute(sa.text("SELECT COUNT(*) FROM ais32_organizational_contexts")).scalar()
+                print(f"Total Context Records: {total}")
+                rows = conn.execute(sa.text("""
+                    SELECT COALESCE(customer, '<NULL>') AS customer,
+                           COALESCE(context_type, '<NULL>') AS context_type,
+                           COALESCE(approval_status, '<NULL>') AS approval_status,
+                           COALESCE(verification_status, '<NULL>') AS verification_status,
+                           COUNT(*) AS cnt,
+                           SUM(CASE WHEN valid_until IS NOT NULL AND valid_until < CURRENT_TIMESTAMP THEN 1 ELSE 0 END) AS expired_cnt,
+                           SUM(CASE WHEN COALESCE(TRIM(match_pattern), '') IN ('*', '') THEN 1 ELSE 0 END) AS wildcard_or_empty_cnt
+                    FROM ais32_organizational_contexts
+                    GROUP BY customer, context_type, approval_status, verification_status
+                    ORDER BY customer, cnt DESC
+                """)).fetchall()
+                for r in rows:
+                    if str(r[0]) not in ("<NULL>", "DEFAULT", "GLOBAL", "ALL", "UNKNOWN", ""):
+                        known_tenants.add(str(r[0]).strip())
+                    print(f"  tenant={r[0]} | type={r[1]} | approval={r[2]} | verify={r[3]} | count={r[4]} | expired={r[5]} | wildcard_empty={r[6]}")
 
-        if "manual_action_items" in tables:
-            print("\n### OBS-01b: manual_action_items")
-            g_rows = conn.execute(sa.text("""
-                SELECT COALESCE(customer, '<NULL>') AS customer,
-                       category,
-                       status,
-                       COUNT(*) AS cnt,
-                       COALESCE(SUM(incident_coverage_impact), 0) AS impact_sum
-                FROM manual_action_items
-                GROUP BY customer, category, status
-                ORDER BY customer, cnt DESC
-            """)).fetchall()
-            for r in g_rows:
-                print(f"  tenant={r[0]} | cat={r[1]} | status={r[2]} | count={r[3]} | inc_impact={r[4]}")
+                meta_rows = conn.execute(sa.text("""
+                    SELECT customer, context_type, approval_status, metadata_json
+                    FROM ais32_organizational_contexts
+                """)).fetchall()
+                explicit_types = {
+                    "AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM", "AUTHORIZED_DNS_SERVER",
+                    "APPROVED_EXTERNAL_DESTINATION", "AUTHORIZED_DATA_TRANSFER", "MAINTENANCE_WINDOW",
+                    "AUTHORIZED_TESTING_WINDOW", "APPROVED_CONFIG_CHANGE", "CUSTOMER_EXCEPTION",
+                    "AUTHORIZED_APPLICATION", "AUTHORIZED_SERVICE",
+                }
+                stats = {"verified_provenance": 0, "missing_provenance": 0, "empty_evidence": 0, "ambiguous_tenant": 0, "approved_explicit": 0, "approved_unverified_explicit": 0}
+                for cust, ctype, app_st, meta in meta_rows:
+                    m = meta if isinstance(meta, dict) else {}
+                    if not cust or str(cust).strip().upper() in ("", "DEFAULT", "GLOBAL", "ALL", "UNKNOWN", "UNASSIGNED") or m.get("ownership_ambiguous"):
+                        stats["ambiguous_tenant"] += 1
+                    prov = m.get("evidence_provenance")
+                    ev = str((prov or {}).get("evidence_reference") if isinstance(prov, dict) else (m.get("supporting_evidence") or m.get("evidence_reference") or "")).strip()
+                    is_vp = isinstance(prov, dict) and str(prov.get("verification_status") or "").upper() == "VERIFIED"
+                    stats["verified_provenance" if is_vp else "missing_provenance"] += 1
+                    if len(ev) < 3:
+                        stats["empty_evidence"] += 1
+                    if str(ctype or "").upper() in explicit_types and app_st == "APPROVED":
+                        stats["approved_explicit"] += 1
+                        if not is_vp:
+                            stats["approved_unverified_explicit"] += 1
+                print(f"Provenance Breakdown: {stats}")
+                statuses["OBS_01_CONTEXT_INVENTORY"] = "PASS"
+            else:
+                print("[FAILED] OBS-01a: Table 'ais32_organizational_contexts' missing.")
+                statuses["OBS_01_CONTEXT_INVENTORY"] = "FAILED"
 
-        if "production_automation_policies" in tables:
-            p_rows = conn.execute(sa.text("""
-                SELECT COUNT(*), SUM(CASE WHEN is_enabled THEN 1 ELSE 0 END), SUM(CASE WHEN emergency_disable THEN 1 ELSE 0 END)
-                FROM production_automation_policies
-            """)).fetchone()
-            print(f"\n### Auto-Closure Policies: total={p_rows[0]}, enabled={p_rows[1]}, emergency_disabled={p_rows[2]}")
+            if "manual_action_items" in tables:
+                print("\n### OBS-01b: manual_action_items")
+                g_rows = conn.execute(sa.text("""
+                    SELECT COALESCE(customer, '<NULL>') AS customer,
+                           category,
+                           status,
+                           COUNT(*) AS cnt,
+                           COALESCE(SUM(incident_coverage_impact), 0) AS impact_sum
+                    FROM manual_action_items
+                    GROUP BY customer, category, status
+                    ORDER BY customer, cnt DESC
+                """)).fetchall()
+                for r in g_rows:
+                    print(f"  tenant={r[0]} | cat={r[1]} | status={r[2]} | count={r[3]} | inc_impact={r[4]}")
 
-        if "users" in tables:
-            print("\n### OBS-02: Active Non-Admin Tenant Assignment Audit (Redacted)")
-            u_rows = conn.execute(sa.text("""
-                SELECT id, username, role, customer, is_active
-                FROM users
-                ORDER BY role, customer
-            """)).fetchall()
-            bad_users = []
-            role_summary = {}
-            for uid, uname, role, cust, active in u_rows:
-                key = (str(role or ""), str(cust or "<NULL>"), bool(active))
-                role_summary[key] = role_summary.get(key, 0) + 1
-                if active and str(role or "") not in ("Administrator", "SuperAdmin"):
-                    cust_s = str(cust or "").strip()
-                    if not cust_s or cust_s.upper() in ("DEFAULT", "GLOBAL", "ALL", "UNKNOWN", "UNASSIGNED"):
-                        bad_users.append((uid, mask_id(uname), role, cust or "<NULL_OR_EMPTY>"))
-            for (r_k, c_k, act_k), cnt in sorted(role_summary.items()):
-                print(f"  role={r_k} | customer={c_k} | active={act_k} | count={cnt}")
-            print(f"Flagged Active Non-Admin Unassigned/DEFAULT Accounts: {len(bad_users)}")
-            for bu in bad_users:
-                print(f"  [FLAGGED] id={bu[0]} user={bu[1]} role={bu[2]} customer={bu[3]}")
-        else:
-            print("[OBS-02] Table 'users' NOT FOUND")
+            if "production_automation_policies" in tables:
+                p_row = conn.execute(sa.text("""
+                    SELECT COUNT(*),
+                           COALESCE(SUM(CASE WHEN is_enabled THEN 1 ELSE 0 END), 0),
+                           COALESCE(SUM(CASE WHEN emergency_disable THEN 1 ELSE 0 END), 0)
+                    FROM production_automation_policies
+                """)).fetchone()
+                print(f"\n### Auto-Closure Policies: total={p_row[0]}, enabled={p_row[1]}, emergency_disabled={p_row[2]}")
+                statuses["AUTO_CLOSURE_SAFETY"] = "PASS" if int(p_row[1] or 0) == 0 else "WARN"
+            else:
+                statuses["AUTO_CLOSURE_SAFETY"] = "INCOMPLETE"
 
-        if dialect == "postgresql":
+            if "users" in tables:
+                print(f"\n### OBS-02: Active Non-Admin Tenant Assignment & Reference Audit (known_tenants={sorted(known_tenants)})")
+                u_rows = conn.execute(sa.text("SELECT id, username, role, customer, is_active FROM users ORDER BY role, customer")).fetchall()
+                bad_null_def = []
+                unknown_ref = []
+                role_summary = {}
+                for uid, uname, role, cust, active in u_rows:
+                    key = (str(role or ""), str(cust or "<NULL>"), bool(active))
+                    role_summary[key] = role_summary.get(key, 0) + 1
+                    if active and str(role or "") not in ("Administrator", "SuperAdmin"):
+                        cs = str(cust or "").strip()
+                        if not cs or cs.upper() in ("DEFAULT", "GLOBAL", "ALL", "UNKNOWN", "UNASSIGNED"):
+                            bad_null_def.append((uid, mask_token(uname), role, cust or "<NULL_OR_EMPTY>"))
+                        elif known_tenants and cs not in known_tenants:
+                            unknown_ref.append((uid, mask_token(uname), role, cs))
+                for (rk, ck, ak), cnt in sorted(role_summary.items()):
+                    print(f"  role={rk} | customer={ck} | active={ak} | count={cnt}")
+                print(f"Flagged Unassigned/DEFAULT Active Non-Admin Accounts: {len(bad_null_def)}")
+                for b in bad_null_def:
+                    print(f"  [FLAGGED_NULL_DEFAULT] id={b[0]} user={b[1]} role={b[2]} customer={b[3]}")
+                print(f"Flagged Unknown Tenant Reference Active Non-Admin Accounts: {len(unknown_ref)}")
+                for u in unknown_ref:
+                    print(f"  [FLAGGED_UNKNOWN_TENANT] id={u[0]} user={u[1]} role={u[2]} customer={u[3]}")
+                statuses["OBS_02_TENANT_REFERENCES"] = "PASS" if (not bad_null_def and not unknown_ref) else "WARN"
+            else:
+                statuses["OBS_02_TENANT_REFERENCES"] = "FAILED"
+
             conn.rollback()
-except Exception as exc:
-    print(f"[FAILED] PostgreSQL/DB Inspection Error: {type(exc).__name__}: {exc}")
+    except Exception as exc:
+        print(f"[FAILED] PostgreSQL Diagnostics Error: {sanitize_exc(exc)}")
+        for k in ("POSTGRES_TARGET", "OBS_01_CONTEXT_INVENTORY", "OBS_02_TENANT_REFERENCES", "AUTO_CLOSURE_SAFETY"):
+            if statuses[k] == "NOT_RUN":
+                statuses[k] = "FAILED"
 
-print("\n### OBS-03: REDIS NON-BLOCKING SCAN & WORKER QUEUE DIAGNOSTICS")
+print("\n### OBS-03: REDIS BOUNDED SCAN (MASKED KEYS) & WORKER QUEUE DIAGNOSTICS")
 try:
     import redis  # type: ignore
-    r = redis.from_url(redis_url, decode_responses=True, socket_connect_timeout=3.0)
+    r = redis.from_url(redis_url, decode_responses=True, socket_connect_timeout=3.0, socket_timeout=3.0)
     r.ping()
     cursor = 0
     iterations = 0
-    matched_keys = []
+    sampled = []
     while iterations < 200:
         cursor, batch = r.scan(cursor=cursor, match="ais32*", count=200)
-        matched_keys.extend(batch)
+        sampled.extend(batch)
         iterations += 1
-        if cursor == 0 or len(matched_keys) >= 500:
+        if cursor == 0 or len(sampled) >= 500:
             break
-    print(f"Redis Ping: OK | Bounded SCAN iterations={iterations} | ais32* keys sampled={len(matched_keys)}")
-    for k in sorted(matched_keys)[:30]:
+    print(f"Redis Ping: OK | Bounded SCAN iterations={iterations} | ais32* sampled={len(sampled)}")
+    for k in sorted(sampled)[:30]:
         ttl = r.ttl(k)
-        print(f"  key={k} | ttl={ttl}s")
+        print(f"  masked_key={mask_redis_key(k)} | ttl={ttl}s")
+    statuses["OBS_03_REDIS_SCAN"] = "PASS" if cursor == 0 else "PARTIAL"
     for qname in ("celery", "live_triage", "default"):
         qlen = r.llen(qname)
-        if qlen:
-            print(f"  queue={qname} | pending_len={qlen}")
+        print(f"  queue={qname} | pending_len={qlen}")
+    statuses["OBS_03_WORKER_QUEUES"] = "PASS"
 except Exception as exc:
-    print(f"[UNAVAILABLE/FAILED] Redis Inspection: {type(exc).__name__}: {exc}")
+    print(f"[UNAVAILABLE/FAILED] Redis Diagnostics Error: {sanitize_exc(exc)}")
+    statuses["OBS_03_REDIS_SCAN"] = "UNAVAILABLE"
+    statuses["OBS_03_WORKER_QUEUES"] = "UNAVAILABLE"
 
-print("\n================================================================================")
-print("END OF PHASE 1A SERVER 1 READ-ONLY DIAGNOSTICS")
+print("\n## [4] DIAGNOSTIC CHECK SUMMARY")
+for chk, st in statuses.items():
+    print(f"  {chk:<28s} : {st}")
 print("================================================================================")
 PYCODE

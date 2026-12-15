@@ -77,14 +77,15 @@ async def test_phase_c_org_context_scope_schedule_revocation_and_non_auth():
         assert res_isp["matched_records"][0]["grants_authorization"] is False
 
         # 2. Authorized scanner scoped to ports [80, 443] & specific UTC hours (13..15)
-        scanner = await OrganizationalContextService.create_context_record(
+        from app.utils.datetime_utils import utc_now as _utc_now_gt
+        scanner_pending = await OrganizationalContextService.create_context_record(
             db,
             customer="Demo-SOC",
             context_type="AUTHORIZED_SCANNER",
             context_value="Qualys VAPT Scanner",
             match_pattern="10.10.10.50",
             valid_from=now - timedelta(days=1),
-            valid_until=now + timedelta(days=1),
+            valid_until=_utc_now_gt() + timedelta(days=30),
             metadata_json={
                 "allowed_ports": ["80", "443"],
                 "allowed_rules": ["PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"],
@@ -92,8 +93,20 @@ async def test_phase_c_org_context_scope_schedule_revocation_and_non_auth():
                 "authoritative_evidence_source": "SOC-VAPT-TICKET-2026-12",
                 "supporting_evidence": "SOC-VAPT-TICKET-2026-12",
                 "approving_authority": "ciso_office",
+                "historical_applicability": True,
+                "historical_period_verified": True,
+                "historical_evidence_reference": "SOC-VAPT-TICKET-2026-12",
             },
-            auto_approve=True,
+            created_by="soc_requester",
+            auto_approve=False,
+        )
+        scanner = await OrganizationalContextService.approve_or_revoke_record(
+            db,
+            record_id=scanner_pending.id,
+            action="APPROVE",
+            actor_username="ciso_admin",
+            is_admin=True,
+            reason="SOC-VAPT-TICKET-2026-12",
             attestation_confirmed=True,
         )
 
