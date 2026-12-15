@@ -17,22 +17,63 @@ from sqlalchemy import or_
 from app.models.user import User
 
 
+UNASSIGNED_TENANT_SENTINEL = "__UNASSIGNED_TENANT_BLOCKED__"
+_INVALID_NON_ADMIN_CUSTOMERS = {
+    "",
+    "ALL",
+    "GLOBAL",
+    "AMBIGUOUS_OWNERSHIP",
+    "UNKNOWN",
+    "UNASSIGNED",
+}
+
+
 def is_platform_admin(user: Optional[User]) -> bool:
     if not user:
         return False
     return str(getattr(user, "role", "") or "").strip() in ("Administrator", "SuperAdmin")
 
 
+def has_explicit_single_tenant(user: Optional[User], *, allow_default: bool = False) -> bool:
+    """Returns True if a non-admin user holds an explicit single-tenant customer binding."""
+    if is_platform_admin(user):
+        return True
+    if not user:
+        return False
+    cust = str(getattr(user, "customer", "") or "").strip()
+    disallowed = _INVALID_NON_ADMIN_CUSTOMERS if allow_default else (_INVALID_NON_ADMIN_CUSTOMERS | {"DEFAULT"})
+    return cust.upper() not in disallowed
+
+
+def require_explicit_single_tenant(user: Optional[User], *, allow_default: bool = False) -> Optional[str]:
+    """
+    Returns None for platform admins (Administrator/SuperAdmin), or the validated single-tenant
+    customer string for non-admins. Raises HTTP 403 fail-closed when non-admin lacks a valid binding.
+    """
+    if is_platform_admin(user):
+        return None
+    if not has_explicit_single_tenant(user, allow_default=allow_default):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant isolation boundary violation: non-admin account requires an explicit single-tenant customer binding.",
+        )
+    return str(getattr(user, "customer", "") or "").strip()
+
+
 def effective_tenant_scope(user: Optional[User]) -> Optional[str]:
     """
-    Returns None for unrestricted platform Administrators, or the sanitized customer
-    string for tenant-scoped users. Users with customer=None / "" default to None (unrestricted legacy single-tenant)
-    UNLESS customer scoping is configured on their account.
+    Returns None ONLY for unrestricted platform Administrators/SuperAdmins, or the sanitized
+    customer string for tenant-scoped users. Non-admin accounts with missing/empty/invalid
+    customer fail closed to UNASSIGNED_TENANT_SENTINEL rather than acting as global admins.
     """
-    if not user or is_platform_admin(user):
+    if is_platform_admin(user):
         return None
+    if not user:
+        return UNASSIGNED_TENANT_SENTINEL
     cust = str(getattr(user, "customer", "") or "").strip()
-    return cust if cust else None
+    if not cust or cust.upper() in _INVALID_NON_ADMIN_CUSTOMERS:
+        return UNASSIGNED_TENANT_SENTINEL
+    return cust
 
 
 def apply_customer_filter(stmt: Any, column: Any, user: Optional[User]) -> Any:

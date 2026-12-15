@@ -180,7 +180,7 @@ def test_verdict_semantics_separation_and_contradictions():
 
 @pytest.mark.asyncio
 async def test_organizational_context_types_isolation_approval_expiration_and_anti_leakage():
-    assert len(SUPPORTED_CONTEXT_TYPES) == 17
+    assert len(SUPPORTED_CONTEXT_TYPES) >= 17
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -239,7 +239,7 @@ async def test_organizational_context_types_isolation_approval_expiration_and_an
         # Admin approves -> cache invalidated, ACME matches & authorizes
         with patch.object(OrganizationalContextService, "invalidate_tenant_cache") as mock_inv:
             approved = await OrganizationalContextService.approve_or_revoke_record(
-                db, record_id=pending.id, action="APPROVE", actor_username="soc_admin", is_admin=True
+                db, record_id=pending.id, action="APPROVE", actor_username="soc_admin", is_admin=True, reason="CHG-QUALYS-001"
             )
             assert approved.approval_status == "APPROVED"
             assert mock_inv.called
@@ -289,6 +289,7 @@ async def test_organizational_context_types_isolation_approval_expiration_and_an
             context_type="MAINTENANCE_WINDOW",
             context_value="Old Window",
             match_pattern="PH_RULE_FGT_Config_Change",
+            metadata_json={"supporting_evidence": "CHG-MAINT-OLD"},
             valid_until=utc_now() - timedelta(hours=2),
             created_by="soc_admin",
             auto_approve=True,

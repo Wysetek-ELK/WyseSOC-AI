@@ -156,7 +156,7 @@ async def test_phase_c_org_context_scope_schedule_revocation_and_non_auth():
             incident_timestamp=now,
         )
         assert res_rev["authorizes_activity"] is False
-        hist = await OrganizationalContextService.get_record_audit_history(db, record_id=scanner.id)
+        hist = await OrganizationalContextService.get_record_audit_history(db, record_id=scanner.id, is_admin=True)
         assert any(h["action"] == "ORG_CONTEXT_REVOKE" for h in hist)
     finally:
         await db.close()

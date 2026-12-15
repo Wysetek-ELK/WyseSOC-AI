@@ -204,6 +204,25 @@ class AutomationGovernor:
         if not not_already_closed:
             failures.append(f"Incident {incident_id} was already closed via governed automation (idempotent guard).")
 
+        # 13. Open Organizational Authorization Gap Guard (FND-09 / FND-01)
+        from app.models.ais32_intelligence import ManualActionItem
+        open_org_gaps = (
+            await db.execute(
+                select(ManualActionItem).where(
+                    ManualActionItem.category == "ORGANIZATIONAL_AUTHORIZATION",
+                    ManualActionItem.status == "OPEN",
+                    ManualActionItem.customer == customer,
+                )
+            )
+        ).scalars().all()
+        blocking_org_gap = any(
+            not g.affected_rules_json or rule_identifier in (g.affected_rules_json or [])
+            for g in open_org_gaps
+        )
+        results["barrier_13_no_open_org_auth_gaps"] = not blocking_org_gap
+        if blocking_org_gap:
+            failures.append(f"Open ORGANIZATIONAL_AUTHORIZATION gap exists for tenant '{customer}' / rule '{rule_identifier}'.")
+
         is_eligible = len(failures) == 0
         return is_eligible, results, failures
 

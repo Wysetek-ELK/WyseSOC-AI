@@ -22,7 +22,7 @@ import { api, User } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 
-type RoleOption = "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
+type RoleOption = "Administrator" | "SuperAdmin" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
 
 export default function GovernanceAccessPage() {
   const { user: currentUser, refreshUser } = useApp();

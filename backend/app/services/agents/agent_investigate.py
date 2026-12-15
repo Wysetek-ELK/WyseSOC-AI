@@ -594,40 +594,34 @@ class AgentInvestigate:
                 )
             )
 
-        # 3. Extract observed entities & query Tenant-Scoped Organizational Context
-        _, norm_payload, _ = UniversalPromptEngine.prepare_canonical_incident(
+        # 3. Extract observed entities & query Tenant-Scoped Organizational Context (FND-12 parity)
+        norm_result, norm_payload, _ = UniversalPromptEngine.prepare_canonical_incident(
             incident=incident,
             rule=rule,
             fortisiem_incident_id=requirements.incident_id,
             raw_events_override=(raw_events if local_db_event_count == 0 and siem_recovered_cnt > 0 else None),
         )
-        observed_entities = {
-            "ips": list(
-                {
-                    ip
-                    for ip in [
-                        getattr(incident, "source_ip", None),
-                        getattr(incident, "destination_ip", None),
-                        getattr(incident, "reporting_ip", None),
-                        extracted_summary.get("source_ip"),
-                        extracted_summary.get("destination_ip"),
-                    ]
-                    if ip
-                }
-            ),
-            "hosts": list(
-                {
-                    h
-                    for h in [
-                        getattr(incident, "reporting_device", None),
-                        extracted_summary.get("reporting_device"),
-                    ]
-                    if h
-                }
-            ),
-            "users": [extracted_summary["user"]] if extracted_summary.get("user") else [],
-            "ports": [str(extracted_summary["dest_port"])] if extracted_summary.get("dest_port") else [],
-        }
+        observed_entities = UniversalPromptEngine.extract_observed_entities(norm_result, rule)
+        for extra_ip in (
+            getattr(incident, "source_ip", None),
+            getattr(incident, "destination_ip", None),
+            getattr(incident, "reporting_ip", None),
+            extracted_summary.get("source_ip"),
+            extracted_summary.get("destination_ip"),
+        ):
+            if extra_ip and str(extra_ip).strip() not in observed_entities["ips"]:
+                observed_entities["ips"].append(str(extra_ip).strip())
+        if getattr(incident, "source_ip", None) and str(incident.source_ip).strip() not in observed_entities["src_ips"]:
+            observed_entities["src_ips"].append(str(incident.source_ip).strip())
+        if getattr(incident, "destination_ip", None) and str(incident.destination_ip).strip() not in observed_entities["dst_ips"]:
+            observed_entities["dst_ips"].append(str(incident.destination_ip).strip())
+        for extra_host in (getattr(incident, "reporting_device", None), extracted_summary.get("reporting_device")):
+            if extra_host and str(extra_host).strip().lower() not in [h.lower() for h in observed_entities["hosts"]]:
+                observed_entities["hosts"].append(str(extra_host).strip())
+        if extracted_summary.get("user") and str(extracted_summary["user"]).strip() not in observed_entities["users"]:
+            observed_entities["users"].append(str(extracted_summary["user"]).strip())
+        if extracted_summary.get("dest_port") and str(extracted_summary["dest_port"]).strip() not in observed_entities["ports"]:
+            observed_entities["ports"].append(str(extracted_summary["dest_port"]).strip())
 
         inc_ts_dt = None
         if requirements.incident_timestamp_utc:
@@ -741,6 +735,16 @@ class AgentInvestigate:
                 "context_status": org_context.get("context_status"),
                 "authorizes_activity": org_context.get("authorizes_activity"),
                 "matched_count": len(matched_org),
+                "matched_context_refs": [
+                    {
+                        "id": r.get("id"),
+                        "record_version": r.get("record_version"),
+                        "context_type": r.get("context_type"),
+                        "grants_authorization": r.get("grants_authorization"),
+                    }
+                    for r in matched_org
+                    if isinstance(r, dict)
+                ],
             },
             availability_status=avail_class,
             genuine_event_count=genuine_ev_cnt,

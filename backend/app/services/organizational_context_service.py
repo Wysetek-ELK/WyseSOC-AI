@@ -244,6 +244,122 @@ class OrganizationalContextService:
     """Tenant-isolated, approval-governed organizational knowledge provider."""
 
     _REDIS_PREFIX = "ais32:org_ctx"
+    _INVALID_TENANTS = {
+        "",
+        "DEFAULT",
+        "ALL",
+        "GLOBAL",
+        "AMBIGUOUS_OWNERSHIP",
+        "UNKNOWN",
+        "UNASSIGNED",
+    }
+    _PLACEHOLDER_EVIDENCE = {
+        "n/a",
+        "na",
+        "none",
+        "null",
+        "nil",
+        "tbd",
+        "test",
+        "ok",
+        "yes",
+        "approved",
+        "-",
+        ".",
+    }
+
+    @classmethod
+    def _enforce_actor_tenant_access(
+        cls,
+        *,
+        is_admin: bool,
+        actor_customer: Optional[str],
+        target_customer: Optional[str],
+        action_label: str = "organizational context access",
+    ) -> None:
+        """Fail-closed tenant check for service-layer callers (FND-02 / FND-16)."""
+        if is_admin:
+            if actor_customer:
+                act_u = str(actor_customer).strip().upper()
+                if act_u not in cls._INVALID_TENANTS and str(actor_customer).strip() != str(target_customer or "").strip():
+                    raise PermissionError(f"Cross-tenant {action_label} denied.")
+            return
+        act = str(actor_customer or "").strip()
+        if not act or act.upper() in cls._INVALID_TENANTS:
+            raise PermissionError(
+                f"Tenant isolation boundary violation: non-admin account lacks an explicit single-tenant customer for {action_label}."
+            )
+        if act != str(target_customer or "").strip():
+            raise PermissionError(f"Cross-tenant {action_label} denied.")
+
+    @staticmethod
+    def _build_signed_audit_log(
+        *,
+        username: str,
+        action: str,
+        resource_id: Optional[str],
+        details: Dict[str, Any],
+        user_id: Optional[str] = None,
+    ) -> AuditLog:
+        from app.services.audit_service import AuditService, compute_audit_signature
+
+        now = utc_now()
+        sig = compute_audit_signature(
+            user_id=user_id,
+            action=action,
+            resource_type="ORGANIZATIONAL_CONTEXT",
+            resource_id=resource_id,
+            created_at=now,
+            details=details,
+        )
+        return AuditLog(
+            user_id=user_id,
+            username=username,
+            action=action,
+            resource_type="ORGANIZATIONAL_CONTEXT",
+            resource_id=resource_id,
+            details=details,
+            created_at=now,
+            signature=sig,
+            key_id=AuditService.KEY_ID,
+        )
+
+    @classmethod
+    def _has_valid_evidence(cls, metadata_json: Optional[Dict[str, Any]], reason: str = "") -> bool:
+        meta = dict(metadata_json or {})
+        candidates = [
+            str(reason or "").strip(),
+            str(meta.get("supporting_evidence") or "").strip(),
+            str(meta.get("evidence_reference") or "").strip(),
+            str(meta.get("authoritative_evidence_source") or "").strip(),
+            str(meta.get("change_ticket") or "").strip(),
+        ]
+        return any(len(ev) >= 3 and ev.lower() not in cls._PLACEHOLDER_EVIDENCE for ev in candidates)
+
+    @classmethod
+    def _validate_approval_readiness(
+        cls,
+        *,
+        context_type: str,
+        customer: str,
+        metadata_json: Optional[Dict[str, Any]],
+        reason: str = "",
+    ) -> None:
+        """
+        Enforces non-ambiguous tenant ownership and mandatory non-placeholder supporting evidence
+        for every EXPLICIT_AUTHORIZATION approval regardless of source_system or auto_approve (FND-03).
+        """
+        meta = dict(metadata_json or {})
+        cust_u = str(customer or "").strip().upper()
+        if bool(meta.get("ownership_ambiguous")) or cust_u in cls._INVALID_TENANTS:
+            raise ValueError(
+                "Cannot approve organizational context record with ambiguous tenant ownership or unassigned customer; assign a verified single tenant first."
+            )
+        auth_cls = cls.classify_authorization_classification(context_type, meta)
+        if auth_cls == "EXPLICIT_AUTHORIZATION" and not cls._has_valid_evidence(meta, reason=reason):
+            raise ValueError(
+                "Approving EXPLICIT_AUTHORIZATION requires authoritative supporting evidence (minimum 3 characters, non-placeholder) regardless of source_system."
+            )
 
     @classmethod
     def _get_redis(cls):
@@ -312,6 +428,14 @@ class OrganizationalContextService:
             )
 
         now = utc_now()
+        meta_clean = dict(metadata_json or {})
+        if auto_approve:
+            cls._validate_approval_readiness(
+                context_type=ctype,
+                customer=cust,
+                metadata_json=meta_clean,
+                reason=str(meta_clean.get("verification_reason") or ""),
+            )
         eff_ver_status = (
             "VERIFIED"
             if auto_approve
@@ -338,16 +462,18 @@ class OrganizationalContextService:
         db.add(rec)
         await db.flush()
         db.add(
-            AuditLog(
+            cls._build_signed_audit_log(
                 username=created_by,
                 action="ORG_CONTEXT_CREATED",
-                resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
                 details={
                     "customer": cust,
                     "context_type": ctype,
                     "context_value": cval,
+                    "match_pattern": pat,
                     "approval_status": rec.approval_status,
+                    "verification_status": rec.verification_status,
+                    "record_version": rec.record_version,
                 },
             )
         )
@@ -367,6 +493,8 @@ class OrganizationalContextService:
         actor_customer: Optional[str] = None,
         is_admin: bool = False,
         reason: str = "",
+        expected_record_version: Optional[int] = None,
+        commit: bool = True,
     ) -> OrganizationalContextRecord:
         rec = (
             await db.execute(
@@ -377,39 +505,62 @@ class OrganizationalContextService:
             raise ValueError(f"Organizational context record '{record_id}' not found.")
         if not is_admin:
             raise PermissionError("Only Administrators may approve or revoke organizational context records.")
-        if actor_customer and actor_customer != "DEFAULT" and rec.customer != actor_customer:
-            raise PermissionError("Cross-tenant organizational context modification denied.")
+        cls._enforce_actor_tenant_access(
+            is_admin=is_admin,
+            actor_customer=actor_customer,
+            target_customer=rec.customer,
+            action_label="organizational context modification",
+        )
+        if expected_record_version is not None and int(rec.record_version) != int(expected_record_version):
+            raise ValueError(
+                f"Concurrent modification conflict on record '{record_id}': expected version {expected_record_version}, found {rec.record_version}."
+            )
 
         act = str(action or "").upper().strip()
         meta_cur = dict(rec.metadata_json or {})
+        prev_snapshot = {
+            "approval_status": rec.approval_status,
+            "verification_status": rec.verification_status,
+            "record_version": rec.record_version,
+        }
+        now_utc = utc_now()
         if act == "APPROVE":
-            if bool(meta_cur.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED"):
-                raise ValueError("Cannot approve organizational context record with ambiguous tenant ownership; assign a verified tenant first.")
-            auth_cls = cls.classify_authorization_classification(rec.context_type, meta_cur)
-            has_ev = bool(
-                str(reason or "").strip()
-                or str(meta_cur.get("supporting_evidence") or "").strip()
-                or str(meta_cur.get("evidence_reference") or "").strip()
-                or str(meta_cur.get("authoritative_evidence_source") or "").strip()
+            if str(rec.approval_status or "").upper() in ("REVOKED", "REJECTED"):
+                raise ValueError(
+                    f"Cannot directly approve a {rec.approval_status} record; create a new versioned record with fresh evidence."
+                )
+            if rec.valid_until is not None:
+                vu_naive = rec.valid_until.replace(tzinfo=None) if getattr(rec.valid_until, "tzinfo", None) else rec.valid_until
+                now_naive = now_utc.replace(tzinfo=None) if getattr(now_utc, "tzinfo", None) else now_utc
+                if vu_naive <= now_naive:
+                    raise ValueError("Cannot approve an already expired organizational context record.")
+            if bool(meta_cur.get("requires_dual_signoff")) and rec.created_by == actor_username:
+                raise PermissionError("Separation of duties violation: creator cannot self-approve a dual-signoff authorization.")
+            cls._validate_approval_readiness(
+                context_type=rec.context_type,
+                customer=rec.customer,
+                metadata_json=meta_cur,
+                reason=reason,
             )
-            if auth_cls == "EXPLICIT_AUTHORIZATION" and str(rec.source_system or "").upper().startswith("AUTO_DISCOVERY") and not has_ev:
-                raise ValueError("Approving auto-discovered EXPLICIT_AUTHORIZATION requires authoritative supporting evidence or justification.")
+            if reason and not meta_cur.get("supporting_evidence") and cls._has_valid_evidence({"supporting_evidence": reason}):
+                meta_cur["supporting_evidence"] = str(reason).strip()
+                rec.metadata_json = meta_cur
             rec.approval_status = "APPROVED"
             rec.verification_status = "VERIFIED"
             rec.approved_by = actor_username
-            rec.approved_at = utc_now()
+            rec.approved_at = now_utc
             rec.record_version += 1
         elif act in ("REJECT", "REVOKE"):
             rec.approval_status = "REVOKED" if act == "REVOKE" else "REJECTED"
-            rec.verification_status = "REJECTED" if act == "REJECT" else rec.verification_status
+            rec.verification_status = "REVOKED" if act == "REVOKE" else "REJECTED"
             rec.approved_by = actor_username
-            rec.approved_at = utc_now()
+            rec.approved_at = now_utc
             rec.record_version += 1
         elif act in ("UNKNOWN", "MARK_UNKNOWN"):
             rec.approval_status = "UNKNOWN"
             rec.verification_status = "UNKNOWN"
             rec.approved_by = actor_username
-            rec.approved_at = utc_now()
+            rec.approved_at = now_utc
             rec.record_version += 1
         elif act == "REQUEST_EVIDENCE":
             if not str(reason or "").strip():
@@ -417,7 +568,7 @@ class OrganizationalContextService:
             rec.approval_status = "PENDING"
             rec.verification_status = "NEEDS_EVIDENCE"
             meta_cur["evidence_requested_by"] = actor_username
-            meta_cur["evidence_requested_at"] = utc_now().isoformat()
+            meta_cur["evidence_requested_at"] = now_utc.isoformat()
             meta_cur["evidence_requested_reason"] = str(reason).strip()
             rec.metadata_json = meta_cur
             rec.record_version += 1
@@ -431,10 +582,9 @@ class OrganizationalContextService:
 
         db.add(rec)
         db.add(
-            AuditLog(
+            cls._build_signed_audit_log(
                 username=actor_username,
                 action=f"ORG_CONTEXT_{act}",
-                resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
                 details={
                     "customer": rec.customer,
@@ -442,14 +592,23 @@ class OrganizationalContextService:
                     "context_value": rec.context_value,
                     "record_version": rec.record_version,
                     "reason": reason,
+                    "before": prev_snapshot,
+                    "after": {
+                        "approval_status": rec.approval_status,
+                        "verification_status": rec.verification_status,
+                        "record_version": rec.record_version,
+                    },
                     "approval_status": rec.approval_status,
                     "verification_status": rec.verification_status,
                 },
             )
         )
-        await db.commit()
-        await db.refresh(rec)
-        cls.invalidate_tenant_cache(rec.customer)
+        if commit:
+            await db.commit()
+            await db.refresh(rec)
+            cls.invalidate_tenant_cache(rec.customer)
+        else:
+            await db.flush()
         return rec
 
     @classmethod
@@ -482,8 +641,12 @@ class OrganizationalContextService:
             raise ValueError(f"Organizational context record '{record_id}' not found.")
         if not is_admin:
             raise PermissionError("Only Administrators may update organizational context records.")
-        if actor_customer and actor_customer != "DEFAULT" and rec.customer != actor_customer:
-            raise PermissionError("Cross-tenant organizational context modification denied.")
+        cls._enforce_actor_tenant_access(
+            is_admin=is_admin,
+            actor_customer=actor_customer,
+            target_customer=rec.customer,
+            action_label="organizational context modification",
+        )
 
         if match_pattern is not None and match_pattern.strip():
             rec.match_pattern = match_pattern.strip()
@@ -517,15 +680,15 @@ class OrganizationalContextService:
 
         db.add(rec)
         db.add(
-            AuditLog(
+            cls._build_signed_audit_log(
                 username=actor_username,
                 action="ORG_CONTEXT_UPDATED",
-                resource_type="ORGANIZATIONAL_CONTEXT",
                 resource_id=rec.id,
                 details={
                     "customer": rec.customer,
                     "context_type": rec.context_type,
                     "context_value": rec.context_value,
+                    "match_pattern": rec.match_pattern,
                     "record_version": rec.record_version,
                     "approval_status": rec.approval_status,
                     "verification_status": rec.verification_status,
@@ -567,8 +730,11 @@ class OrganizationalContextService:
         is_admin: bool = False,
     ) -> List[str]:
         """Returns distinct tenant identifiers visible to the current user without cross-tenant leakage."""
-        if not is_admin and user_customer and user_customer != "DEFAULT":
-            return [user_customer]
+        if not is_admin:
+            act = str(user_customer or "").strip()
+            if not act or act.upper() in cls._INVALID_TENANTS:
+                return []
+            return [act]
 
         from app.models.incident import Incident
         from app.models.rule import Rule
@@ -717,6 +883,9 @@ class OrganizationalContextService:
         # Filter by allowed types and temporal validity
         allowed_set = {t.upper().strip() for t in allowed_context_types}
         ips = [str(x).strip() for x in (observed_entities.get("ips") or []) if x]
+        has_explicit_src_ips = "src_ips" in observed_entities
+        has_explicit_dst_ips = "dst_ips" in observed_entities or "target_ips" in observed_entities
+        src_ips = [str(x).strip() for x in (observed_entities.get("src_ips") or []) if x]
         target_ips = [str(x).strip() for x in (observed_entities.get("dst_ips") or observed_entities.get("target_ips") or []) if x]
         domains = [str(x).strip().lower() for x in (observed_entities.get("domains") or []) if x]
         hosts = [str(x).strip().lower() for x in (observed_entities.get("hosts") or []) if x]
@@ -764,8 +933,17 @@ class OrganizationalContextService:
                 or rec_meta.get("allowed_activities")
             )
 
+            ctype_u = str(rec.context_type or "").upper()
+            # Directional IP pool selection when caller explicitly separates src_ips vs dst_ips
+            if ctype_u in ("AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM") and has_explicit_src_ips:
+                ip_match_pool = src_ips
+            elif ctype_u in ("AUTHORIZED_DNS_SERVER", "APPROVED_EXTERNAL_DESTINATION", "AUTHORIZED_DATA_TRANSFER") and has_explicit_dst_ips:
+                ip_match_pool = target_ips
+            else:
+                ip_match_pool = ips
+
             hit_reason = None
-            if any(_ip_matches_pattern(ip, pat) for ip in ips):
+            if any(_ip_matches_pattern(ip, pat) for ip in ip_match_pool):
                 hit_reason = f"IP match ({pat})"
             elif any(_match_domain(d, pat) for d in domains if pat_l and pat_l != "*"):
                 hit_reason = f"Domain match ({pat})"
@@ -807,17 +985,37 @@ class OrganizationalContextService:
                 # Quarantine records with ambiguous ownership from granting authorization.
                 # SERVICE_ACCOUNT & AUTOMATED_PROCESS grant authorization ONLY if explicitly scoped to allowed_rules/allowed_activities.
                 requires_ticket = bool(rec_meta.get("requires_change_ticket"))
-                ownership_ambiguous = bool(rec_meta.get("ownership_ambiguous")) or str(rec.customer or "").upper() in ("AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED")
-                ctype_u = str(rec.context_type or "").upper()
+                ownership_ambiguous = bool(rec_meta.get("ownership_ambiguous")) or str(rec.customer or "").upper() in cls._INVALID_TENANTS
                 service_acct_scoped = bool(
                     ctype_u in ("SERVICE_ACCOUNT", "AUTOMATED_PROCESS")
                     and (rec_meta.get("allowed_rules") or rec_meta.get("allowed_activities"))
                     and bool(rec_meta.get("grants_authorization", True))
                 )
-                grants_auth = (
+                is_auth_candidate = (
                     (ctype_u in _AUTH_ELIGIBLE_CONTEXT_TYPES or service_acct_scoped)
                     and ctype_u not in _NON_AUTHORIZING_INFRA_TYPES
+                )
+                # Conservative eligibility guard (Section 15) + empty-scope guard + historical applicability
+                has_concrete_pat = bool(pat_l and pat_l != "*")
+                has_bounded_scope = bool(has_explicit_scope or has_concrete_pat)
+                legacy_evidence_ok = (not is_auth_candidate) or cls._has_valid_evidence(rec_meta)
+                rec_created_cmp = _naive_utc(getattr(rec, "created_at", None))
+                hist_ok = True
+                if (
+                    is_auth_candidate
+                    and incident_timestamp is not None
+                    and rec_meta.get("historical_applicability") is False
+                    and rec_created_cmp is not None
+                    and now_cmp is not None
+                    and now_cmp < rec_created_cmp
+                ):
+                    hist_ok = False
+                grants_auth = (
+                    is_auth_candidate
                     and in_scope
+                    and has_bounded_scope
+                    and legacy_evidence_ok
+                    and hist_ok
                     and not requires_ticket
                     and not ownership_ambiguous
                 )
@@ -963,9 +1161,17 @@ class OrganizationalContextService:
         created_ids: List[str] = []
         for idx, row in enumerate(records, start=1):
             cust = str(row.get("customer") or actor_customer or "DEFAULT").strip() or "DEFAULT"
-            if not is_admin and actor_customer and actor_customer != "DEFAULT" and cust != actor_customer:
-                errors.append(f"Row {idx}: cross-tenant import denied for '{cust}'")
-                continue
+            if not is_admin:
+                try:
+                    cls._enforce_actor_tenant_access(
+                        is_admin=False,
+                        actor_customer=actor_customer,
+                        target_customer=cust,
+                        action_label="import",
+                    )
+                except PermissionError:
+                    errors.append(f"Row {idx}: cross-tenant import denied for '{cust}'")
+                    continue
             auto_app = bool(row.get("auto_approve")) and is_admin
             try:
                 rec = await cls.create_context_record(
@@ -1051,13 +1257,14 @@ class OrganizationalContextService:
         def _add_manual_candidate(cust_val: str, ctype_val: str, fid_val: str, rule_val: str, entity: str = "") -> None:
             bucket = manual_candidates.setdefault(
                 (cust_val, ctype_val),
-                {"customer": cust_val, "context_type": ctype_val, "incidents": set(), "rules": set(), "observed_candidates": set()},
+                {"customer": cust_val, "context_type": ctype_val, "incidents": set(), "rules": set(), "observed_candidates": set(), "entity_incidents": {}},
             )
             bucket["incidents"].add(fid_val)
             if rule_val:
                 bucket["rules"].add(rule_val)
             if entity:
                 bucket["observed_candidates"].add(entity)
+                bucket["entity_incidents"].setdefault(entity, set()).add(fid_val)
 
         cohort_customers: set = set()
         policies_seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -1377,6 +1584,9 @@ class OrganizationalContextService:
                     "needed_for_incidents": sorted(info["incidents"]),
                     "affected_rules": sorted(info["rules"]),
                     "observed_candidates_requiring_human_confirmation": sorted(info["observed_candidates"])[:15],
+                    "entity_incidents": {
+                        k: sorted(v) for k, v in (info.get("entity_incidents") or {}).items()
+                    },
                     "auto_discovery_possible": False,
                     "approval_eligibility": "ELIGIBLE_WITH_EVIDENCE" if info["observed_candidates"] else "NEEDS_EVIDENCE",
                     "source_reliability": "OBSERVED_ACTIVITY_ONLY",
@@ -1401,9 +1611,24 @@ class OrganizationalContextService:
         db: AsyncSession,
         *,
         record_id: str,
+        actor_customer: Optional[str] = None,
+        is_admin: bool = False,
         limit: int = 50,
     ) -> List[Dict[str, Any]]:
-        """Returns immutable AuditLog trail for an OrganizationalContextRecord."""
+        """Returns immutable AuditLog trail for an OrganizationalContextRecord with fail-closed tenant isolation (FND-16)."""
+        rec = (
+            await db.execute(
+                select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == record_id)
+            )
+        ).scalar_one_or_none()
+        if not rec:
+            raise ValueError(f"Organizational context record '{record_id}' not found.")
+        cls._enforce_actor_tenant_access(
+            is_admin=is_admin,
+            actor_customer=actor_customer,
+            target_customer=rec.customer,
+            action_label="audit history access",
+        )
         rows = (
             await db.execute(
                 select(AuditLog)
@@ -1741,8 +1966,12 @@ class OrganizationalContextService:
         if len(tenants) != 1:
             raise ValueError(f"Batch decision requires single-tenant compatibility; mixed tenants found: {sorted(tenants)}")
         tenant = next(iter(tenants))
-        if actor_customer and actor_customer != "DEFAULT" and tenant != actor_customer:
-            raise PermissionError("Cross-tenant organizational context batch modification denied.")
+        cls._enforce_actor_tenant_access(
+            is_admin=is_admin,
+            actor_customer=actor_customer,
+            target_customer=tenant,
+            action_label="organizational context batch modification",
+        )
 
         act_u = str(action or "").upper().strip()
         if act_u not in ("APPROVE", "REJECT", "REQUEST_EVIDENCE"):
@@ -1750,39 +1979,38 @@ class OrganizationalContextService:
 
         ev_text = str(supporting_evidence or reason or "").strip()
         updated: List[Dict[str, Any]] = []
-        for rec in rows:
-            meta = dict(rec.metadata_json or {})
-            if act_u == "APPROVE":
-                auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
-                has_ev = bool(
-                    ev_text
-                    or str(meta.get("supporting_evidence") or "").strip()
-                    or str(meta.get("evidence_reference") or "").strip()
-                    or str(meta.get("authoritative_evidence_source") or "").strip()
+        async with db.begin_nested():
+            for rec in rows:
+                meta = dict(rec.metadata_json or {})
+                if act_u == "APPROVE":
+                    auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
+                    if auth_cls == "EXPLICIT_AUTHORIZATION" and not cls._has_valid_evidence(meta, reason=ev_text):
+                        raise ValueError(
+                            f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
+                        )
+                    if ev_text and not meta.get("supporting_evidence"):
+                        meta["supporting_evidence"] = ev_text
+                        rec.metadata_json = meta
+                updated_rec = await cls.approve_or_revoke_record(
+                    db,
+                    record_id=rec.id,
+                    action=act_u,
+                    actor_username=actor_username,
+                    actor_customer=actor_customer,
+                    is_admin=is_admin,
+                    reason=ev_text,
+                    commit=False,
                 )
-                if auth_cls == "EXPLICIT_AUTHORIZATION" and not has_ev:
-                    raise ValueError(
-                        f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
-                    )
-                if ev_text and not meta.get("supporting_evidence"):
-                    meta["supporting_evidence"] = ev_text
-                    rec.metadata_json = meta
-            updated_rec = await cls.approve_or_revoke_record(
-                db,
-                record_id=rec.id,
-                action=act_u,
-                actor_username=actor_username,
-                actor_customer=actor_customer,
-                is_admin=is_admin,
-                reason=ev_text,
-            )
-            updated.append({
-                "id": updated_rec.id,
-                "customer": updated_rec.customer,
-                "context_type": updated_rec.context_type,
-                "approval_status": updated_rec.approval_status,
-                "verification_status": updated_rec.verification_status,
-            })
+                updated.append({
+                    "id": updated_rec.id,
+                    "customer": updated_rec.customer,
+                    "context_type": updated_rec.context_type,
+                    "approval_status": updated_rec.approval_status,
+                    "verification_status": updated_rec.verification_status,
+                    "record_version": updated_rec.record_version,
+                })
+        await db.commit()
+        cls.invalidate_tenant_cache(tenant)
 
         reconcile_res = None
         try:

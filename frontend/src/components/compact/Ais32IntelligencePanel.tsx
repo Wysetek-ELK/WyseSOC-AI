@@ -91,7 +91,7 @@ export function Ais32IntelligencePanel({
   const [contractReviewNote, setContractReviewNote] = useState("");
 
   // Centralized Org Intelligence Registry state
-  const isTenantLocked = Boolean(!isAdmin && userCustomer && userCustomer !== "DEFAULT");
+  const isTenantLocked = Boolean(!isAdmin);
   const [availableTenants, setAvailableTenants] = useState<string[]>([]);
   const [orgTenantFilter, setOrgTenantFilter] = useState(isTenantLocked && userCustomer ? userCustomer : "ALL");
   const [orgStatusFilter, setOrgStatusFilter] = useState("ALL");
@@ -124,6 +124,23 @@ export function Ais32IntelligencePanel({
     tenantLabel: string;
   } | null>(null);
   const [authConfirmEvidence, setAuthConfirmEvidence] = useState("");
+  const [gapOnboardingModal, setGapOnboardingModal] = useState<{
+    actionId: string;
+    tenant: string;
+    contextType: string;
+    proposedEntities: string[];
+    selectedEntities: string[];
+    affectedIncidents: string[];
+    affectedRules: string[];
+    existingEvidence: string;
+    missingInfo: string[];
+    recommendedResolution: string;
+  } | null>(null);
+  const [gapEvidenceInput, setGapEvidenceInput] = useState("");
+  const [gapRulesInput, setGapRulesInput] = useState("");
+  const [gapValidUntilInput, setGapValidUntilInput] = useState("");
+  const [gapApproveAfterCreate, setGapApproveAfterCreate] = useState(false);
+  const [gapSubmitting, setGapSubmitting] = useState(false);
   const [selectedQueueRecordIds, setSelectedQueueRecordIds] = useState<string[]>([]);
   const [batchEvidence, setBatchEvidence] = useState("");
   const [batchSubmitting, setBatchSubmitting] = useState(false);
@@ -368,7 +385,7 @@ export function Ais32IntelligencePanel({
         valid_from: newValidFrom.trim() ? new Date(newValidFrom).toISOString() : null,
         valid_until: newValidUntil.trim() ? new Date(newValidUntil).toISOString() : null,
         metadata_json: metaPayload,
-        auto_approve: isAdmin,
+        auto_approve: false,
       });
       setNewValue("");
       setNewPattern("");
@@ -484,14 +501,90 @@ export function Ais32IntelligencePanel({
   };
 
   const handlePrefillGapOnboarding = (qItem: Record<string, any>) => {
-    setShowAddForm(true);
-    setOrgSubView("records");
-    if (qItem.tenant) setNewCustomer(String(qItem.tenant));
-    if (qItem.authorization_type) setNewType(String(qItem.authorization_type));
-    const ents = Array.isArray(qItem.proposed_scope?.observed_entities) ? qItem.proposed_scope.observed_entities : [];
-    if (ents.length > 0) setNewPattern(String(ents[0]));
-    const rules = Array.isArray(qItem.affected_rules) ? qItem.affected_rules : [];
-    setNewAllowedRules(rules.join(", "));
+    const ents = Array.isArray(qItem.proposed_scope?.observed_entities)
+      ? qItem.proposed_scope.observed_entities.map((x: any) => String(x).trim()).filter(Boolean)
+      : [];
+    const rules = Array.isArray(qItem.affected_rules) ? qItem.affected_rules.map((r: any) => String(r).trim()).filter(Boolean) : [];
+    setGapOnboardingModal({
+      actionId: String(qItem.action_id || qItem.queue_item_id || ""),
+      tenant: String(qItem.tenant || ""),
+      contextType: String(qItem.authorization_type || "AUTHORIZED_SCANNER"),
+      proposedEntities: ents,
+      selectedEntities: ents,
+      affectedIncidents: Array.isArray(qItem.affected_incidents) ? qItem.affected_incidents.map(String) : [],
+      affectedRules: rules,
+      existingEvidence: String(qItem.supporting_evidence || ""),
+      missingInfo: Array.isArray(qItem.missing_information) ? qItem.missing_information.map(String) : [],
+      recommendedResolution: String(qItem.recommended_resolution || ""),
+    });
+    setGapEvidenceInput(String(qItem.supporting_evidence || ""));
+    setGapRulesInput(rules.join(", "));
+    setGapValidUntilInput("");
+    setGapApproveAfterCreate(false);
+  };
+
+  const handleSubmitGapOnboarding = async () => {
+    if (!gapOnboardingModal) return;
+    const targets = gapOnboardingModal.selectedEntities;
+    if (targets.length === 0) {
+      setErrorMsg("Select at least one proposed entity to onboard.");
+      return;
+    }
+    const evClean = gapEvidenceInput.trim();
+    if (evClean.length < 3 || ["n/a", "na", "none", "null", "tbd", "test", "ok"].includes(evClean.toLowerCase())) {
+      setErrorMsg("Authoritative supporting evidence (minimum 3 characters, non-placeholder) is required.");
+      return;
+    }
+    setGapSubmitting(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const rulesScope = gapRulesInput.split(",").map((s) => s.trim()).filter(Boolean);
+      const validUntilIso = gapValidUntilInput.trim() ? `${gapValidUntilInput.trim()}T23:59:59Z` : null;
+      const createdIds: string[] = [];
+      for (const ent of targets) {
+        const res = await ais32Api.createOrgContext({
+          customer: gapOnboardingModal.tenant,
+          context_type: gapOnboardingModal.contextType,
+          context_value: `${gapOnboardingModal.contextType}: ${ent}`,
+          match_pattern: ent,
+          description: `Onboarded from gap ${gapOnboardingModal.actionId}`,
+          valid_until: validUntilIso,
+          metadata_json: {
+            supporting_evidence: evClean,
+            allowed_rules: rulesScope,
+            source_gap_action_id: gapOnboardingModal.actionId,
+            affected_incidents: gapOnboardingModal.affectedIncidents,
+          },
+          auto_approve: false,
+        });
+        if (res?.id) createdIds.push(String(res.id));
+      }
+      if (gapApproveAfterCreate && isAdmin && createdIds.length > 0) {
+        if (createdIds.length === 1) {
+          await ais32Api.decideOrgContext(createdIds[0], { action: "APPROVE", reason: evClean });
+        } else {
+          await ais32Api.batchDecideOrgContext({
+            record_ids: createdIds,
+            action: "APPROVE",
+            reason: evClean,
+            supporting_evidence: evClean,
+          });
+        }
+      }
+      await ais32Api.reconcileManualActions().catch(() => null);
+      const remaining = Math.max(0, gapOnboardingModal.proposedEntities.length - targets.length);
+      setStatusMsg(
+        `Onboarded ${createdIds.length} entity record(s) for ${gapOnboardingModal.tenant}` +
+          (remaining > 0 ? ` (${remaining} unselected entity(ies) remain open for review).` : ".")
+      );
+      setGapOnboardingModal(null);
+      await refreshOrgList();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Multi-entity gap onboarding failed");
+    } finally {
+      setGapSubmitting(false);
+    }
   };
 
   const startEditOrg = (item: Ais32OrgContextItem) => {
@@ -1430,6 +1523,166 @@ export function Ais32IntelligencePanel({
             </div>
           )}
 
+          {/* Multi-Entity Gap Onboarding Modal (FND-05 / FND-01) */}
+          {gapOnboardingModal && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              data-testid="multi-entity-gap-onboarding-modal"
+            >
+              <div className="w-full max-w-2xl rounded-xl border border-indigo-700 bg-slate-950 p-4 space-y-3 shadow-2xl text-xs">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div>
+                    <span className="font-bold text-slate-100 text-sm">
+                      Onboard Authorization — {gapOnboardingModal.contextType} ({gapOnboardingModal.tenant})
+                    </span>
+                    <p className="text-[11px] text-slate-400">
+                      Select specific authorized entities. Unselected entities remain OPEN and unresolved until individually verified.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setGapOnboardingModal(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-[11px]">
+                  <div>
+                    <span className="text-slate-400">Affected Incidents ({gapOnboardingModal.affectedIncidents.length}):</span>{" "}
+                    <span className="text-slate-200">{gapOnboardingModal.affectedIncidents.slice(0, 10).join(", ") || "None"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Proposed Entity Counts:</span>{" "}
+                    <span className="text-emerald-300 font-semibold">{gapOnboardingModal.selectedEntities.length} selected</span>{" / "}
+                    <span className="text-amber-300 font-semibold">
+                      {Math.max(0, gapOnboardingModal.proposedEntities.length - gapOnboardingModal.selectedEntities.length)} remaining unresolved
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-200">
+                      Proposed Entities ({gapOnboardingModal.proposedEntities.length})
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGapOnboardingModal((prev) => prev ? { ...prev, selectedEntities: [...prev.proposedEntities] } : prev)}
+                        className="text-[10px] text-indigo-300 hover:underline"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGapOnboardingModal((prev) => prev ? { ...prev, selectedEntities: [] } : prev)}
+                        className="text-[10px] text-slate-400 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded border border-slate-800 bg-slate-900/50">
+                    {gapOnboardingModal.proposedEntities.length === 0 ? (
+                      <span className="text-slate-400 text-[11px]">No individual IP/host candidates listed; rule-level scope applies.</span>
+                    ) : (
+                      gapOnboardingModal.proposedEntities.map((ent) => {
+                        const checked = gapOnboardingModal.selectedEntities.includes(ent);
+                        return (
+                          <label key={ent} className="flex items-center gap-2 px-2 py-1 rounded bg-slate-950/70 border border-slate-800 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setGapOnboardingModal((prev) => {
+                                  if (!prev) return prev;
+                                  const next = e.target.checked
+                                    ? Array.from(new Set([...prev.selectedEntities, ent]))
+                                    : prev.selectedEntities.filter((x) => x !== ent);
+                                  return { ...prev, selectedEntities: next };
+                                })
+                              }
+                            />
+                            <span className="font-mono text-slate-100">{ent}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold text-slate-200 mb-1">Proposed Activity / Rule Scope</label>
+                    <input
+                      type="text"
+                      value={gapRulesInput}
+                      onChange={(e) => setGapRulesInput(e.target.value)}
+                      placeholder="Comma-separated rule IDs"
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-200 mb-1">Valid Until (Optional UTC End-of-Day)</label>
+                    <input
+                      type="date"
+                      value={gapValidUntilInput}
+                      onChange={(e) => setGapValidUntilInput(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-200 mb-1">
+                    Authoritative Supporting Evidence / Ticket Reference (Required)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={gapEvidenceInput}
+                    onChange={(e) => setGapEvidenceInput(e.target.value)}
+                    placeholder="e.g., CHG-2026-4418, approved scanner register, or signed policy exception"
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                  />
+                </div>
+
+                {isAdmin && (
+                  <label className="flex items-center gap-2 text-[11px] text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={gapApproveAfterCreate}
+                      onChange={(e) => setGapApproveAfterCreate(e.target.checked)}
+                    />
+                    <span>Approve selected entities immediately with this verified supporting evidence (unselected entities stay OPEN)</span>
+                  </label>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                  <span className="text-[11px] text-slate-400">
+                    {gapOnboardingModal.selectedEntities.length === gapOnboardingModal.proposedEntities.length
+                      ? "Complete resolution: all proposed entities selected."
+                      : `Partial resolution: ${gapOnboardingModal.proposedEntities.length - gapOnboardingModal.selectedEntities.length} entity(ies) will remain unresolved.`}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGapOnboardingModal(null)}
+                      className="px-3 py-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={gapSubmitting}
+                      onClick={handleSubmitGapOnboarding}
+                      className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold"
+                    >
+                      {gapSubmitting ? "Onboarding..." : `Onboard Selected (${gapOnboardingModal.selectedEntities.length})`}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Dedicated Authorization Approval Confirmation Dialog */}
           {authConfirmDialog && (
             <div
@@ -2028,7 +2281,23 @@ export function Ais32IntelligencePanel({
                                       <>
                                         <button
                                           type="button"
-                                          onClick={() => handleDecideOrg(item.id, "APPROVE")}
+                                          onClick={() => {
+                                            setAuthConfirmEvidence(String(item.metadata_json?.supporting_evidence || ""));
+                                            setAuthConfirmDialog({
+                                              mode: "SINGLE",
+                                              action: "APPROVE",
+                                              recordIds: [item.id],
+                                              itemsPreview: [{
+                                                queue_item_id: item.id,
+                                                authorization_type: item.context_type,
+                                                epistemic_category: item.epistemic_category || "EXPLICIT_AUTHORIZATION",
+                                                authorization_classification: item.authorization_classification || "EXPLICIT_AUTHORIZATION",
+                                                supporting_evidence: item.metadata_json?.supporting_evidence || "",
+                                                proposed_scope: { match_pattern: item.match_pattern, context_value: item.context_value },
+                                              }],
+                                              tenantLabel: String(item.customer),
+                                            });
+                                          }}
                                           className="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold"
                                         >
                                           Approve
@@ -2045,7 +2314,21 @@ export function Ais32IntelligencePanel({
                                         {item.approval_status !== "REJECTED" && (
                                           <button
                                             type="button"
-                                            onClick={() => handleDecideOrg(item.id, "REJECT")}
+                                            onClick={() => {
+                                              setAuthConfirmEvidence("");
+                                              setAuthConfirmDialog({
+                                                mode: "SINGLE",
+                                                action: "REJECT",
+                                                recordIds: [item.id],
+                                                itemsPreview: [{
+                                                  queue_item_id: item.id,
+                                                  authorization_type: item.context_type,
+                                                  epistemic_category: item.epistemic_category || "EXPLICIT_AUTHORIZATION",
+                                                  proposed_scope: { match_pattern: item.match_pattern, context_value: item.context_value },
+                                                }],
+                                                tenantLabel: String(item.customer),
+                                              });
+                                            }}
                                             className="px-2 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]"
                                           >
                                             Reject
@@ -2668,6 +2951,166 @@ export function Ais32IntelligencePanel({
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* Multi-Entity Gap Onboarding Modal (FND-05 / FND-01) */}
+          {gapOnboardingModal && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              data-testid="multi-entity-gap-onboarding-modal"
+            >
+              <div className="w-full max-w-2xl rounded-xl border border-indigo-700 bg-slate-950 p-4 space-y-3 shadow-2xl text-xs">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div>
+                    <span className="font-bold text-slate-100 text-sm">
+                      Onboard Authorization — {gapOnboardingModal.contextType} ({gapOnboardingModal.tenant})
+                    </span>
+                    <p className="text-[11px] text-slate-400">
+                      Select specific authorized entities. Unselected entities remain OPEN and unresolved until individually verified.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setGapOnboardingModal(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-[11px]">
+                  <div>
+                    <span className="text-slate-400">Affected Incidents ({gapOnboardingModal.affectedIncidents.length}):</span>{" "}
+                    <span className="text-slate-200">{gapOnboardingModal.affectedIncidents.slice(0, 10).join(", ") || "None"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Proposed Entity Counts:</span>{" "}
+                    <span className="text-emerald-300 font-semibold">{gapOnboardingModal.selectedEntities.length} selected</span>{" / "}
+                    <span className="text-amber-300 font-semibold">
+                      {Math.max(0, gapOnboardingModal.proposedEntities.length - gapOnboardingModal.selectedEntities.length)} remaining unresolved
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-200">
+                      Proposed Entities ({gapOnboardingModal.proposedEntities.length})
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGapOnboardingModal((prev) => prev ? { ...prev, selectedEntities: [...prev.proposedEntities] } : prev)}
+                        className="text-[10px] text-indigo-300 hover:underline"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGapOnboardingModal((prev) => prev ? { ...prev, selectedEntities: [] } : prev)}
+                        className="text-[10px] text-slate-400 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded border border-slate-800 bg-slate-900/50">
+                    {gapOnboardingModal.proposedEntities.length === 0 ? (
+                      <span className="text-slate-400 text-[11px]">No individual IP/host candidates listed; rule-level scope applies.</span>
+                    ) : (
+                      gapOnboardingModal.proposedEntities.map((ent) => {
+                        const checked = gapOnboardingModal.selectedEntities.includes(ent);
+                        return (
+                          <label key={ent} className="flex items-center gap-2 px-2 py-1 rounded bg-slate-950/70 border border-slate-800 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setGapOnboardingModal((prev) => {
+                                  if (!prev) return prev;
+                                  const next = e.target.checked
+                                    ? Array.from(new Set([...prev.selectedEntities, ent]))
+                                    : prev.selectedEntities.filter((x) => x !== ent);
+                                  return { ...prev, selectedEntities: next };
+                                })
+                              }
+                            />
+                            <span className="font-mono text-slate-100">{ent}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold text-slate-200 mb-1">Proposed Activity / Rule Scope</label>
+                    <input
+                      type="text"
+                      value={gapRulesInput}
+                      onChange={(e) => setGapRulesInput(e.target.value)}
+                      placeholder="Comma-separated rule IDs"
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-200 mb-1">Valid Until (Optional UTC End-of-Day)</label>
+                    <input
+                      type="date"
+                      value={gapValidUntilInput}
+                      onChange={(e) => setGapValidUntilInput(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-200 mb-1">
+                    Authoritative Supporting Evidence / Ticket Reference (Required)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={gapEvidenceInput}
+                    onChange={(e) => setGapEvidenceInput(e.target.value)}
+                    placeholder="e.g., CHG-2026-4418, approved scanner register, or signed policy exception"
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
+                  />
+                </div>
+
+                {isAdmin && (
+                  <label className="flex items-center gap-2 text-[11px] text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={gapApproveAfterCreate}
+                      onChange={(e) => setGapApproveAfterCreate(e.target.checked)}
+                    />
+                    <span>Approve selected entities immediately with this verified supporting evidence (unselected entities stay OPEN)</span>
+                  </label>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                  <span className="text-[11px] text-slate-400">
+                    {gapOnboardingModal.selectedEntities.length === gapOnboardingModal.proposedEntities.length
+                      ? "Complete resolution: all proposed entities selected."
+                      : `Partial resolution: ${gapOnboardingModal.proposedEntities.length - gapOnboardingModal.selectedEntities.length} entity(ies) will remain unresolved.`}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGapOnboardingModal(null)}
+                      className="px-3 py-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={gapSubmitting}
+                      onClick={handleSubmitGapOnboarding}
+                      className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold"
+                    >
+                      {gapSubmitting ? "Onboarding..." : `Onboard Selected (${gapOnboardingModal.selectedEntities.length})`}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}

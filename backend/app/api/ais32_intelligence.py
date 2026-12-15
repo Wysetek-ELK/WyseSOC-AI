@@ -38,7 +38,13 @@ from app.services.organizational_context_service import (
 from app.services.policy_governance import resolve_canonical_rule
 from app.services.rule_intelligence_engine import RuleIntelligenceEngine
 from app.services.cache_service import CacheService
-from app.services.tenant_scope import apply_rule_org_filter, effective_tenant_scope, enforce_customer_access
+from app.services.tenant_scope import (
+    apply_rule_org_filter,
+    effective_tenant_scope,
+    enforce_customer_access,
+    is_platform_admin,
+    require_explicit_single_tenant,
+)
 from app.services.verdict_semantics_engine import VerdictSemanticsEngine
 from app.utils.datetime_utils import utc_now
 
@@ -753,18 +759,20 @@ async def list_org_context(
     current_user: User = Depends(get_current_active_user),
 ):
     user_cust = getattr(current_user, "customer", None)
+    platform_admin = is_platform_admin(current_user)
     eff_customer = customer
-    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT":
-        if customer and customer != user_cust:
+    if not platform_admin:
+        scoped_cust = require_explicit_single_tenant(current_user, allow_default=False)
+        if customer and customer != scoped_cust:
             raise HTTPException(status_code=403, detail="Cross-tenant organizational context access denied.")
-        eff_customer = user_cust
+        eff_customer = scoped_cust
     rows = await OrganizationalContextService.list_records(
         db, customer=eff_customer, context_type=context_type, only_approved=only_approved
     )
     available_tenants = await OrganizationalContextService.list_available_tenants(
         db,
         user_customer=user_cust,
-        is_admin=(current_user.role == "Administrator"),
+        is_admin=platform_admin,
     )
     return {
         "total": len(rows),
@@ -856,10 +864,12 @@ async def create_org_context(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst),
 ):
-    user_cust = getattr(current_user, "customer", None)
-    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT" and req.customer != user_cust:
-        raise HTTPException(status_code=403, detail="Cross-tenant organizational context creation denied.")
-    if req.auto_approve and current_user.role != "Administrator":
+    platform_admin = is_platform_admin(current_user)
+    if not platform_admin:
+        scoped_cust = require_explicit_single_tenant(current_user, allow_default=False)
+        if req.customer != scoped_cust:
+            raise HTTPException(status_code=403, detail="Cross-tenant organizational context creation denied.")
+    if req.auto_approve and not platform_admin:
         raise HTTPException(status_code=403, detail="Only Administrators may auto-approve organizational context.")
     try:
         rec = await OrganizationalContextService.create_context_record(
@@ -896,12 +906,12 @@ async def get_org_context_review_queue(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    user_cust = getattr(current_user, "customer", None)
     eff_customer = customer
-    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT":
-        if customer and customer != user_cust:
+    if not is_platform_admin(current_user):
+        scoped_cust = require_explicit_single_tenant(current_user, allow_default=False)
+        if customer and customer != scoped_cust:
             raise HTTPException(status_code=403, detail="Cross-tenant authorization review queue access denied.")
-        eff_customer = user_cust
+        eff_customer = scoped_cust
     return await OrganizationalContextService.build_authorization_review_queue(
         db, customer=eff_customer
     )
@@ -920,7 +930,7 @@ async def batch_decide_org_context(
             action=req.action,
             actor_username=current_user.username,
             actor_customer=getattr(current_user, "customer", None),
-            is_admin=(current_user.role == "Administrator"),
+            is_admin=is_platform_admin(current_user),
             reason=req.reason,
             supporting_evidence=req.supporting_evidence,
         )
@@ -946,7 +956,7 @@ async def decide_org_context(
             action=req.action,
             actor_username=current_user.username,
             actor_customer=getattr(current_user, "customer", None),
-            is_admin=(current_user.role == "Administrator"),
+            is_admin=is_platform_admin(current_user),
             reason=req.reason,
         )
         try:
@@ -984,7 +994,7 @@ async def update_org_context(
             record_id=record_id,
             actor_username=current_user.username,
             actor_customer=getattr(current_user, "customer", None),
-            is_admin=(current_user.role == "Administrator"),
+            is_admin=is_platform_admin(current_user),
             match_pattern=req.match_pattern,
             description=req.description,
             source_system=req.source_system,
@@ -1012,12 +1022,15 @@ async def bulk_import_org_context(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst),
 ):
+    platform_admin = is_platform_admin(current_user)
+    if not platform_admin:
+        require_explicit_single_tenant(current_user, allow_default=False)
     res = await OrganizationalContextService.import_context_records_bulk(
         db,
         records=req.records,
         actor_username=current_user.username,
         actor_customer=getattr(current_user, "customer", None),
-        is_admin=(current_user.role == "Administrator"),
+        is_admin=platform_admin,
     )
     CacheService.invalidate_rule_intelligence_caches()
     return res
@@ -1030,12 +1043,12 @@ async def get_org_context_verification_checklist(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    user_cust = getattr(current_user, "customer", None)
     eff_customer = customer
-    if current_user.role != "Administrator" and user_cust and user_cust != "DEFAULT":
-        if customer and customer != user_cust:
+    if not is_platform_admin(current_user):
+        scoped_cust = require_explicit_single_tenant(current_user, allow_default=False)
+        if customer and customer != scoped_cust:
             raise HTTPException(status_code=403, detail="Cross-tenant checklist access denied.")
-        eff_customer = user_cust
+        eff_customer = scoped_cust
     try:
         return await OrganizationalContextService.generate_manual_verification_checklist(
             db, cohort_key=cohort_key, customer=eff_customer
@@ -1048,11 +1061,25 @@ async def get_org_context_verification_checklist(
 async def get_org_context_audit_history(
     record_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_adjudicator),
 ):
+    platform_admin = is_platform_admin(current_user)
+    if not platform_admin:
+        require_explicit_single_tenant(current_user, allow_default=False)
+    try:
+        history = await OrganizationalContextService.get_record_audit_history(
+            db,
+            record_id=record_id,
+            actor_customer=getattr(current_user, "customer", None),
+            is_admin=platform_admin,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
     return {
         "record_id": record_id,
-        "history": await OrganizationalContextService.get_record_audit_history(db, record_id=record_id),
+        "history": history,
     }
 
 

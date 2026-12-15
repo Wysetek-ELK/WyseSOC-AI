@@ -85,6 +85,7 @@ async def _execute_incident_triage_core(
     retry_count: int = 0,
     max_retries: int = 3,
     db: Optional[AsyncSession] = None,
+    expected_customer: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Executes core incident triage with idempotent state machine tracking.
@@ -109,6 +110,15 @@ async def _execute_incident_triage_core(
             inc = inc_res.scalar_one_or_none()
             if not inc:
                 raise ValueError(f"Incident with ID '{incident_id}' not found in database.")
+            inc_cust = str(getattr(inc, "customer", "") or "").strip()
+            if inc_cust.upper() in ("", "ALL", "GLOBAL", "AMBIGUOUS_OWNERSHIP", "UNKNOWN", "UNASSIGNED"):
+                raise PermissionError(
+                    f"Background worker tenant isolation violation: incident '{incident_id}' has invalid tenant '{inc_cust}'."
+                )
+            if expected_customer is not None and inc_cust != str(expected_customer).strip():
+                raise PermissionError(
+                    f"Background worker tenant isolation violation: incident '{incident_id}' belongs to '{inc_cust}', expected '{expected_customer}'."
+                )
 
             verdict_service = AIVerdictService(session)
             return await verdict_service.evaluate_incident(
@@ -136,6 +146,8 @@ async def _execute_incident_triage_core(
         logger.info(f"Successfully triaged incident '{incident_id}' -> Verdict: {verdict_result.get('verdict')}")
         return verdict_result
 
+    except PermissionError:
+        raise
     except Exception as exc:
         err_str = str(exc)
         logger.error(f"Error triaging incident '{incident_id}' (attempt {retry_count + 1}/{max_retries}): {err_str}")
@@ -177,7 +189,13 @@ async def _execute_incident_triage_core(
 
 if celery_app is not None:
     @celery_app.task(bind=True, max_retries=3)
-    def triage_incident_task(self, incident_id: str, trigger_source: str = "LIVE", is_simulated: bool = False):
+    def triage_incident_task(
+        self,
+        incident_id: str,
+        trigger_source: str = "LIVE",
+        is_simulated: bool = False,
+        expected_customer: Optional[str] = None,
+    ):
         """Celery worker task wrapper executing async triage."""
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
@@ -188,7 +206,8 @@ if celery_app is not None:
                     trigger_source=trigger_source,
                     is_simulated=is_simulated,
                     retry_count=self.request.retries,
-                    max_retries=3
+                    max_retries=3,
+                    expected_customer=expected_customer,
                 )
             )
         finally:

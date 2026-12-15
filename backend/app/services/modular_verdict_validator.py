@@ -603,13 +603,40 @@ class ModularVerdictValidator:
                 failure_classification = "EVIDENCE_INSUFFICIENCY"
                 action_directive = f"Missing expected telemetry fields for {canon_arch}."
             elif has_org_auth and canon_arch in ("NETWORK_RECONNAISSANCE", "CONFIGURATION_MONITORING", "DNS_SECURITY", "DATA_TRANSFER"):
+                has_malicious_coexistence = (
+                    has_org_prohibition
+                    or (isinstance(org_context, dict) and org_context.get("covers_all_represented_activity") is False)
+                    or any(
+                        any(
+                            tok in f"{str(c.field or '').lower()} {str(c.claim_text or '').lower()} {str(c.asserted_value or '').lower()}"
+                            for tok in ("threat_intel", "ioc.", "reputation.", "malware", "exploit", "edr.compromise", "ransomware")
+                        )
+                        for c in grounded_claims
+                    )
+                    or any(
+                        str(r.source_field or "").lower().startswith(("threat_intel.", "ioc.", "edr.compromise"))
+                        or "misp" in str(r.observed_value or "").lower()
+                        for r in normalization_result.records
+                    )
+                )
                 final_verdict = "REQUIRES_ATTENTION"
-                validation_status = "REJECTED"
-                reason_codes.append("BENIGN_CONTEXT_CONTRADICTION")
-                failed_check = "ORG_CONTEXT_CONFLICT"
-                failure_severity = "HIGH"
-                failure_classification = "CONTRADICTION"
-                action_directive = "TRUE_POSITIVE conflicts with verified organizational authorization context."
+                if has_malicious_coexistence:
+                    validation_status = "CONFLICTING_EVIDENCE"
+                    reason_codes.append("ORG_AUTH_MALICIOUS_CONFLICT")
+                    failed_check = "ORG_CONTEXT_CONFLICT_ESCALATION"
+                    failure_severity = "HIGH"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = (
+                        "Verified organizational authorization coexists with threat-intel/compromise indicators or partial entity coverage; "
+                        "escalate for analyst review (never auto-dismiss as benign)."
+                    )
+                else:
+                    validation_status = "REJECTED"
+                    reason_codes.append("BENIGN_CONTEXT_CONTRADICTION")
+                    failed_check = "ORG_CONTEXT_CONFLICT"
+                    failure_severity = "HIGH"
+                    failure_classification = "CONTRADICTION"
+                    action_directive = "TRUE_POSITIVE conflicts with verified organizational authorization context."
             elif use_c4c and canon_arch == "DNS_SECURITY":
                 au_raw = str(mo.get("authorization_status") or "UNKNOWN").upper().strip()
                 has_malicious_dns_claim = any(

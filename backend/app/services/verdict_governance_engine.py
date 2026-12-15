@@ -416,6 +416,14 @@ class VerdictGovernanceEngine:
                 package, model_identifier, prompt_version,
             )
 
+        inj_signals = list((package.evidence_manifest or {}).get("prompt_injection_signals_detected") or [])
+        if any("ORG_CONTEXT" in str(sig).upper() for sig in inj_signals):
+            reason_codes.append("ORG_CONTEXT_PROMPT_INJECTION_DETECTED")
+            return cls._hold_record(
+                inc_id, eval_id, raw_prop_str, raw_llm_response_ref, reason_codes,
+                package, model_identifier, prompt_version,
+            )
+
         if package.input_conflicts or pop.status == PopulationStatus.CONFLICTING:
             is_ais42c_gov = bool(
                 (candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-", "AIS42G-", "AIS42H-")))
@@ -454,13 +462,31 @@ class VerdictGovernanceEngine:
         # 2. DETERMINISTIC POLICY ELIGIBILITY RESOLUTION
         # ------------------------------------------------------------------
         has_verified_exception = bool(org.get("authorizes_activity") is True)
-        covers_represented = bool(org.get("covers_all_represented_activity", has_verified_exception))
+        matched_auth_recs = [
+            r
+            for r in (org.get("matched_records") or [])
+            if isinstance(r, dict) and r.get("grants_authorization") is True
+        ]
+        all_matched_in_scope = bool(matched_auth_recs) and all(
+            bool(r.get("in_scope", True)) for r in matched_auth_recs
+        )
+        explicit_covers = org.get("covers_all_represented_activity")
+        if explicit_covers is not None:
+            covers_represented = bool(explicit_covers) and not bool(org.get("has_uncovered_entities", False))
+        elif matched_auth_recs:
+            covers_represented = all_matched_in_scope and not bool(org.get("has_uncovered_entities", False))
+        else:
+            covers_represented = False
         org_ctx_status = str(org.get("context_status") or "UNKNOWN").upper().strip()
         all_blocked = bool(package.normalized_evidence) and all(
             str(e.firewall_action or "").lower() in ("blocked", "block", "deny", "denied", "drop")
             for e in package.normalized_evidence
         )
         ti_malicious = bool((package.verified_security_intelligence or {}).get("verified_current_threat_intel"))
+        stages = package.analytical_stage_assessment or {}
+        has_edr_compromise = str(stages.get("successful_compromise_established") or "").upper() == "ESTABLISHED"
+        has_prohibited_org = str(org.get("authorization_state") or "").upper() == "VERIFIED_UNAUTHORIZED"
+        has_malicious_conflict = bool(ti_malicious or has_edr_compromise or has_prohibited_org)
 
         _MANDATORY_AUTH_ARCHETYPES = {
             "CONFIGURATION_MONITORING",
@@ -500,9 +526,23 @@ class VerdictGovernanceEngine:
         hist_unverified = "historical_rule_version_unverified" in (package.material_unknowns or [])
 
         policy_verdict: GovernedClassification
-        if has_verified_exception and covers_represented:
-            policy_verdict = GovernedClassification.FALSE_POSITIVE
-            reason_codes.append("VERIFIED_LEGITIMATE_EXCEPTION")
+        if has_verified_exception and has_malicious_conflict:
+            policy_verdict = GovernedClassification.ANALYST_REVIEW
+            reason_codes.append("ORG_AUTH_CONFLICTS_WITH_MALICIOUS_INDICATORS")
+        elif has_verified_exception and not covers_represented:
+            policy_verdict = GovernedClassification.ANALYST_REVIEW
+            reason_codes.append("ORG_AUTH_PARTIAL_ACTIVITY_COVERAGE")
+        elif has_verified_exception and covers_represented:
+            if proposed_norm == "FALSE_POSITIVE":
+                policy_verdict = GovernedClassification.FALSE_POSITIVE
+                reason_codes.append("ORG_AUTH_SUPPORTING_EVIDENCE_FP")
+                reason_codes.append("VERIFIED_LEGITIMATE_EXCEPTION")
+            elif proposed_norm == "TRUE_POSITIVE":
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("ORG_AUTH_CONFLICTS_WITH_LLM_TP")
+            else:
+                policy_verdict = GovernedClassification.ANALYST_REVIEW
+                reason_codes.append("ORG_AUTH_INSUFFICIENT_EVIDENCE_NO_FORCED_FP")
         elif corr.supplied_event_rule_reproduction == ThreeValuedStatus.NOT_SATISFIED:
             if pop.status == PopulationStatus.COMPLETE:
                 policy_verdict = GovernedClassification.FALSE_POSITIVE

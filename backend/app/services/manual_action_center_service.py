@@ -21,6 +21,7 @@ Enforces:
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import uuid
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Set
@@ -241,18 +242,72 @@ class ManualActionCenterService:
             elif o.approval_status == "APPROVED" and o.verification_status == "VERIFIED" and not is_expired:
                 approved_explicit_auth.append(o)
 
-        def _is_scope_authorized(cust: str, ctype: str, rules_set: Set[str]) -> bool:
+        def _entity_covered_by_record(entity_val: str, rec: OrganizationalContextRecord) -> bool:
+            ent_clean = str(entity_val or "").strip()
+            if not ent_clean:
+                return False
+            ent_l = ent_clean.lower()
+            meta_r = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+            patterns: List[str] = []
+            for p_raw in [
+                rec.match_pattern,
+                rec.context_value,
+                *(meta_r.get("allowed_ips") or []),
+                *(meta_r.get("allowed_hosts") or []),
+                *(meta_r.get("allowed_users") or []),
+            ]:
+                p_str = str(p_raw or "").strip()
+                if p_str:
+                    patterns.append(p_str)
+            try:
+                ent_ip = ipaddress.ip_address(ent_clean)
+            except ValueError:
+                ent_ip = None
+            for pat in patterns:
+                if pat.lower() == ent_l:
+                    return True
+                if ent_ip is not None:
+                    try:
+                        if "/" in pat:
+                            if ent_ip in ipaddress.ip_network(pat, strict=False):
+                                return True
+                        elif ent_ip == ipaddress.ip_address(pat):
+                            return True
+                    except ValueError:
+                        continue
+            return False
+
+        def _record_matches_rules(rec: OrganizationalContextRecord, rules_set: Set[str]) -> bool:
+            meta_r = rec.metadata_json if isinstance(rec.metadata_json, dict) else {}
+            excluded = {str(x).strip() for x in (meta_r.get("excluded_rules") or []) if str(x).strip()}
+            if rules_set and (rules_set & excluded):
+                return False
+            rec_rules = {str(x).strip() for x in (meta_r.get("allowed_rules") or []) if str(x).strip()}
+            if not rec_rules and meta_r.get("rule_id"):
+                rec_rules = {str(meta_r.get("rule_id")).strip()}
+            return (not rec_rules) or (not rules_set) or rules_set.issubset(rec_rules)
+
+        def _is_scope_authorized(
+            cust: str,
+            ctype: str,
+            rules_set: Set[str],
+            entities_set: Optional[Set[str]] = None,
+        ) -> bool:
             ep_needed = OrganizationalContextService.classify_epistemic_category(ctype)
+            matching_recs: List[OrganizationalContextRecord] = []
             for rec in approved_explicit_auth:
                 if rec.customer != cust or str(rec.context_type or "").upper() != str(ctype or "").upper():
                     continue
                 rec_ep = OrganizationalContextService.classify_epistemic_category(rec.context_type, rec.metadata_json, rec.source_system)
                 if ep_needed == "EXPLICIT_AUTHORIZATION" and rec_ep != "EXPLICIT_AUTHORIZATION":
                     continue
-                rec_rules = {str(x).strip() for x in ((rec.metadata_json or {}).get("allowed_rules") or []) if str(x).strip()}
-                if not rec_rules or not rules_set or rules_set.issubset(rec_rules):
-                    return True
-            return False
+                if _record_matches_rules(rec, rules_set):
+                    matching_recs.append(rec)
+            if not matching_recs:
+                return False
+            if not entities_set:
+                return True
+            return all(any(_entity_covered_by_record(ent, rec) for rec in matching_recs) for ent in entities_set)
 
         for (cust, okey), recs in org_pending_groups.items():
             ctype = recs[0].context_type
@@ -312,10 +367,15 @@ class ManualActionCenterService:
                 if not cust or not ctype:
                     continue
                 rules_list = sorted({str(r).strip() for r in (item.get("affected_rules") or []) if str(r).strip()})
-                if any(k[0] == cust and k[1].startswith(f"{ctype}:") for k in org_pending_groups):
-                    continue
-                if _is_scope_authorized(cust, ctype, set(rules_list)):
-                    continue
+                cand_entities = {str(x).strip() for x in (item.get("observed_candidates_requiring_human_confirmation") or []) if str(x).strip()}
+                if not cand_entities:
+                    if any(k[0] == cust and k[1].startswith(f"{ctype}:") for k in org_pending_groups):
+                        continue
+                    if _is_scope_authorized(cust, ctype, set(rules_list)):
+                        continue
+                else:
+                    if _is_scope_authorized(cust, ctype, set(rules_list), cand_entities):
+                        continue
                 b = cohort_auth_buckets.setdefault(
                     (cust, ctype),
                     {
@@ -324,18 +384,66 @@ class ManualActionCenterService:
                         "rules": set(),
                         "incidents": set(),
                         "entities": set(),
+                        "entity_incidents": {},
                         "cohorts": set(),
                     },
                 )
                 b["rules"].update(rules_list)
                 b["incidents"].update(str(x) for x in (item.get("needed_for_incidents") or []) if str(x).strip())
-                b["entities"].update(str(x) for x in (item.get("observed_candidates_requiring_human_confirmation") or []) if str(x).strip())
+                b["entities"].update(cand_entities)
+                for ent_k, inc_vals in (item.get("entity_incidents") or {}).items():
+                    b["entity_incidents"].setdefault(str(ent_k).strip(), set()).update(str(iv) for iv in (inc_vals or []) if str(iv).strip())
                 b["cohorts"].add(ck)
 
         for (cust, ctype), b in sorted(cohort_auth_buckets.items()):
             rules_aff = sorted(b["rules"])
-            incs_aff = sorted(b["incidents"])
-            entities = sorted(b["entities"])
+            rules_set = set(rules_aff)
+            all_entities = sorted(b["entities"])
+            ep_needed = OrganizationalContextService.classify_epistemic_category(ctype)
+            approved_recs_for_bucket = [
+                rec
+                for rec in approved_explicit_auth
+                if rec.customer == cust
+                and str(rec.context_type or "").upper() == str(ctype or "").upper()
+                and not (
+                    ep_needed == "EXPLICIT_AUTHORIZATION"
+                    and OrganizationalContextService.classify_epistemic_category(rec.context_type, rec.metadata_json, rec.source_system) != "EXPLICIT_AUTHORIZATION"
+                )
+                and _record_matches_rules(rec, rules_set)
+            ]
+            pending_recs_for_bucket = [
+                rec
+                for (p_cust, p_key), recs in org_pending_groups.items()
+                if p_cust == cust and p_key.startswith(f"{ctype}:")
+                for rec in recs
+            ]
+            if all_entities:
+                approved_entities = {
+                    ent for ent in all_entities if any(_entity_covered_by_record(ent, rec) for rec in approved_recs_for_bucket)
+                }
+                pending_entities = {
+                    ent
+                    for ent in all_entities
+                    if ent not in approved_entities and any(_entity_covered_by_record(ent, rec) for rec in pending_recs_for_bucket)
+                }
+                unonboarded_entities = [ent for ent in all_entities if ent not in approved_entities and ent not in pending_entities]
+                entities_status = {
+                    ent: ("APPROVED" if ent in approved_entities else ("PENDING_RECORD" if ent in pending_entities else "UNONBOARDED"))
+                    for ent in all_entities
+                }
+                if not unonboarded_entities:
+                    # Either 100% approved or all remaining entities are already tracked in org_pending_groups
+                    continue
+                entities = unonboarded_entities
+                ent_inc_map = b.get("entity_incidents") or {}
+                if ent_inc_map:
+                    incs_aff = sorted({inc_id for ent in entities for inc_id in ent_inc_map.get(ent, set())}) or sorted(b["incidents"])
+                else:
+                    incs_aff = sorted(b["incidents"])
+            else:
+                entities = []
+                entities_status = {}
+                incs_aff = sorted(b["incidents"])
             scope_str = ",".join(rules_aff) if rules_aff else "TENANT_WIDE"
             dedup = _bound_dedup_key(f"ORG:{ctype}:{cust}")
             ep_cat = OrganizationalContextService.classify_epistemic_category(ctype)
@@ -348,7 +456,8 @@ class ManualActionCenterService:
                 "title": f"[{cust}] Onboard {ctype} ({len(incs_aff)} incident(s))",
                 "blocking_reason": (
                     f"No active {ep_cat} record covers {ctype} for tenant '{cust}' "
-                    f"(scope={scope_str}; {len(inventory_by_customer.get(cust, []))} inventory record(s) are non-authorizing)"
+                    f"(scope={scope_str}; {len(entities)} entity(ies) un-onboarded; "
+                    f"{len(inventory_by_customer.get(cust, []))} inventory record(s) are non-authorizing)"
                 ),
                 "required_evidence": "Authoritative ITSM change ticket, approved scanner/DNS/data-transfer register, or signed policy exception with UTC validity window",
                 "recommended_resolution": "Onboard verified record with supporting_evidence in Agent Intelligence Studio -> Organizational Intelligence.",
@@ -362,6 +471,7 @@ class ManualActionCenterService:
                     "epistemic_category": ep_cat,
                     "activity_scope": scope_str,
                     "observed_entities": entities[:20],
+                    "observed_entities_status": entities_status,
                     "cohorts": sorted(b["cohorts"]),
                     "reconciled_inventory_count": len(inventory_by_customer.get(cust, [])),
                     "inventory_grants_authorization": False,
@@ -815,6 +925,47 @@ class ManualActionCenterService:
                         f"({', '.join(uncertified[:5]) or 'missing contracts'}). Execute certification under "
                         "Agent Intelligence Studio -> Contracts & Batch Cert."
                     )
+        if row.category == "ORGANIZATIONAL_AUTHORIZATION" and st_u == "RESOLVED":
+            meta_ma = row.metadata_json if isinstance(row.metadata_json, dict) else {}
+            rec_ids = [str(x).strip() for x in (meta_ma.get("record_ids") or []) if str(x).strip()]
+            if rec_ids:
+                org_recs = (
+                    await db.execute(
+                        select(OrganizationalContextRecord).where(
+                            OrganizationalContextRecord.id.in_(rec_ids),
+                            OrganizationalContextRecord.customer == row.customer,
+                        )
+                    )
+                ).scalars().all()
+                unapproved = [
+                    r.context_value
+                    for r in org_recs
+                    if r.approval_status != "APPROVED"
+                    or r.verification_status != "VERIFIED"
+                    or (r.valid_until and r.valid_until < utc_now())
+                ]
+                if len(org_recs) != len(rec_ids) or unapproved:
+                    raise ValueError(
+                        "Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved while underlying records remain unapproved/expired."
+                    )
+            else:
+                obs_ents = [str(x).strip() for x in (meta_ma.get("observed_entities") or []) if str(x).strip()]
+                if obs_ents:
+                    ctype_ma = str(meta_ma.get("context_type") or "").upper().strip()
+                    approved_rows = (
+                        await db.execute(
+                            select(OrganizationalContextRecord).where(
+                                OrganizationalContextRecord.customer == row.customer,
+                                OrganizationalContextRecord.context_type == ctype_ma,
+                                OrganizationalContextRecord.approval_status == "APPROVED",
+                                OrganizationalContextRecord.verification_status == "VERIFIED",
+                            )
+                        )
+                    ).scalars().all()
+                    if not approved_rows:
+                        raise ValueError(
+                            f"Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved: no approved {ctype_ma} record exists for '{row.customer}'."
+                        )
 
         now = utc_now()
         row.status = st_u
@@ -830,6 +981,16 @@ class ManualActionCenterService:
         })
         row.audit_history_json = hist[-30:]
         db.add(row)
+        from app.services.audit_service import AuditService, compute_audit_signature
+        audit_details = {"category": row.category, "customer": row.customer, "notes": notes.strip()}
+        audit_sig = compute_audit_signature(
+            user_id=getattr(current_user, "id", None),
+            action=f"MANUAL_ACTION_{st_u}",
+            resource_type="MANUAL_ACTION",
+            resource_id=row.action_id,
+            created_at=now,
+            details=audit_details,
+        )
         db.add(
             AuditLog(
                 user_id=getattr(current_user, "id", None),
@@ -837,7 +998,10 @@ class ManualActionCenterService:
                 action=f"MANUAL_ACTION_{st_u}",
                 resource_type="MANUAL_ACTION",
                 resource_id=row.action_id,
-                details={"category": row.category, "customer": row.customer, "notes": notes.strip()},
+                details=audit_details,
+                created_at=now,
+                signature=audit_sig,
+                key_id=AuditService.KEY_ID,
             )
         )
         await db.commit()

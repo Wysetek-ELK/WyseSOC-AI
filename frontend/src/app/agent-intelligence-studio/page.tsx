@@ -148,9 +148,10 @@ function AgentIntelligenceStudioContent() {
   const toggleGateExpand = (gateId: string) => setExpandedGateIds((prev) => ({ ...prev, [gateId]: !prev[gateId] }));
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const isViewer = currentUser?.role === "Read-Only Viewer";
-  const isAdmin = currentUser?.role === "Administrator";
+  const isAdmin = currentUser?.role === "Administrator" || currentUser?.role === "SuperAdmin";
   const isThresholdApprover =
     currentUser?.role === "Administrator" ||
+    currentUser?.role === "SuperAdmin" ||
     currentUser?.role === "SOC_Manager";
   const [showAcceptanceThresholdsModal, setShowAcceptanceThresholdsModal] = useState(false);
   const [thresholdStatusSummary, setThresholdStatusSummary] = useState<string | null>(null);

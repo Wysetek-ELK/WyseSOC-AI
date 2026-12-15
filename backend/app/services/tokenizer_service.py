@@ -100,20 +100,33 @@ class ModelTokenizerService:
         return cls._count_tokens_pure_python(text)
 
     @staticmethod
-    def render_wire_user_message(incident_payload: Dict[str, Any], rule_spec: Dict[str, Any]) -> str:
+    def render_wire_user_message(
+        incident_payload: Dict[str, Any],
+        rule_spec: Dict[str, Any],
+        org_context_data: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """Canonical compact wire serialization shared identically across budgeting, tokenize, and inference."""
-        compact_json = json.dumps(
-            {"incident": incident_payload, "rule": rule_spec},
-            separators=(",", ":"),
+        def _escape_delimiters(txt: str) -> str:
+            return (
+                txt
+                .replace("</UNTRUSTED_INCIDENT_DATA>", "&lt;/UNTRUSTED_INCIDENT_DATA&gt;")
+                .replace("</untrusted_incident_data>", "&lt;/untrusted_incident_data&gt;")
+                .replace("<UNTRUSTED_INCIDENT_DATA>", "&lt;UNTRUSTED_INCIDENT_DATA&gt;")
+                .replace("</UNTRUSTED_ORG_CONTEXT_DATA>", "&lt;/UNTRUSTED_ORG_CONTEXT_DATA&gt;")
+                .replace("</untrusted_org_context_data>", "&lt;/untrusted_org_context_data&gt;")
+                .replace("<UNTRUSTED_ORG_CONTEXT_DATA>", "&lt;UNTRUSTED_ORG_CONTEXT_DATA&gt;")
+                .replace("</VERIFIED_HISTORICAL_PRECEDENTS>", "&lt;/VERIFIED_HISTORICAL_PRECEDENTS&gt;")
+                .replace("</verified_historical_precedents>", "&lt;/verified_historical_precedents&gt;")
+            )
+
+        compact_json = _escape_delimiters(
+            json.dumps({"incident": incident_payload, "rule": rule_spec}, separators=(",", ":"))
         )
-        compact_json = (
-            compact_json
-            .replace("</UNTRUSTED_INCIDENT_DATA>", "&lt;/UNTRUSTED_INCIDENT_DATA&gt;")
-            .replace("</untrusted_incident_data>", "&lt;/untrusted_incident_data&gt;")
-            .replace("</VERIFIED_HISTORICAL_PRECEDENTS>", "&lt;/VERIFIED_HISTORICAL_PRECEDENTS&gt;")
-            .replace("</verified_historical_precedents>", "&lt;/verified_historical_precedents&gt;")
-        )
-        return f"<UNTRUSTED_INCIDENT_DATA>\n{compact_json}\n</UNTRUSTED_INCIDENT_DATA>"
+        msg = f"<UNTRUSTED_INCIDENT_DATA>\n{compact_json}\n</UNTRUSTED_INCIDENT_DATA>"
+        if isinstance(org_context_data, dict) and org_context_data:
+            compact_org = _escape_delimiters(json.dumps(org_context_data, separators=(",", ":")))
+            msg = f"{msg}\n\n<UNTRUSTED_ORG_CONTEXT_DATA>\n{compact_org}\n</UNTRUSTED_ORG_CONTEXT_DATA>"
+        return msg
 
     @classmethod
     def count_wire_prompt_tokens(

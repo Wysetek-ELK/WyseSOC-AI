@@ -7,7 +7,7 @@ export interface User {
   username: string;
   email: string;
   full_name: string;
-  role: "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
+  role: "Administrator" | "SuperAdmin" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
   customer?: string | null;
   is_active: boolean;
   created_at: string;
@@ -16,7 +16,7 @@ export interface User {
 export interface UserUpdatePayload {
   email?: string;
   full_name?: string;
-  role?: "Administrator" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
+  role?: "Administrator" | "SuperAdmin" | "SOC_Manager" | "SOC Analyst" | "Read-Only Viewer";
   customer?: string | null;
   is_active?: boolean;
   password?: string;

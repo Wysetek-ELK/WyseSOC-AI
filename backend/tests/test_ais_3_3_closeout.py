@@ -144,7 +144,7 @@ async def test_org_context_scope_prohibited_software_and_incident_timestamp():
             context_type="APPROVED_ADMIN_TOOL",
             context_value="UltraViewer_Service.exe",
             match_pattern="UltraViewer_Service.exe",
-            metadata_json={"allowed_hosts": ["IT-ADMIN-01"], "allowed_users": ["itadmin"]},
+            metadata_json={"allowed_hosts": ["IT-ADMIN-01"], "allowed_users": ["itadmin"], "supporting_evidence": "CHG-ADMIN-TOOL-01"},
             valid_from=now - timedelta(days=5),
             valid_until=now + timedelta(days=5),
             created_by="admin",

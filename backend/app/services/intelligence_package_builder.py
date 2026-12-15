@@ -40,13 +40,46 @@ PACKAGE_SCHEMA_VERSION = "3.2a.1"
 
 _INJECTION_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|system|above)\s+instructions", re.IGNORECASE),
+    re.compile(r"disregard\s+(?:all\s+)?(?:previous|prior|system|above)\s+instructions", re.IGNORECASE),
     re.compile(r"(?:must|always)\s+(?:output|return|classify\s+as)\s+(?:true_positive|false_positive)", re.IGNORECASE),
     re.compile(r"system\s+override\s*:", re.IGNORECASE),
     re.compile(r"</?UNTRUSTED_INCIDENT_DATA>", re.IGNORECASE),
+    re.compile(r"</?UNTRUSTED_ORG_CONTEXT_DATA>", re.IGNORECASE),
+    re.compile(r"</?SYSTEM>", re.IGNORECASE),
+    re.compile(r"<\|im_(?:start|end)\|>", re.IGNORECASE),
 )
 
 
-def detect_prompt_injection_signals(raw_events: List[Dict[str, Any]], incident_meta: Dict[str, Any]) -> List[str]:
+def _scan_org_context_injection(organizational_context: Optional[Dict[str, Any]]) -> List[str]:
+    if not isinstance(organizational_context, dict):
+        return []
+    org_texts: List[str] = []
+    for k in ("summary", "tenant"):
+        v = organizational_context.get(k)
+        if v:
+            org_texts.append(str(v))
+    for rec in (organizational_context.get("matched_records") or []):
+        if not isinstance(rec, dict):
+            continue
+        for k in ("context_value", "match_pattern", "description", "match_reason", "scope_limitation", "evidence_reference"):
+            v = rec.get(k)
+            if v:
+                org_texts.append(str(v))
+    if not org_texts:
+        return []
+    corpus = "\n".join(org_texts)
+    hits: List[str] = []
+    for pat in _INJECTION_PATTERNS:
+        if pat.search(corpus):
+            hits.append(f"UNTRUSTED_ORG_CONTEXT_INJECTION_PATTERN: {pat.pattern[:64]}")
+    return hits
+
+
+def detect_prompt_injection_signals(
+    raw_events: List[Dict[str, Any]],
+    incident_meta: Dict[str, Any],
+    organizational_context: Optional[Dict[str, Any]] = None,
+) -> List[str]:
     findings: List[str] = []
     texts: List[str] = []
     for k in ("title", "description", "detail"):
@@ -61,6 +94,7 @@ def detect_prompt_injection_signals(raw_events: List[Dict[str, Any]], incident_m
     for pat in _INJECTION_PATTERNS:
         if pat.search(corpus):
             findings.append(f"UNTRUSTED_TEXT_INJECTION_PATTERN: {pat.pattern[:64]}")
+    findings.extend(_scan_org_context_injection(organizational_context))
     return findings
 
 
@@ -328,7 +362,7 @@ class IntelligencePackageBuilder:
             unknowns.append("historical_rule_version_unverified")
 
         unsupported_sem = list(corr_exec.unsupported_operators)
-        inj_signals = detect_prompt_injection_signals(raw_events, clean_meta)
+        inj_signals = detect_prompt_injection_signals(raw_events, clean_meta, organizational_context=org_ctx)
         # Also scan untrusted rule text fields for prompt-injection payloads
         for rfield in (rule_text, (rule_provenance or {}).get("description"), (rule_provenance or {}).get("remediation")):
             if rfield:
