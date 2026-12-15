@@ -27,3 +27,26 @@ test("ManualActionCenterPanel disables link prefetching, delegates same-route na
   assert.match(studioSrc, /const\s+handleNavigateManualActionTarget\s*=/);
   assert.match(studioSrc, /onNavigateTarget=\{handleNavigateManualActionTarget\}/);
 });
+
+test("ManualActionCenterPanel exposes Administrator-only Historical Gap Reconciliation and batch reopen controls", () => {
+  const panelSrc = fs.readFileSync(
+    path.resolve("src/components/compact/ManualActionCenterPanel.tsx"),
+    "utf-8"
+  );
+  const apiSrc = fs.readFileSync(
+    path.resolve("src/lib/api.ts"),
+    "utf-8"
+  );
+
+  assert.match(apiSrc, /getHistoricalOrgGaps/);
+  assert.match(apiSrc, /\/ais32\/manual-actions\/historical-org-gaps/);
+  assert.match(apiSrc, /reopenHistoricalOrgGaps/);
+  assert.match(apiSrc, /\/ais32\/manual-actions\/historical-org-gaps\/reopen/);
+
+  assert.match(panelSrc, /data-testid="historical-org-gap-reconciliation"/);
+  assert.match(panelSrc, /isAdmin && \(showHistoricalReconciliation \|\| statusFilter === "AUTO_RESOLVED"\)/);
+  assert.match(panelSrc, /historicalData\.tenant_groups/);
+  assert.match(panelSrc, /type="checkbox"/);
+  assert.match(panelSrc, /reopenHistoricalOrgGaps/);
+  assert.match(panelSrc, /reason\.length < 5/);
+});

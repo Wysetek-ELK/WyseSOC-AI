@@ -17,6 +17,44 @@ interface ManualActionCenterPanelProps {
   onNavigateTarget?: (navigationPath: string, action: Record<string, unknown>) => boolean | void;
 }
 
+interface HistoricalGapItem {
+  action_id: string;
+  customer: string;
+  priority: string;
+  context_type: string;
+  observed_entities_count?: number;
+  observed_entities?: string[];
+  affected_rules?: string[];
+  affected_incidents_count?: number;
+  resolution_notes?: string;
+  evidence_source?: string;
+  classification: string;
+  disposition?: string;
+  rationale: string;
+  reopen_candidate?: boolean;
+}
+
+interface HistoricalGapGroup {
+  customer: string;
+  disposition: string;
+  classification: string;
+  context_type: string;
+  evidence_source: string;
+  rationale: string;
+  count: number;
+  incidents_impact?: number;
+  action_ids: string[];
+  reopen_candidate_ids?: string[];
+}
+
+interface HistoricalGapResponse {
+  total_inspected?: number;
+  disposition_counts?: Record<string, number>;
+  classification_counts?: Record<string, number>;
+  tenant_groups?: HistoricalGapGroup[];
+  items?: HistoricalGapItem[];
+}
+
 const CATEGORIES = [
   "ALL",
   "RULE_CONTRACT_CERTIFICATION",
@@ -42,6 +80,12 @@ export function ManualActionCenterPanel({
   const [loading, setLoading] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [notesByAction, setNotesByAction] = useState<Record<string, string>>({});
+  const [showHistoricalReconciliation, setShowHistoricalReconciliation] = useState(false);
+  const [historicalData, setHistoricalData] = useState<HistoricalGapResponse | null>(null);
+  const [historicalLoading, setHistoricalLoading] = useState(false);
+  const [selectedGapIds, setSelectedGapIds] = useState<string[]>([]);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopening, setReopening] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const loadActions = useCallback(async () => {
@@ -65,6 +109,84 @@ export function ManualActionCenterPanel({
   useEffect(() => {
     loadActions();
   }, [loadActions]);
+
+  const loadHistoricalGaps = useCallback(async () => {
+    if (!isAdmin) return;
+    setHistoricalLoading(true);
+    try {
+      const res = await ais32Api.getHistoricalOrgGaps();
+      setHistoricalData(res);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to load historical authorization gaps";
+      setFeedback({ type: "err", text: msg });
+    } finally {
+      setHistoricalLoading(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || (!showHistoricalReconciliation && statusFilter !== "AUTO_RESOLVED")) {
+      return;
+    }
+    let cancelled = false;
+    void ais32Api
+      .getHistoricalOrgGaps()
+      .then((res) => {
+        if (!cancelled) setHistoricalData(res as HistoricalGapResponse);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          const msg = e instanceof Error ? e.message : "Failed to load historical authorization gaps";
+          setFeedback({ type: "err", text: msg });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, showHistoricalReconciliation, statusFilter]);
+
+  const toggleGapSelection = (actionId: string) => {
+    setSelectedGapIds((prev) =>
+      prev.includes(actionId) ? prev.filter((id) => id !== actionId) : [...prev, actionId]
+    );
+  };
+
+  const handleSelectGroup = (ids: string[]) => {
+    setSelectedGapIds((prev) => Array.from(new Set([...prev, ...ids])));
+  };
+
+  const handleReopenSelected = async () => {
+    if (!isAdmin) return;
+    const reason = reopenReason.trim();
+    if (selectedGapIds.length === 0) {
+      setFeedback({ type: "err", text: "Select at least one historical gap record before reopening." });
+      return;
+    }
+    if (reason.length < 5) {
+      setFeedback({ type: "err", text: "Enter mandatory Administrator review notes (>= 5 characters) before reopening." });
+      return;
+    }
+    setReopening(true);
+    setFeedback(null);
+    try {
+      const res = await ais32Api.reopenHistoricalOrgGaps({
+        action_ids: selectedGapIds,
+        approval_reason: reason,
+      });
+      setFeedback({
+        type: "ok",
+        text: `Administrator approved selective reopen: ${res.reopened_count ?? selectedGapIds.length} gap(s) restored to OPEN with HMAC audit history.`,
+      });
+      setSelectedGapIds([]);
+      setReopenReason("");
+      await Promise.all([loadHistoricalGaps(), loadActions()]);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to reopen selected historical gaps";
+      setFeedback({ type: "err", text: msg });
+    } finally {
+      setReopening(false);
+    }
+  };
 
   const handleReconcile = async () => {
     setReconciling(true);
@@ -115,6 +237,15 @@ export function ManualActionCenterPanel({
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowHistoricalReconciliation((v) => !v)}
+              className="px-2.5 py-1 rounded border border-amber-700/80 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 text-xs font-semibold inline-flex items-center gap-1"
+            >
+              Historical Gap Reconciliation
+            </button>
+          )}
           {isAdmin && (
             <button
               type="button"
@@ -181,6 +312,152 @@ export function ManualActionCenterPanel({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Filters */}
+      {isAdmin && (showHistoricalReconciliation || statusFilter === "AUTO_RESOLVED") && (
+        <div
+          className="p-3 rounded-lg border border-amber-800/70 bg-slate-900/90 space-y-2.5 text-xs"
+          data-testid="historical-org-gap-reconciliation"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <div>
+              <h3 className="text-xs font-bold text-amber-300 uppercase tracking-wide">
+                Administrator Historical Authorization Gap Reconciliation
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Read-only classification of historically AUTO_RESOLVED organizational gaps. Review evidence tenant-by-tenant before approving selective reopen.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadHistoricalGaps}
+              disabled={historicalLoading}
+              className="px-2 py-1 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 text-[11px] inline-flex items-center gap-1"
+            >
+              <RefreshCw className={`w-3 h-3 ${historicalLoading ? "animate-spin" : ""}`} />
+              Refresh Classification
+            </button>
+          </div>
+
+          {historicalData ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono">
+                <div className="p-2 rounded border border-slate-800 bg-slate-950/70">
+                  <span className="text-slate-400 block">Total Inspected</span>
+                  <strong className="text-sm text-slate-100">{historicalData.total_inspected ?? 0}</strong>
+                </div>
+                <div className="p-2 rounded border border-emerald-800/60 bg-emerald-950/20">
+                  <span className="text-emerald-400 block">VALID_RESOLUTION</span>
+                  <strong className="text-sm text-emerald-200">{historicalData.disposition_counts?.VALID_RESOLUTION ?? 0}</strong>
+                </div>
+                <div className="p-2 rounded border border-rose-800/60 bg-rose-950/20">
+                  <span className="text-rose-400 block">REOPEN_REQUIRED</span>
+                  <strong className="text-sm text-rose-200">{historicalData.disposition_counts?.REOPEN_REQUIRED ?? 0}</strong>
+                </div>
+                <div className="p-2 rounded border border-amber-800/60 bg-amber-950/20">
+                  <span className="text-amber-400 block">INSUFFICIENT_EVIDENCE</span>
+                  <strong className="text-sm text-amber-200">{historicalData.disposition_counts?.INSUFFICIENT_EVIDENCE ?? 0}</strong>
+                </div>
+                <div className="p-2 rounded border border-slate-700 bg-slate-950/50">
+                  <span className="text-slate-400 block">DUPLICATE_OR_OBSOLETE</span>
+                  <strong className="text-sm text-slate-200">{historicalData.disposition_counts?.DUPLICATE_OR_OBSOLETE ?? 0}</strong>
+                </div>
+              </div>
+
+              {(historicalData.tenant_groups || []).length === 0 ? (
+                <div className="p-3 rounded border border-slate-800 bg-slate-950/60 text-slate-400 text-[11px]">
+                  No AUTO_RESOLVED organizational authorization gaps found.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  {(historicalData.tenant_groups || []).map((grp: HistoricalGapGroup, gIdx: number) => {
+                    const groupItems = (historicalData.items || []).filter((it: HistoricalGapItem) =>
+                      (grp.action_ids || []).includes(it.action_id)
+                    );
+                    return (
+                      <div key={`${grp.customer}-${grp.disposition}-${gIdx}`} className="p-2.5 rounded border border-slate-800 bg-slate-950/75 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-800 text-indigo-200">
+                              Tenant: {grp.customer}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300">
+                              {grp.context_type}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-800 text-amber-200">
+                              {grp.disposition} ({grp.count})
+                            </span>
+                            <span className="text-slate-400">
+                              Evidence: {grp.evidence_source} • {grp.incidents_impact ?? 0} inc impact
+                            </span>
+                          </div>
+                          {grp.disposition !== "VALID_RESOLUTION" && (grp.action_ids || []).length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectGroup(grp.action_ids || [])}
+                              className="px-2 py-0.5 rounded border border-rose-800 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 text-[10px] font-semibold"
+                            >
+                              Select Group ({grp.count})
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-300">{grp.rationale}</div>
+                        <div className="space-y-1 pl-2 border-l border-slate-800">
+                          {groupItems.map((it: HistoricalGapItem) => (
+                            <label
+                              key={it.action_id}
+                              className="flex items-start gap-2 text-[11px] text-slate-300 cursor-pointer hover:bg-slate-900/70 p-1 rounded"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedGapIds.includes(it.action_id)}
+                                onChange={() => toggleGapSelection(it.action_id)}
+                                className="mt-0.5"
+                              />
+                              <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                                <span className="font-mono text-cyan-300 mr-1.5">{it.action_id}</span>
+                                <span className="font-mono text-[10px] text-slate-400 mr-1.5">[{it.priority}]</span>
+                                <span className="text-slate-300">
+                                  Entities ({it.observed_entities_count ?? 0}): {(it.observed_entities || []).slice(0, 5).join(", ") || "None"} • Rules: {(it.affected_rules || []).slice(0, 3).join(", ") || "None"}
+                                </span>
+                                {it.resolution_notes && (
+                                  <span className="block text-[10px] text-slate-400 font-mono">Notes: {it.resolution_notes}</span>
+                                )}
+                              </div>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+                <input
+                  type="text"
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  placeholder="Mandatory Administrator review notes (>= 5 chars) approving selective reopen..."
+                  className="flex-1 min-w-[260px] px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-100 text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={handleReopenSelected}
+                  disabled={reopening || selectedGapIds.length === 0}
+                  className="px-3 py-1.5 rounded bg-rose-700 hover:bg-rose-600 disabled:opacity-50 text-white text-[11px] font-semibold"
+                >
+                  {reopening ? "Reopening..." : `Approve & Reopen Selected (${selectedGapIds.length})`}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="text-[11px] text-slate-400">
+              {historicalLoading ? "Classifying historical AUTO_RESOLVED authorization gaps..." : "Click Refresh Classification to inspect historical gaps."}
+            </div>
+          )}
         </div>
       )}
 

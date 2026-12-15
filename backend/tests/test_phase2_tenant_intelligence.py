@@ -686,6 +686,10 @@ async def test_phase2_four_agent_integration_compact_prompt_and_workload_reconci
             assert hist_cls["classification_counts"]["VALID_RESOLUTION"] == 1
             assert hist_cls["classification_counts"]["STILL_UNRESOLVED"] == 1
             assert hist_cls["classification_counts"]["INSUFFICIENT_HISTORICAL_EVIDENCE"] == 1
+            assert hist_cls["disposition_counts"]["VALID_RESOLUTION"] == 1
+            assert hist_cls["disposition_counts"]["REOPEN_REQUIRED"] == 1
+            assert hist_cls["disposition_counts"]["INSUFFICIENT_EVIDENCE"] == 1
+            assert len(hist_cls["tenant_groups"]) >= 3
 
             reopen_res = await ManualActionCenterService.reopen_selected_org_gaps(
                 db,
@@ -694,6 +698,11 @@ async def test_phase2_four_agent_integration_compact_prompt_and_workload_reconci
                 approval_reason="Admin approved reopening unresolved historical gap",
             )
             assert reopen_res["reopened_action_ids"] == ["HIST-UNRES-1"]
+            await db.refresh(hist_still_open)
+            assert hist_still_open.status == "OPEN"
+
+            # Unsupported AUTO_RESOLVED must NOT automatically recur on subsequent reconcile_actions()
+            await ManualActionCenterService.reconcile_actions(db, actor_username="admin", persist=True)
             await db.refresh(hist_still_open)
             assert hist_still_open.status == "OPEN"
 

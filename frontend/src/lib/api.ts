@@ -5570,6 +5570,24 @@ export const ais32Api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  async getHistoricalOrgGaps(customer?: string): Promise<Record<string, any>> {
+    const qs = customer && customer !== "ALL" ? `?customer=${encodeURIComponent(customer)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/historical-org-gaps${qs}`);
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async reopenHistoricalOrgGaps(payload: {
+    action_ids: string[];
+    approval_reason: string;
+  }): Promise<Record<string, any>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/historical-org-gaps/reopen`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
 };
 
 

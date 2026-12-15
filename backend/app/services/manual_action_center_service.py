@@ -1514,6 +1514,19 @@ class ManualActionCenterService:
             "STILL_UNRESOLVED": 0,
             "INSUFFICIENT_HISTORICAL_EVIDENCE": 0,
         }
+        disposition_counts = {
+            "VALID_RESOLUTION": 0,
+            "REOPEN_REQUIRED": 0,
+            "INSUFFICIENT_EVIDENCE": 0,
+            "DUPLICATE_OR_OBSOLETE": 0,
+        }
+        disposition_map = {
+            "VALID_RESOLUTION": "VALID_RESOLUTION",
+            "STILL_UNRESOLVED": "REOPEN_REQUIRED",
+            "INSUFFICIENT_HISTORICAL_EVIDENCE": "INSUFFICIENT_EVIDENCE",
+            "DUPLICATE_OR_OBSOLETE": "DUPLICATE_OR_OBSOLETE",
+        }
+        grouped_buckets: Dict[tuple, Dict[str, Any]] = {}
 
         for g in target_gaps:
             meta = g.metadata_json if isinstance(g.metadata_json, dict) else {}
@@ -1549,6 +1562,7 @@ class ManualActionCenterService:
                         for o in matching_auth
                     )
 
+            superseding_open = None
             if valid_covered:
                 cls_label = "VALID_RESOLUTION"
                 rec_action = "KEEP_RESOLVED"
@@ -1595,23 +1609,72 @@ class ManualActionCenterService:
                     rationale = "No covering EXPLICIT_AUTHORIZATION and no superseding OPEN gap; selective reopen recommended."
 
             counts[cls_label] += 1
+            disp_label = disposition_map.get(cls_label, cls_label)
+            disposition_counts[disp_label] = disposition_counts.get(disp_label, 0) + 1
+            ev_sources = sorted({
+                str(o.source_system or "").strip()
+                for o in matching_auth
+                if str(o.source_system or "").strip()
+            })
+            if ev_sources:
+                ev_source_str = ", ".join(ev_sources)
+            elif superseding_open is not None:
+                ev_source_str = f"SUPERSEDING_GAP:{superseding_open.action_id}"
+            else:
+                ev_source_str = "NONE_RECORDED"
+            res_notes_s = str(g.resolution_notes or "").strip()
+            ctx_type_s = ctype or "UNSET"
+            is_reopen_cand = cls_label == "STILL_UNRESOLVED"
             classified.append({
                 "action_id": g.action_id,
                 "customer": g.customer,
                 "priority": g.priority,
-                "context_type": ctype or "UNSET",
+                "context_type": ctx_type_s,
                 "observed_entities_count": len(obs_entities),
+                "observed_entities": obs_entities[:12],
                 "affected_rules": aff_rules,
                 "affected_incidents_count": len(aff_incs),
+                "resolution_notes": res_notes_s,
+                "resolved_at": g.resolved_at.isoformat() if g.resolved_at else None,
+                "evidence_source": ev_source_str,
                 "classification": cls_label,
+                "disposition": disp_label,
                 "recommended_action": rec_action,
                 "rationale": rationale,
-                "reopen_candidate": cls_label == "STILL_UNRESOLVED",
+                "reopen_candidate": is_reopen_cand,
             })
+            gkey = (str(g.customer or "UNKNOWN"), disp_label, ctx_type_s, ev_source_str)
+            gb = grouped_buckets.setdefault(
+                gkey,
+                {
+                    "customer": str(g.customer or "UNKNOWN"),
+                    "disposition": disp_label,
+                    "classification": cls_label,
+                    "context_type": ctx_type_s,
+                    "evidence_source": ev_source_str,
+                    "recommended_action": rec_action,
+                    "rationale": rationale,
+                    "count": 0,
+                    "incidents_impact": 0,
+                    "action_ids": [],
+                    "reopen_candidate_ids": [],
+                },
+            )
+            gb["count"] += 1
+            gb["incidents_impact"] += len(aff_incs)
+            gb["action_ids"].append(g.action_id)
+            if is_reopen_cand:
+                gb["reopen_candidate_ids"].append(g.action_id)
 
+        tenant_groups = sorted(
+            grouped_buckets.values(),
+            key=lambda x: (x["customer"], x["disposition"], -x["count"], x["context_type"]),
+        )
         return {
             "total_inspected": len(classified),
             "classification_counts": counts,
+            "disposition_counts": disposition_counts,
+            "tenant_groups": tenant_groups,
             "selective_reopen_candidates": [c["action_id"] for c in classified if c["reopen_candidate"]],
             "items": classified,
             "auto_modified": False,
