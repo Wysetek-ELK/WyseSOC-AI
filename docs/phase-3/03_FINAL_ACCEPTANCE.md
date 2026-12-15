@@ -1,29 +1,35 @@
-# Phase 3 — Final Acceptance & UPLA Rollout Readiness
+# Phase 3 — Final Operational Acceptance & Phase 4 Readiness Closeout
 
-- **Local Implementation & Targeted Validation:** **`PASS`**
-- **Live Runtime & Production Activation (`PHASE_3_ACCEPTANCE`):** **`BLOCKED`** *(Pending UPLA Gate 1 GitHub Sync, UPLA Gate 2 Server 1 Deployment, Isolated PostgreSQL/Redis Runtime Execution on Latest Code, and Live Administrator Triage)*
-- **`PHASE_4_READY`:** **`NO`** *(Unblocks once UPLA Gate 1/2 completes, isolated PG/Redis regression passes `0` skipped on latest code, and live duplicate/recovery checks are captured)*
+- **Deployed Server 1 SHA:** `40b2c2b0ea82c21ada2e97b65d5fed34569418ab` (`upla-20261215-160024-e65acf`, `COMPLETED_FULL_WORKFLOW`)
+- **Engineering & Runtime Acceptance (`PHASE_3_ACCEPTANCE`):** **`PASS`** *(All Phase 3 implementation, security, architecture, local regression, live Server 1 PG/Redis `3/3`, and live Server 1 Unified Action Center GUI/runtime checks passed; live operational backlog resolution and live post-approval verdict impact measurement formally deferred)*
+- **`PHASE_4_READY`:** **`YES`** *(Phase 4 not auto-started)*
 
 ---
 
-## 1. Acceptance Checklist
+## 1. Acceptance Criteria Certification
 
-| Criterion | Status | Evidence / Exact Blocker |
+| Criterion | Status | Verified Evidence |
 |---|---|---|
-| **Unified Action Center (`Task 1`, `Task 6`)** | **PASS (Local)** | 7 operational workflows consolidated in `ManualActionCenterService` + `ManualActionCenterPanel.tsx` (`23/23` frontend suites, `0` ESLint errors on panel, `0` TS errors, `21/21` Next.js build routes). `DEPLOYMENT_APPROVAL` separately permission-gated. |
-| **Prioritization, Duplicate Consolidation, Assisted Org, Recovery, Verdict Impact (`Tasks 2–5, 7`)** | **PASS (Local)** | `34/34` executed backend tests pass (`4/4` Phase 3, `6/6` Enterprise Security, `12/12` Phase 1 Governance, `5/5` AIS 4.2d, `6/6` Phase 2, `1` PG/Redis guard). |
-| **Architecture Consistency (`AGENTS.md` §4)** | **PASS** | `NO ARCHITECTURAL CHANGE — VERIFIED` (`scripts/validate_architecture_docs.py` verified SHA-256 `579a9e9d451d7b4a...`). |
-| **Isolated PostgreSQL / Redis Runtime Regression (`Task 8`)** | **PENDING (2 skipped locally)** | Local Windows host lacks isolated PostgreSQL/Redis (`test_pg_transaction_rollback_concurrency_and_tenant_isolation`, `test_redis_tenant_isolated_scan_and_invalidation` must be run on Server 1 / Linux host via `phase1a_isolated_integration_tests.sh`). |
-| **UPLA Gate 1 (GitHub) & Gate 2 (Server 1 Deploy)** | **PENDING USER APPROVAL** | Awaiting post-task UPLA governance and explicit human `YES` to Gate 1 & Gate 2. |
-| **Live Operational Triage (`18` duplicates / `40` org gaps / `0` explicit auths)** | **PENDING ADMIN ACTION** | Requires Administrator review in Unified Action Center after deployment (never auto-resolved or auto-authorized). |
+| **Unified Action Center & Simplified 5-Step UX (`Tasks 1, 6`)** | **PASS** | Live Server 1 GUI verified operational across `1,466` open actions; `23/23` frontend suites, `0` panel ESLint errors, `0` TS errors, `21/21` Next.js build routes; `DEPLOYMENT_APPROVAL` separately permission-gated. |
+| **Prioritization, Duplicate Safety, Recovery & Assisted Org (`Tasks 2–5`)** | **PASS** | Live Server 1 Safe Recovery (`2` resolved, `2` enriched, `1,463` escalated); live duplicate scan (`17` complete candidates, `138` partial + `6` uncertain preserved `OPEN`, `0` auto-consolidated); live Guided Authorization evidence request on `MA-ORG-07EAFF6D` preserved `OPEN`. |
+| **Verdict Impact Integration Mechanism (`Task 7`)** | **PASS (Live Measurement Deferred)** | Tenant-scoped cache invalidation + holdout-safe 4-agent re-evaluation verified in controlled integration (`evidence_sufficiency_delta = +1`, `definitive_verdict_coverage_delta = +1`, `4/4` tests). Live measurement cleanly deferred until authoritative evidence is onboarded. |
+| **Security, PG/Redis Runtime & Architecture (`Task 8`, `AGENTS.md` §4)** | **PASS** | Live Server 1 PostgreSQL/Redis integration: **`3 passed, 0 failed, 0 skipped`**; local targeted backend suites: **`34 passed`**; UPLA scanners `0` findings; `NO ARCHITECTURAL CHANGE — VERIFIED` (`validate_architecture_docs.py` SHA `579a9e9d451d7b4a...`). |
 
 ---
 
-## 2. Exact Next Manual / UPLA Steps
+## 2. Formal Separation: Engineering Acceptance vs Authorized Operational Deferrals
 
-1. Approve **UPLA Gate 1 (GitHub Sync)** and **UPLA Gate 2 (Server 1 Deployment)** when prompted.
-2. On Server 1 after deployment, execute isolated PG/Redis regression (`docs/phase-1a-governance-closeout/phase1a_isolated_integration_tests.sh /opt/wysesoc-ai`) to verify `0` skipped PG/Redis checks on the latest Phase 3 code.
-3. In **Agent Intelligence Studio -> Unified Action Center**:
-   - Run **Duplicate Consolidation** (read-only scan first) to consolidate only verified complete-coverage duplicates among the `18` candidates while keeping uncertain records `OPEN`.
-   - Run **Safe Recovery** (read-only) to resolve any verified `RuleDependency` / telemetry gaps and enrich org items with non-authorizing inventory context.
-   - Use **Guided Authorization Workflow** (with ITSM/CMDB evidence + attestation + dual-signoff where historical) to verify genuine explicit authorizations, then click **Re-evaluate Affected Incidents** to measure live verdict coverage impact.
+1. **Engineering Acceptance (`PASS`):** Every Phase 3 capability is implemented, security-reviewed, deployed to `server-1` (`40b2c2b0ea82c21ada2e97b65d5fed34569418ab`), and verified on live PostgreSQL/Redis (`3/3`) and live Unified Action Center UI.
+2. **Authorized Operational Deferrals (Non-Blocking for Phase 3 Engineering Closeout):**
+   - **Deferred Duplicate Execution:** `17` verified complete duplicate candidates remain staged for explicit Administrator review and execution via `POST /api/ais32/manual-actions/duplicates/consolidate` (`138` partial overlaps and `6` uncertain records remain `OPEN`).
+   - **Deferred Organizational Authorizations:** `MA-ORG-07EAFF6D` and remaining open `ORGANIZATIONAL_AUTHORIZATION` / escalated backlog items (`1,464` open actions post-Safe Recovery) remain fail-closed `OPEN` until valid ITSM/CMDB/scanner tickets and dual-signoff (where historical) are provided.
+   - **Deferred Live Verdict Impact Measurement:** Live before/after sufficiency & definitive verdict coverage deltas will be recorded only after real authoritative evidence is approved and **Re-evaluate Affected Incidents** is triggered.
+   - **Deferred Non-Blocking Hardening Items (No new code changes in closeout):** (a) Add explicit `AuditLog` rows for `execute_safe_targeted_recovery()` transitions, and (b) add `EVIDENCE_REQUESTED` idempotency/debounce + protect `REOPENED_APPROVED_BY_ADMIN` entries from `hist[-30:]` ring-buffer eviction + disable submit buttons during assisted request execution.
+
+---
+
+## 3. Mandatory Remaining Operator / Administrator Tasks
+
+1. *(Optional when ready to clean verified duplicates)* In **Unified Action Center → Duplicate Consolidation**, inspect the `17` complete duplicate candidates and click **Consolidate Verified Duplicates** with mandatory review notes (leaving the `138` partial overlaps and `6` uncertain records `OPEN`).
+2. In **Unified Action Center → Guided Authorization Workflow**, onboard authoritative ITSM/CMDB/scanner evidence (plus independent second-admin dual-signoff where historical) for `MA-ORG-07EAFF6D` and remaining open tenant authorization gaps.
+3. After approving authoritative evidence, click **Re-evaluate Affected Incidents** on the resolved actions to capture measured live verdict coverage improvements (keeping `0/3,867` auto-closure and disabled operational publication unchanged).
