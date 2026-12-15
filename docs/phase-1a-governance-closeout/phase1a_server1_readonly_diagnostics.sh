@@ -24,8 +24,14 @@ if [[ ! -d "${APP_DIR}" || ! -d "${BACKEND_DIR}" ]]; then
   exit 1
 fi
 
-PY_BIN="${BACKEND_DIR}/venv/bin/python"
-if [[ ! -x "${PY_BIN}" ]]; then
+PY_BIN=""
+for cand in "${BACKEND_DIR}/venv/bin/python3" "${BACKEND_DIR}/venv/bin/python" "${BACKEND_DIR}/.venv/bin/python3" "${BACKEND_DIR}/.venv/bin/python"; do
+  if [[ -x "${cand}" ]]; then
+    PY_BIN="${cand}"
+    break
+  fi
+done
+if [[ -z "${PY_BIN}" ]]; then
   PY_BIN="$(command -v python3 || command -v python || true)"
 fi
 if [[ -z "${PY_BIN}" ]]; then
@@ -50,6 +56,10 @@ if command -v git >/dev/null 2>&1 && [[ -d "${APP_DIR}/.git" ]]; then
   echo "Git Branch       : $(git -C "${APP_DIR}" branch --show-current 2>/dev/null || echo UNAVAILABLE)"
   echo "Deployed SHA     : $(git -C "${APP_DIR}" rev-parse HEAD 2>/dev/null || echo UNAVAILABLE)"
   echo "Dirty Files Cnt  : $(git -C "${APP_DIR}" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  echo "Dirty Files List :"
+  git -C "${APP_DIR}" status --porcelain 2>/dev/null | sed 's/^/  /' || true
+  echo "Tracked Diff Stat:"
+  git -C "${APP_DIR}" diff --stat 2>/dev/null | sed 's/^/  /' || true
 else
   echo "Git Metadata     : [INCOMPLETE/UNAVAILABLE]"
 fi
@@ -77,20 +87,25 @@ echo ""
 echo "## [3] POSTGRESQL OBS-01 & OBS-02 + REDIS OBS-03 READ-ONLY DIAGNOSTICS"
 "${PY_BIN}" - <<'PYCODE'
 import hashlib
+import importlib.util
 import os
 import re
 import sys
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
 statuses = {
+    "POSTGRES_DRIVER": "NOT_RUN",
     "POSTGRES_TARGET": "NOT_RUN",
     "RUNTIME_CONFIG": "NOT_RUN",
     "OBS_01_CONTEXT_INVENTORY": "NOT_RUN",
+    "OBS_01C_AUTO_RESOLVED_GAPS": "NOT_RUN",
     "OBS_02_TENANT_REFERENCES": "NOT_RUN",
     "AUTO_CLOSURE_SAFETY": "NOT_RUN",
     "OBS_03_REDIS_SCAN": "NOT_RUN",
     "OBS_03_WORKER_QUEUES": "NOT_RUN",
+    "LIVE_SMOKE_CHECK": "NOT_RUN",
 }
 
 def sanitize_exc(exc: Exception) -> str:
@@ -154,10 +169,27 @@ elif raw_db_url.startswith("postgresql+asyncpg://"):
     raw_db_url = raw_db_url.replace("postgresql+asyncpg://", "postgresql://", 1)
 elif raw_db_url.startswith("postgresql+psycopg2://"):
     raw_db_url = raw_db_url.replace("postgresql+psycopg2://", "postgresql://", 1)
+elif raw_db_url.startswith("postgresql+psycopg://"):
+    raw_db_url = raw_db_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+selected_pg_driver = None
+for drv_pkg, drv_scheme in (("psycopg2", "postgresql+psycopg2://"), ("psycopg", "postgresql+psycopg://"), ("pg8000", "postgresql+pg8000://")):
+    if importlib.util.find_spec(drv_pkg) is not None:
+        selected_pg_driver = (drv_pkg, drv_scheme)
+        break
+
+if selected_pg_driver and raw_db_url.startswith("postgresql://"):
+    sync_db_url = raw_db_url.replace("postgresql://", selected_pg_driver[1], 1)
+    statuses["POSTGRES_DRIVER"] = f"PASS ({selected_pg_driver[0]})"
+else:
+    sync_db_url = raw_db_url
+    statuses["POSTGRES_DRIVER"] = f"FAILED ({'no sync PG driver in ' + sys.executable if not selected_pg_driver else 'non-pg url'})"
 
 redis_url = env_vals.get("REDIS_URL") or os.getenv("REDIS_URL") or "redis://localhost:6379/0"
 
-print(f"DB Target (Redacted)    : {redact_url(raw_db_url)}")
+print(f"Python Interpreter      : {sys.executable}")
+print(f"Selected PG Driver      : {statuses['POSTGRES_DRIVER']}")
+print(f"DB Target (Redacted)    : {redact_url(sync_db_url)}")
 print(f"Redis Target (Redacted) : {redact_url(redis_url)}")
 
 sys.path.insert(0, str(backend_dir))
@@ -175,20 +207,22 @@ except Exception as exc:
     print(f"ENV USE_ASYNC_CELERY    : {env_vals.get('USE_ASYNC_CELERY', 'UNSET')}")
     statuses["RUNTIME_CONFIG"] = "PARTIAL"
 
-# Enforce strict PostgreSQL target — reject SQLite fallback unconditionally
-if not raw_db_url or not raw_db_url.startswith("postgresql://"):
-    print("[FAILED] POSTGRES_TARGET: Non-PostgreSQL DATABASE_URL rejected; SQLite fallback is prohibited on Server 1.")
+# Enforce strict PostgreSQL target & available sync driver — reject SQLite fallback unconditionally
+if not sync_db_url or not sync_db_url.startswith("postgresql") or not selected_pg_driver:
+    print("[FAILED] POSTGRES_TARGET/DRIVER: PostgreSQL DSN with installed sync driver (psycopg2/psycopg/pg8000) required; SQLite fallback prohibited.")
     statuses["POSTGRES_TARGET"] = "FAILED"
     statuses["OBS_01_CONTEXT_INVENTORY"] = "INCOMPLETE"
+    statuses["OBS_01C_AUTO_RESOLVED_GAPS"] = "INCOMPLETE"
     statuses["OBS_02_TENANT_REFERENCES"] = "INCOMPLETE"
     statuses["AUTO_CLOSURE_SAFETY"] = "INCOMPLETE"
 else:
     try:
         import sqlalchemy as sa
+        conn_args = {"connect_timeout": 5} if selected_pg_driver[0] in ("psycopg2", "psycopg") else {"timeout": 5}
         engine = sa.create_engine(
-            raw_db_url,
+            sync_db_url,
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 5},
+            connect_args=conn_args,
         )
         with engine.connect() as conn:
             if engine.dialect.name != "postgresql":
@@ -281,6 +315,49 @@ else:
                 for r in g_rows:
                     print(f"  tenant={r[0]} | cat={r[1]} | status={r[2]} | count={r[3]} | inc_impact={r[4]}")
 
+                print("\n### OBS-01c: AUTO_RESOLVED Organizational Authorization Gaps (Reconciliation Detail)")
+                ar_rows = conn.execute(sa.text("""
+                    SELECT action_id,
+                           COALESCE(customer, '<NULL>') AS customer,
+                           priority,
+                           resolved_by,
+                           resolved_at,
+                           resolution_notes,
+                           affected_rules_json,
+                           affected_incidents_json,
+                           metadata_json
+                    FROM manual_action_items
+                    WHERE category = 'ORGANIZATIONAL_AUTHORIZATION' AND status = 'AUTO_RESOLVED'
+                    ORDER BY resolved_at DESC NULLS LAST, action_id
+                    LIMIT 100
+                """)).fetchall()
+                print(f"AUTO_RESOLVED Org Gap Rows Sampled: {len(ar_rows)}")
+                for aid, acust, aprio, rby, rat, rnotes, arules, ainc, ameta in ar_rows:
+                    m = ameta if isinstance(ameta, dict) else {}
+                    ents = m.get("observed_entities") or []
+                    rules_cnt = len(arules) if isinstance(arules, list) else 0
+                    inc_cnt = len(ainc) if isinstance(ainc, list) else 0
+                    matched_ids = m.get("matched_context_ids") or m.get("reconciled_context_ids") or []
+                    safe_notes = re.sub(r"\s+", " ", str(rnotes or "")).strip()[:110]
+                    print(
+                        f"  action_id={aid} | tenant={acust} | prio={aprio} | by={mask_token(rby or 'system')} "
+                        f"| at={rat} | ents={len(ents) if isinstance(ents, list) else 0} | rules={rules_cnt} "
+                        f"| incs={inc_cnt} | ctx_refs={len(matched_ids) if isinstance(matched_ids, list) else 0} "
+                        f"| rec_state={m.get('reconciliation_status', 'UNSET')} | notes={safe_notes}"
+                    )
+                if "audit_logs" in tables:
+                    al_rows = conn.execute(sa.text("""
+                        SELECT action, resource_type, COUNT(*) AS cnt
+                        FROM audit_logs
+                        WHERE resource_type ILIKE '%ORG%' OR action ILIKE '%CONTEXT%' OR action ILIKE '%ACTION%'
+                        GROUP BY action, resource_type
+                        ORDER BY cnt DESC
+                    """)).fetchall()
+                    print(f"Related AuditLog Summary ({len(al_rows)} groups):")
+                    for aact, ares, acnt in al_rows[:25]:
+                        print(f"  action={aact} | resource_type={ares} | count={acnt}")
+                statuses["OBS_01C_AUTO_RESOLVED_GAPS"] = "PASS"
+
             if "production_automation_policies" in tables:
                 p_row = conn.execute(sa.text("""
                     SELECT COUNT(*),
@@ -310,6 +387,10 @@ else:
                             unknown_ref.append((uid, mask_token(uname), role, cs))
                 for (rk, ck, ak), cnt in sorted(role_summary.items()):
                     print(f"  role={rk} | customer={ck} | active={ak} | count={cnt}")
+                print("Privileged Admin Accounts (Masked):")
+                for uid, uname, role, cust, active in u_rows:
+                    if str(role or "") in ("Administrator", "SuperAdmin"):
+                        print(f"  [PRIVILEGED] id={uid} user={mask_token(uname)} role={role} customer={cust or '<NULL>'} active={active}")
                 print(f"Flagged Unassigned/DEFAULT Active Non-Admin Accounts: {len(bad_null_def)}")
                 for b in bad_null_def:
                     print(f"  [FLAGGED_NULL_DEFAULT] id={b[0]} user={b[1]} role={b[2]} customer={b[3]}")
@@ -354,6 +435,30 @@ except Exception as exc:
     print(f"[UNAVAILABLE/FAILED] Redis Diagnostics Error: {sanitize_exc(exc)}")
     statuses["OBS_03_REDIS_SCAN"] = "UNAVAILABLE"
     statuses["OBS_03_WORKER_QUEUES"] = "UNAVAILABLE"
+
+print("\n### [3b] NON-MUTATING LOCAL HTTP SMOKE VERIFICATION")
+try:
+    health_code = None
+    unauth_ais32_code = None
+    login_code = None
+    with urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=3.0) as resp:
+        health_code = resp.status
+    req_unauth = urllib.request.Request("http://127.0.0.1:8000/api/ais32/org-context", method="GET")
+    try:
+        with urllib.request.urlopen(req_unauth, timeout=3.0) as resp:
+            unauth_ais32_code = resp.status
+    except urllib.error.HTTPError as he:
+        unauth_ais32_code = he.code
+    with urllib.request.urlopen("http://127.0.0.1:3000/login", timeout=3.0) as resp:
+        login_code = resp.status
+    print(f"Smoke HTTP: /api/health={health_code} | unauth /api/ais32/org-context={unauth_ais32_code} | /login={login_code}")
+    if health_code == 200 and unauth_ais32_code in (401, 403) and login_code == 200:
+        statuses["LIVE_SMOKE_CHECK"] = "PASS"
+    else:
+        statuses["LIVE_SMOKE_CHECK"] = "WARN"
+except Exception as exc:
+    print(f"[UNAVAILABLE] Non-mutating HTTP Smoke Error: {sanitize_exc(exc)}")
+    statuses["LIVE_SMOKE_CHECK"] = "UNAVAILABLE"
 
 print("\n## [4] DIAGNOSTIC CHECK SUMMARY")
 for chk, st in statuses.items():

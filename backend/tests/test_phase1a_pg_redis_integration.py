@@ -17,18 +17,29 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from datetime import timedelta
 from app.database import Base
-from app.models.ais32_intelligence import OrganizationalContextRecord
+from app.models.ais32_intelligence import ManualActionItem, OrganizationalContextRecord
+from app.models.analyst_feedback import BenchmarkCohort, BenchmarkCohortItem
+from app.models.incident import Incident, IncidentEvent
+from app.models.rule import Rule
+from app.services.manual_action_center_service import ManualActionCenterService
 from app.services.organizational_context_service import OrganizationalContextService
+from app.utils.datetime_utils import utc_now
 
 PG_URL = (os.getenv("TEST_PG_DATABASE_URL") or "").strip()
 REDIS_URL = (os.getenv("TEST_REDIS_URL") or "").strip()
 
 
 def _require_pg_url() -> str:
-    if not PG_URL or not PG_URL.startswith("postgresql+asyncpg://"):
+    url = PG_URL
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif url.startswith("postgresql+psycopg2://"):
+        url = url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
+    if not url or not url.startswith("postgresql+asyncpg://"):
         pytest.skip("NOT EXECUTED: isolated PostgreSQL required (set TEST_PG_DATABASE_URL=postgresql+asyncpg://...)")
-    return PG_URL
+    return url
 
 
 def _require_redis_url() -> str:
@@ -123,6 +134,116 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
                 observed_entities={"ips": ["172.26.30.10"]},
             )
             assert res_other["authorizes_activity"] is False
+
+            # Revocation invalidates active authorization immediately
+            await OrganizationalContextService.approve_or_revoke_record(
+                s1,
+                record_id=r1.id,
+                action="REVOKE",
+                actor_username="admin_pg",
+                is_admin=True,
+                reason="Revoked in PG integration test",
+                expected_record_version=2,
+            )
+            res_revoked = await OrganizationalContextService.resolve_relevant_context(
+                s1,
+                customer="PG-Tenant-A",
+                allowed_context_types=["AUTHORIZED_SCANNER"],
+                observed_entities={"ips": ["172.26.30.10"]},
+            )
+            assert res_revoked["authorizes_activity"] is False
+
+            # Expiry exclusion on PostgreSQL (valid_until < now cannot be approved or authorize)
+            exp_rec = await OrganizationalContextService.create_context_record(
+                s1,
+                customer="PG-Tenant-A",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="PG Expired Scanner",
+                match_pattern="172.26.30.99",
+                valid_until=utc_now() - timedelta(days=1),
+                metadata_json={"supporting_evidence": "CHG-PG-EXP"},
+                created_by="creator_pg",
+                auto_approve=False,
+            )
+            with pytest.raises(ValueError, match="expired"):
+                await OrganizationalContextService.approve_or_revoke_record(
+                    s1,
+                    record_id=exp_rec.id,
+                    action="APPROVE",
+                    actor_username="admin_pg",
+                    is_admin=True,
+                    reason="CHG-PG-EXP",
+                    attestation_confirmed=True,
+                )
+
+            # Entity-level 7-IP gap reconciliation on PostgreSQL (1 approved -> OPEN with 6 remaining)
+            rule_pg = Rule(
+                rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN",
+                name="Heavy TCP Host Scan",
+                event_type="PH_RULE_HEAVY_TCP_HOST_SCAN",
+                severity="HIGH",
+                status="ENABLED",
+                source_type="AUTHORITATIVE_XML",
+                current_version_number=1,
+                pattern_logic="IF Event Type IN (FortiGate-traffic-timeout) GROUP BY Source IP",
+                organization_scope="GLOBAL",
+            )
+            s1.add(rule_pg)
+            await s1.flush()
+            cohort_pg = BenchmarkCohort(cohort_key="AIS_4_1_DEV20", name="DEV20", description="DEV20")
+            s1.add(cohort_pg)
+            await s1.flush()
+            seven_ips = [f"172.26.31.{i}" for i in range(10, 17)]
+            for idx, ip_addr in enumerate(seven_ips):
+                inc_pg = Incident(
+                    incident_id=f"800{idx}",
+                    title=f"PG Scan {idx}",
+                    event_type="PH_RULE_HEAVY_TCP_HOST_SCAN",
+                    customer="PG-Tenant-A",
+                    source_ip=ip_addr,
+                    rule_id=rule_pg.id,
+                )
+                s1.add(inc_pg)
+                await s1.flush()
+                s1.add(
+                    IncidentEvent(
+                        incident_id=inc_pg.id,
+                        event_id=f"EV-PG-{idx}",
+                        event_type="FortiGate-traffic-timeout",
+                        attributes={"srcIpAddr": ip_addr, "destIpAddr": "10.20.0.10", "destIpPort": "443"},
+                    )
+                )
+                s1.add(
+                    BenchmarkCohortItem(
+                        cohort_id=cohort_pg.id,
+                        incident_db_id=inc_pg.id,
+                        fortisiem_incident_id=f"800{idx}",
+                        rule_id="PH_RULE_HEAVY_TCP_HOST_SCAN",
+                        customer="PG-Tenant-A",
+                    )
+                )
+            await s1.commit()
+            await ManualActionCenterService.reconcile_actions(s1, actor_username="admin_pg", persist=True)
+            one_ok = await OrganizationalContextService.create_context_record(
+                s1,
+                customer="PG-Tenant-A",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="PG Single Scanner",
+                match_pattern=seven_ips[0],
+                metadata_json={"supporting_evidence": "CHG-PG-7IP-1", "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"]},
+                created_by="creator_pg",
+                auto_approve=True,
+                attestation_confirmed=True,
+                actor_is_admin=True,
+                actor_username="admin_pg",
+            )
+            assert one_ok.approval_status == "APPROVED"
+            await ManualActionCenterService.reconcile_actions(s1, actor_username="admin_pg", persist=True)
+            gap_row = (
+                await s1.execute(text("SELECT status, metadata_json FROM manual_action_items WHERE category = 'ORGANIZATIONAL_AUTHORIZATION' AND customer = 'PG-Tenant-A'"))
+            ).fetchone()
+            assert gap_row is not None and gap_row[0] == "OPEN"
+            assert set(gap_row[1]["observed_entities"]) == set(seven_ips[1:])
     finally:
         async with engine.begin() as conn:
             await conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE'))

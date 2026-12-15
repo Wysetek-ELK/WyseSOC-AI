@@ -1,31 +1,30 @@
 # Phase 1a Report 2 — Runtime Context Impact & Diagnostic Execution Plan
 
-- **Verification Status:** Direct execution of `OBS-01`, `OBS-02`, and live `OBS-03` on Server 1 (`172.26.41.240`) was **NOT EXECUTED** because the UPLA Gate 2 Enforcement pre-tool hook blocks direct agent SSH commands in `FULL_WORKFLOW` mode, and local PostgreSQL/Redis/Docker services are unavailable (`127.0.0.1:5432` and `6379` closed).
-- **Non-Destructive Guarantee:** Zero live Server 1 PostgreSQL rows, user tenant assignments, Redis keys, or historical verdicts were modified.
+- **Verification Status:** Partial Server 1 runtime counts (`20261215T091740Z` operator summary) confirm PostgreSQL connectivity (`PASS`), Redis connectivity (`PASS`), `100` context records (`63` security policies, `26` asset inventory, `11` internal IP ranges, `0` explicit authorizations, `100` missing structured provenance), `11` open organizational authorization gaps, `29` `AUTO_RESOLVED` authorization gaps, **`1,437` total open manual actions** (**Phase 2 operational workload baseline**), `4` invalid non-admin tenant assignments, `3,867` automation policies (`0` enabled, `advisory` mode), deployed SHA `cf452f8d7be031277fad532d06190d159ba7343f`, `7` dirty deployed files, and Alembic head `026`. Detailed row-level exports (`/tmp/phase1a_server1_diagnostics_20261215T091740Z.txt` was not attached locally and direct SSH is blocked by UPLA Gate 2) plus isolated PG/Redis integration tests remain **NOT EXECUTED / PENDING RECONCILIATION**.
+- **Non-Destructive Guarantee:** Zero live Server 1 PostgreSQL rows, user tenant assignments, `AUTO_RESOLVED` gaps, Redis keys, or historical verdicts were modified.
 
 ---
 
 ## 1. Status of Phase 0a / Phase 1 Runtime Observations (`OBS-01` – `OBS-04`)
 
-| Observation | Runtime Status | Root Reason / Availability | Required Execution Path |
+| Observation | Runtime Status | Reported Server 1 Summary (`20261215T091740Z`) & Open Gap | Required Follow-Up Path |
 |---|---|---|---|
-| **OBS-01** (`ais32_organizational_contexts` & `manual_action_items` inventory) | **NOT EXECUTED — RUNTIME ACCESS REQUIRED** | Direct SSH blocked by UPLA Gate 2 Enforcement (`172.26.41.240`); no local PostgreSQL instance. Prior UI observations (`~100` approved, `11` gaps, `7` Demo-SOC gaps, `0` overlaps) remain **unconfirmed** by live SQL. | Operator runs [phase1a_server1_readonly_diagnostics.sh](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh) on Server 1. |
-| **OBS-02** (`users` active non-admin `NULL`/`""`/`DEFAULT` tenant audit) | **NOT EXECUTED — RUNTIME ACCESS REQUIRED** | Same UPLA SSH block; fail-closed impact on live analyst logins cannot be quantified until Server 1 SQL runs. | Operator runs script Section `[OBS-02]` (`SELECT id, username, role, customer, is_active FROM users...` redacted). |
-| **OBS-03** (PostgreSQL + Redis + Celery worker runtime & isolated integration) | **NOT EXECUTED** *(live + isolated PG/Redis)* | Local workstation lacks `psql`, `redis-cli`, `docker`, `pg_isready` (`5432`/`6379` closed); isolated SQLite `:memory:` batch rollback & Barrier 13 passed, **never equated to PostgreSQL/Redis equivalence**. | Run `.sh` Section `[OBS-03]` (bounded `redis.scan` match `ais32*`, zero `KEYS`, zero flush) + staging PG/Redis verification post-deploy. |
-| **OBS-04** (Quantitative DEV20/H100 verdict delta) | **DEFERRED WITH JUSTIFICATION** | Intentionally deferred to revised AIS 4.2i; `0` paid GPU LLM calls executed in Phase 1a. `6/6` `SHA256SUMS.txt` verified intact; `AIS_4_2_INDEPENDENT_HOLDOUT` (`150`) & `AIS_3_3_PILOT_COHORT` (`40`) untouched. | Schedule controlled `MODE_C` replay on `DEV20` + `H100` in AIS 4.2i after Phase 1a deploy + `OBS-01..03`. |
+| **OBS-01** (`ais32_organizational_contexts` & `manual_action_items`) | **PARTIAL RUNTIME SUMMARY / DETAIL PENDING** | **Confirmed Counts:** `100` contexts (`63` `SECURITY_POLICY`, `26` `ASSET_INVENTORY`, `11` `INTERNAL_IP_RANGE`, `0` `EXPLICIT_AUTHORIZATION`, `100` missing structured provenance); `11` open org auth gaps; `29` `AUTO_RESOLVED` org gaps; **`1,437` total open manual actions** *(recorded as Phase 2 workload baseline)*. **Open Detail:** Root-cause attribution per row for the `29` `AUTO_RESOLVED` gaps (and `7` dirty files) requires re-running updated `.sh` Section `[1b]` & `[OBS-01c]`. | Operator runs updated [phase1a_server1_readonly_diagnostics.sh](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh) on Server 1 & shares output. |
+| **OBS-02** (`users` tenant audit) | **PARTIAL RUNTIME SUMMARY / ACCOUNT TRIAGE PENDING** | **Confirmed Count:** `4` invalid non-admin tenant assignments flagged. **Open Detail:** Masked identities/roles/customers for those `4` accounts plus explicit `Administrator`/`SuperAdmin` global-privilege audit require raw report inspection via `.sh` Section `[OBS-02]` + `[OBS-02b]` before approving tenant updates. | Operator runs `.sh` Section `[OBS-02]`/`[OBS-02b]` & admins approve exact tenant/deactivation decisions. |
+| **OBS-03** (PostgreSQL + Redis + workers + isolated integration) | **LIVE CONNECTIVITY PASS / ISOLATED PG+REDIS TESTS NOT EXECUTED** | Live Server 1 PostgreSQL connectivity (`PASS`), Redis connectivity (`PASS`), `3,867` automation policies (`0` enabled, `advisory`), Alembic `026`, SHA `cf452f8`. Local workstation lacks PG/Redis (`5432`/`6379` closed), so `test_phase1a_pg_redis_integration.py` skipped (`2/2` `NOT EXECUTED`). | Run `test_phase1a_pg_redis_integration.py` (`6` scenarios) against isolated staging PG + Redis (`TEST_PG_DATABASE_URL`, `TEST_REDIS_URL`). |
+| **OBS-04** (Quantitative DEV20/H100 verdict delta) | **DEFERRED WITH JUSTIFICATION** | Intentionally deferred to revised AIS 4.2i; `0` paid GPU LLM calls executed. `6/6` `SHA256SUMS.txt` verified intact; `AIS_4_2_INDEPENDENT_HOLDOUT` (`150`) & `AIS_3_3_PILOT_COHORT` (`40`) untouched. | Schedule controlled `MODE_C` replay on `DEV20` + `H100` in AIS 4.2i after Phase 1a acceptance. |
 
 ---
 
-## 2. Legacy Unverified Authorization Protection & Consolidated Revalidation (`Section 5`)
+## 2. Live Context Trust Mix, `29` `AUTO_RESOLVED` Gap Analysis & `1,437` Open Workload Baseline
 
-Upon deploying Phase 1a code to Server 1, existing `ais32_organizational_contexts` rows remain intact without silent deletion or auto-revocation:
-
-1. **Runtime Quarantine (`has_verified_structured_provenance`):**
-   - Any `APPROVED` `EXPLICIT_AUTHORIZATION` row lacking backend-stamped `evidence_provenance` (including historical rows carrying only `"CHG-..."` free-text or empty metadata) sets `grants_authorization=False` and `authorization_classification="UNVERIFIED_LEGACY_REVALIDATION_REQUIRED"` during `resolve_relevant_context` and `ManualActionCenterService.reconcile_actions`.
-   - It **cannot** force FP verdicts, suppress malicious TP indicators, resolve `MA-ORG` gaps, or satisfy auto-closure checks.
-   - `VERIFIED_INVENTORY`, `OBSERVED_ACTIVITY`, and `CONFIGURED_TECHNICAL_PERMISSION` remain usable strictly within their non-authorizing tiers.
-2. **Consolidated Revalidation Grouping (Zero Per-Incident Noise):**
-   - `OrganizationalContextService.build_legacy_revalidation_groups` and `GET /api/ais32/org-context/legacy-revalidation-groups` (`require_adjudicator`, tenant-isolated) aggregate all unverified `APPROVED` rows by `(tenant, authorization_type, entity_pattern, applicable_scope)` so SOC Administrators review consolidated groups rather than per-incident tasks.
+1. **Zero Explicit Authorizations Across `100` Live Context Rows (`Item 5`):**
+   - Server 1 contains `63` `SECURITY_POLICY` (`DESCRIPTIVE_INTELLIGENCE` / `CONFIGURED_TECHNICAL_PERMISSION`), `26` `ASSET_INVENTORY` (`VERIFIED_INVENTORY`), `11` `INTERNAL_IP_RANGE` (`VERIFIED_INVENTORY`), and `0` `EXPLICIT_AUTHORIZATION` rows.
+   - `has_verified_structured_provenance` and `_NON_AUTHORIZING_INFRA_TYPES` guarantee none of those `100` rows can grant explicit activity authorization or auto-resolve `MA-ORG` gaps simply by having `APPROVED`/`VERIFIED` status, while preserving all `100` rows as usable inventory, IP-range, and technical-policy context.
+2. **Root Cause & Non-Destructive Plan for the `29` `AUTO_RESOLVED` Authorization Gaps (`Item 4`):**
+   - Source inspection of `ManualActionCenterService.reconcile_actions` ([manual_action_center_service.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/services/manual_action_center_service.py#L434-L745)) shows prior `OPEN` `ORGANIZATIONAL_AUTHORIZATION` rows transition to `AUTO_RESOLVED` (`"Automatically resolved: authoritative database state verified complete."`) whenever their `dedup_key` disappears from active `seen_keys` — including pre-4.2e/4.2g `dedup_key` format changes, shifting benchmark cohorts, `PENDING`-entity suppression (`L434`), or pre-Phase-1a unverified approvals.
+   - **Reconciliation Plan (No Auto-Reopen / No Auto-Approve):** Capture `[OBS-01c]` (`action_id`, tenant, masked `resolved_by`, `resolved_at`, `observed_entities` count, `reconciliation_status`, `audit_logs` summary) -> classify each of the `29` rows as *(a) superseded `dedup_key` duplicate*, *(b) genuine gap closed without explicit authorization*, or *(c) obsolete benchmark artifact* -> present only class *(b)* gaps to SOC Admins for explicit reopen (`OPEN`) + attested onboarding.
+3. **Phase 2 Operational Workload Baseline:** **`1,437` total open `manual_action_items`** (plus `11` open organizational authorization gaps) recorded as the Phase 2 automation/prioritization baseline.
 
 ---
 
@@ -39,11 +38,9 @@ Upon deploying Phase 1a code to Server 1, existing `ais32_organizational_context
 ## 4. Operator Read-Only Server 1 Diagnostic Script (`Section 12`)
 
 - **Deliverable Script:** [phase1a_server1_readonly_diagnostics.sh](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/phase-1a-governance-closeout/phase1a_server1_readonly_diagnostics.sh)
-- **Safety Guarantees & Preflight Hardening (`bash -n` exit `0`):**
-  - **PostgreSQL-Only Enforcement:** Rejects missing or non-`postgresql://` `DATABASE_URL` (`[FAILED] POSTGRES_TARGET`) so SQLite fallback is prohibited on Server 1.
-  - **Strict Read-Only & Timeouts:** Uses `connect_timeout=5`, `BEGIN TRANSACTION READ ONLY`, `SET LOCAL statement_timeout = '10000'`, and `SET LOCAL lock_timeout = '3000'` before discovering tables via SQLAlchemy Inspector.
-  - **Restrictive File Permissions & Redaction:** Enforces `umask 077` and `chmod 600` on `/tmp/phase1a_server1_diagnostics_<UTC>.txt`; sanitizes exceptions (`sanitize_exc`) stripping URLs and secret assignments; masks flagged usernames (`u[:2]***(hash10)`) and dynamic Redis key tenant/entity tokens (`mask_redis_key`).
-  - **Bounded Redis SCAN & Runtime Config Verification:** Reads `app.config.settings` (`APP_ENV`, `resolved_operating_mode`, `USE_ASYNC_CELERY`, `FORTISIEM_AUTO_POLL_ENABLED`), cross-validates `users.customer` against discovered `known_tenants`, runs bounded `redis.scan(match="ais32*", count=200)` capped at `200` iterations (`socket_connect_timeout=3.0`, `socket_timeout=3.0`; never `KEYS *`), inspects queue lengths (`LLEN`), and prints explicit `[PASS]`/`[WARN]`/`[FAILED]`/`[INCOMPLETE]`/`[UNAVAILABLE]` check summary.
+- **Safety Guarantees & Reconciliation Upgrades (`bash -n` exit `0`, `PYCODE_AST_OK`):**
+  - **Safe Sync PG Driver Selection (`Item 1`):** Prefers project venv interpreter (`venv/bin/python3` / `venv/bin/python` / `.venv/bin/python*`) and auto-detects installed sync drivers (`psycopg2` -> `postgresql+psycopg2://`, `psycopg` -> `postgresql+psycopg://`, `pg8000` -> `postgresql+pg8000://`) with zero dependency installs and zero SQLite fallback.
+  - **Deep Read-Only Reconciliation Sections (`Items 2, 3, 4, 7`):** Captures `git status --porcelain` & `git diff --stat` (`7` dirty files classification), `[OBS-01c]` (`29` `AUTO_RESOLVED` org gaps + `audit_logs` summary), `[OBS-02b]` (masked `Administrator`/`SuperAdmin` + `4` flagged non-admin accounts), and `[LIVE-SMOKE]` (`/api/health` + unauthenticated `/api/ais32/org-context` fail-closed `401`/`403` + `/login`), all under `umask 077`, `chmod 600`, `BEGIN TRANSACTION READ ONLY`, timeouts, and secret redaction.
 - **Exact Operator Run Instructions on Server 1 (`172.26.41.240`):**
   ```bash
   # 1. Copy or sync hardened phase1a_server1_readonly_diagnostics.sh to /opt/wysesoc-ai/docs/phase-1a-governance-closeout/
@@ -64,7 +61,8 @@ Upon deploying Phase 1a code to Server 1, existing `ais32_organizational_context
 
 ## 5. Required Genuine Administrator Actions (Pending `OBS-01..03` Report)
 
-1. Execute `phase1a_server1_readonly_diagnostics.sh` on Server 1 and share the redacted report to close `OBS-01`, `OBS-02`, and live `OBS-03`.
-2. Explicitly approve tenant reassignment for any flagged active non-admin `NULL`/`""`/`DEFAULT` user accounts discovered in `OBS-02` **before** restarting Server 1 on fail-closed Phase 1a code.
-3. Review consolidated `GET /api/ais32/org-context/legacy-revalidation-groups` groups post-deploy and submit Method A/Method B revalidation or revocation for legacy unverified `APPROVED` rows.
-4. Onboard/resolve the open organizational gaps individually via the attested multi-entity workflow.
+1. Run updated `phase1a_server1_readonly_diagnostics.sh` on Server 1 and share the sanitized output report to inspect the `7` dirty files (`[1b]`), `4` flagged non-admin accounts + Admin review (`[OBS-02]`/`[OBS-02b]`), and `29` `AUTO_RESOLVED` org gap details (`[OBS-01c]`).
+2. Explicitly approve tenant assignment, test-fixture quarantine, or deactivation for each of the `4` flagged non-admin accounts **without modifying live users automatically**.
+3. Review the `[OBS-01c]` reconciliation table to decide which of the `29` `AUTO_RESOLVED` org gaps require explicit reopening alongside the `11` currently open org gaps.
+4. Execute `test_phase1a_pg_redis_integration.py` (`6` scenarios) against an isolated PostgreSQL + Redis instance (never production DB).
+5. Track the **`1,437` open manual actions** as the Phase 2 automation/prioritization workload baseline.

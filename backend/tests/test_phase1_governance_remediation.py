@@ -1437,3 +1437,85 @@ async def test_phase1a_historical_default_risk_maker_checker_barrier13_and_adver
     finally:
         await db.close()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_phase1a_100_existing_inventory_policy_ranges_usable_without_granting_authorization():
+    """
+    Item 5 verification: SECURITY_POLICY (63), ASSET_INVENTORY (26), and INTERNAL_IP_RANGE (11)
+    rows with APPROVED/VERIFIED status must remain usable for enrichment/lookup while NEVER
+    granting explicit authorization or auto-resolving MA-ORG authorization gaps.
+    """
+    from app.services.manual_action_center_service import ManualActionCenterService
+
+    db, engine = await _make_mem_db()
+    try:
+        non_auth_seed = [
+            ("SECURITY_POLICY", "Zero-Trust Egress Policy", "10.10.0.0/16"),
+            ("ASSET_INVENTORY", "Core DB Server Inventory", "10.10.1.25"),
+            ("INTERNAL_IP_RANGE", "Campus Corp LAN", "10.10.1.0/24"),
+        ]
+        for idx, (ctype, cval, pat) in enumerate(non_auth_seed):
+            db.add(
+                OrganizationalContextRecord(
+                    customer="Tenant-Inv",
+                    context_type=ctype,
+                    context_value=cval,
+                    match_pattern=pat,
+                    dedup_hash=f"dedup-inv-{idx}-{ctype.lower()}",
+                    source_system="FORTISIEM_CMDB",
+                    approval_status="APPROVED",
+                    verification_status="VERIFIED",
+                    approved_by="legacy_import",
+                    metadata_json={"notes": "Approved legacy technical inventory/policy"},
+                )
+            )
+        db.add(
+            ManualActionItem(
+                action_id="MA-ORG-INV-1",
+                category="ORGANIZATIONAL_AUTHORIZATION",
+                priority="P1",
+                customer="Tenant-Inv",
+                dedup_key="ORG:AUTHORIZED_SCANNER:Tenant-Inv:10.10.1.25",
+                title="Confirm whether 10.10.1.25 is an authorized scanner",
+                status="OPEN",
+                affected_rules_json=["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+                affected_incidents_json=["5501"],
+                metadata_json={"context_type": "AUTHORIZED_SCANNER", "observed_entities": ["10.10.1.25"]},
+            )
+        )
+        await db.commit()
+
+        # Usable for inventory/network/policy enrichment, but NEVER authorizes activity
+        res = await OrganizationalContextService.resolve_relevant_context(
+            db,
+            customer="Tenant-Inv",
+            allowed_context_types=["SECURITY_POLICY", "ASSET_INVENTORY", "INTERNAL_IP_RANGE"],
+            observed_entities={"ips": ["10.10.1.25"], "src_ips": ["10.10.1.25"]},
+        )
+        assert res["context_status"] == "VERIFIED_MATCH"
+        assert len(res["matched_records"]) == 3
+        assert res["authorizes_activity"] is False
+        by_type = {m["context_type"]: m for m in res["matched_records"]}
+        assert by_type["SECURITY_POLICY"]["authorization_classification"] == "DESCRIPTIVE_INTELLIGENCE"
+        assert by_type["ASSET_INVENTORY"]["authorization_classification"] == "VERIFIED_INVENTORY"
+        assert by_type["INTERNAL_IP_RANGE"]["authorization_classification"] == "VERIFIED_INVENTORY"
+        assert all(m["grants_authorization"] is False for m in res["matched_records"])
+        assert all(m["authorization_classification"] != "EXPLICIT_AUTHORIZATION" for m in res["matched_records"])
+
+        # Manual action resolution must reject closing MA-ORG gap using non-authorizing inventory/policy rows
+        with pytest.raises(ValueError, match="no provenance-verified approved AUTHORIZED_SCANNER"):
+            await ManualActionCenterService.resolve_action(
+                db,
+                action_id="MA-ORG-INV-1",
+                resolution_status="RESOLVED",
+                notes="Attempted resolve from legacy inventory",
+                current_user=_admin_user(),
+            )
+        gap_row = (
+            await db.execute(select(ManualActionItem).where(ManualActionItem.action_id == "MA-ORG-INV-1"))
+        ).scalar_one()
+        assert gap_row.status == "OPEN"
+    finally:
+        await db.close()
+        await engine.dispose()
