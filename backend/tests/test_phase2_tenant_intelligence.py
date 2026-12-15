@@ -708,8 +708,6 @@ async def test_phase2_four_agent_integration_compact_prompt_and_workload_reconci
 
 @pytest.mark.asyncio
 async def test_phase2a_concurrency_cas_duplicate_rollback_and_cache_consistency():
-    import asyncio as _asyncio
-
     engine, sf = await _make_session()
     try:
         async with sf() as db:
@@ -723,6 +721,7 @@ async def test_phase2a_concurrency_cas_duplicate_rollback_and_cache_consistency(
                 created_by="creator_cas",
                 auto_approve=False,
             )
+            rec_id = str(rec.id)
             # Duplicate prevention
             with pytest.raises(ValueError, match="Duplicate"):
                 await OrganizationalContextService.create_context_record(
@@ -733,27 +732,69 @@ async def test_phase2a_concurrency_cas_duplicate_rollback_and_cache_consistency(
                     match_pattern="10.88.1.5",
                     created_by="creator_cas",
                 )
+            if db.in_transaction():
+                await db.rollback()
 
-            # Concurrent conflicting decisions on expected_record_version=1
-            async def _run_decision(act: str):
-                async with sf() as sx:
-                    return await OrganizationalContextService.approve_or_revoke_record(
-                        sx,
-                        record_id=rec.id,
-                        action=act,
-                        actor_username="admin_cas",
-                        is_admin=True,
-                        reason="CHG-CAS-1",
-                        expected_record_version=1,
-                        attestation_confirmed=True,
-                    )
+            # Winning REVOKE on version 1 increments version -> 2 and bumps cache
+            ver_before_win = OrganizationalContextService.get_tenant_cache_version("Tenant-CAS")
+            async with sf() as s_win:
+                won = await OrganizationalContextService.approve_or_revoke_record(
+                    s_win,
+                    record_id=rec_id,
+                    action="REVOKE",
+                    actor_username="admin_cas",
+                    is_admin=True,
+                    reason="CHG-CAS-1",
+                    expected_record_version=1,
+                    attestation_confirmed=True,
+                )
+            assert won.record_version == 2
+            assert won.approval_status == "REVOKED"
+            ver_after_win = OrganizationalContextService.get_tenant_cache_version("Tenant-CAS")
+            assert ver_after_win > ver_before_win
 
-            outcomes = await _asyncio.gather(_run_decision("APPROVE"), _run_decision("REVOKE"), return_exceptions=True)
-            assert len([o for o in outcomes if not isinstance(o, Exception)]) == 1
-            assert len([o for o in outcomes if isinstance(o, ValueError)]) == 1
+            # Failed transaction (stale expected_record_version=1) MUST raise conflict and NOT invalidate cache
+            with pytest.raises(ValueError, match="Concurrent modification conflict"):
+                await OrganizationalContextService.approve_or_revoke_record(
+                    db,
+                    record_id=rec_id,
+                    action="APPROVE",
+                    actor_username="admin_cas",
+                    is_admin=True,
+                    reason="CHG-CAS-STALE",
+                    expected_record_version=1,
+                    attestation_confirmed=True,
+                )
+            assert OrganizationalContextService.get_tenant_cache_version("Tenant-CAS") == ver_after_win
+
+            # Failed batch rollback MUST NOT invalidate cache
+            r_batch = await OrganizationalContextService.create_context_record(
+                db,
+                customer="Tenant-CAS",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="CAS Batch Scanner",
+                match_pattern="10.88.1.6",
+                metadata_json={"supporting_evidence": "CHG-CAS-2"},
+                created_by="creator_cas",
+                auto_approve=False,
+            )
+            ver_before_batch = OrganizationalContextService.get_tenant_cache_version("Tenant-CAS")
+            with pytest.raises(ValueError):
+                await OrganizationalContextService.batch_decide_records(
+                    db,
+                    record_ids=[r_batch.id, "missing-id-cas"],
+                    action="APPROVE",
+                    actor_username="admin_cas",
+                    is_admin=True,
+                    supporting_evidence="CHG-CAS-2",
+                    attestation_confirmed=True,
+                )
+            assert OrganizationalContextService.get_tenant_cache_version("Tenant-CAS") == ver_before_batch
 
             # Cache consistency reflects winning state cleanly
-            await db.refresh(rec)
+            rec = (
+                await db.execute(select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == rec_id))
+            ).scalar_one()
             ctx = await OrganizationalContextService.resolve_relevant_context(
                 db,
                 customer="Tenant-CAS",

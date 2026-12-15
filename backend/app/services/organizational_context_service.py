@@ -1082,176 +1082,183 @@ class OrganizationalContextService:
         authoritative_source: Optional[str] = None,
         evidence_reference: Optional[str] = None,
     ) -> OrganizationalContextRecord:
-        rec = (
-            await db.execute(
-                select(OrganizationalContextRecord)
-                .where(OrganizationalContextRecord.id == record_id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-        ).scalar_one_or_none()
-        if not rec:
-            raise ValueError(f"Organizational context record '{record_id}' not found.")
-        if not is_admin:
-            raise PermissionError("Only Administrators may approve or revoke organizational context records.")
-        cls._enforce_actor_tenant_access(
-            is_admin=is_admin,
-            actor_customer=actor_customer,
-            target_customer=rec.customer,
-            action_label="organizational context modification",
-        )
-        initial_version = int(rec.record_version)
-        if expected_record_version is not None and initial_version != int(expected_record_version):
-            raise ValueError(
-                f"Concurrent modification conflict on record '{record_id}': expected version {expected_record_version}, found {rec.record_version}."
-            )
-
-        act = str(action or "").upper().strip()
-        meta_cur = dict(rec.metadata_json or {})
-        prev_snapshot = {
-            "approval_status": rec.approval_status,
-            "verification_status": rec.verification_status,
-            "record_version": initial_version,
-        }
-        now_utc = utc_now()
-        next_version = initial_version + 1
-        next_approval = rec.approval_status
-        next_verification = rec.verification_status
-        next_approved_by = rec.approved_by
-        next_approved_at = rec.approved_at
-
-        if act == "APPROVE":
-            if str(rec.approval_status or "").upper() in ("REVOKED", "REJECTED"):
-                raise ValueError(
-                    f"Cannot directly approve a {rec.approval_status} record; create a new versioned record with fresh evidence."
+        wrote_mutation = False
+        try:
+            rec = (
+                await db.execute(
+                    select(OrganizationalContextRecord)
+                    .where(OrganizationalContextRecord.id == record_id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
                 )
-            if rec.valid_until is not None:
-                vu_naive = rec.valid_until.replace(tzinfo=None) if getattr(rec.valid_until, "tzinfo", None) else rec.valid_until
-                now_naive = now_utc.replace(tzinfo=None) if getattr(now_utc, "tzinfo", None) else now_utc
-                if vu_naive <= now_naive:
-                    raise ValueError("Cannot approve an already expired organizational context record.")
-            policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
-                context_type=rec.context_type,
-                match_pattern=rec.match_pattern,
-                metadata_json=meta_cur,
-            )
-            if policy_dual:
-                meta_cur["requires_dual_signoff"] = True
-                if policy_dual_reason:
-                    meta_cur["dual_signoff_policy_reason"] = policy_dual_reason
-            if policy_dual and rec.created_by == actor_username:
-                raise PermissionError(
-                    f"Separation of duties violation: {policy_dual_reason or 'creator cannot self-approve a dual-signoff authorization.'}"
-                )
-            v_method, prov_in, m_a_detail = await cls._validate_approval_readiness_async(
-                db,
-                context_type=rec.context_type,
-                customer=rec.customer,
-                match_pattern=rec.match_pattern,
-                source_system=rec.source_system,
-                metadata_json=meta_cur,
-                reason=reason,
+            ).scalar_one_or_none()
+            if not rec:
+                raise ValueError(f"Organizational context record '{record_id}' not found.")
+            if not is_admin:
+                raise PermissionError("Only Administrators may approve or revoke organizational context records.")
+            cls._enforce_actor_tenant_access(
                 is_admin=is_admin,
-                actor_username=actor_username,
-                attestation_confirmed=attestation_confirmed,
-                evidence_type=evidence_type,
-                authoritative_source=authoritative_source,
-                evidence_reference=evidence_reference,
+                actor_customer=actor_customer,
+                target_customer=rec.customer,
+                action_label="organizational context modification",
             )
-            meta_cur = cls._stamp_verified_provenance(
-                meta=meta_cur,
-                customer=rec.customer,
-                context_type=rec.context_type,
-                match_pattern=rec.match_pattern,
-                actor_username=actor_username,
-                verification_method=v_method,
-                evidence_type=prov_in["evidence_type"],
-                authoritative_source=prov_in["authoritative_source"],
-                evidence_reference=prov_in["evidence_reference"],
-                valid_until=rec.valid_until,
-                now_utc=now_utc,
-                method_a_detail=m_a_detail,
-            )
-            next_approval = "APPROVED"
-            next_verification = "VERIFIED"
-            next_approved_by = actor_username
-            next_approved_at = now_utc
-        elif act in ("REJECT", "REVOKE"):
-            next_approval = "REVOKED" if act == "REVOKE" else "REJECTED"
-            next_verification = "REVOKED" if act == "REVOKE" else "REJECTED"
-            next_approved_by = actor_username
-            next_approved_at = now_utc
-        elif act in ("UNKNOWN", "MARK_UNKNOWN"):
-            next_approval = "UNKNOWN"
-            next_verification = "UNKNOWN"
-            next_approved_by = actor_username
-            next_approved_at = now_utc
-        elif act == "REQUEST_EVIDENCE":
-            if not str(reason or "").strip():
-                raise ValueError("Specify what missing supporting evidence is required when requesting evidence.")
-            next_approval = "PENDING"
-            next_verification = "NEEDS_EVIDENCE"
-            meta_cur["evidence_requested_by"] = actor_username
-            meta_cur["evidence_requested_at"] = now_utc.isoformat()
-            meta_cur["evidence_requested_reason"] = str(reason).strip()
-        else:
-            raise ValueError(f"Unsupported approval action '{action}'.")
+            initial_version = int(rec.record_version)
+            if expected_record_version is not None and initial_version != int(expected_record_version):
+                raise ValueError(
+                    f"Concurrent modification conflict on record '{record_id}': expected version {expected_record_version}, found {rec.record_version}."
+                )
 
-        if reason:
-            meta_cur["verification_reason"] = str(reason).strip()
+            act = str(action or "").upper().strip()
+            meta_cur = dict(rec.metadata_json or {})
+            prev_snapshot = {
+                "approval_status": rec.approval_status,
+                "verification_status": rec.verification_status,
+                "record_version": initial_version,
+            }
+            now_utc = utc_now()
+            next_version = initial_version + 1
+            next_approval = rec.approval_status
+            next_verification = rec.verification_status
+            next_approved_by = rec.approved_by
+            next_approved_at = rec.approved_at
 
-        cas_res = await db.execute(
-            sa_update(OrganizationalContextRecord)
-            .where(
-                OrganizationalContextRecord.id == rec.id,
-                OrganizationalContextRecord.record_version == initial_version,
-            )
-            .values(
-                metadata_json=meta_cur,
-                approval_status=next_approval,
-                verification_status=next_verification,
-                approved_by=next_approved_by,
-                approved_at=next_approved_at,
-                record_version=next_version,
-                updated_at=now_utc,
-            )
-            .execution_options(synchronize_session=False)
-        )
-        if (cas_res.rowcount or 0) != 1:
-            raise ValueError(
-                f"Concurrent modification conflict on record '{record_id}': record version changed concurrently from {initial_version}."
-            )
+            if act == "APPROVE":
+                if str(rec.approval_status or "").upper() in ("REVOKED", "REJECTED"):
+                    raise ValueError(
+                        f"Cannot directly approve a {rec.approval_status} record; create a new versioned record with fresh evidence."
+                    )
+                if rec.valid_until is not None:
+                    vu_naive = rec.valid_until.replace(tzinfo=None) if getattr(rec.valid_until, "tzinfo", None) else rec.valid_until
+                    now_naive = now_utc.replace(tzinfo=None) if getattr(now_utc, "tzinfo", None) else now_utc
+                    if vu_naive <= now_naive:
+                        raise ValueError("Cannot approve an already expired organizational context record.")
+                policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
+                    context_type=rec.context_type,
+                    match_pattern=rec.match_pattern,
+                    metadata_json=meta_cur,
+                )
+                if policy_dual:
+                    meta_cur["requires_dual_signoff"] = True
+                    if policy_dual_reason:
+                        meta_cur["dual_signoff_policy_reason"] = policy_dual_reason
+                if policy_dual and rec.created_by == actor_username:
+                    raise PermissionError(
+                        f"Separation of duties violation: {policy_dual_reason or 'creator cannot self-approve a dual-signoff authorization.'}"
+                    )
+                v_method, prov_in, m_a_detail = await cls._validate_approval_readiness_async(
+                    db,
+                    context_type=rec.context_type,
+                    customer=rec.customer,
+                    match_pattern=rec.match_pattern,
+                    source_system=rec.source_system,
+                    metadata_json=meta_cur,
+                    reason=reason,
+                    is_admin=is_admin,
+                    actor_username=actor_username,
+                    attestation_confirmed=attestation_confirmed,
+                    evidence_type=evidence_type,
+                    authoritative_source=authoritative_source,
+                    evidence_reference=evidence_reference,
+                )
+                meta_cur = cls._stamp_verified_provenance(
+                    meta=meta_cur,
+                    customer=rec.customer,
+                    context_type=rec.context_type,
+                    match_pattern=rec.match_pattern,
+                    actor_username=actor_username,
+                    verification_method=v_method,
+                    evidence_type=prov_in["evidence_type"],
+                    authoritative_source=prov_in["authoritative_source"],
+                    evidence_reference=prov_in["evidence_reference"],
+                    valid_until=rec.valid_until,
+                    now_utc=now_utc,
+                    method_a_detail=m_a_detail,
+                )
+                next_approval = "APPROVED"
+                next_verification = "VERIFIED"
+                next_approved_by = actor_username
+                next_approved_at = now_utc
+            elif act in ("REJECT", "REVOKE"):
+                next_approval = "REVOKED" if act == "REVOKE" else "REJECTED"
+                next_verification = "REVOKED" if act == "REVOKE" else "REJECTED"
+                next_approved_by = actor_username
+                next_approved_at = now_utc
+            elif act in ("UNKNOWN", "MARK_UNKNOWN"):
+                next_approval = "UNKNOWN"
+                next_verification = "UNKNOWN"
+                next_approved_by = actor_username
+                next_approved_at = now_utc
+            elif act == "REQUEST_EVIDENCE":
+                if not str(reason or "").strip():
+                    raise ValueError("Specify what missing supporting evidence is required when requesting evidence.")
+                next_approval = "PENDING"
+                next_verification = "NEEDS_EVIDENCE"
+                meta_cur["evidence_requested_by"] = actor_username
+                meta_cur["evidence_requested_at"] = now_utc.isoformat()
+                meta_cur["evidence_requested_reason"] = str(reason).strip()
+            else:
+                raise ValueError(f"Unsupported approval action '{action}'.")
 
-        db.add(
-            cls._build_signed_audit_log(
-                username=actor_username,
-                action=f"ORG_CONTEXT_{act}",
-                resource_id=rec.id,
-                details={
-                    "customer": rec.customer,
-                    "context_type": rec.context_type,
-                    "context_value": rec.context_value,
-                    "record_version": next_version,
-                    "reason": reason,
-                    "before": prev_snapshot,
-                    "after": {
+            if reason:
+                meta_cur["verification_reason"] = str(reason).strip()
+
+            cas_res = await db.execute(
+                sa_update(OrganizationalContextRecord)
+                .where(
+                    OrganizationalContextRecord.id == rec.id,
+                    OrganizationalContextRecord.record_version == initial_version,
+                )
+                .values(
+                    metadata_json=meta_cur,
+                    approval_status=next_approval,
+                    verification_status=next_verification,
+                    approved_by=next_approved_by,
+                    approved_at=next_approved_at,
+                    record_version=next_version,
+                    updated_at=now_utc,
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if (cas_res.rowcount or 0) != 1:
+                raise ValueError(
+                    f"Concurrent modification conflict on record '{record_id}': record version changed concurrently from {initial_version}."
+                )
+            wrote_mutation = True
+
+            db.add(
+                cls._build_signed_audit_log(
+                    username=actor_username,
+                    action=f"ORG_CONTEXT_{act}",
+                    resource_id=rec.id,
+                    details={
+                        "customer": rec.customer,
+                        "context_type": rec.context_type,
+                        "context_value": rec.context_value,
+                        "record_version": next_version,
+                        "reason": reason,
+                        "before": prev_snapshot,
+                        "after": {
+                            "approval_status": next_approval,
+                            "verification_status": next_verification,
+                            "record_version": next_version,
+                        },
                         "approval_status": next_approval,
                         "verification_status": next_verification,
-                        "record_version": next_version,
                     },
-                    "approval_status": next_approval,
-                    "verification_status": next_verification,
-                },
+                )
             )
-        )
-        if commit:
-            await db.commit()
-            await db.refresh(rec)
-            cls.invalidate_tenant_cache(rec.customer)
-        else:
-            await db.flush()
-            await db.refresh(rec)
-        return rec
+            if commit:
+                await db.commit()
+                await db.refresh(rec)
+                cls.invalidate_tenant_cache(rec.customer)
+            else:
+                await db.flush()
+                await db.refresh(rec)
+            return rec
+        except Exception:
+            if commit and wrote_mutation and db.in_transaction():
+                await db.rollback()
+            raise
 
     @classmethod
     async def update_record(
@@ -1274,111 +1281,119 @@ class OrganizationalContextService:
         Updates editable verification metadata (description, supporting_evidence, scope, validity).
         If an APPROVED record is modified, reverts status to PENDING/PROPOSED to require re-verification.
         """
-        rec = (
-            await db.execute(
-                select(OrganizationalContextRecord)
-                .where(OrganizationalContextRecord.id == record_id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
+        started_tx_here = not db.in_transaction()
+        wrote_mutation = False
+        try:
+            rec = (
+                await db.execute(
+                    select(OrganizationalContextRecord)
+                    .where(OrganizationalContextRecord.id == record_id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).scalar_one_or_none()
+            if not rec:
+                raise ValueError(f"Organizational context record '{record_id}' not found.")
+            if not is_admin:
+                raise PermissionError("Only Administrators may update organizational context records.")
+            cls._enforce_actor_tenant_access(
+                is_admin=is_admin,
+                actor_customer=actor_customer,
+                target_customer=rec.customer,
+                action_label="organizational context modification",
             )
-        ).scalar_one_or_none()
-        if not rec:
-            raise ValueError(f"Organizational context record '{record_id}' not found.")
-        if not is_admin:
-            raise PermissionError("Only Administrators may update organizational context records.")
-        cls._enforce_actor_tenant_access(
-            is_admin=is_admin,
-            actor_customer=actor_customer,
-            target_customer=rec.customer,
-            action_label="organizational context modification",
-        )
-        initial_version = int(rec.record_version)
+            initial_version = int(rec.record_version)
 
-        if match_pattern is not None and match_pattern.strip():
-            rec.match_pattern = match_pattern.strip()
-            rec.dedup_hash = _compute_dedup_hash(rec.customer, rec.context_type, rec.context_value, rec.match_pattern)
-        if description is not None:
-            rec.description = description.strip()
-        if source_system is not None and source_system.strip():
-            src_u = source_system.upper().strip()
-            if any(bad in src_u for bad in ("ANALYST_VERDICT", "GROUND_TRUTH", "HOLDOUT", "BENCHMARK_LABEL")):
-                raise ValueError("Prohibited source_system: historical analyst verdicts cannot become organizational context.")
-            rec.source_system = source_system.strip()
-        if clear_validity:
-            rec.valid_from = None
-            rec.valid_until = None
-        else:
-            if valid_from is not None:
-                rec.valid_from = valid_from
-            if valid_until is not None:
-                rec.valid_until = valid_until
-        if metadata_json is not None:
-            merged_meta = dict(rec.metadata_json or {})
-            clean_patch = dict(metadata_json)
-            clean_patch.pop("evidence_provenance", None)
-            clean_patch.pop("verification_status", None)
-            clean_patch.pop("verified_by", None)
-            clean_patch.pop("attested_by", None)
-            clean_patch.pop("verification_timestamp", None)
-            merged_meta.update(clean_patch)
-            policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
-                context_type=rec.context_type,
-                match_pattern=rec.match_pattern,
-                metadata_json=merged_meta,
-            )
-            merged_meta["requires_dual_signoff"] = policy_dual
-            if policy_dual_reason:
-                merged_meta["dual_signoff_policy_reason"] = policy_dual_reason
-            rec.metadata_json = merged_meta
+            if match_pattern is not None and match_pattern.strip():
+                rec.match_pattern = match_pattern.strip()
+                rec.dedup_hash = _compute_dedup_hash(rec.customer, rec.context_type, rec.context_value, rec.match_pattern)
+            if description is not None:
+                rec.description = description.strip()
+            if source_system is not None and source_system.strip():
+                src_u = source_system.upper().strip()
+                if any(bad in src_u for bad in ("ANALYST_VERDICT", "GROUND_TRUTH", "HOLDOUT", "BENCHMARK_LABEL")):
+                    raise ValueError("Prohibited source_system: historical analyst verdicts cannot become organizational context.")
+                rec.source_system = source_system.strip()
+            if clear_validity:
+                rec.valid_from = None
+                rec.valid_until = None
+            else:
+                if valid_from is not None:
+                    rec.valid_from = valid_from
+                if valid_until is not None:
+                    rec.valid_until = valid_until
+            if metadata_json is not None:
+                merged_meta = dict(rec.metadata_json or {})
+                clean_patch = dict(metadata_json)
+                clean_patch.pop("evidence_provenance", None)
+                clean_patch.pop("verification_status", None)
+                clean_patch.pop("verified_by", None)
+                clean_patch.pop("attested_by", None)
+                clean_patch.pop("verification_timestamp", None)
+                merged_meta.update(clean_patch)
+                policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
+                    context_type=rec.context_type,
+                    match_pattern=rec.match_pattern,
+                    metadata_json=merged_meta,
+                )
+                merged_meta["requires_dual_signoff"] = policy_dual
+                if policy_dual_reason:
+                    merged_meta["dual_signoff_policy_reason"] = policy_dual_reason
+                rec.metadata_json = merged_meta
 
-        if rec.approval_status == "APPROVED":
-            rec.approval_status = "PENDING"
-            rec.verification_status = "PROPOSED"
-            rec.approved_by = None
-            rec.approved_at = None
-            rev_meta = dict(rec.metadata_json or {})
-            if isinstance(rev_meta.get("evidence_provenance"), dict):
-                prov_copy = dict(rev_meta["evidence_provenance"])
-                prov_copy["verification_status"] = "REVALIDATION_REQUIRED"
-                rev_meta["evidence_provenance"] = prov_copy
-                rec.metadata_json = rev_meta
-        next_version = initial_version + 1
-        cas_upd = await db.execute(
-            sa_update(OrganizationalContextRecord)
-            .where(
-                OrganizationalContextRecord.id == rec.id,
-                OrganizationalContextRecord.record_version == initial_version,
+            if rec.approval_status == "APPROVED":
+                rec.approval_status = "PENDING"
+                rec.verification_status = "PROPOSED"
+                rec.approved_by = None
+                rec.approved_at = None
+                rev_meta = dict(rec.metadata_json or {})
+                if isinstance(rev_meta.get("evidence_provenance"), dict):
+                    prov_copy = dict(rev_meta["evidence_provenance"])
+                    prov_copy["verification_status"] = "REVALIDATION_REQUIRED"
+                    rev_meta["evidence_provenance"] = prov_copy
+                    rec.metadata_json = rev_meta
+            next_version = initial_version + 1
+            cas_upd = await db.execute(
+                sa_update(OrganizationalContextRecord)
+                .where(
+                    OrganizationalContextRecord.id == rec.id,
+                    OrganizationalContextRecord.record_version == initial_version,
+                )
+                .values(record_version=next_version)
+                .execution_options(synchronize_session=False)
             )
-            .values(record_version=next_version)
-            .execution_options(synchronize_session=False)
-        )
-        if (cas_upd.rowcount or 0) != 1:
-            raise ValueError(
-                f"Concurrent modification conflict on record '{record_id}': version changed concurrently from {initial_version}."
-            )
-        rec.record_version = next_version
+            if (cas_upd.rowcount or 0) != 1:
+                raise ValueError(
+                    f"Concurrent modification conflict on record '{record_id}': version changed concurrently from {initial_version}."
+                )
+            wrote_mutation = True
+            rec.record_version = next_version
 
-        db.add(rec)
-        db.add(
-            cls._build_signed_audit_log(
-                username=actor_username,
-                action="ORG_CONTEXT_UPDATED",
-                resource_id=rec.id,
-                details={
-                    "customer": rec.customer,
-                    "context_type": rec.context_type,
-                    "context_value": rec.context_value,
-                    "match_pattern": rec.match_pattern,
-                    "record_version": rec.record_version,
-                    "approval_status": rec.approval_status,
-                    "verification_status": rec.verification_status,
-                },
+            db.add(rec)
+            db.add(
+                cls._build_signed_audit_log(
+                    username=actor_username,
+                    action="ORG_CONTEXT_UPDATED",
+                    resource_id=rec.id,
+                    details={
+                        "customer": rec.customer,
+                        "context_type": rec.context_type,
+                        "context_value": rec.context_value,
+                        "match_pattern": rec.match_pattern,
+                        "record_version": rec.record_version,
+                        "approval_status": rec.approval_status,
+                        "verification_status": rec.verification_status,
+                    },
+                )
             )
-        )
-        await db.commit()
-        await db.refresh(rec)
-        cls.invalidate_tenant_cache(rec.customer)
-        return rec
+            await db.commit()
+            await db.refresh(rec)
+            cls.invalidate_tenant_cache(rec.customer)
+            return rec
+        except Exception:
+            if started_tx_here and wrote_mutation and db.in_transaction():
+                await db.rollback()
+            raise
 
     @classmethod
     async def list_records(
@@ -2710,68 +2725,73 @@ class OrganizationalContextService:
         clean_ids = list(dict.fromkeys(str(rid).strip() for rid in record_ids if str(rid).strip()))
         if not clean_ids:
             raise ValueError("record_ids must not be empty.")
-        rows = (
-            await db.execute(
-                select(OrganizationalContextRecord)
-                .where(OrganizationalContextRecord.id.in_(clean_ids))
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-        ).scalars().all()
-        if len(rows) != len(clean_ids):
-            found = {r.id for r in rows}
-            missing = [x for x in clean_ids if x not in found]
-            raise ValueError(f"Record(s) not found: {', '.join(missing[:5])}")
-        tenants = {r.customer for r in rows}
-        if len(tenants) != 1:
-            raise ValueError(f"Batch decision requires single-tenant compatibility; mixed tenants found: {sorted(tenants)}")
-        tenant = next(iter(tenants))
-        cls._enforce_actor_tenant_access(
-            is_admin=is_admin,
-            actor_customer=actor_customer,
-            target_customer=tenant,
-            action_label="organizational context batch modification",
-        )
-
-        act_u = str(action or "").upper().strip()
-        if act_u not in ("APPROVE", "REJECT", "REQUEST_EVIDENCE"):
-            raise ValueError("Batch action must be APPROVE, REJECT, or REQUEST_EVIDENCE.")
-
-        ev_text = str(evidence_reference or supporting_evidence or reason or "").strip()
-        updated: List[Dict[str, Any]] = []
-        async with db.begin_nested():
-            for rec in rows:
-                meta = dict(rec.metadata_json or {})
-                if act_u == "APPROVE":
-                    auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
-                    if auth_cls == "EXPLICIT_AUTHORIZATION" and not cls._has_valid_evidence(meta, reason=ev_text):
-                        raise ValueError(
-                            f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
-                        )
-                updated_rec = await cls.approve_or_revoke_record(
-                    db,
-                    record_id=rec.id,
-                    action=act_u,
-                    actor_username=actor_username,
-                    actor_customer=actor_customer,
-                    is_admin=is_admin,
-                    reason=ev_text,
-                    commit=False,
-                    attestation_confirmed=attestation_confirmed,
-                    evidence_type=evidence_type,
-                    authoritative_source=authoritative_source,
-                    evidence_reference=evidence_reference or ev_text or None,
+        started_tx_here = not db.in_transaction()
+        try:
+            rows = (
+                await db.execute(
+                    select(OrganizationalContextRecord)
+                    .where(OrganizationalContextRecord.id.in_(clean_ids))
+                    .order_by(OrganizationalContextRecord.id.asc())
                 )
-                updated.append({
-                    "id": updated_rec.id,
-                    "customer": updated_rec.customer,
-                    "context_type": updated_rec.context_type,
-                    "approval_status": updated_rec.approval_status,
-                    "verification_status": updated_rec.verification_status,
-                    "record_version": updated_rec.record_version,
-                })
-        await db.commit()
-        cls.invalidate_tenant_cache(tenant)
+            ).scalars().all()
+            if len(rows) != len(clean_ids):
+                found = {r.id for r in rows}
+                missing = [x for x in clean_ids if x not in found]
+                raise ValueError(f"Record(s) not found: {', '.join(missing[:5])}")
+            tenants = {r.customer for r in rows}
+            if len(tenants) != 1:
+                raise ValueError(f"Batch decision requires single-tenant compatibility; mixed tenants found: {sorted(tenants)}")
+            tenant = next(iter(tenants))
+            cls._enforce_actor_tenant_access(
+                is_admin=is_admin,
+                actor_customer=actor_customer,
+                target_customer=tenant,
+                action_label="organizational context batch modification",
+            )
+
+            act_u = str(action or "").upper().strip()
+            if act_u not in ("APPROVE", "REJECT", "REQUEST_EVIDENCE"):
+                raise ValueError("Batch action must be APPROVE, REJECT, or REQUEST_EVIDENCE.")
+
+            ev_text = str(evidence_reference or supporting_evidence or reason or "").strip()
+            updated: List[Dict[str, Any]] = []
+            async with db.begin_nested():
+                for rec in rows:
+                    meta = dict(rec.metadata_json or {})
+                    if act_u == "APPROVE":
+                        auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
+                        if auth_cls == "EXPLICIT_AUTHORIZATION" and not cls._has_valid_evidence(meta, reason=ev_text):
+                            raise ValueError(
+                                f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
+                            )
+                    updated_rec = await cls.approve_or_revoke_record(
+                        db,
+                        record_id=rec.id,
+                        action=act_u,
+                        actor_username=actor_username,
+                        actor_customer=actor_customer,
+                        is_admin=is_admin,
+                        reason=ev_text,
+                        commit=False,
+                        attestation_confirmed=attestation_confirmed,
+                        evidence_type=evidence_type,
+                        authoritative_source=authoritative_source,
+                        evidence_reference=evidence_reference or ev_text or None,
+                    )
+                    updated.append({
+                        "id": updated_rec.id,
+                        "customer": updated_rec.customer,
+                        "context_type": updated_rec.context_type,
+                        "approval_status": updated_rec.approval_status,
+                        "verification_status": updated_rec.verification_status,
+                        "record_version": updated_rec.record_version,
+                    })
+            await db.commit()
+            cls.invalidate_tenant_cache(tenant)
+        except Exception:
+            if started_tx_here and db.in_transaction():
+                await db.rollback()
+            raise
 
         reconcile_res = None
         try:

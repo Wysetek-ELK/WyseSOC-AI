@@ -161,6 +161,7 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             )
 
             # Atomic batch rollback across real PostgreSQL savepoint: r1 must remain PENDING
+            cache_ver_before_fail = OrganizationalContextService.get_tenant_cache_version("PG-Tenant-A")
             with pytest.raises(ValueError, match="Cannot directly approve"):
                 await OrganizationalContextService.batch_decide_records(
                     s1,
@@ -171,13 +172,16 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
                     supporting_evidence="CHG-PG-BATCH",
                     attestation_confirmed=True,
                 )
+            assert OrganizationalContextService.get_tenant_cache_version("PG-Tenant-A") == cache_ver_before_fail
             await s1.refresh(r1)
             assert r1.approval_status == "PENDING"
+            await s1.commit()
 
             # Concurrent optimistic version approvals across two PostgreSQL connections
             async def _approve_once():
                 async with sess_factory() as sx:
                     await sx.execute(text(f'SET search_path TO "{schema_name}"'))
+                    await sx.commit()
                     return await OrganizationalContextService.approve_or_revoke_record(
                         sx,
                         record_id=r1.id,
@@ -190,10 +194,18 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
                     )
 
             outcomes = await asyncio.gather(_approve_once(), _approve_once(), return_exceptions=True)
+            unexpected = [
+                f"{type(o).__name__}(sqlstate={getattr(getattr(o, 'orig', None), 'sqlstate', None)}): {o}"
+                for o in outcomes
+                if isinstance(o, Exception) and not isinstance(o, ValueError)
+            ]
+            assert not unexpected, f"Unexpected concurrent PG exceptions: {unexpected}"
             successes = [o for o in outcomes if not isinstance(o, Exception)]
             conflicts = [o for o in outcomes if isinstance(o, ValueError)]
             assert len(successes) == 1
             assert len(conflicts) == 1
+            assert int(successes[0].record_version) == 2
+            assert OrganizationalContextService.get_tenant_cache_version("PG-Tenant-A") > cache_ver_before_fail
 
             # Concurrent conflicting decisions (APPROVE vs REVOKE on same version=1) must also fail one safely
             r_conflict = await OrganizationalContextService.create_context_record(
@@ -210,6 +222,7 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             async def _decide_conflict(action_name: str):
                 async with sess_factory() as sx:
                     await sx.execute(text(f'SET search_path TO "{schema_name}"'))
+                    await sx.commit()
                     return await OrganizationalContextService.approve_or_revoke_record(
                         sx,
                         record_id=r_conflict.id,
@@ -222,6 +235,12 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
                     )
 
             conf_outcomes = await asyncio.gather(_decide_conflict("APPROVE"), _decide_conflict("REVOKE"), return_exceptions=True)
+            conf_unexpected = [
+                f"{type(o).__name__}(sqlstate={getattr(getattr(o, 'orig', None), 'sqlstate', None)}): {o}"
+                for o in conf_outcomes
+                if isinstance(o, Exception) and not isinstance(o, ValueError)
+            ]
+            assert not conf_unexpected, f"Unexpected concurrent conflict exceptions: {conf_unexpected}"
             assert len([o for o in conf_outcomes if not isinstance(o, Exception)]) == 1
             assert len([o for o in conf_outcomes if isinstance(o, ValueError)]) == 1
 
