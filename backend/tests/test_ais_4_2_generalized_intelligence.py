@@ -90,9 +90,11 @@ async def test_phase_c_org_context_scope_schedule_revocation_and_non_auth():
                 "allowed_rules": ["PH_RULE_HIGH_SEV_SEC_IPS_OUT_DENY"],
                 "schedule_window": {"start_hour_utc": 13, "end_hour_utc": 15},
                 "authoritative_evidence_source": "SOC-VAPT-TICKET-2026-12",
+                "supporting_evidence": "SOC-VAPT-TICKET-2026-12",
                 "approving_authority": "ciso_office",
             },
             auto_approve=True,
+            attestation_confirmed=True,
         )
 
         # In-scope match

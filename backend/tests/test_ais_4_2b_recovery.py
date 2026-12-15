@@ -126,6 +126,7 @@ async def test_phase_bc_tenant_isolation_quarantine_and_classification():
             source_system="OWNER_TICKET",
             metadata_json={"supporting_evidence": "CHG-1001", "approval_owner": "demo_owner"},
             auto_approve=True,
+            attestation_confirmed=True,
         )
         assert rec_demo.approval_status == "APPROVED"
 

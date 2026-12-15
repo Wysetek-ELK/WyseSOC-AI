@@ -708,7 +708,7 @@ async def test_human_review_statuses_and_org_context_unknown_and_edit():
 
         # Approve -> Edit reverts APPROVED -> PENDING/PROPOSED (re-verification required!)
         app_rec = await OrganizationalContextService.approve_or_revoke_record(
-            db, record_id=rec.id, action="APPROVE", actor_username="admin", is_admin=True
+            db, record_id=rec.id, action="APPROVE", actor_username="admin", is_admin=True, attestation_confirmed=True
         )
         assert app_rec.approval_status == "APPROVED"
 

@@ -487,6 +487,7 @@ async def test_org_context_rejects_expired_and_cross_tenant(db_session):
         valid_until=now - timedelta(days=1),
         auto_approve=True,
         created_by="admin_test",
+        attestation_confirmed=True,
     )
     # Active exception for tenant OTHER
     await OrganizationalContextService.create_context_record(
@@ -499,6 +500,7 @@ async def test_org_context_rejects_expired_and_cross_tenant(db_session):
         valid_until=now + timedelta(days=10),
         auto_approve=True,
         created_by="admin_test",
+        attestation_confirmed=True,
     )
     res_acme = await OrganizationalContextService.resolve_relevant_context(
         db_session,

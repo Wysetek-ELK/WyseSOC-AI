@@ -124,6 +124,7 @@ export function Ais32IntelligencePanel({
     tenantLabel: string;
   } | null>(null);
   const [authConfirmEvidence, setAuthConfirmEvidence] = useState("");
+  const [authConfirmAttested, setAuthConfirmAttested] = useState(false);
   const [gapOnboardingModal, setGapOnboardingModal] = useState<{
     actionId: string;
     tenant: string;
@@ -140,6 +141,7 @@ export function Ais32IntelligencePanel({
   const [gapRulesInput, setGapRulesInput] = useState("");
   const [gapValidUntilInput, setGapValidUntilInput] = useState("");
   const [gapApproveAfterCreate, setGapApproveAfterCreate] = useState(false);
+  const [gapAttestedConfirmed, setGapAttestedConfirmed] = useState(false);
   const [gapSubmitting, setGapSubmitting] = useState(false);
   const [selectedQueueRecordIds, setSelectedQueueRecordIds] = useState<string[]>([]);
   const [batchEvidence, setBatchEvidence] = useState("");
@@ -436,6 +438,10 @@ export function Ais32IntelligencePanel({
       setErrorMsg("Authoritative supporting evidence / ticket reference is required to approve EXPLICIT_AUTHORIZATION records.");
       return;
     }
+    if (needsExplicitEvidence && !authConfirmAttested) {
+      setErrorMsg("Explicit reviewer attestation confirming evidence inspection is required before approving explicit authorizations.");
+      return;
+    }
     setBatchSubmitting(true);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -450,6 +456,10 @@ export function Ais32IntelligencePanel({
         await ais32Api.decideOrgContext(rid, {
           action: authConfirmDialog.action,
           reason: evText,
+          attestation_confirmed: authConfirmDialog.action === "APPROVE" ? authConfirmAttested : false,
+          evidence_reference: evText || undefined,
+          evidence_type: authConfirmDialog.action === "APPROVE" ? "REVIEWED_AUTHORIZATION_EVIDENCE" : undefined,
+          authoritative_source: authConfirmDialog.action === "APPROVE" ? "SOC_ADMIN_ATTESTATION" : undefined,
         });
         setStatusMsg(`Updated record decision to ${authConfirmDialog.action} and reconciled Manual Action Center.`);
       } else {
@@ -458,6 +468,10 @@ export function Ais32IntelligencePanel({
           action: authConfirmDialog.action,
           reason: evText,
           supporting_evidence: evText,
+          attestation_confirmed: authConfirmDialog.action === "APPROVE" ? authConfirmAttested : false,
+          evidence_reference: evText || undefined,
+          evidence_type: authConfirmDialog.action === "APPROVE" ? "REVIEWED_AUTHORIZATION_EVIDENCE" : undefined,
+          authoritative_source: authConfirmDialog.action === "APPROVE" ? "SOC_ADMIN_ATTESTATION" : undefined,
         });
         setSelectedQueueRecordIds([]);
         setStatusMsg(`Batch ${authConfirmDialog.action} applied to ${res.processed_count ?? 0} record(s) for tenant '${res.tenant}'.`);
@@ -465,6 +479,7 @@ export function Ais32IntelligencePanel({
       await ais32Api.reconcileManualActions().catch(() => null);
       setAuthConfirmDialog(null);
       setAuthConfirmEvidence("");
+      setAuthConfirmAttested(false);
       setBatchEvidence("");
       await refreshOrgList();
     } catch (err: any) {
@@ -521,6 +536,7 @@ export function Ais32IntelligencePanel({
     setGapRulesInput(rules.join(", "));
     setGapValidUntilInput("");
     setGapApproveAfterCreate(false);
+    setGapAttestedConfirmed(false);
   };
 
   const handleSubmitGapOnboarding = async () => {
@@ -561,14 +577,28 @@ export function Ais32IntelligencePanel({
         if (res?.id) createdIds.push(String(res.id));
       }
       if (gapApproveAfterCreate && isAdmin && createdIds.length > 0) {
+        if (!gapAttestedConfirmed) {
+          throw new Error("Check the reviewer attestation box to confirm you inspected the authoritative supporting evidence.");
+        }
         if (createdIds.length === 1) {
-          await ais32Api.decideOrgContext(createdIds[0], { action: "APPROVE", reason: evClean });
+          await ais32Api.decideOrgContext(createdIds[0], {
+            action: "APPROVE",
+            reason: evClean,
+            attestation_confirmed: true,
+            evidence_reference: evClean,
+            evidence_type: "REVIEWED_AUTHORIZATION_EVIDENCE",
+            authoritative_source: "SOC_ADMIN_ATTESTATION",
+          });
         } else {
           await ais32Api.batchDecideOrgContext({
             record_ids: createdIds,
             action: "APPROVE",
             reason: evClean,
             supporting_evidence: evClean,
+            attestation_confirmed: true,
+            evidence_reference: evClean,
+            evidence_type: "REVIEWED_AUTHORIZATION_EVIDENCE",
+            authoritative_source: "SOC_ADMIN_ATTESTATION",
           });
         }
       }
@@ -1645,14 +1675,29 @@ export function Ais32IntelligencePanel({
                 </div>
 
                 {isAdmin && (
-                  <label className="flex items-center gap-2 text-[11px] text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={gapApproveAfterCreate}
-                      onChange={(e) => setGapApproveAfterCreate(e.target.checked)}
-                    />
-                    <span>Approve selected entities immediately with this verified supporting evidence (unselected entities stay OPEN)</span>
-                  </label>
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-2 text-[11px] text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={gapApproveAfterCreate}
+                        onChange={(e) => {
+                          setGapApproveAfterCreate(e.target.checked);
+                          if (!e.target.checked) setGapAttestedConfirmed(false);
+                        }}
+                      />
+                      <span>Approve selected entities immediately with verified supporting evidence (unselected entities stay OPEN)</span>
+                    </label>
+                    {gapApproveAfterCreate && (
+                      <label className="flex items-center gap-2 text-[11px] text-emerald-300 pl-4">
+                        <input
+                          type="checkbox"
+                          checked={gapAttestedConfirmed}
+                          onChange={(e) => setGapAttestedConfirmed(e.target.checked)}
+                        />
+                        <span>Human Attestation: I confirm I inspected the authoritative evidence reference above and attest it supports this scope.</span>
+                      </label>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-800">
@@ -1720,6 +1765,16 @@ export function Ais32IntelligencePanel({
                     placeholder="e.g., CHG-4412, CMDB ticket, or evidence request reason..."
                     className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
                   />
+                  {authConfirmDialog.action === "APPROVE" && (
+                    <label className="flex items-center gap-2 pt-1 text-[11px] text-emerald-300">
+                      <input
+                        type="checkbox"
+                        checked={authConfirmAttested}
+                        onChange={(e) => setAuthConfirmAttested(e.target.checked)}
+                      />
+                      <span>Human Attestation: I confirm I inspected the authoritative evidence reference above and attest it supports this authorization scope.</span>
+                    </label>
+                  )}
                 </div>
                 <div className="flex justify-end gap-2 pt-1 border-t border-slate-800">
                   <button
@@ -3077,14 +3132,29 @@ export function Ais32IntelligencePanel({
                 </div>
 
                 {isAdmin && (
-                  <label className="flex items-center gap-2 text-[11px] text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={gapApproveAfterCreate}
-                      onChange={(e) => setGapApproveAfterCreate(e.target.checked)}
-                    />
-                    <span>Approve selected entities immediately with this verified supporting evidence (unselected entities stay OPEN)</span>
-                  </label>
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-2 text-[11px] text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={gapApproveAfterCreate}
+                        onChange={(e) => {
+                          setGapApproveAfterCreate(e.target.checked);
+                          if (!e.target.checked) setGapAttestedConfirmed(false);
+                        }}
+                      />
+                      <span>Approve selected entities immediately with verified supporting evidence (unselected entities stay OPEN)</span>
+                    </label>
+                    {gapApproveAfterCreate && (
+                      <label className="flex items-center gap-2 text-[11px] text-emerald-300 pl-4">
+                        <input
+                          type="checkbox"
+                          checked={gapAttestedConfirmed}
+                          onChange={(e) => setGapAttestedConfirmed(e.target.checked)}
+                        />
+                        <span>Human Attestation: I confirm I inspected the authoritative evidence reference above and attest it supports this scope.</span>
+                      </label>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-800">
@@ -3152,6 +3222,16 @@ export function Ais32IntelligencePanel({
                     placeholder="e.g., CHG-4412, CMDB ticket, or evidence request reason..."
                     className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"
                   />
+                  {authConfirmDialog.action === "APPROVE" && (
+                    <label className="flex items-center gap-2 pt-1 text-[11px] text-emerald-300">
+                      <input
+                        type="checkbox"
+                        checked={authConfirmAttested}
+                        onChange={(e) => setAuthConfirmAttested(e.target.checked)}
+                      />
+                      <span>Human Attestation: I confirm I inspected the authoritative evidence reference above and attest it supports this authorization scope.</span>
+                    </label>
+                  )}
                 </div>
                 <div className="flex justify-end gap-2 pt-1 border-t border-slate-800">
                   <button

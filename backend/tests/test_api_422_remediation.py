@@ -250,8 +250,9 @@ async def test_submit_review_insufficient_evidence_safeguard(db_session: AsyncSe
 @pytest.mark.asyncio
 async def test_double_blind_isolation(db_session: AsyncSession, async_client: AsyncClient):
     """
-    Test 4: Double-blind review queue isolation.
-    Pending reviews queue must NEVER expose AI verdict or rationale to the analyst.
+    Test 4: Double-blind review queue isolation + FND-02 fail-closed tenant check.
+    Unassigned (customer=None) analysts must NOT see DEFAULT incidents; tenant-assigned
+    analysts receive only their tenant's pending queue without exposing AI verdicts.
     """
     incident = Incident(
         id=str(uuid.uuid4()),
@@ -260,7 +261,7 @@ async def test_double_blind_isolation(db_session: AsyncSession, async_client: As
         rule_id="PH_RULE_BLIND_TEST",
         event_type="PH_RULE_BLIND_TEST",
         severity="HIGH",
-        customer="DEFAULT",
+        customer="CUSTOMER_ALPHA",
         ai_verdict={
             "verdict": "TRUE_POSITIVE",
             "confidence": 0.99,
@@ -270,7 +271,17 @@ async def test_double_blind_isolation(db_session: AsyncSession, async_client: As
     db_session.add(incident)
     await db_session.commit()
 
-    response = await async_client.get("/api/reviews/pending")
+    # Unassigned non-admin (customer=None) must be blocked (fail-closed)
+    unassigned_res = await async_client.get("/api/reviews/pending")
+    assert unassigned_res.status_code == 200
+    assert unassigned_res.json().get("items", []) == []
+
+    # Tenant-scoped analyst receives tenant's blinded incident without AI verdict
+    app.dependency_overrides[get_current_active_user] = lambda: MOCK_TENANT_A_USER
+    try:
+        response = await async_client.get("/api/reviews/pending")
+    finally:
+        app.dependency_overrides[get_current_active_user] = lambda: MOCK_ANALYST
     assert response.status_code == 200
     items = response.json().get("items", [])
     matching = [i for i in items if i["incident_id"] == 104]

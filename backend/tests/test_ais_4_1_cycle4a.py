@@ -347,7 +347,7 @@ async def test_blind_review_seals_sibling_revisions_and_reconciliation_package()
         await db.commit()
 
         # Second independent reviewer MUST NOT see sibling reviewer's revision verdict history
-        second_user = SimpleNamespace(id="u2", username="analyst_2", role="SOC Analyst", is_superuser=False)
+        second_user = SimpleNamespace(id="u2", username="analyst_2", role="SOC Analyst", customer="Demo-SOC", is_superuser=False)
         detail = await GroundTruthCertificationService.get_incident_detail(
             db, "AIS_4_1_DEV20", "8531", second_user
         )

@@ -239,7 +239,7 @@ async def test_organizational_context_types_isolation_approval_expiration_and_an
         # Admin approves -> cache invalidated, ACME matches & authorizes
         with patch.object(OrganizationalContextService, "invalidate_tenant_cache") as mock_inv:
             approved = await OrganizationalContextService.approve_or_revoke_record(
-                db, record_id=pending.id, action="APPROVE", actor_username="soc_admin", is_admin=True, reason="CHG-QUALYS-001"
+                db, record_id=pending.id, action="APPROVE", actor_username="soc_admin", is_admin=True, reason="CHG-QUALYS-001", attestation_confirmed=True
             )
             assert approved.approval_status == "APPROVED"
             assert mock_inv.called
@@ -293,6 +293,7 @@ async def test_organizational_context_types_isolation_approval_expiration_and_an
             valid_until=utc_now() - timedelta(hours=2),
             created_by="soc_admin",
             auto_approve=True,
+            attestation_confirmed=True,
         )
         exp_res = await OrganizationalContextService.resolve_relevant_context(
             db,

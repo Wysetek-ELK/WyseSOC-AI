@@ -243,7 +243,23 @@ def _ip_matches_pattern(ip_str: str, pattern: str) -> bool:
 class OrganizationalContextService:
     """Tenant-isolated, approval-governed organizational knowledge provider."""
 
-    _REDIS_PREFIX = "ais32:org_ctx"
+    _AUTHORITATIVE_SOURCE_SYSTEMS = {
+        "FORTISIEM_CMDB",
+        "FORTISIEM_CMDB_DEVICE_INVENTORY",
+        "FORTISIEM_DOMAIN_INCLUDE_RANGE",
+        "SERVICENOW_CMDB",
+        "VERIFIED_CMDB_SYNC",
+        "VERIFIED_SCANNER_REGISTER",
+        "VERIFIED_IDENTITY_PROVIDER",
+        "VERIFIED_FIREWALL_EXPORT",
+    }
+    _EXPLICIT_DUAL_SIGNOFF_TYPES = {
+        "AUTHORIZED_DATA_TRANSFER",
+        "APPROVED_DATA_TRANSFER",
+        "CUSTOMER_EXCEPTION",
+        "APPROVED_CONFIG_CHANGE",
+        "APPROVED_EXTERNAL_DESTINATION",
+    }
     _INVALID_TENANTS = {
         "",
         "DEFAULT",
@@ -325,16 +341,333 @@ class OrganizationalContextService:
         )
 
     @classmethod
+    def evaluate_dual_signoff_requirement(
+        cls,
+        *,
+        context_type: str,
+        match_pattern: str = "",
+        metadata_json: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[bool, Optional[str]]:
+        """
+        Backend risk-based maker-checker policy (FND-15 / Phase 1a Sec 6B).
+        Clients can escalate dual-signoff via metadata, never disable policy-mandated dual-signoff.
+        """
+        ctype_u = str(context_type or "").upper().strip()
+        meta = dict(metadata_json or {})
+        pat = str(match_pattern or "").strip()
+        if ctype_u in cls._EXPLICIT_DUAL_SIGNOFF_TYPES:
+            return True, f"High-risk authorization type '{ctype_u}' mandates independent dual-signoff."
+        if pat == "*":
+            return True, "Wildcard match_pattern '*' mandates independent dual-signoff."
+        if "/" in pat:
+            try:
+                net = ipaddress.ip_network(pat, strict=False)
+                if (net.version == 4 and net.prefixlen <= 16) or (net.version == 6 and net.prefixlen <= 48):
+                    return True, f"Broad network scope '{pat}' mandates independent dual-signoff."
+            except ValueError:
+                pass
+        if meta.get("historical_applicability") is True:
+            return True, "Retroactive historical applicability mandates independent dual-signoff."
+        if str(meta.get("risk_tier") or "").upper().strip() in ("HIGH", "CRITICAL"):
+            return True, "High-risk tier authorization mandates independent dual-signoff."
+        if bool(meta.get("requires_dual_signoff")):
+            return True, "Explicitly flagged dual-signoff requirement."
+        return False, None
+
+    @classmethod
+    def _extract_provenance_input(
+        cls,
+        *,
+        metadata_json: Optional[Dict[str, Any]],
+        source_system: str = "",
+        reason: str = "",
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
+    ) -> Dict[str, str]:
+        meta = dict(metadata_json or {})
+        ref = (
+            str(evidence_reference or "").strip()
+            or str(meta.get("evidence_reference") or "").strip()
+            or str(meta.get("supporting_evidence") or "").strip()
+            or str(meta.get("change_ticket") or "").strip()
+            or str(reason or "").strip()
+        )
+        ev_type = (
+            str(evidence_type or "").strip()
+            or str(meta.get("evidence_type") or "").strip()
+        )
+        auth_src = (
+            str(authoritative_source or "").strip()
+            or str(meta.get("authoritative_source") or "").strip()
+            or str(source_system or "").strip()
+        )
+        return {
+            "evidence_reference": ref,
+            "evidence_type": ev_type,
+            "authoritative_source": auth_src,
+        }
+
+    @classmethod
+    async def is_method_a_authoritative_verified(
+        cls,
+        db: AsyncSession,
+        *,
+        customer: str,
+        context_type: str,
+        match_pattern: str,
+        metadata_json: Optional[Dict[str, Any]],
+        source_system: str,
+        reason: str = "",
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
+    ) -> Tuple[bool, Optional[str]]:
+        """
+        Method A (Authoritative Source Verification): validates evidence against trusted
+        backend integration/CMDB/dependency state rather than accepting unverified strings.
+        """
+        meta = dict(metadata_json or {})
+        prov = cls._extract_provenance_input(
+            metadata_json=meta,
+            source_system=source_system,
+            reason=reason,
+            evidence_type=evidence_type,
+            authoritative_source=authoritative_source,
+            evidence_reference=evidence_reference,
+        )
+        ref = prov["evidence_reference"]
+        auth_src_u = prov["authoritative_source"].upper().strip()
+        if not cls._has_valid_evidence({"supporting_evidence": ref}, reason=ref):
+            return False, None
+
+        # 1. Verified FortiSIEM RuleDependency membership match for tenant (or GLOBAL)
+        pat_clean = str(match_pattern or "").strip()
+        if pat_clean and auth_src_u in cls._AUTHORITATIVE_SOURCE_SYSTEMS | {"FORTISIEM_DEPENDENCY", "VERIFIED_CMDB_REGISTER"}:
+            from app.models.rule_versioning import RuleDependency
+            dep_rows = (
+                await db.execute(
+                    select(RuleDependency).where(
+                        RuleDependency.organization_scope.in_([customer, "GLOBAL"]),
+                        RuleDependency.membership_available.is_(True),
+                    )
+                )
+            ).scalars().all()
+            dep_group_target = str(meta.get("dependency_group_name") or "").strip().lower()
+            for dep in dep_rows:
+                if str(getattr(dep, "resolution_status", "") or "").upper() not in ("RESOLVED", "VERIFIED", "APPROVED"):
+                    if str(getattr(dep, "approval_state", "") or "").upper() not in ("APPROVED", "VERIFIED", "CERTIFIED"):
+                        continue
+                members = [str(m).strip() for m in (getattr(dep, "members_json", None) or []) if str(m).strip()]
+                gname = str(getattr(dep, "dependency_identifier", "") or "").strip().lower()
+                if dep_group_target and gname == dep_group_target and (pat_clean in members or any(_ip_matches_pattern(pat_clean, m) for m in members)):
+                    return True, f"Verified RuleDependency '{dep.dependency_identifier}'"
+                if any(pat_clean.lower() == m.lower() or _ip_matches_pattern(pat_clean, m) for m in members):
+                    return True, f"Verified RuleDependency '{dep.dependency_identifier}'"
+
+            # 2. Verified authoritative CMDB / domain record already approved in tenant registry
+            parent_rows = (
+                await db.execute(
+                    select(OrganizationalContextRecord).where(
+                        OrganizationalContextRecord.customer == customer,
+                        OrganizationalContextRecord.approval_status == "APPROVED",
+                        OrganizationalContextRecord.verification_status == "VERIFIED",
+                        OrganizationalContextRecord.source_system.in_(list(cls._AUTHORITATIVE_SOURCE_SYSTEMS)),
+                    )
+                )
+            ).scalars().all()
+            for pr in parent_rows:
+                pr_pat = str(pr.match_pattern or "").strip()
+                if pat_clean and pr_pat and (
+                    pat_clean.lower() == pr_pat.lower()
+                    or _ip_matches_pattern(pat_clean, pr_pat)
+                    or _ip_matches_pattern(pr_pat, pat_clean)
+                ):
+                    return True, f"Verified authoritative CMDB parent '{pr.id}'"
+
+        return False, None
+
+    @classmethod
+    def has_verified_structured_provenance(
+        cls,
+        rec: OrganizationalContextRecord,
+    ) -> Tuple[bool, Optional[str]]:
+        """
+        Checks whether an existing record carries trusted backend-verified structured provenance
+        (Method A authoritative source or Method B authorized human attestation).
+        Unverified legacy APPROVED records fail safely without silent DB deletion (Phase 1a Sec 5).
+        """
+        meta = dict(rec.metadata_json or {})
+        auth_cls = cls.classify_authorization_classification(rec.context_type, meta)
+        if auth_cls != "EXPLICIT_AUTHORIZATION":
+            return True, None
+        prov = meta.get("evidence_provenance")
+        if not isinstance(prov, dict):
+            return False, "Unverified legacy authorization lacks structured evidence_provenance — requires revalidation."
+        ver_status = str(prov.get("verification_status") or "").upper().strip()
+        ver_method = str(prov.get("verification_method") or "").upper().strip()
+        ver_by = str(prov.get("verified_by") or prov.get("attested_by") or rec.approved_by or "").strip()
+        ver_ts = str(prov.get("verification_timestamp") or "").strip()
+        ev_ref = str(prov.get("evidence_reference") or "").strip()
+        auth_src = str(prov.get("authoritative_source") or "").strip()
+        ev_type = str(prov.get("evidence_type") or "").strip()
+        prov_tenant = str(prov.get("tenant_ownership") or "").strip()
+        if ver_status != "VERIFIED" or ver_method not in ("AUTHORITATIVE_SOURCE", "HUMAN_ATTESTATION"):
+            return False, "Authorization provenance is not backend-verified via Method A or Method B."
+        if not ver_by or not ver_ts or not auth_src or not ev_type:
+            return False, "Incomplete structured provenance metadata (verified_by/timestamp/source/type)."
+        if not cls._has_valid_evidence(meta, reason=ev_ref):
+            return False, "Missing or placeholder provenance evidence reference."
+        if prov_tenant and prov_tenant != str(rec.customer or "").strip():
+            return False, "Cross-tenant provenance mismatch quarantined."
+        return True, None
+
+    @staticmethod
+    def _stamp_verified_provenance(
+        *,
+        meta: Dict[str, Any],
+        customer: str,
+        context_type: str,
+        match_pattern: str,
+        actor_username: str,
+        verification_method: str,
+        evidence_type: str,
+        authoritative_source: str,
+        evidence_reference: str,
+        valid_until: Optional[datetime],
+        now_utc: datetime,
+        method_a_detail: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        updated = dict(meta or {})
+        rule_scope = [str(x).strip() for x in (updated.get("allowed_rules") or []) if str(x).strip()]
+        if not rule_scope and updated.get("rule_id"):
+            rule_scope = [str(updated["rule_id"]).strip()]
+        prov_payload = {
+            "evidence_type": evidence_type,
+            "authoritative_source": authoritative_source,
+            "evidence_reference": evidence_reference,
+            "tenant_ownership": customer,
+            "verification_method": verification_method,
+            "verification_status": "VERIFIED",
+            "verified_by": actor_username,
+            "attested_by": actor_username if verification_method == "HUMAN_ATTESTATION" else None,
+            "verification_timestamp": now_utc.isoformat(),
+            "applicable_scope": {
+                "entity": match_pattern,
+                "context_type": context_type,
+                "allowed_rules": rule_scope,
+            },
+            "evidence_valid_until": valid_until.isoformat() if valid_until else None,
+            "historical_period_verified": bool(updated.get("historical_period_verified", False)),
+        }
+        if method_a_detail:
+            prov_payload["authoritative_verification_detail"] = method_a_detail
+        updated["evidence_provenance"] = prov_payload
+        updated["evidence_type"] = evidence_type
+        updated["authoritative_source"] = authoritative_source
+        updated["evidence_reference"] = evidence_reference
+        updated["supporting_evidence"] = evidence_reference
+        updated["verification_method"] = verification_method
+        updated["verification_timestamp"] = now_utc.isoformat()
+        updated["verified_by"] = actor_username
+        return updated
+
+    @classmethod
     def _has_valid_evidence(cls, metadata_json: Optional[Dict[str, Any]], reason: str = "") -> bool:
         meta = dict(metadata_json or {})
         candidates = [
             str(reason or "").strip(),
             str(meta.get("supporting_evidence") or "").strip(),
             str(meta.get("evidence_reference") or "").strip(),
-            str(meta.get("authoritative_evidence_source") or "").strip(),
             str(meta.get("change_ticket") or "").strip(),
         ]
         return any(len(ev) >= 3 and ev.lower() not in cls._PLACEHOLDER_EVIDENCE for ev in candidates)
+
+    @classmethod
+    async def _validate_approval_readiness_async(
+        cls,
+        db: AsyncSession,
+        *,
+        context_type: str,
+        customer: str,
+        match_pattern: str = "",
+        source_system: str = "",
+        metadata_json: Optional[Dict[str, Any]],
+        reason: str = "",
+        is_admin: bool = False,
+        actor_username: str = "",
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
+    ) -> Tuple[str, Dict[str, str], Optional[str]]:
+        """
+        Enforces fail-closed tenant ownership and structured Method A / Method B
+        evidence provenance for EXPLICIT_AUTHORIZATION approvals (FND-03 / Phase 1a Sec 4).
+        A valid-looking ticket string alone without Method A backing or Method B attestation is rejected.
+        Returns (verification_method, normalized_prov_input, method_a_detail).
+        """
+        meta = dict(metadata_json or {})
+        cust_u = str(customer or "").strip().upper()
+        if bool(meta.get("ownership_ambiguous")) or cust_u in cls._INVALID_TENANTS:
+            raise ValueError(
+                "Cannot approve organizational context record with ambiguous tenant ownership or unassigned customer; assign a verified single tenant first."
+            )
+        prov_in = cls._extract_provenance_input(
+            metadata_json=meta,
+            source_system=source_system,
+            reason=reason,
+            evidence_type=evidence_type,
+            authoritative_source=authoritative_source,
+            evidence_reference=evidence_reference,
+        )
+        auth_cls = cls.classify_authorization_classification(context_type, meta)
+        if auth_cls != "EXPLICIT_AUTHORIZATION":
+            ev_t = prov_in["evidence_type"] or "INVENTORY_OR_POLICY_METADATA"
+            auth_s = prov_in["authoritative_source"] or source_system or "MANUAL_ADMIN"
+            ev_r = prov_in["evidence_reference"] or reason or f"{context_type}:{match_pattern}"
+            return "HUMAN_ATTESTATION", {"evidence_type": ev_t, "authoritative_source": auth_s, "evidence_reference": ev_r}, None
+
+        ref = prov_in["evidence_reference"]
+        if not cls._has_valid_evidence({"supporting_evidence": ref}, reason=ref):
+            raise ValueError(
+                "Approving EXPLICIT_AUTHORIZATION requires a non-placeholder authoritative supporting evidence reference (minimum 3 characters)."
+            )
+
+        # Method A: Automated trusted backend source verification
+        m_a_ok, m_a_detail = await cls.is_method_a_authoritative_verified(
+            db,
+            customer=customer,
+            context_type=context_type,
+            match_pattern=match_pattern,
+            metadata_json=meta,
+            source_system=source_system,
+            reason=reason,
+            evidence_type=prov_in["evidence_type"],
+            authoritative_source=prov_in["authoritative_source"],
+            evidence_reference=ref,
+        )
+        if m_a_ok:
+            ev_t = prov_in["evidence_type"] or "INTEGRATION_CMDB_RECORD"
+            auth_s = prov_in["authoritative_source"] or source_system or "FORTISIEM_CMDB"
+            return "AUTHORITATIVE_SOURCE", {"evidence_type": ev_t, "authoritative_source": auth_s, "evidence_reference": ref}, m_a_detail
+
+        # Method B: Controlled authorized human attestation
+        attested = bool(
+            attestation_confirmed
+            or meta.get("human_attestation_confirmed")
+            or meta.get("attestation_confirmed")
+        )
+        if not attested or not is_admin or not str(actor_username or "").strip():
+            raise ValueError(
+                f"Unverified evidence reference '{ref}' cannot grant explicit authorization: "
+                "requires either Method A trusted backend integration verification or Method B explicit authorized reviewer attestation."
+            )
+        ev_t = prov_in["evidence_type"] or "REVIEWED_AUTHORIZATION_EVIDENCE"
+        auth_s = prov_in["authoritative_source"] or "SOC_ADMIN_ATTESTATION"
+        if ev_t.lower() in cls._PLACEHOLDER_EVIDENCE or auth_s.lower() in cls._PLACEHOLDER_EVIDENCE:
+            raise ValueError("Method B attestation requires non-placeholder evidence_type and authoritative_source.")
+        return "HUMAN_ATTESTATION", {"evidence_type": ev_t, "authoritative_source": auth_s, "evidence_reference": ref}, None
 
     @classmethod
     def _validate_approval_readiness(
@@ -345,10 +678,7 @@ class OrganizationalContextService:
         metadata_json: Optional[Dict[str, Any]],
         reason: str = "",
     ) -> None:
-        """
-        Enforces non-ambiguous tenant ownership and mandatory non-placeholder supporting evidence
-        for every EXPLICIT_AUTHORIZATION approval regardless of source_system or auto_approve (FND-03).
-        """
+        """Legacy synchronous readiness guard retained for internal callers."""
         meta = dict(metadata_json or {})
         cust_u = str(customer or "").strip().upper()
         if bool(meta.get("ownership_ambiguous")) or cust_u in cls._INVALID_TENANTS:
@@ -396,7 +726,12 @@ class OrganizationalContextService:
         metadata_json: Optional[Dict[str, Any]] = None,
         created_by: str = "admin",
         auto_approve: bool = False,
+        is_admin: bool = True,
         verification_status: Optional[str] = None,
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
     ) -> OrganizationalContextRecord:
         ctype = str(context_type or "").upper().strip()
         if ctype not in ALL_SUPPORTED_CONTEXT_TYPES:
@@ -429,18 +764,68 @@ class OrganizationalContextService:
 
         now = utc_now()
         meta_clean = dict(metadata_json or {})
+        # Never trust client-supplied provenance or verification status badges
+        meta_clean.pop("evidence_provenance", None)
+        meta_clean.pop("verification_status", None)
+        meta_clean.pop("verified_by", None)
+        meta_clean.pop("attested_by", None)
+        meta_clean.pop("verification_timestamp", None)
+        policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
+            context_type=ctype,
+            match_pattern=pat,
+            metadata_json=meta_clean,
+        )
+        meta_clean["requires_dual_signoff"] = policy_dual
+        if policy_dual_reason:
+            meta_clean["dual_signoff_policy_reason"] = policy_dual_reason
+
         if auto_approve:
-            cls._validate_approval_readiness(
+            if not is_admin:
+                raise PermissionError("Only Administrators may auto-approve organizational context records.")
+            if policy_dual and cls.classify_authorization_classification(ctype, meta_clean) == "EXPLICIT_AUTHORIZATION":
+                raise PermissionError(
+                    f"Separation of duties violation: {policy_dual_reason or 'Dual-signoff authorization'} Cannot auto_approve by creator."
+                )
+            v_method, prov_in, m_a_detail = await cls._validate_approval_readiness_async(
+                db,
                 context_type=ctype,
                 customer=cust,
+                match_pattern=pat,
+                source_system=source_system,
                 metadata_json=meta_clean,
                 reason=str(meta_clean.get("verification_reason") or ""),
+                is_admin=is_admin,
+                actor_username=created_by,
+                attestation_confirmed=bool(
+                    attestation_confirmed
+                    or meta_clean.get("human_attestation_confirmed")
+                    or meta_clean.get("attestation_confirmed")
+                ),
+                evidence_type=evidence_type,
+                authoritative_source=authoritative_source,
+                evidence_reference=evidence_reference,
             )
-        eff_ver_status = (
-            "VERIFIED"
-            if auto_approve
-            else (str(verification_status or "VERIFIED").upper().strip() or "VERIFIED")
-        )
+            meta_clean = cls._stamp_verified_provenance(
+                meta=meta_clean,
+                customer=cust,
+                context_type=ctype,
+                match_pattern=pat,
+                actor_username=created_by,
+                verification_method=v_method,
+                evidence_type=prov_in["evidence_type"],
+                authoritative_source=prov_in["authoritative_source"],
+                evidence_reference=prov_in["evidence_reference"],
+                valid_until=valid_until,
+                now_utc=now,
+                method_a_detail=m_a_detail,
+            )
+            eff_ver_status = "VERIFIED"
+        else:
+            eff_ver_status = (
+                "PROPOSED"
+                if src_u == "AUTO_DISCOVERY_PROPOSAL" or str(verification_status or "").upper().strip() == "PROPOSED"
+                else "PENDING_VERIFICATION"
+            )
         rec = OrganizationalContextRecord(
             customer=cust,
             context_type=ctype,
@@ -456,7 +841,7 @@ class OrganizationalContextService:
             valid_from=valid_from,
             valid_until=valid_until,
             record_version=1,
-            metadata_json=dict(metadata_json or {}),
+            metadata_json=meta_clean,
             created_by=created_by,
         )
         db.add(rec)
@@ -495,6 +880,10 @@ class OrganizationalContextService:
         reason: str = "",
         expected_record_version: Optional[int] = None,
         commit: bool = True,
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
     ) -> OrganizationalContextRecord:
         rec = (
             await db.execute(
@@ -534,17 +923,49 @@ class OrganizationalContextService:
                 now_naive = now_utc.replace(tzinfo=None) if getattr(now_utc, "tzinfo", None) else now_utc
                 if vu_naive <= now_naive:
                     raise ValueError("Cannot approve an already expired organizational context record.")
-            if bool(meta_cur.get("requires_dual_signoff")) and rec.created_by == actor_username:
-                raise PermissionError("Separation of duties violation: creator cannot self-approve a dual-signoff authorization.")
-            cls._validate_approval_readiness(
+            policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
+                context_type=rec.context_type,
+                match_pattern=rec.match_pattern,
+                metadata_json=meta_cur,
+            )
+            if policy_dual:
+                meta_cur["requires_dual_signoff"] = True
+                if policy_dual_reason:
+                    meta_cur["dual_signoff_policy_reason"] = policy_dual_reason
+            if policy_dual and rec.created_by == actor_username:
+                raise PermissionError(
+                    f"Separation of duties violation: {policy_dual_reason or 'creator cannot self-approve a dual-signoff authorization.'}"
+                )
+            v_method, prov_in, m_a_detail = await cls._validate_approval_readiness_async(
+                db,
                 context_type=rec.context_type,
                 customer=rec.customer,
+                match_pattern=rec.match_pattern,
+                source_system=rec.source_system,
                 metadata_json=meta_cur,
                 reason=reason,
+                is_admin=is_admin,
+                actor_username=actor_username,
+                attestation_confirmed=attestation_confirmed,
+                evidence_type=evidence_type,
+                authoritative_source=authoritative_source,
+                evidence_reference=evidence_reference,
             )
-            if reason and not meta_cur.get("supporting_evidence") and cls._has_valid_evidence({"supporting_evidence": reason}):
-                meta_cur["supporting_evidence"] = str(reason).strip()
-                rec.metadata_json = meta_cur
+            meta_cur = cls._stamp_verified_provenance(
+                meta=meta_cur,
+                customer=rec.customer,
+                context_type=rec.context_type,
+                match_pattern=rec.match_pattern,
+                actor_username=actor_username,
+                verification_method=v_method,
+                evidence_type=prov_in["evidence_type"],
+                authoritative_source=prov_in["authoritative_source"],
+                evidence_reference=prov_in["evidence_reference"],
+                valid_until=rec.valid_until,
+                now_utc=now_utc,
+                method_a_detail=m_a_detail,
+            )
+            rec.metadata_json = meta_cur
             rec.approval_status = "APPROVED"
             rec.verification_status = "VERIFIED"
             rec.approved_by = actor_username
@@ -668,7 +1089,21 @@ class OrganizationalContextService:
                 rec.valid_until = valid_until
         if metadata_json is not None:
             merged_meta = dict(rec.metadata_json or {})
-            merged_meta.update(metadata_json)
+            clean_patch = dict(metadata_json)
+            clean_patch.pop("evidence_provenance", None)
+            clean_patch.pop("verification_status", None)
+            clean_patch.pop("verified_by", None)
+            clean_patch.pop("attested_by", None)
+            clean_patch.pop("verification_timestamp", None)
+            merged_meta.update(clean_patch)
+            policy_dual, policy_dual_reason = cls.evaluate_dual_signoff_requirement(
+                context_type=rec.context_type,
+                match_pattern=rec.match_pattern,
+                metadata_json=merged_meta,
+            )
+            merged_meta["requires_dual_signoff"] = policy_dual
+            if policy_dual_reason:
+                merged_meta["dual_signoff_policy_reason"] = policy_dual_reason
             rec.metadata_json = merged_meta
 
         if rec.approval_status == "APPROVED":
@@ -676,6 +1111,12 @@ class OrganizationalContextService:
             rec.verification_status = "PROPOSED"
             rec.approved_by = None
             rec.approved_at = None
+            rev_meta = dict(rec.metadata_json or {})
+            if isinstance(rev_meta.get("evidence_provenance"), dict):
+                prov_copy = dict(rev_meta["evidence_provenance"])
+                prov_copy["verification_status"] = "REVALIDATION_REQUIRED"
+                rev_meta["evidence_provenance"] = prov_copy
+                rec.metadata_json = rev_meta
         rec.record_version += 1
 
         db.add(rec)
@@ -995,21 +1436,32 @@ class OrganizationalContextService:
                     (ctype_u in _AUTH_ELIGIBLE_CONTEXT_TYPES or service_acct_scoped)
                     and ctype_u not in _NON_AUTHORIZING_INFRA_TYPES
                 )
-                # Conservative eligibility guard (Section 15) + empty-scope guard + historical applicability
+                # Conservative eligibility & structured provenance guard (Sec 5) + bounded-scope + historical applicability (Sec 6A)
                 has_concrete_pat = bool(pat_l and pat_l != "*")
                 has_bounded_scope = bool(has_explicit_scope or has_concrete_pat)
-                legacy_evidence_ok = (not is_auth_candidate) or cls._has_valid_evidence(rec_meta)
-                rec_created_cmp = _naive_utc(getattr(rec, "created_at", None))
+                legacy_evidence_ok, legacy_prov_msg = cls.has_verified_structured_provenance(rec)
+                if not is_auth_candidate:
+                    legacy_evidence_ok, legacy_prov_msg = True, None
+
+                hist_applies = bool(rec_meta.get("historical_applicability", False))
+                eff_start_cmp = _naive_utc(rec.valid_from) or _naive_utc(rec.approved_at) or _naive_utc(getattr(rec, "created_at", None))
                 hist_ok = True
+                hist_reason: Optional[str] = None
                 if (
                     is_auth_candidate
                     and incident_timestamp is not None
-                    and rec_meta.get("historical_applicability") is False
-                    and rec_created_cmp is not None
+                    and eff_start_cmp is not None
                     and now_cmp is not None
-                    and now_cmp < rec_created_cmp
+                    and now_cmp < eff_start_cmp
                 ):
-                    hist_ok = False
+                    prov_dict = rec_meta.get("evidence_provenance") if isinstance(rec_meta.get("evidence_provenance"), dict) else {}
+                    hist_verified = bool(prov_dict.get("historical_period_verified")) or (
+                        rec.valid_from is not None and _naive_utc(rec.valid_from) is not None and _naive_utc(rec.valid_from) <= now_cmp
+                    )
+                    if not (hist_applies and hist_verified):
+                        hist_ok = False
+                        hist_reason = "Historical applicability denied: authorization effective window does not cover earlier incident time."
+
                 grants_auth = (
                     is_auth_candidate
                     and in_scope
@@ -1028,6 +1480,9 @@ class OrganizationalContextService:
                     rule_scope_list = [str(rec_meta["rule_id"]).strip()]
                 applicability_scope = "RULE_SPECIFIC" if rule_scope_list else "TENANT_WIDE"
                 auth_class = cls.classify_authorization_classification(rec.context_type, rec_meta)
+                if is_auth_candidate and not legacy_evidence_ok:
+                    auth_class = "UNVERIFIED_LEGACY_REVALIDATION_REQUIRED"
+                prov_dict = rec_meta.get("evidence_provenance") if isinstance(rec_meta.get("evidence_provenance"), dict) else {}
 
                 matched.append(
                     {
@@ -1036,8 +1491,11 @@ class OrganizationalContextService:
                         "context_type": rec.context_type,
                         "context_value": rec.context_value,
                         "source_system": rec.source_system,
-                        "authoritative_evidence_source": rec_meta.get("authoritative_evidence_source") or rec.source_system,
-                        "evidence_reference": rec_meta.get("evidence_reference") or rec_meta.get("supporting_evidence") or rec.source_system,
+                        "authoritative_evidence_source": prov_dict.get("authoritative_source") or rec_meta.get("authoritative_evidence_source") or rec.source_system,
+                        "evidence_reference": prov_dict.get("evidence_reference") or rec_meta.get("evidence_reference") or rec_meta.get("supporting_evidence") or rec.source_system,
+                        "evidence_type": prov_dict.get("evidence_type") or rec_meta.get("evidence_type"),
+                        "verification_method": prov_dict.get("verification_method") or rec_meta.get("verification_method"),
+                        "verified_by": prov_dict.get("verified_by") or rec_meta.get("verified_by") or rec.approved_by,
                         "approving_authority": rec_meta.get("approving_authority") or rec.approved_by,
                         "approval_owner": rec_meta.get("approval_owner") or rec_meta.get("approving_authority") or rec.approved_by,
                         "verification_status": rec.verification_status,
@@ -1047,11 +1505,16 @@ class OrganizationalContextService:
                         "applicability_scope": applicability_scope,
                         "applicable_rules": rule_scope_list,
                         "in_scope": in_scope,
-                        "scope_limitation": scope_msg or ("Ambiguous ownership quarantined" if ownership_ambiguous else ("Requires verified change ticket" if requires_ticket else None)),
+                        "scope_limitation": (
+                            scope_msg
+                            or legacy_prov_msg
+                            or hist_reason
+                            or ("Ambiguous ownership quarantined" if ownership_ambiguous else ("Requires verified change ticket" if requires_ticket else None))
+                        ),
                         "grants_authorization": grants_auth,
                         "authorization_classification": auth_class,
-                        "historical_applicability": bool(rec_meta.get("historical_applicability", True)),
-                        "verification_timestamp": rec.approved_at.isoformat() if rec.approved_at else (rec.updated_at.isoformat() if rec.updated_at else None),
+                        "historical_applicability": hist_applies,
+                        "verification_timestamp": prov_dict.get("verification_timestamp") or (rec.approved_at.isoformat() if rec.approved_at else (rec.updated_at.isoformat() if rec.updated_at else None)),
                         "match_reason": hit_reason,
                         "effective_date": rec.valid_from.isoformat() if rec.valid_from else None,
                         "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
@@ -1187,10 +1650,15 @@ class OrganizationalContextService:
                     metadata_json=dict(row.get("metadata_json") or {}),
                     created_by=actor_username,
                     auto_approve=auto_app,
+                    is_admin=is_admin,
+                    attestation_confirmed=bool(row.get("attestation_confirmed")),
+                    evidence_type=row.get("evidence_type"),
+                    authoritative_source=row.get("authoritative_source"),
+                    evidence_reference=row.get("evidence_reference"),
                 )
                 created += 1
                 created_ids.append(rec.id)
-            except ValueError as ve:
+            except (ValueError, PermissionError) as ve:
                 if "Duplicate" in str(ve):
                     skipped += 1
                 else:
@@ -1945,10 +2413,14 @@ class OrganizationalContextService:
         is_admin: bool = False,
         reason: str = "",
         supporting_evidence: str = "",
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Evidence-backed batch approval/rejection/evidence-request for compatible records within ONE tenant.
-        Enforces strict same-tenant boundary and never auto-approves unsupported EXPLICIT_AUTHORIZATION records.
+        Enforces strict same-tenant boundary, Method A/B provenance, and atomic SAVEPOINT rollback.
         """
         if not is_admin:
             raise PermissionError("Only Administrators may execute batch organizational context decisions.")
@@ -1977,7 +2449,7 @@ class OrganizationalContextService:
         if act_u not in ("APPROVE", "REJECT", "REQUEST_EVIDENCE"):
             raise ValueError("Batch action must be APPROVE, REJECT, or REQUEST_EVIDENCE.")
 
-        ev_text = str(supporting_evidence or reason or "").strip()
+        ev_text = str(evidence_reference or supporting_evidence or reason or "").strip()
         updated: List[Dict[str, Any]] = []
         async with db.begin_nested():
             for rec in rows:
@@ -2000,6 +2472,10 @@ class OrganizationalContextService:
                     is_admin=is_admin,
                     reason=ev_text,
                     commit=False,
+                    attestation_confirmed=attestation_confirmed,
+                    evidence_type=evidence_type,
+                    authoritative_source=authoritative_source,
+                    evidence_reference=evidence_reference,
                 )
                 updated.append({
                     "id": updated_rec.id,
@@ -2027,4 +2503,62 @@ class OrganizationalContextService:
             "processed_count": len(updated),
             "items": updated,
             "manual_action_reconciliation": reconcile_res,
+        }
+
+    @classmethod
+    async def build_legacy_revalidation_groups(
+        cls,
+        db: AsyncSession,
+        *,
+        customer: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Groups existing APPROVED EXPLICIT_AUTHORIZATION records lacking verified structured
+        provenance by (tenant, authorization_type, entity_pattern, applicable_scope) without
+        mutating legacy rows or generating per-incident duplicate tasks (Phase 1a Sec 5).
+        """
+        stmt = select(OrganizationalContextRecord).where(
+            OrganizationalContextRecord.approval_status == "APPROVED"
+        )
+        if customer:
+            stmt = stmt.where(OrganizationalContextRecord.customer == customer)
+        rows = (await db.execute(stmt)).scalars().all()
+        groups: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
+        unverified_count = 0
+        for r in rows:
+            ok, reason = cls.has_verified_structured_provenance(r)
+            if ok:
+                continue
+            unverified_count += 1
+            meta = dict(r.metadata_json or {})
+            rules = sorted(str(x).strip() for x in (meta.get("allowed_rules") or []) if str(x).strip())
+            scope_key = ",".join(rules) if rules else "TENANT_WIDE"
+            gkey = (str(r.customer or "DEFAULT"), str(r.context_type), str(r.match_pattern or r.context_value), scope_key)
+            grp = groups.setdefault(
+                gkey,
+                {
+                    "tenant": gkey[0],
+                    "authorization_type": gkey[1],
+                    "entity_pattern": gkey[2],
+                    "applicable_scope": rules or ["TENANT_WIDE"],
+                    "record_ids": [],
+                    "reasons": set(),
+                },
+            )
+            grp["record_ids"].append(r.id)
+            if reason:
+                grp["reasons"].add(reason)
+        items = [
+            {
+                **{k: v for k, v in g.items() if k != "reasons"},
+                "record_count": len(g["record_ids"]),
+                "reasons": sorted(g["reasons"]),
+            }
+            for g in groups.values()
+        ]
+        return {
+            "total_approved_inspected": len(rows),
+            "unverified_legacy_count": unverified_count,
+            "consolidated_group_count": len(items),
+            "groups": items,
         }

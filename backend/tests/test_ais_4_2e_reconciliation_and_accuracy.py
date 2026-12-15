@@ -209,7 +209,20 @@ async def test_manual_action_contract_split_brain_and_org_deduplication():
                 source_system="MANUAL_TICKET",
                 valid_from=datetime.utcnow() - timedelta(days=1),
                 valid_until=datetime.utcnow() + timedelta(days=30),
-                metadata_json={"allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"], "supporting_evidence": "CHG-9901"},
+                metadata_json={
+                    "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"],
+                    "supporting_evidence": "CHG-9901",
+                    "evidence_provenance": {
+                        "evidence_type": "CHANGE_TICKET",
+                        "authoritative_source": "SOC_ADMIN_ATTESTATION",
+                        "evidence_reference": "CHG-9901",
+                        "tenant_ownership": "Demo-SOC",
+                        "verification_method": "HUMAN_ATTESTATION",
+                        "verification_status": "VERIFIED",
+                        "verified_by": "admin",
+                        "verification_timestamp": datetime.utcnow().isoformat(),
+                    },
+                },
                 created_by="admin",
             )
         )

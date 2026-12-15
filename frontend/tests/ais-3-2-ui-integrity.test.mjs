@@ -56,6 +56,7 @@ test("Agent Intelligence Studio: hosts Organizational Intelligence Registry on l
   assert.doesNotMatch(panelContent, /setOrgModalOpen/, "Org Context Registry must not be an embedded modal inside rule workspace");
   assert.match(panelContent, /data-testid="multi-entity-gap-onboarding-modal"/, "Multi-entity gap onboarding modal must preserve all proposed entities");
   assert.match(panelContent, /auto_approve:\s*false/, "Frontend must never send auto_approve=true bypass");
+  assert.match(panelContent, /attestation_confirmed:/, "Frontend must explicitly transmit reviewer human attestation flag");
 
   // Ensure button label "View Actual LLM Prompt" appears at most once outside comments/attributes
   const matches = studioContent.match(/>\s*View Actual LLM Prompt\s*</g) || [];

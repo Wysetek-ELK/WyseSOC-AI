@@ -167,6 +167,7 @@ async def test_assisted_onboarding_review_queue_and_batch_guards():
             actor_username="admin",
             is_admin=True,
             supporting_evidence="CHG-4201-APPROVED",
+            attestation_confirmed=True,
         )
         assert app_res["processed_count"] == 2
         await db.refresh(r1)

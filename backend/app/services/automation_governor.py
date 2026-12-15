@@ -39,6 +39,7 @@ class AutomationGovernor:
         global_kill_switch: bool = False,
         prompt_version_id: Optional[str] = None,
         model_identifier: Optional[str] = None,
+        incident_entities: Optional[List[str]] = None,
     ) -> Tuple[bool, Dict[str, Any], List[str]]:
         """
         Evaluates all 12 safety barriers. Returns (is_eligible, barrier_results_dict, failure_reasons).
@@ -204,8 +205,23 @@ class AutomationGovernor:
         if not not_already_closed:
             failures.append(f"Incident {incident_id} was already closed via governed automation (idempotent guard).")
 
-        # 13. Open Organizational Authorization Gap Guard (FND-09 / FND-01)
+        # 13. Open Organizational Authorization Gap Guard (Tenant + Incident + Entity + Activity Specific)
         from app.models.ais32_intelligence import ManualActionItem
+        inc_entity_set = {str(e).strip().lower() for e in (incident_entities or []) if str(e).strip()}
+        if incident is not None:
+            for attr_name in ("source_ip", "reporting_ip", "reporting_device"):
+                val = getattr(incident, attr_name, None)
+                if val and str(val).strip():
+                    inc_entity_set.add(str(val).strip().lower())
+            raw_p = incident.raw_payload if isinstance(getattr(incident, "raw_payload", None), dict) else {}
+            for ev in (raw_p.get("rawEvents") or [])[:15]:
+                if isinstance(ev, dict):
+                    attrs = ev.get("attribute") if isinstance(ev.get("attribute"), dict) else {}
+                    for ak in ("srcIpAddr", "destIpAddr", "hostName", "user"):
+                        av = attrs.get(ak)
+                        if av and str(av).strip():
+                            inc_entity_set.add(str(av).strip().lower())
+
         open_org_gaps = (
             await db.execute(
                 select(ManualActionItem).where(
@@ -215,13 +231,31 @@ class AutomationGovernor:
                 )
             )
         ).scalars().all()
-        blocking_org_gap = any(
-            not g.affected_rules_json or rule_identifier in (g.affected_rules_json or [])
-            for g in open_org_gaps
-        )
+
+        def _gap_blocks_incident(g: ManualActionItem) -> bool:
+            aff_incs = {str(x).strip() for x in (g.affected_incidents_json or []) if str(x).strip()}
+            if str(incident_id).strip() in aff_incs:
+                return True
+            aff_rules = {str(r).strip() for r in (g.affected_rules_json or []) if str(r).strip()}
+            rule_match = (not aff_rules) or (rule_identifier in aff_rules)
+            if not rule_match:
+                return False
+            g_meta = g.metadata_json if isinstance(g.metadata_json, dict) else {}
+            gap_ents = {
+                str(e).strip().lower()
+                for e in (g_meta.get("unresolved_entities") or g_meta.get("observed_entities") or [])
+                if str(e).strip()
+            }
+            if gap_ents and inc_entity_set:
+                return bool(gap_ents & inc_entity_set)
+            if gap_ents and not inc_entity_set:
+                return False
+            return bool(aff_rules and rule_identifier in aff_rules)
+
+        blocking_org_gap = any(_gap_blocks_incident(g) for g in open_org_gaps)
         results["barrier_13_no_open_org_auth_gaps"] = not blocking_org_gap
         if blocking_org_gap:
-            failures.append(f"Open ORGANIZATIONAL_AUTHORIZATION gap exists for tenant '{customer}' / rule '{rule_identifier}'.")
+            failures.append(f"Open ORGANIZATIONAL_AUTHORIZATION gap exists for tenant '{customer}' / rule '{rule_identifier}' / incident '{incident_id}'.")
 
         is_eligible = len(failures) == 0
         return is_eligible, results, failures

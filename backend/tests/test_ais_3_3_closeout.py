@@ -149,6 +149,7 @@ async def test_org_context_scope_prohibited_software_and_incident_timestamp():
             valid_until=now + timedelta(days=5),
             created_by="admin",
             auto_approve=True,
+            attestation_confirmed=True,
         )
         # Prohibited software NEVER authorizes activity
         await OrganizationalContextService.create_context_record(

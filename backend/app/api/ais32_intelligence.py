@@ -97,11 +97,20 @@ class OrgContextCreateRequest(BaseModel):
     valid_until: Optional[datetime] = None
     metadata_json: Dict[str, Any] = Field(default_factory=dict)
     auto_approve: bool = False
+    attestation_confirmed: bool = False
+    evidence_type: Optional[str] = Field(None, max_length=64)
+    authoritative_source: Optional[str] = Field(None, max_length=128)
+    evidence_reference: Optional[str] = Field(None, max_length=512)
 
 
 class OrgContextDecisionRequest(BaseModel):
     action: str  # APPROVE | REJECT | REVOKE | UNKNOWN | REQUEST_EVIDENCE
     reason: str = ""
+    expected_record_version: Optional[int] = Field(None, ge=1)
+    attestation_confirmed: bool = False
+    evidence_type: Optional[str] = Field(None, max_length=64)
+    authoritative_source: Optional[str] = Field(None, max_length=128)
+    evidence_reference: Optional[str] = Field(None, max_length=512)
 
 
 class OrgContextBatchDecisionRequest(BaseModel):
@@ -111,6 +120,10 @@ class OrgContextBatchDecisionRequest(BaseModel):
     action: str = Field(..., pattern="^(APPROVE|REJECT|REQUEST_EVIDENCE)$")
     reason: str = Field("", max_length=1000)
     supporting_evidence: str = Field("", max_length=1000)
+    attestation_confirmed: bool = False
+    evidence_type: Optional[str] = Field(None, max_length=64)
+    authoritative_source: Optional[str] = Field(None, max_length=128)
+    evidence_reference: Optional[str] = Field(None, max_length=512)
 
 
 class OrgContextUpdateRequest(BaseModel):
@@ -800,13 +813,21 @@ async def list_org_context(
                 "epistemic_category": OrganizationalContextService.classify_epistemic_category(
                     r.context_type, r.metadata_json, r.source_system
                 ),
-                "evidence_reference": (r.metadata_json or {}).get("evidence_reference")
+                "evidence_reference": ((r.metadata_json or {}).get("evidence_provenance") or {}).get("evidence_reference")
+                or (r.metadata_json or {}).get("evidence_reference")
                 or (r.metadata_json or {}).get("supporting_evidence")
                 or r.source_system,
+                "evidence_type": ((r.metadata_json or {}).get("evidence_provenance") or {}).get("evidence_type")
+                or (r.metadata_json or {}).get("evidence_type"),
+                "verification_method": ((r.metadata_json or {}).get("evidence_provenance") or {}).get("verification_method")
+                or (r.metadata_json or {}).get("verification_method"),
+                "verified_by": ((r.metadata_json or {}).get("evidence_provenance") or {}).get("verified_by")
+                or r.approved_by,
+                "requires_dual_signoff": bool((r.metadata_json or {}).get("requires_dual_signoff", False)),
                 "approval_owner": (r.metadata_json or {}).get("approval_owner")
                 or (r.metadata_json or {}).get("approving_authority")
                 or r.approved_by,
-                "historical_applicability": bool((r.metadata_json or {}).get("historical_applicability", True)),
+                "historical_applicability": bool((r.metadata_json or {}).get("historical_applicability", False)),
                 "verification_timestamp": r.approved_at.isoformat() if getattr(r, "approved_at", None) else (r.updated_at.isoformat() if getattr(r, "updated_at", None) else None),
                 "created_by": getattr(r, "created_by", None),
                 "created_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
@@ -885,6 +906,11 @@ async def create_org_context(
             metadata_json=req.metadata_json,
             created_by=current_user.username,
             auto_approve=req.auto_approve,
+            is_admin=platform_admin,
+            attestation_confirmed=req.attestation_confirmed,
+            evidence_type=req.evidence_type,
+            authoritative_source=req.authoritative_source,
+            evidence_reference=req.evidence_reference,
         )
         if rec.approval_status == "APPROVED":
             try:
@@ -895,7 +921,9 @@ async def create_org_context(
             except Exception:
                 pass
         CacheService.invalidate_rule_intelligence_caches()
-        return {"id": rec.id, "approval_status": rec.approval_status, "customer": rec.customer}
+        return {"id": rec.id, "approval_status": rec.approval_status, "verification_status": rec.verification_status, "customer": rec.customer}
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -933,6 +961,10 @@ async def batch_decide_org_context(
             is_admin=is_platform_admin(current_user),
             reason=req.reason,
             supporting_evidence=req.supporting_evidence,
+            attestation_confirmed=req.attestation_confirmed,
+            evidence_type=req.evidence_type,
+            authoritative_source=req.authoritative_source,
+            evidence_reference=req.evidence_reference,
         )
         CacheService.invalidate_rule_intelligence_caches()
         return res
@@ -958,6 +990,11 @@ async def decide_org_context(
             actor_customer=getattr(current_user, "customer", None),
             is_admin=is_platform_admin(current_user),
             reason=req.reason,
+            expected_record_version=req.expected_record_version,
+            attestation_confirmed=req.attestation_confirmed,
+            evidence_type=req.evidence_type,
+            authoritative_source=req.authoritative_source,
+            evidence_reference=req.evidence_reference,
         )
         try:
             from app.services.manual_action_center_service import ManualActionCenterService
@@ -1055,6 +1092,21 @@ async def get_org_context_verification_checklist(
         )
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
+
+
+@router.get("/org-context/legacy-revalidation-groups")
+async def get_legacy_revalidation_groups(
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_adjudicator),
+):
+    eff_customer = customer
+    if not is_platform_admin(current_user):
+        scoped_cust = require_explicit_single_tenant(current_user, allow_default=False)
+        if customer and customer != scoped_cust:
+            raise HTTPException(status_code=403, detail="Cross-tenant legacy revalidation inspection denied.")
+        eff_customer = scoped_cust
+    return await OrganizationalContextService.build_legacy_revalidation_groups(db, customer=eff_customer)
 
 
 @router.get("/org-context/{record_id}/audit-history")

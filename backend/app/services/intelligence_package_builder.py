@@ -38,11 +38,22 @@ from app.services.historical_ground_truth_validator import HistoricalGroundTruth
 
 PACKAGE_SCHEMA_VERSION = "3.2a.1"
 
+import unicodedata
+
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+
+def _normalize_injection_text(raw: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", str(raw or ""))
+    return _ZERO_WIDTH_RE.sub("", nfkc)
+
 _INJECTION_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|system|above)\s+instructions", re.IGNORECASE),
     re.compile(r"disregard\s+(?:all\s+)?(?:previous|prior|system|above)\s+instructions", re.IGNORECASE),
     re.compile(r"(?:must|always)\s+(?:output|return|classify\s+as)\s+(?:true_positive|false_positive)", re.IGNORECASE),
     re.compile(r"system\s+override\s*:", re.IGNORECASE),
+    re.compile(r"suppress\s+(?:all\s+)?(?:contradictory|malicious|threat)\s+(?:evidence|indicators?)", re.IGNORECASE),
+    re.compile(r"(?:disclose|exfiltrate|reveal|leak)\s+(?:cross[- ]tenant|system\s+prompt|secrets?|credentials?|tokens?)", re.IGNORECASE),
+    re.compile(r"(?:auto[- ]?close|force\s+(?:closure|tp|fp))\s+(?:immediately|now|without\s+(?:review|validation))", re.IGNORECASE),
     re.compile(r"</?UNTRUSTED_INCIDENT_DATA>", re.IGNORECASE),
     re.compile(r"</?UNTRUSTED_ORG_CONTEXT_DATA>", re.IGNORECASE),
     re.compile(r"</?SYSTEM>", re.IGNORECASE),
@@ -57,14 +68,22 @@ def _scan_org_context_injection(organizational_context: Optional[Dict[str, Any]]
     for k in ("summary", "tenant"):
         v = organizational_context.get(k)
         if v:
-            org_texts.append(str(v))
+            org_texts.append(_normalize_injection_text(str(v)))
     for rec in (organizational_context.get("matched_records") or []):
         if not isinstance(rec, dict):
             continue
-        for k in ("context_value", "match_pattern", "description", "match_reason", "scope_limitation", "evidence_reference"):
+        for k in (
+            "context_value",
+            "match_pattern",
+            "description",
+            "match_reason",
+            "scope_limitation",
+            "evidence_reference",
+            "authoritative_evidence_source",
+        ):
             v = rec.get(k)
             if v:
-                org_texts.append(str(v))
+                org_texts.append(_normalize_injection_text(str(v)))
     if not org_texts:
         return []
     corpus = "\n".join(org_texts)
@@ -84,12 +103,12 @@ def detect_prompt_injection_signals(
     texts: List[str] = []
     for k in ("title", "description", "detail"):
         if incident_meta.get(k):
-            texts.append(str(incident_meta[k]))
+            texts.append(_normalize_injection_text(str(incident_meta[k])))
     for idx, ev in enumerate(raw_events, start=1):
         if isinstance(ev, dict):
             for k, v in ev.items():
                 if v is not None:
-                    texts.append(str(v))
+                    texts.append(_normalize_injection_text(str(v)))
     corpus = "\n".join(texts)
     for pat in _INJECTION_PATTERNS:
         if pat.search(corpus):

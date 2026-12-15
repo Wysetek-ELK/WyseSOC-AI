@@ -5129,6 +5129,10 @@ export const ais32Api = {
     valid_until?: string | null;
     metadata_json?: Record<string, any>;
     auto_approve?: boolean;
+    attestation_confirmed?: boolean;
+    evidence_type?: string;
+    authoritative_source?: string;
+    evidence_reference?: string;
   }): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context`, {
       method: "POST",
@@ -5140,7 +5144,15 @@ export const ais32Api = {
   },
   async decideOrgContext(
     recordId: string,
-    payload: { action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN" | "REQUEST_EVIDENCE"; reason?: string }
+    payload: {
+      action: "APPROVE" | "REJECT" | "REVOKE" | "UNKNOWN" | "REQUEST_EVIDENCE";
+      reason?: string;
+      expected_record_version?: number;
+      attestation_confirmed?: boolean;
+      evidence_type?: string;
+      authoritative_source?: string;
+      evidence_reference?: string;
+    }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/${encodeURIComponent(recordId)}/decision`, {
       method: "POST",
@@ -5161,6 +5173,10 @@ export const ais32Api = {
     action: "APPROVE" | "REJECT" | "REQUEST_EVIDENCE";
     reason?: string;
     supporting_evidence?: string;
+    attestation_confirmed?: boolean;
+    evidence_type?: string;
+    authoritative_source?: string;
+    evidence_reference?: string;
   }): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/batch-decision`, {
       method: "POST",

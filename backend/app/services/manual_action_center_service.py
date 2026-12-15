@@ -239,7 +239,7 @@ class ManualActionCenterService:
             if o.approval_status == "PENDING" or (o.approval_status == "APPROVED" and (o.verification_status != "VERIFIED" or is_expired)):
                 scope_key = ",".join(sorted(str(x) for x in ((o.metadata_json or {}).get("allowed_rules") or []))) or "TENANT_WIDE"
                 org_pending_groups[(o.customer, f"{o.context_type}:{scope_key}")].append(o)
-            elif o.approval_status == "APPROVED" and o.verification_status == "VERIFIED" and not is_expired:
+            elif o.approval_status == "APPROVED" and o.verification_status == "VERIFIED" and not is_expired and OrganizationalContextService.has_verified_structured_provenance(o)[0]:
                 approved_explicit_auth.append(o)
 
         def _entity_covered_by_record(entity_val: str, rec: OrganizationalContextRecord) -> bool:
@@ -943,10 +943,11 @@ class ManualActionCenterService:
                     if r.approval_status != "APPROVED"
                     or r.verification_status != "VERIFIED"
                     or (r.valid_until and r.valid_until < utc_now())
+                    or not OrganizationalContextService.has_verified_structured_provenance(r)[0]
                 ]
                 if len(org_recs) != len(rec_ids) or unapproved:
                     raise ValueError(
-                        "Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved while underlying records remain unapproved/expired."
+                        "Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved while underlying records remain unapproved/expired or lack verified provenance."
                     )
             else:
                 obs_ents = [str(x).strip() for x in (meta_ma.get("observed_entities") or []) if str(x).strip()]
@@ -962,9 +963,13 @@ class ManualActionCenterService:
                             )
                         )
                     ).scalars().all()
-                    if not approved_rows:
+                    verified_rows = [
+                        r for r in approved_rows
+                        if OrganizationalContextService.has_verified_structured_provenance(r)[0]
+                    ]
+                    if not verified_rows:
                         raise ValueError(
-                            f"Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved: no approved {ctype_ma} record exists for '{row.customer}'."
+                            f"Cannot mark ORGANIZATIONAL_AUTHORIZATION resolved: no provenance-verified approved {ctype_ma} record exists for '{row.customer}'."
                         )
 
         now = utc_now()
