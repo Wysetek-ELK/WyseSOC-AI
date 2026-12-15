@@ -158,6 +158,71 @@ class ManualActionResolveRequest(BaseModel):
     notes: str = Field(..., min_length=3, max_length=1000)
 
 
+class TenantProfileUpsertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fortisiem_org_name: str = Field(..., min_length=1, max_length=128)
+    fortisiem_org_id: Optional[str] = Field(None, max_length=64)
+    fortisiem_domain_verified: bool = True
+    business_hours: Optional[str] = Field(None, max_length=128)
+    timezone_name: Optional[str] = Field("UTC", max_length=64)
+    locations: Optional[List[str]] = None
+    operational_environment: Optional[str] = Field(None, max_length=64)
+    internal_ip_ranges: Optional[List[str]] = None
+    network_zones: Optional[List[str]] = None
+    critical_assets: Optional[List[str]] = None
+    vulnerability_scanners: Optional[List[str]] = None
+    firewalls_and_edr: Optional[List[str]] = None
+    identity_accounts: Optional[List[str]] = None
+    business_applications: Optional[List[str]] = None
+    security_policies: Optional[List[str]] = None
+
+
+class TenantDiscoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    since_timestamp: Optional[datetime] = None
+    allow_live_siem_poll: bool = False
+    max_incidents: int = Field(250, ge=1, le=1000)
+    max_events_per_incident: int = Field(50, ge=1, le=200)
+    max_api_requests: int = Field(8, ge=1, le=25)
+    max_proposals: int = Field(200, ge=1, le=500)
+    persist: bool = True
+
+
+class AssistedOnboardingDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: str = Field(..., pattern="^(YES_AUTHORIZED|NO_NOT_AUTHORIZED|UNKNOWN_REQUEST_EVIDENCE|APPROVE|REJECT|REQUEST_EVIDENCE)$")
+    record_id: Optional[str] = None
+    action_id: Optional[str] = None
+    selected_entities: List[str] = Field(default_factory=list)
+    reason: str = Field("", max_length=1000)
+    attestation_confirmed: bool = False
+    evidence_type: Optional[str] = Field(None, max_length=64)
+    authoritative_source: Optional[str] = Field(None, max_length=128)
+    evidence_reference: Optional[str] = Field(None, max_length=512)
+    valid_from: Optional[datetime] = None
+    valid_until: Optional[datetime] = None
+    allowed_targets: Optional[List[str]] = None
+    allowed_ports: Optional[List[str]] = None
+    allowed_rules: Optional[List[str]] = None
+
+
+class HistoricalGapReopenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_ids: List[str] = Field(..., min_length=1)
+    approval_reason: str = Field(..., min_length=5, max_length=1000)
+
+
+class TargetedRecoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer: Optional[str] = None
+    dry_run: bool = True
+
+
 @router.get("/overview")
 async def get_ais32_overview(
     db: AsyncSession = Depends(get_db),
@@ -1886,6 +1951,206 @@ async def resolve_centralized_manual_action(
             current_user=current_user,
             resolution_status=req.resolution_status,
             notes=req.notes,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/tenant-profiles")
+async def list_tenant_profiles(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.tenant_environment_profile_service import TenantEnvironmentProfileService
+    if not is_platform_admin(current_user):
+        require_explicit_single_tenant(current_user, allow_default=False)
+    return await TenantEnvironmentProfileService.list_tenant_profiles_summary(db, current_user=current_user)
+
+
+@router.get("/tenant-profiles/{customer}")
+async def get_tenant_profile(
+    customer: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.tenant_environment_profile_service import TenantEnvironmentProfileService
+    if not is_platform_admin(current_user):
+        require_explicit_single_tenant(current_user, allow_default=False)
+    try:
+        return await TenantEnvironmentProfileService.get_tenant_environment_profile(
+            db, customer=customer, current_user=current_user
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.put("/tenant-profiles/{customer}")
+async def upsert_tenant_profile(
+    customer: str,
+    req: TenantProfileUpsertRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.tenant_environment_profile_service import TenantEnvironmentProfileService
+    try:
+        res = await TenantEnvironmentProfileService.upsert_tenant_profile(
+            db,
+            customer=customer,
+            fortisiem_org_name=req.fortisiem_org_name,
+            fortisiem_org_id=req.fortisiem_org_id,
+            fortisiem_domain_verified=req.fortisiem_domain_verified,
+            business_hours=req.business_hours,
+            timezone_name=req.timezone_name,
+            locations=req.locations,
+            operational_environment=req.operational_environment,
+            internal_ip_ranges=req.internal_ip_ranges,
+            network_zones=req.network_zones,
+            critical_assets=req.critical_assets,
+            vulnerability_scanners=req.vulnerability_scanners,
+            firewalls_and_edr=req.firewalls_and_edr,
+            identity_accounts=req.identity_accounts,
+            business_applications=req.business_applications,
+            security_policies=req.security_policies,
+            actor_username=current_user.username,
+            actor_customer=getattr(current_user, "customer", None),
+            is_admin=is_platform_admin(current_user),
+        )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/tenant-profiles/{customer}/discover")
+async def discover_tenant_environment_profile(
+    customer: str,
+    req: TenantDiscoveryRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.tenant_discovery_service import TenantDiscoveryService
+    try:
+        res = await TenantDiscoveryService.discover_tenant_environment(
+            db,
+            customer=customer,
+            since_timestamp=req.since_timestamp,
+            allow_live_siem_poll=req.allow_live_siem_poll,
+            max_incidents=req.max_incidents,
+            max_events_per_incident=req.max_events_per_incident,
+            max_api_requests=req.max_api_requests,
+            max_proposals=req.max_proposals,
+            persist=req.persist,
+            actor_username=current_user.username,
+        )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/org-context/assisted-decision")
+async def decide_assisted_onboarding_endpoint(
+    req: AssistedOnboardingDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        res = await OrganizationalContextService.decide_assisted_onboarding_proposal(
+            db,
+            decision=req.decision,
+            actor_username=current_user.username,
+            actor_customer=getattr(current_user, "customer", None),
+            is_admin=is_platform_admin(current_user),
+            record_id=req.record_id,
+            action_id=req.action_id,
+            selected_entities=req.selected_entities,
+            reason=req.reason,
+            attestation_confirmed=req.attestation_confirmed,
+            evidence_type=req.evidence_type,
+            authoritative_source=req.authoritative_source,
+            evidence_reference=req.evidence_reference,
+            valid_from=req.valid_from,
+            valid_until=req.valid_until,
+            allowed_targets=req.allowed_targets,
+            allowed_ports=req.allowed_ports,
+            allowed_rules=req.allowed_rules,
+        )
+        CacheService.invalidate_rule_intelligence_caches()
+        return res
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/manual-actions/workload-optimization")
+async def get_manual_actions_workload_optimization(
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    if not is_platform_admin(current_user):
+        require_explicit_single_tenant(current_user, allow_default=False)
+    try:
+        return await ManualActionCenterService.get_workload_optimization_summary(
+            db, current_user=current_user, customer=customer
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.post("/manual-actions/safe-recovery")
+async def run_manual_actions_safe_recovery(
+    req: TargetedRecoveryRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.execute_safe_targeted_recovery(
+            db, current_user=current_user, customer=req.customer, dry_run=req.dry_run
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.get("/manual-actions/historical-org-gaps")
+async def get_historical_auto_resolved_org_gaps(
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.classify_historical_auto_resolved_org_gaps(
+            db, current_user=current_user, customer=customer
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.post("/manual-actions/historical-org-gaps/reopen")
+async def reopen_historical_org_gaps(
+    req: HistoricalGapReopenRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.reopen_selected_org_gaps(
+            db,
+            action_ids=req.action_ids,
+            current_user=current_user,
+            approval_reason=req.approval_reason,
         )
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))

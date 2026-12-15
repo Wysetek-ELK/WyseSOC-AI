@@ -66,6 +66,7 @@ EXTENDED_CONTEXT_TYPES = (
     "SECURITY_POLICY",
     "TRUSTED_INTEGRATION",
     "THREAT_CONTEXT",
+    "TENANT_PROFILE_METADATA",
 )
 
 ALL_SUPPORTED_CONTEXT_TYPES = SUPPORTED_CONTEXT_TYPES + EXTENDED_CONTEXT_TYPES
@@ -100,6 +101,7 @@ _NON_AUTHORIZING_INFRA_TYPES = frozenset({
     "ISP_TELECOM_INFRASTRUCTURE",
     "IDENTITY_INFO",
     "SECURITY_POLICY",
+    "TENANT_PROFILE_METADATA",
 })
 
 
@@ -242,6 +244,12 @@ def _ip_matches_pattern(ip_str: str, pattern: str) -> bool:
 
 class OrganizationalContextService:
     """Tenant-isolated, approval-governed organizational knowledge provider."""
+
+    _REDIS_PREFIX = "ais32:org_ctx"
+    _PROFILE_REDIS_PREFIX = "ais32:tenant_profile"
+    _CACHE_TTL_SECONDS = 300
+    _LOCAL_TENANT_CACHE_VERSIONS: Dict[str, int] = {}
+    _LOCAL_APPROVED_CTX_CACHE: Dict[Tuple[str, str, int], List[Dict[str, Any]]] = {}
 
     _AUTHORITATIVE_SOURCE_SYSTEMS = {
         "FORTISIEM_CMDB",
@@ -746,15 +754,158 @@ class OrganizationalContextService:
             return None
 
     @classmethod
-    def invalidate_tenant_cache(cls, customer: str) -> None:
+    def _db_cache_key(cls, db: Optional[AsyncSession]) -> str:
+        if db is None:
+            return "none"
+        try:
+            bind = db.get_bind()
+            return f"{id(bind)}:{getattr(bind, 'url', '')}"
+        except Exception:
+            return str(id(db))
+
+    @classmethod
+    def get_tenant_cache_version(cls, customer: Optional[str]) -> int:
+        cust = (customer or "DEFAULT").strip() or "DEFAULT"
+        local_v = cls._LOCAL_TENANT_CACHE_VERSIONS.get(cust, 1)
+        r = cls._get_redis()
+        if r is not None:
+            try:
+                raw = r.get(f"{cls._REDIS_PREFIX}:{cust}:ver")
+                if raw is not None:
+                    r_ver = int(raw)
+                    if r_ver > local_v:
+                        cls._LOCAL_TENANT_CACHE_VERSIONS[cust] = r_ver
+                        return r_ver
+            except Exception:
+                pass
+        cls._LOCAL_TENANT_CACHE_VERSIONS.setdefault(cust, local_v)
+        return local_v
+
+    @classmethod
+    def invalidate_tenant_cache(cls, customer: str) -> int:
+        cust = (customer or "DEFAULT").strip() or "DEFAULT"
+        new_ver = cls._LOCAL_TENANT_CACHE_VERSIONS.get(cust, 1) + 1
+        cls._LOCAL_TENANT_CACHE_VERSIONS[cust] = new_ver
+        for k in [k for k in cls._LOCAL_APPROVED_CTX_CACHE if k[1] == cust]:
+            cls._LOCAL_APPROVED_CTX_CACHE.pop(k, None)
         r = cls._get_redis()
         if not r:
-            return
+            return new_ver
         try:
-            cust = (customer or "DEFAULT").strip()
+            redis_ver = int(r.incr(f"{cls._REDIS_PREFIX}:{cust}:ver"))
+            if redis_ver > new_ver:
+                new_ver = redis_ver
+                cls._LOCAL_TENANT_CACHE_VERSIONS[cust] = new_ver
             r.delete(f"{cls._REDIS_PREFIX}:{cust}:approved")
+            r.delete(f"{cls._PROFILE_REDIS_PREFIX}:{cust}:latest")
         except Exception:
             pass
+        return new_ver
+
+    @staticmethod
+    def _serialize_cached_record(rec: OrganizationalContextRecord) -> Dict[str, Any]:
+        return {
+            "id": rec.id,
+            "customer": rec.customer,
+            "context_type": rec.context_type,
+            "context_value": rec.context_value,
+            "match_pattern": rec.match_pattern,
+            "source_system": rec.source_system,
+            "verification_status": rec.verification_status,
+            "approval_status": rec.approval_status,
+            "approved_by": rec.approved_by,
+            "approved_at": rec.approved_at.isoformat() if rec.approved_at else None,
+            "created_at": rec.created_at.isoformat() if getattr(rec, "created_at", None) else None,
+            "updated_at": rec.updated_at.isoformat() if getattr(rec, "updated_at", None) else None,
+            "valid_from": rec.valid_from.isoformat() if rec.valid_from else None,
+            "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
+            "record_version": int(rec.record_version or 1),
+            "metadata_json": dict(rec.metadata_json or {}),
+        }
+
+    @staticmethod
+    def _deserialize_cached_record(data: Dict[str, Any]) -> Any:
+        from types import SimpleNamespace
+
+        def _parse_dt(val: Optional[str]) -> Optional[datetime]:
+            if not val:
+                return None
+            try:
+                return datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+            except Exception:
+                return None
+
+        return SimpleNamespace(
+            id=data.get("id"),
+            customer=data.get("customer"),
+            context_type=data.get("context_type"),
+            context_value=data.get("context_value"),
+            match_pattern=data.get("match_pattern"),
+            source_system=data.get("source_system"),
+            verification_status=data.get("verification_status"),
+            approval_status=data.get("approval_status"),
+            approved_by=data.get("approved_by"),
+            approved_at=_parse_dt(data.get("approved_at")),
+            created_at=_parse_dt(data.get("created_at")),
+            updated_at=_parse_dt(data.get("updated_at")),
+            valid_from=_parse_dt(data.get("valid_from")),
+            valid_until=_parse_dt(data.get("valid_until")),
+            record_version=int(data.get("record_version") or 1),
+            metadata_json=dict(data.get("metadata_json") or {}),
+        )
+
+    @classmethod
+    async def _load_approved_records_cached(
+        cls,
+        db: AsyncSession,
+        tenant: str,
+    ) -> Tuple[List[Any], int, bool]:
+        """
+        Tenant-aware versioned read-through cache over PostgreSQL `OrganizationalContextRecord`.
+        PostgreSQL remains the sole authoritative store; Redis/in-process caches are keyed strictly
+        by `(db_identity, tenant, cache_version)` and invalidated on every tenant write.
+        """
+        ver = cls.get_tenant_cache_version(tenant)
+        db_key = cls._db_cache_key(db)
+        local_key = (db_key, tenant, ver)
+        cached_list = cls._LOCAL_APPROVED_CTX_CACHE.get(local_key)
+        if cached_list is not None:
+            return [cls._deserialize_cached_record(x) for x in cached_list], ver, True
+
+        r = cls._get_redis()
+        redis_key = f"{cls._REDIS_PREFIX}:{tenant}:v{ver}:approved"
+        # Only read from shared Redis when running against the configured non-ephemeral DB
+        use_redis = r is not None and ":memory:" not in db_key
+        if use_redis:
+            try:
+                raw_json = r.get(redis_key)
+                if raw_json:
+                    parsed = json.loads(raw_json)
+                    if isinstance(parsed, list):
+                        cls._LOCAL_APPROVED_CTX_CACHE[local_key] = parsed
+                        return [cls._deserialize_cached_record(x) for x in parsed], ver, True
+            except Exception:
+                pass
+
+        rows = (
+            await db.execute(
+                select(OrganizationalContextRecord).where(
+                    OrganizationalContextRecord.customer == tenant,
+                    OrganizationalContextRecord.approval_status == "APPROVED",
+                    OrganizationalContextRecord.verification_status == "VERIFIED",
+                )
+            )
+        ).scalars().all()
+        serialized = [cls._serialize_cached_record(rec) for rec in rows]
+        if len(cls._LOCAL_APPROVED_CTX_CACHE) > 256:
+            cls._LOCAL_APPROVED_CTX_CACHE.clear()
+        cls._LOCAL_APPROVED_CTX_CACHE[local_key] = serialized
+        if use_redis:
+            try:
+                r.set(redis_key, json.dumps(serialized, sort_keys=True), ex=cls._CACHE_TTL_SECONDS)
+            except Exception:
+                pass
+        return list(rows), ver, False
 
     @classmethod
     async def create_context_record(
@@ -1357,15 +1508,7 @@ class OrganizationalContextService:
             }
 
         # Strict tenant isolation: only query exact tenant, verified & approved (never revoked/rejected/unverified)
-        rows = (
-            await db.execute(
-                select(OrganizationalContextRecord).where(
-                    OrganizationalContextRecord.customer == tenant,
-                    OrganizationalContextRecord.approval_status == "APPROVED",
-                    OrganizationalContextRecord.verification_status == "VERIFIED",
-                )
-            )
-        ).scalars().all()
+        rows, cache_ver, cache_hit = await cls._load_approved_records_cached(db, tenant)
 
         # Filter by allowed types and temporal validity
         allowed_set = {t.upper().strip() for t in allowed_context_types}
@@ -1598,14 +1741,28 @@ class OrganizationalContextService:
             else ("VERIFIED_UNAUTHORIZED" if matched_prohibitive else "UNKNOWN")
         )
 
+        applied_refs = [
+            {
+                "id": r.get("id"),
+                "record_version": int(r.get("record_version") or 1),
+                "context_type": r.get("context_type"),
+                "authorization_classification": r.get("authorization_classification"),
+                "grants_authorization": bool(r.get("grants_authorization")),
+            }
+            for r in matched
+        ]
+
         if not matched:
             return {
                 "tenant": tenant,
                 "context_status": "UNKNOWN",
                 "authorization_state": "UNKNOWN",
                 "context_version_hash": ctx_version_hash,
+                "cache_version": cache_ver,
+                "cache_hit": cache_hit,
                 "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
                 "matched_records": [],
+                "applied_intelligence_refs": [],
                 "authorization_records": [],
                 "supporting_asset_records": [],
                 "authorizes_activity": False,
@@ -1617,8 +1774,11 @@ class OrganizationalContextService:
             "context_status": "VERIFIED_MATCH",
             "authorization_state": auth_state,
             "context_version_hash": ctx_version_hash,
+            "cache_version": cache_ver,
+            "cache_hit": cache_hit,
             "evaluated_at": now.isoformat() if hasattr(now, "isoformat") else str(now),
             "matched_records": matched,
+            "applied_intelligence_refs": applied_refs,
             "authorization_records": matched_auth,
             "supporting_asset_records": matched_enrichment,
             "authorizes_activity": authorizes_activity,
@@ -2276,6 +2436,13 @@ class OrganizationalContextService:
             else:
                 elig = "NEEDS_EVIDENCE"
 
+            prop_entities = [
+                str(x).strip()
+                for x in (meta.get("observed_entities") or meta.get("allowed_ips") or meta.get("allowed_hosts") or ([rec.match_pattern] if rec.match_pattern else []))
+                if str(x).strip()
+            ]
+            src_scope = list(meta.get("src_ips") or ([rec.match_pattern] if rec.context_type in ("AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM") and rec.match_pattern else []))
+            dst_scope = list(meta.get("allowed_targets") or meta.get("dst_ips") or meta.get("target_ips") or [])
             queue_items.append({
                 "queue_item_id": f"REC-{rec.id}",
                 "item_kind": "PROPOSED_RECORD",
@@ -2285,6 +2452,20 @@ class OrganizationalContextService:
                 "authorization_type": rec.context_type,
                 "epistemic_category": ep_cat,
                 "authorization_classification": auth_cls,
+                "proposed_entities": prop_entities,
+                "detected_activity": meta.get("detected_activity") or rec.description or f"Confirm {rec.context_type} for {', '.join(prop_entities[:4]) or rec.context_value}",
+                "source_and_destination_scope": {
+                    "src_ips": src_scope,
+                    "dst_ips": dst_scope,
+                    "allowed_ports": list(meta.get("allowed_ports") or meta.get("observed_ports") or []),
+                    "schedule_window": meta.get("schedule_window"),
+                },
+                "available_decisions": ["YES_AUTHORIZED", "NO_NOT_AUTHORIZED", "UNKNOWN_REQUEST_EVIDENCE"],
+                "validity_period": {
+                    "valid_from": rec.valid_from.isoformat() if rec.valid_from else None,
+                    "valid_until": rec.valid_until.isoformat() if rec.valid_until else None,
+                },
+                "authorization_status": rec.approval_status,
                 "proposed_scope": {
                     "context_value": rec.context_value,
                     "match_pattern": rec.match_pattern,
@@ -2356,6 +2537,17 @@ class OrganizationalContextService:
                 "authorization_type": ctype,
                 "epistemic_category": ep_cat,
                 "authorization_classification": auth_cls,
+                "proposed_entities": obs_entities,
+                "detected_activity": ma.title or f"Is {ctype} authorized for {', '.join(obs_entities[:4]) or 'this tenant activity'}?",
+                "source_and_destination_scope": {
+                    "src_ips": obs_entities if ctype in ("AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM") else [],
+                    "dst_ips": obs_entities if ctype in ("AUTHORIZED_DNS_SERVER", "APPROVED_EXTERNAL_DESTINATION", "AUTHORIZED_DATA_TRANSFER") else [],
+                    "allowed_ports": list(meta.get("allowed_ports") or []),
+                    "schedule_window": meta.get("schedule_window"),
+                },
+                "available_decisions": ["YES_AUTHORIZED", "NO_NOT_AUTHORIZED", "UNKNOWN_REQUEST_EVIDENCE"],
+                "validity_period": {"valid_from": None, "valid_until": None},
+                "authorization_status": "UNONBOARDED",
                 "proposed_scope": {
                     "observed_entities": obs_entities,
                     "allowed_rules": list(ma.affected_rules_json or []),
@@ -2611,3 +2803,325 @@ class OrganizationalContextService:
             "consolidated_group_count": len(items),
             "groups": items,
         }
+
+    @classmethod
+    async def decide_assisted_onboarding_proposal(
+        cls,
+        db: AsyncSession,
+        *,
+        decision: str,
+        actor_username: str,
+        actor_customer: Optional[str] = None,
+        is_admin: bool = False,
+        record_id: Optional[str] = None,
+        action_id: Optional[str] = None,
+        selected_entities: Optional[List[str]] = None,
+        reason: str = "",
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
+        valid_from: Optional[datetime] = None,
+        valid_until: Optional[datetime] = None,
+        allowed_targets: Optional[List[str]] = None,
+        allowed_ports: Optional[List[str]] = None,
+        allowed_rules: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Consolidated Assisted Authorization Onboarding decision handler.
+        Supports:
+        - YES_AUTHORIZED (requires admin + attestation_confirmed + valid supporting evidence)
+        - NO_NOT_AUTHORIZED (rejects / denies authorization without auto-forcing verdicts)
+        - UNKNOWN_REQUEST_EVIDENCE (marks NEEDS_EVIDENCE; never forces TP, FP, or Insufficient Data)
+        Supports individual and partial multi-entity decisions via `selected_entities`.
+        """
+        from app.models.ais32_intelligence import ManualActionItem
+
+        if not is_admin:
+            raise PermissionError("Only Administrators may decide assisted authorization proposals.")
+
+        dec_u = str(decision or "").upper().strip()
+        dec_map = {
+            "YES_AUTHORIZED": "APPROVE",
+            "APPROVE": "APPROVE",
+            "YES": "APPROVE",
+            "NO_NOT_AUTHORIZED": "REJECT",
+            "REJECT": "REJECT",
+            "NO": "REJECT",
+            "UNKNOWN_REQUEST_EVIDENCE": "REQUEST_EVIDENCE",
+            "REQUEST_EVIDENCE": "REQUEST_EVIDENCE",
+            "UNKNOWN": "REQUEST_EVIDENCE",
+        }
+        mapped_action = dec_map.get(dec_u)
+        if not mapped_action:
+            raise ValueError(
+                "decision must be YES_AUTHORIZED, NO_NOT_AUTHORIZED, or UNKNOWN_REQUEST_EVIDENCE."
+            )
+
+        clean_selected = [str(e).strip() for e in (selected_entities or []) if str(e).strip()]
+        ev_ref = str(evidence_reference or reason or "").strip()
+
+        if record_id:
+            rec = (
+                await db.execute(
+                    select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == record_id)
+                )
+            ).scalar_one_or_none()
+            if rec is None:
+                raise ValueError(f"Organizational context record '{record_id}' not found.")
+            cls._enforce_actor_tenant_access(
+                is_admin=is_admin,
+                actor_customer=actor_customer,
+                target_customer=rec.customer,
+                action_label="assisted authorization proposal decision",
+            )
+            rec_meta = dict(rec.metadata_json or {})
+            all_ents = [
+                str(e).strip()
+                for e in (rec_meta.get("observed_entities") or rec_meta.get("allowed_ips") or ([rec.match_pattern] if rec.match_pattern else []))
+                if str(e).strip()
+            ]
+            is_partial = bool(clean_selected and all_ents and set(clean_selected) < set(all_ents))
+
+            if is_partial and mapped_action == "APPROVE":
+                created_partial: List[Dict[str, Any]] = []
+                for ent in clean_selected:
+                    p_meta = dict(rec_meta)
+                    p_meta["observed_entities"] = [ent]
+                    p_meta["allowed_ips"] = [ent]
+                    if allowed_targets is not None:
+                        p_meta["allowed_targets"] = list(allowed_targets)
+                    if allowed_ports is not None:
+                        p_meta["allowed_ports"] = list(allowed_ports)
+                    if allowed_rules is not None:
+                        p_meta["allowed_rules"] = list(allowed_rules)
+                    new_rec = await cls.create_context_record(
+                        db,
+                        customer=rec.customer,
+                        context_type=rec.context_type,
+                        context_value=f"{rec.context_value} [{ent}]",
+                        match_pattern=ent,
+                        description=rec.description,
+                        source_system=authoritative_source or rec.source_system or "ASSISTED_ONBOARDING",
+                        valid_from=valid_from or rec.valid_from,
+                        valid_until=valid_until or rec.valid_until,
+                        metadata_json=p_meta,
+                        created_by=actor_username,
+                        auto_approve=True,
+                        is_admin=is_admin,
+                        attestation_confirmed=attestation_confirmed,
+                        evidence_type=evidence_type,
+                        authoritative_source=authoritative_source,
+                        evidence_reference=ev_ref,
+                    )
+                    created_partial.append({"id": new_rec.id, "entity": ent, "approval_status": new_rec.approval_status})
+                remaining = [e for e in all_ents if e not in set(clean_selected)]
+                rec_meta["observed_entities"] = remaining
+                if "allowed_ips" in rec_meta:
+                    rec_meta["allowed_ips"] = remaining
+                rec.metadata_json = rec_meta
+                rec.record_version += 1
+                db.add(rec)
+                await db.commit()
+                cls.invalidate_tenant_cache(rec.customer)
+                return {
+                    "decision": dec_u,
+                    "partial_decision": True,
+                    "approved_entities": clean_selected,
+                    "remaining_entities": remaining,
+                    "created_records": created_partial,
+                    "source_record_status": rec.approval_status,
+                }
+
+            if valid_from is not None or valid_until is not None or allowed_targets is not None or allowed_ports is not None or allowed_rules is not None:
+                patch_meta: Dict[str, Any] = {}
+                if allowed_targets is not None:
+                    patch_meta["allowed_targets"] = list(allowed_targets)
+                if allowed_ports is not None:
+                    patch_meta["allowed_ports"] = list(allowed_ports)
+                if allowed_rules is not None:
+                    patch_meta["allowed_rules"] = list(allowed_rules)
+                if patch_meta or valid_from is not None or valid_until is not None:
+                    await cls.update_record(
+                        db,
+                        record_id=rec.id,
+                        actor_username=actor_username,
+                        actor_customer=actor_customer,
+                        is_admin=is_admin,
+                        valid_from=valid_from,
+                        valid_until=valid_until,
+                        metadata_json=patch_meta or None,
+                    )
+                    await db.refresh(rec)
+
+            decided = await cls.approve_or_revoke_record(
+                db,
+                record_id=rec.id,
+                action=mapped_action,
+                actor_username=actor_username,
+                actor_customer=actor_customer,
+                is_admin=is_admin,
+                reason=ev_ref or reason,
+                attestation_confirmed=attestation_confirmed,
+                evidence_type=evidence_type,
+                authoritative_source=authoritative_source,
+                evidence_reference=ev_ref,
+            )
+            return {
+                "decision": dec_u,
+                "partial_decision": False,
+                "record_id": decided.id,
+                "tenant": decided.customer,
+                "approval_status": decided.approval_status,
+                "verification_status": decided.verification_status,
+                "record_version": decided.record_version,
+            }
+
+        if action_id:
+            ma = (
+                await db.execute(select(ManualActionItem).where(ManualActionItem.action_id == action_id))
+            ).scalar_one_or_none()
+            if ma is None:
+                raise ValueError(f"Manual action '{action_id}' not found.")
+            cls._enforce_actor_tenant_access(
+                is_admin=is_admin,
+                actor_customer=actor_customer,
+                target_customer=ma.customer,
+                action_label="assisted authorization gap decision",
+            )
+            ma_meta = dict(ma.metadata_json or {})
+            ctype = str(ma_meta.get("context_type") or "CUSTOMER_EXCEPTION").upper().strip()
+            all_ents = [str(e).strip() for e in (ma_meta.get("observed_entities") or []) if str(e).strip()]
+            target_ents = clean_selected or all_ents
+            now = utc_now()
+            now_iso = now.isoformat()
+
+            if mapped_action == "APPROVE":
+                if not target_ents:
+                    raise ValueError("At least one entity must be specified to approve an authorization gap.")
+                created_recs: List[Dict[str, Any]] = []
+                for ent in target_ents:
+                    rec_meta = {
+                        "observed_entities": [ent],
+                        "allowed_ips": [ent],
+                        "allowed_rules": list(allowed_rules if allowed_rules is not None else (ma.affected_rules_json or [])),
+                        "allowed_targets": list(allowed_targets or []),
+                        "allowed_ports": list(allowed_ports or []),
+                        "affected_incidents": list(ma.affected_incidents_json or []),
+                        "from_manual_action_id": ma.action_id,
+                    }
+                    new_rec = await cls.create_context_record(
+                        db,
+                        customer=ma.customer,
+                        context_type=ctype,
+                        context_value=f"{ctype} ({ent})",
+                        match_pattern=ent,
+                        description=f"Assisted onboarding authorization for {ent} ({ma.title})",
+                        source_system=authoritative_source or "ASSISTED_ONBOARDING",
+                        valid_from=valid_from,
+                        valid_until=valid_until,
+                        metadata_json=rec_meta,
+                        created_by=actor_username,
+                        auto_approve=True,
+                        is_admin=is_admin,
+                        attestation_confirmed=attestation_confirmed,
+                        evidence_type=evidence_type,
+                        authoritative_source=authoritative_source,
+                        evidence_reference=ev_ref,
+                    )
+                    created_recs.append({"id": new_rec.id, "entity": ent, "approval_status": new_rec.approval_status})
+
+                remaining = [e for e in all_ents if e not in set(target_ents)]
+                ent_status = dict(ma_meta.get("observed_entities_status") or {})
+                for ent in target_ents:
+                    ent_status[ent] = "APPROVED"
+                ma_meta["observed_entities"] = remaining
+                ma_meta["observed_entities_status"] = ent_status
+                ma.metadata_json = ma_meta
+                hist = list(ma.audit_history_json or [])
+                if not remaining:
+                    ma.status = "RESOLVED"
+                    ma.resolved_by = actor_username
+                    ma.resolved_at = now
+                    ma.resolution_notes = ev_ref or f"Approved via assisted onboarding ({len(target_ents)} entity(ies))."
+                    hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_APPROVED", "entities": target_ents})
+                else:
+                    hist.append({"timestamp": now_iso, "actor": actor_username, "event": "PARTIAL_MULTI_ENTITY_APPROVED", "entities": target_ents, "remaining": remaining})
+                ma.audit_history_json = hist[-30:]
+                db.add(ma)
+                await db.commit()
+                cls.invalidate_tenant_cache(ma.customer)
+                return {
+                    "decision": dec_u,
+                    "partial_decision": bool(remaining),
+                    "action_id": ma.action_id,
+                    "action_status": ma.status,
+                    "approved_entities": target_ents,
+                    "remaining_entities": remaining,
+                    "created_records": created_recs,
+                }
+
+            if mapped_action == "REJECT":
+                ent_status = dict(ma_meta.get("observed_entities_status") or {})
+                for ent in target_ents:
+                    ent_status[ent] = "NOT_AUTHORIZED"
+                remaining = [e for e in all_ents if e not in set(target_ents)]
+                ma_meta["observed_entities"] = remaining
+                ma_meta["observed_entities_status"] = ent_status
+                ma_meta["denied_entities"] = sorted(set(ma_meta.get("denied_entities") or []) | set(target_ents))
+                ma.metadata_json = ma_meta
+                hist = list(ma.audit_history_json or [])
+                if not remaining:
+                    ma.status = "RESOLVED"
+                    ma.resolved_by = actor_username
+                    ma.resolved_at = now
+                    ma.resolution_notes = reason or "Explicitly marked NOT AUTHORIZED via assisted onboarding."
+                hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_DENIED", "entities": target_ents, "reason": reason})
+                ma.audit_history_json = hist[-30:]
+                db.add(ma)
+                db.add(
+                    cls._build_signed_audit_log(
+                        username=actor_username,
+                        action="ASSISTED_ONBOARDING_DENIED",
+                        resource_id=ma.action_id,
+                        details={"customer": ma.customer, "entities": target_ents, "reason": reason},
+                    )
+                )
+                await db.commit()
+                return {
+                    "decision": dec_u,
+                    "partial_decision": bool(remaining),
+                    "action_id": ma.action_id,
+                    "action_status": ma.status,
+                    "denied_entities": target_ents,
+                    "remaining_entities": remaining,
+                }
+
+            # UNKNOWN_REQUEST_EVIDENCE: preserve OPEN, never force TP/FP/Insufficient Data
+            ma_meta["evidence_requested"] = True
+            ma_meta["evidence_requested_reason"] = reason or "Authoritative supporting evidence requested."
+            ma_meta["evidence_requested_by"] = actor_username
+            ma_meta["evidence_requested_at"] = now_iso
+            ma.metadata_json = ma_meta
+            hist = list(ma.audit_history_json or [])
+            hist.append({"timestamp": now_iso, "actor": actor_username, "event": "EVIDENCE_REQUESTED", "entities": target_ents, "reason": reason})
+            ma.audit_history_json = hist[-30:]
+            db.add(ma)
+            db.add(
+                cls._build_signed_audit_log(
+                    username=actor_username,
+                    action="ASSISTED_ONBOARDING_EVIDENCE_REQUESTED",
+                    resource_id=ma.action_id,
+                    details={"customer": ma.customer, "entities": target_ents, "reason": reason},
+                )
+            )
+            await db.commit()
+            return {
+                "decision": dec_u,
+                "action_id": ma.action_id,
+                "action_status": ma.status,
+                "verification_status": "NEEDS_EVIDENCE",
+                "remaining_entities": all_ents,
+            }
+
+        raise ValueError("Either record_id or action_id must be provided.")

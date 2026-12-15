@@ -1476,6 +1476,8 @@ class UniversalPromptEngine:
                             continue
                         seen_oc_keys.add(ok_key)
                         dedup_matched.append({
+                            "id": mr.get("id"),
+                            "record_version": mr.get("record_version"),
                             "customer": mr.get("customer"),
                             "context_type": mr.get("context_type"),
                             "context_value": mr.get("context_value"),
@@ -1489,6 +1491,8 @@ class UniversalPromptEngine:
                         "context_status": org_context.get("context_status"),
                         "authorization_state": org_context.get("authorization_state"),
                         "authorizes_activity": org_context.get("authorizes_activity"),
+                        "context_version_hash": org_context.get("context_version_hash"),
+                        "applied_intelligence_refs": list(org_context.get("applied_intelligence_refs") or [])[:12],
                         "matched_records": dedup_matched[:12],
                         "summary": org_context.get("summary"),
                     }

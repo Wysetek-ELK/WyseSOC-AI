@@ -344,12 +344,19 @@ class AgentVerify:
 
         # 11. Unsupported assumptions check
         if any(
-            str(r.get("authorization_classification") or "") == "VERIFIED_INVENTORY"
+            str(r.get("authorization_classification") or "") in ("VERIFIED_INVENTORY", "DESCRIPTIVE_INTELLIGENCE", "CONFIGURED_TECHNICAL_PERMISSION")
             and r.get("grants_authorization")
             for r in (bundle.organizational_context.get("matched_records") or [])
             if isinstance(r, dict)
         ):
-            blocked_assumptions.append("INVENTORY_CONFLATED_WITH_AUTHORIZATION")
+            blocked_assumptions.append("INVENTORY_OR_POLICY_CONFLATED_WITH_AUTHORIZATION")
+        if any(
+            str(r.get("authorization_classification") or "") == "UNVERIFIED_LEGACY_REVALIDATION_REQUIRED"
+            and r.get("grants_authorization")
+            for r in (bundle.organizational_context.get("matched_records") or [])
+            if isinstance(r, dict)
+        ):
+            blocked_assumptions.append("UNVERIFIED_LEGACY_CONTEXT_GRANTED_AUTHORIZATION")
         dimensions.append(
             EvidenceVerificationItem(
                 dimension="UNSUPPORTED_ASSUMPTIONS",

@@ -644,6 +644,17 @@ class AgentInvestigate:
         tools_invoked.append("organizational_context_registry")
         queries_executed += 1
 
+        tenant_env_summary: Dict[str, Any] = {
+            "tenant": tenant,
+            "profile_configured": bool((requirements.tenant_intelligence_requirements or {}).get("profile_configured", False)),
+            "context_version_hash": org_context.get("context_version_hash"),
+            "cache_version": org_context.get("cache_version"),
+            "cache_hit": bool(org_context.get("cache_hit", False)),
+            "applied_intelligence_refs": list(org_context.get("applied_intelligence_refs") or []),
+            "matched_count": len(list(org_context.get("matched_records") or [])),
+            "authorizes_activity": bool(org_context.get("authorizes_activity", False)),
+        }
+
         matched_org = list(org_context.get("matched_records") or [])
         sec_policies = [r for r in matched_org if str(r.get("context_type") or "").upper() == "SECURITY_POLICY"]
         chg_maint = [
@@ -810,6 +821,7 @@ class AgentInvestigate:
             unresolved_dependencies=unresolved_deps,
             dependency_conflicts=dep_conflicts,
             organizational_context=org_context,
+            tenant_environment_summary=tenant_env_summary,
             security_policies=sec_policies,
             change_tickets_and_maintenance=chg_maint,
             threat_intelligence=threat_intel_org,

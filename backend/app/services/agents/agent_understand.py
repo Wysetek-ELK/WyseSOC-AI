@@ -346,6 +346,30 @@ class AgentUnderstand:
             )
         )
 
+        tenant_intel_req: Dict[str, Any] = {
+            "tenant_scope": norm_tenant,
+            "required_context_types": org_reqs,
+            "profile_configured": False,
+            "investigation_ready": bool(tenant_ok),
+            "optional_fields_blocking": False,
+        }
+        if tenant_ok and db is not None:
+            try:
+                from app.services.tenant_environment_profile_service import TenantEnvironmentProfileService
+                compact_prof = await TenantEnvironmentProfileService.build_compact_incident_profile_context(
+                    db, customer=norm_tenant
+                )
+                tenant_intel_req.update({
+                    "profile_configured": bool(compact_prof.get("profile_configured")),
+                    "fortisiem_org_name": compact_prof.get("fortisiem_org_name"),
+                    "inventory_count": compact_prof.get("inventory_count", 0),
+                    "policy_count": compact_prof.get("policy_count", 0),
+                    "verified_auth_count": compact_prof.get("verified_auth_count", 0),
+                    "cache_version": compact_prof.get("cache_version", 1),
+                })
+            except Exception:
+                pass
+
         return InvestigationRequirementsContract(
             incident_id=str(getattr(incident, "incident_id", "") or ""),
             incident_db_id=inc_db_id,
@@ -375,6 +399,7 @@ class AgentUnderstand:
             relevant_investigation_tools=tools,
             applicable_verdict_criteria=verdict_criteria,
             known_uncertainties_and_limitations=uncertainties,
+            tenant_intelligence_requirements=tenant_intel_req,
             contract_id=dyn_contract.contract_id if dyn_contract else None,
             contract_hash=dyn_contract.contract_hash if dyn_contract else None,
         )

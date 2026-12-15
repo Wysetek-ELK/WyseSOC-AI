@@ -79,6 +79,7 @@ import { AiTestWorkbench } from "@/components/compact/AiTestWorkbench";
 import { AccuracyLearningSummary } from "@/components/compact/AccuracyLearningSummary";
 import { Ais32IntelligencePanel } from "@/components/compact/Ais32IntelligencePanel";
 import { ManualActionCenterPanel } from "@/components/compact/ManualActionCenterPanel";
+import { TenantEnvironmentProfilePanel } from "@/components/compact/TenantEnvironmentProfilePanel";
 import { AcceptanceThresholdsModal } from "@/components/compact/AcceptanceThresholdsModal";
 import { ManageVersionHistory } from "@/components/compact/ManageVersionHistory";
 import { GroundTruthCertificationPanel } from "@/components/review/GroundTruthCertificationPanel";
@@ -94,7 +95,7 @@ function AgentIntelligenceStudioContent() {
   // Navigation / View mode
   const [viewMode, setViewMode] = useState<"table" | "studio">("table");
   const [landingTab, setLandingTab] = useState<
-    "rules" | "contracts" | "manual_actions" | "organizational_intelligence"
+    "rules" | "contracts" | "manual_actions" | "organizational_intelligence" | "tenant_profile"
   >("rules");
   const [orgRegistrySummary, setOrgRegistrySummary] = useState<{ total: number; approved: number; pending: number } | null>(null);
   const [studioTab, setStudioTab] = useState<"editor" | "intelligence" | "contract" | "quality" | "simulation" | "drift" | "learning" | "history">("editor");
@@ -398,6 +399,12 @@ function AgentIntelligenceStudioContent() {
       );
       setSelectedRuleId(matched ? matched.id : ruleParam);
       setViewMode("studio");
+    } else if (
+      tabParam === "tenant_profile" ||
+      tabParam === "tenant_environment"
+    ) {
+      setViewMode("table");
+      setLandingTab("tenant_profile");
     } else if (
       tabParam === "organizational_intelligence" ||
       tabParam === "org_intelligence" ||
@@ -969,7 +976,7 @@ function AgentIntelligenceStudioContent() {
   };
 
   const handleSelectLandingTab = (
-    tab: "rules" | "contracts" | "manual_actions" | "organizational_intelligence"
+    tab: "rules" | "contracts" | "manual_actions" | "organizational_intelligence" | "tenant_profile"
   ) => {
     setLandingTab(tab);
     if (typeof window !== "undefined") {
@@ -1597,9 +1604,24 @@ function AgentIntelligenceStudioContent() {
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              data-testid="landing-tab-tenant-profile"
+              onClick={() => handleSelectLandingTab("tenant_profile")}
+              className={`px-3.5 py-2 font-semibold border-b-2 transition-colors flex items-center gap-1.5 rounded-t-lg ${
+                landingTab === "tenant_profile"
+                  ? "border-sky-400 text-sky-200 bg-slate-900/60"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
+              <span>Tenant Profile</span>
+            </button>
           </div>
           <span className="text-[10px] text-slate-500 hidden sm:inline pr-1">
-            {landingTab === "organizational_intelligence"
+            {landingTab === "tenant_profile"
+              ? "Customer environment profile, automated discovery & assisted onboarding"
+              : landingTab === "organizational_intelligence"
               ? "Tenant-level organizational intelligence (applies across rules per tenant)"
               : landingTab === "contracts"
               ? "Automated rule contract lifecycle, deterministic verification & risk-based batch certification"
@@ -1609,7 +1631,12 @@ function AgentIntelligenceStudioContent() {
           </span>
         </div>
 
-        {landingTab === "organizational_intelligence" ? (
+        {landingTab === "tenant_profile" ? (
+          <TenantEnvironmentProfilePanel
+            isAdmin={isAdmin}
+            userCustomer={currentUser?.customer}
+          />
+        ) : landingTab === "organizational_intelligence" ? (
           <Ais32IntelligencePanel
             variant="org_registry"
             isAdmin={isAdmin}

@@ -5494,6 +5494,82 @@ export const ais32Api = {
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },
+  async listTenantProfiles(): Promise<{ total: number; tenants: Array<Record<string, unknown>> }> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/tenant-profiles`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async getTenantProfile(customer: string): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/tenant-profiles/${encodeURIComponent(customer)}`);
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async upsertTenantProfile(
+    customer: string,
+    payload: {
+      fortisiem_org_name: string;
+      fortisiem_org_id?: string;
+      fortisiem_domain_verified?: boolean;
+      business_hours?: string;
+      timezone_name?: string;
+      locations?: string[];
+      operational_environment?: string;
+      internal_ip_ranges?: string[];
+      network_zones?: string[];
+      critical_assets?: string[];
+      vulnerability_scanners?: string[];
+      firewalls_and_edr?: string[];
+      identity_accounts?: string[];
+      business_applications?: string[];
+      security_policies?: string[];
+    }
+  ): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/tenant-profiles/${encodeURIComponent(customer)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async discoverTenantProfile(
+    customer: string,
+    payload: { allow_live_siem_poll?: boolean; max_incidents?: number; persist?: boolean } = {}
+  ): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/tenant-profiles/${encodeURIComponent(customer)}/discover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allow_live_siem_poll: false, persist: true, ...payload }),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async decideAssistedOnboarding(payload: {
+    decision: "YES_AUTHORIZED" | "NO_NOT_AUTHORIZED" | "UNKNOWN_REQUEST_EVIDENCE";
+    record_id?: string;
+    action_id?: string;
+    selected_entities?: string[];
+    reason?: string;
+    attestation_confirmed?: boolean;
+    evidence_type?: string;
+    authoritative_source?: string;
+    evidence_reference?: string;
+    valid_until?: string | null;
+  }): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/assisted-decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async getManualActionWorkloadOptimization(customer?: string): Promise<Record<string, unknown>> {
+    const qs = customer && customer !== "ALL" ? `?customer=${encodeURIComponent(customer)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/workload-optimization${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
 };
 
 

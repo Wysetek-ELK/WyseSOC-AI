@@ -124,6 +124,7 @@ class InvestigationRequirementsContract(BaseModel):
     relevant_investigation_tools: List[str] = Field(default_factory=list)
     applicable_verdict_criteria: Dict[str, Any] = Field(default_factory=dict)
     known_uncertainties_and_limitations: List[str] = Field(default_factory=list)
+    tenant_intelligence_requirements: Dict[str, Any] = Field(default_factory=dict)
     contract_id: Optional[str] = None
     contract_hash: Optional[str] = None
 
@@ -179,6 +180,7 @@ class InvestigationEvidenceBundle(BaseModel):
     unresolved_dependencies: List[str] = Field(default_factory=list)
     dependency_conflicts: Dict[str, str] = Field(default_factory=dict)
     organizational_context: Dict[str, Any] = Field(default_factory=dict)
+    tenant_environment_summary: Dict[str, Any] = Field(default_factory=dict)
     security_policies: List[Dict[str, Any]] = Field(default_factory=list)
     change_tickets_and_maintenance: List[Dict[str, Any]] = Field(default_factory=list)
     threat_intelligence: List[Dict[str, Any]] = Field(default_factory=list)
@@ -305,4 +307,6 @@ class FourAgentWorkflowResult(BaseModel):
     final_verdict: str = "REQUIRES_ATTENTION"
     publication_status: str = "NOT_ISSUED"
     operational_publication_enabled: bool = False
+    applied_intelligence_refs: List[Dict[str, Any]] = Field(default_factory=list)
+    closure_eligibility: Dict[str, Any] = Field(default_factory=dict)
     error_summary: Optional[str] = None

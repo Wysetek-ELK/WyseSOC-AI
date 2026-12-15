@@ -431,10 +431,47 @@ class FourAgentOrchestrator:
             candidate_profile=candidate_profile,
         )
 
-        # Operational verdict publication MUST remain disabled unless explicitly authorized later
+        # Operational verdict publication & automatic closure MUST remain disabled unless explicitly authorized later
         operational_pub_enabled = False
         final_validated = str(validator_res.final_verdict or gov_record.governed_verdict.value)
         final_pub_status = "NOT_ISSUED" if not operational_pub_enabled else gov_record.publication_status
+
+        applied_intel_refs = list(
+            (evidence_bundle.organizational_context or {}).get("applied_intelligence_refs") or []
+        )
+        closure_elig: Dict[str, Any] = {
+            "eligible": False,
+            "auto_closure_enabled": False,
+            "operational_publication_enabled": False,
+            "barriers_passed": {},
+            "blocking_reasons": ["Automatic incident closure remains disabled."],
+        }
+        try:
+            from app.services.automation_governor import AutomationGovernor
+            obs_ents = list((intel_pkg.normalized_evidence_summary or {}).get("observed_ips") or [])
+            c_ok, c_barriers, c_failures = await AutomationGovernor.evaluate_auto_closure_eligibility(
+                db=db,
+                incident_id=inc_id,
+                rule_identifier=requirements.rule_id,
+                customer=tenant,
+                validated_verdict=final_validated,
+                trust_score=int(round(float(validator_res.grounding_ratio or 0.0) * 100)),
+                confidence=float(analyze_out.proposed_confidence or 0.0),
+                has_contradictions=bool(verified_ctx.authoritative_conflicts),
+                global_kill_switch=True,
+                model_identifier=str(composed.get("model_name") or "Qwen/Qwen3-14B-AWQ"),
+                incident_entities=obs_ents,
+            )
+            closure_elig = {
+                "eligible": False,  # Always disabled during Phase 2
+                "would_pass_barriers_without_killswitch": bool(c_ok),
+                "auto_closure_enabled": False,
+                "operational_publication_enabled": operational_pub_enabled,
+                "barriers_passed": dict(c_barriers or {}),
+                "blocking_reasons": list(c_failures or []),
+            }
+        except Exception:
+            pass
 
         final_stage = (
             WorkflowStageName.COMPLETED
@@ -505,6 +542,8 @@ class FourAgentOrchestrator:
             final_verdict=final_validated,
             publication_status=final_pub_status,
             operational_publication_enabled=operational_pub_enabled,
+            applied_intelligence_refs=applied_intel_refs,
+            closure_eligibility=closure_elig,
             error_summary=analyze_meta.get("error"),
         )
 
@@ -585,6 +624,11 @@ class FourAgentOrchestrator:
             governance_output_json={
                 "governance_decision": result.governance_decision,
                 "validator_summary": result.validator_summary,
+                "applied_intelligence_refs": list(result.applied_intelligence_refs or []),
+                "closure_eligibility": dict(result.closure_eligibility or {}),
+                "raw_llm_verdict": result.analyze_output.proposed_verdict if result.analyze_output else None,
+                "evidence_sufficiency_result": result.verified_context.sufficiency_state if result.verified_context else None,
+                "final_governed_verdict": result.final_verdict,
             },
         )
         db.add(row)
