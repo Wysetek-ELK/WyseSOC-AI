@@ -6,6 +6,8 @@ __pycache__/
 .Python
 backend/venv/
 backend/.env
+backend/.env.bak*
+*.env.bak*
 backend/.pytest_cache/
 backend/*.db
 *.sqlite3

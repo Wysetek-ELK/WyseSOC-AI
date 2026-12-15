@@ -1,7 +1,7 @@
 # Phase 1a Report 2 — Runtime Context Impact & Diagnostic Execution Plan
 
-- **Verification Status:** Partial Server 1 runtime counts (`20261215T091740Z` operator summary) confirm PostgreSQL connectivity (`PASS`), Redis connectivity (`PASS`), `100` context records (`63` security policies, `26` asset inventory, `11` internal IP ranges, `0` explicit authorizations, `100` missing structured provenance), `11` open organizational authorization gaps, `29` `AUTO_RESOLVED` authorization gaps, **`1,437` total open manual actions** (**Phase 2 operational workload baseline**), `4` invalid non-admin tenant assignments, `3,867` automation policies (`0` enabled, `advisory` mode), deployed SHA `cf452f8d7be031277fad532d06190d159ba7343f`, `7` dirty deployed files, and Alembic head `026`. Detailed row-level exports (`/tmp/phase1a_server1_diagnostics_20261215T091740Z.txt` was not attached locally and direct SSH is blocked by UPLA Gate 2) plus isolated PG/Redis integration tests remain **NOT EXECUTED / PENDING RECONCILIATION**.
-- **Non-Destructive Guarantee:** Zero live Server 1 PostgreSQL rows, user tenant assignments, `AUTO_RESOLVED` gaps, Redis keys, or historical verdicts were modified.
+- **Verification Status:** Server 1 diagnostics on `b79be3e9b1e358d0ab74ad6fa1bdfe310b2f5050` reported **`9 PASS, 1 WARN, 0 FAILED`** (PostgreSQL & Redis `PASS`, `100` contexts with `0` explicit auth, `11` open org gaps, `29` `AUTO_RESOLVED` org gaps, **`1,437` total open manual actions** Phase 2 baseline, `4` invalid non-admin tenant assignments, `3,867` automation policies with `0` enabled / `advisory` mode, `7` dirty deployed files, Alembic `026`). Verbatim Server 1 diagnostic output was not attached locally and direct SSH is blocked by UPLA Gate 2 Enforcement; isolated PostgreSQL/Redis runtime integration (`2` tests in `test_phase1a_pg_redis_integration.py`) could not execute locally because `docker`, `podman`, `wsl`, `psql`, `initdb`, and `redis-server`/`memurai` are not installed on the Windows host.
+- **Non-Destructive Guarantee:** Zero live Server 1 PostgreSQL rows, user tenant assignments, `AUTO_RESOLVED` gaps, `7` dirty files, Redis keys, or historical verdicts were modified.
 
 ---
 
@@ -16,15 +16,34 @@
 
 ---
 
-## 2. Live Context Trust Mix, `29` `AUTO_RESOLVED` Gap Analysis & `1,437` Open Workload Baseline
+## 2. Live Context Trust Mix, User Reconciliation (`5` Accounts), `29` `AUTO_RESOLVED` Gaps & `1,437` Open Baseline
 
-1. **Zero Explicit Authorizations Across `100` Live Context Rows (`Item 5`):**
-   - Server 1 contains `63` `SECURITY_POLICY` (`DESCRIPTIVE_INTELLIGENCE` / `CONFIGURED_TECHNICAL_PERMISSION`), `26` `ASSET_INVENTORY` (`VERIFIED_INVENTORY`), `11` `INTERNAL_IP_RANGE` (`VERIFIED_INVENTORY`), and `0` `EXPLICIT_AUTHORIZATION` rows.
-   - `has_verified_structured_provenance` and `_NON_AUTHORIZING_INFRA_TYPES` guarantee none of those `100` rows can grant explicit activity authorization or auto-resolve `MA-ORG` gaps simply by having `APPROVED`/`VERIFIED` status, while preserving all `100` rows as usable inventory, IP-range, and technical-policy context.
-2. **Root Cause & Non-Destructive Plan for the `29` `AUTO_RESOLVED` Authorization Gaps (`Item 4`):**
-   - Source inspection of `ManualActionCenterService.reconcile_actions` ([manual_action_center_service.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/services/manual_action_center_service.py#L434-L745)) shows prior `OPEN` `ORGANIZATIONAL_AUTHORIZATION` rows transition to `AUTO_RESOLVED` (`"Automatically resolved: authoritative database state verified complete."`) whenever their `dedup_key` disappears from active `seen_keys` — including pre-4.2e/4.2g `dedup_key` format changes, shifting benchmark cohorts, `PENDING`-entity suppression (`L434`), or pre-Phase-1a unverified approvals.
-   - **Reconciliation Plan (No Auto-Reopen / No Auto-Approve):** Capture `[OBS-01c]` (`action_id`, tenant, masked `resolved_by`, `resolved_at`, `observed_entities` count, `reconciliation_status`, `audit_logs` summary) -> classify each of the `29` rows as *(a) superseded `dedup_key` duplicate*, *(b) genuine gap closed without explicit authorization*, or *(c) obsolete benchmark artifact* -> present only class *(b)* gaps to SOC Admins for explicit reopen (`OPEN`) + attested onboarding.
-3. **Phase 2 Operational Workload Baseline:** **`1,437` total open `manual_action_items`** (plus `11` open organizational authorization gaps) recorded as the Phase 2 automation/prioritization baseline.
+1. **User Reconciliation (`Item 1`):**
+   | Account ID | Provenance / Purpose Found in Repo | Recommended Admin Action *(Do Not Auto-Apply)* |
+   |---|---|---|
+   | `u-analyst-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L39,L149`)**: seeded via `AsyncSessionLocal` (`username=eval_analyst`, `role="SOC Analyst"`, `customer="DEFAULT"`, `is_active=True`, hardcoded password) with zero teardown cleanup. | **Deactivate (`is_active=False`) or Delete** from live Server 1 DB; isolate test fixture in future maintenance. |
+   | `u-other-tenant-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L40,L150`)**: seeded (`username=eval_other`, `role="SOC Analyst"`, `customer="OTHER_TENANT"`, `is_active=True`). Flagged because `OTHER_TENANT` is not an active production tenant. | **Deactivate (`is_active=False`) or Delete** from live Server 1 DB. |
+   | `u-admin-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L38,L148`)**: seeded with **`role="Administrator"`**, `customer="DEFAULT"`, hardcoded `Password123!`, `is_active=True`. **Critical RBAC risk on live server.** | **CRITICAL: Immediately Deactivate (`is_active=False`) or Delete** from live Server 1 DB. |
+   | `ea270284-a10c-493e-91cd-fd7377066dd0` | **Legitimate Operational Review Account (`analyst_c`)**: documented in [01_ROOT_CAUSE_ANALYSIS.md](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/AIS_4_1_CYCLE4E_1/01_ROOT_CAUSE_ANALYSIS.md#L7) and [04_DEPLOYED_UI_VERIFICATION.md](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/AIS_4_1_CYCLE4E_1/04_DEPLOYED_UI_VERIFICATION.md#L4) as independent 3rd reviewer (`SOC_Manager`). Blocked by `FND-02` if `customer` is `DEFAULT`/`NULL`. | **Assign explicit single tenant** (or temporarily deactivate between benchmark cycles if cross-tenant scope is unintended). |
+   | `295523f1-2dd2-4e2c-8f5e-c70595bdb193` | **Runtime UUID (Not in Static Repo)**: Flagged non-admin account likely from Cycle 4 dual-review seeding (`analyst_a`/`analyst_b`) or manual DB onboarding. Must inspect Server 1 `users` + `audit_logs` before deciding. | **Confirm username & last login** from Server 1; assign explicit tenant if active operational reviewer, otherwise deactivate. |
+   - **Global Privileges (`Administrator`/`SuperAdmin`):** Verified in `tenant_scope.py#L34` (`is_platform_admin` grants cross-tenant scope only to `Administrator`/`SuperAdmin`). Confirm via `[OBS-02b]` output that only intended operators (and zero `*-eval-test` accounts) remain active admins.
+
+2. **Zero Explicit Authorizations Across `100` Live Context Rows (`Item 5`):**
+   - Server 1 contains `63` `SECURITY_POLICY` (`DESCRIPTIVE_INTELLIGENCE`), `26` `ASSET_INVENTORY` (`VERIFIED_INVENTORY`), `11` `INTERNAL_IP_RANGE` (`VERIFIED_INVENTORY`), and `0` `EXPLICIT_AUTHORIZATION` rows.
+   - Verified in source and `test_phase1a_100_existing_inventory_policy_ranges_usable_without_granting_authorization`: all `100` stay usable as technical enrichment (`VERIFIED_MATCH`) while `authorizes_activity=False`, `grants_authorization=False`, and `MA-ORG` resolution rejects closing gaps from them.
+
+3. **Deterministic Reconciliation Plan for the `29` `AUTO_RESOLVED` Gaps (`Item 2` of Closeout):**
+   - Reported mix: **`27` P0, `2` P1, `29` with `0` context references, `29` with `reconciliation_status=UNSET`, `10` with `0` recorded entities** (caused historically in `reconcile_actions` L434–L745 when prior `dedup_key`s disappeared from `seen_keys`).
+   - **Deterministic 4-Bucket Triage (Preserve `audit_history_json`; Require Admin Approval to Reopen):**
+     - *Valid resolution:* Authoritative DB has active `APPROVED` + `VERIFIED` + `has_verified_structured_provenance`-valid explicit authorization covering all entities/rules (`0` currently qualify because Server 1 has `0` explicit authorizations).
+     - *Duplicate / obsolete:* Superseding active `MA-ORG` open gap already covers `(tenant, context_type, scope)` OR belongs to the `10` `0`-entity cohort/dedup artifacts (retain closed, tag `OBSOLETE_SUPERSEDED` upon approval).
+     - *Still unresolved:* Non-empty `observed_entities` without superseding open gap & zero explicit authorization -> **selective reopen** (`status="OPEN"`, append `REOPENED_NO_EXPLICIT_AUTHORIZATION` to `audit_history_json`).
+     - *Insufficient historical evidence:* Remainder of `0`-entity rows with stale/incomplete references -> keep quarantined from authorization grants and triage within Phase 2.
+
+4. **Deployment File Verification & `backend/.env.bak.` Protection (`Item 3`):**
+   - `.gitignore` updated (`backend/.env.bak*`, `*.env.bak*`) so Server 1 `backend/.env.bak.` can never be staged/pushed via Git.
+   - Verifying all `7` dirty paths verbatim, confirming `chmod` permission-only diff on `.sh` (`git diff -p`), verifying provenance of untracked runtime artifacts, and running `chmod 600` / secure relocation off `/opt/wysesoc-ai` on `backend/.env.bak.` require verbatim Server 1 diagnostic output or operator approval (zero auto-delete/reset).
+   - **Phase 2 Operational Workload Baseline:** **`1,437` total open `manual_action_items`** (plus `11` open org gaps) recorded as the Phase 2 baseline.
 
 ---
 

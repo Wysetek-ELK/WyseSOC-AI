@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+from urllib.parse import urlparse
 
 import pytest
 from sqlalchemy import text
@@ -31,21 +32,77 @@ PG_URL = (os.getenv("TEST_PG_DATABASE_URL") or "").strip()
 REDIS_URL = (os.getenv("TEST_REDIS_URL") or "").strip()
 
 
+def _assert_isolated_pg_target(url: str) -> str:
+    parsed = urlparse(url)
+    db_name = (parsed.path or "").lstrip("/").lower()
+    host = (parsed.hostname or "").lower()
+    if db_name in ("ai_verdict", "ai_verdict_prod", "production") or (host == "172.26.41.240" and db_name == "ai_verdict"):
+        raise RuntimeError(f"REFUSED: TEST_PG_DATABASE_URL targets forbidden live database '{db_name or host}'.")
+    try:
+        from app.config import settings
+        live_raw = str(getattr(settings, "DATABASE_URL", "") or "")
+        live_p = urlparse(live_raw)
+        if (
+            live_p.hostname
+            and parsed.hostname == live_p.hostname
+            and (parsed.port or 5432) == (live_p.port or 5432)
+            and db_name == (live_p.path or "").lstrip("/").lower()
+        ):
+            raise RuntimeError("REFUSED: TEST_PG_DATABASE_URL matches configured settings.DATABASE_URL.")
+    except RuntimeError:
+        raise
+    except Exception:
+        pass
+    return url
+
+
+def _assert_isolated_redis_target(url: str) -> str:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    db_idx = (parsed.path or "/0").lstrip("/") or "0"
+    if host == "172.26.41.240" and db_idx == "0":
+        raise RuntimeError("REFUSED: TEST_REDIS_URL targets forbidden live Server 1 Redis DB 0.")
+    try:
+        from app.config import settings
+        live_r = urlparse(str(getattr(settings, "REDIS_URL", "") or ""))
+        if (
+            live_r.hostname
+            and parsed.hostname == live_r.hostname
+            and (parsed.port or 6379) == (live_r.port or 6379)
+            and db_idx == ((live_r.path or "/0").lstrip("/") or "0")
+            and db_idx == "0"
+        ):
+            raise RuntimeError("REFUSED: TEST_REDIS_URL matches configured live settings.REDIS_URL DB 0.")
+    except RuntimeError:
+        raise
+    except Exception:
+        pass
+    return url
+
+
 def _require_pg_url() -> str:
-    url = PG_URL
+    url = (os.getenv("TEST_PG_DATABASE_URL") or PG_URL or "").strip()
     if url.startswith("postgresql://"):
         url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
     elif url.startswith("postgresql+psycopg2://"):
         url = url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
     if not url or not url.startswith("postgresql+asyncpg://"):
         pytest.skip("NOT EXECUTED: isolated PostgreSQL required (set TEST_PG_DATABASE_URL=postgresql+asyncpg://...)")
-    return url
+    return _assert_isolated_pg_target(url)
 
 
 def _require_redis_url() -> str:
-    if not REDIS_URL or not (REDIS_URL.startswith("redis://") or REDIS_URL.startswith("rediss://")):
+    url = (os.getenv("TEST_REDIS_URL") or REDIS_URL or "").strip()
+    if not url or not (url.startswith("redis://") or url.startswith("rediss://")):
         pytest.skip("NOT EXECUTED: isolated Redis required (set TEST_REDIS_URL=redis://...)")
-    return REDIS_URL
+    return _assert_isolated_redis_target(url)
+
+
+def test_refuses_live_ai_verdict_database_and_live_redis():
+    with pytest.raises(RuntimeError, match="forbidden live database"):
+        _assert_isolated_pg_target("postgresql+asyncpg://user:pass@127.0.0.1:5433/ai_verdict")
+    with pytest.raises(RuntimeError, match="forbidden live Server 1 Redis"):
+        _assert_isolated_redis_target("redis://172.26.41.240:6379/0")
 
 
 @pytest.mark.asyncio
