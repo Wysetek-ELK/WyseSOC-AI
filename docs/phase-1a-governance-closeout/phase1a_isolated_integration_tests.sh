@@ -187,17 +187,22 @@ if [[ -n "${INITDB_BIN}" ]] && [[ -x "${PG_CTL_BIN}" ]] && [[ -x "${PSQL_BIN}" ]
     chmod 755 "${WORK_ROOT}"
     chown -R postgres:postgres "${ISO_PG_DIR}"
     chmod 700 "${ISO_PG_DIR}/data"
-    su -s /bin/sh postgres -c "'${INITDB_BIN}' -D '${ISO_PG_DIR}/data' -U '${ISO_PG_USER}' --pwfile='${PW_FILE}' --auth=scram-sha-256 --encoding=UTF8 -q"
-    su -s /bin/sh postgres -c "'${PG_CTL_BIN}' -D '${ISO_PG_DIR}/data' -l '${ISO_PG_DIR}/pg.log' -o \"-h 127.0.0.1 -p ${ISO_PG_PORT} -k '${PG_SOCK_DIR}' -c max_connections=20 -c shared_buffers=64MB -c statement_timeout=15000 -c lock_timeout=5000\" start"
+    su -s /bin/sh postgres -c "'${INITDB_BIN}' -D '${ISO_PG_DIR}/data' -U '${ISO_PG_USER}' --pwfile='${PW_FILE}' --auth=scram-sha-256 --encoding=UTF8 >/dev/null" \
+      || { echo "[ERROR] Isolated PostgreSQL initdb (root) failed." >&2; exit 2; }
+    su -s /bin/sh postgres -c "'${PG_CTL_BIN}' -D '${ISO_PG_DIR}/data' -l '${ISO_PG_DIR}/pg.log' -o \"-h 127.0.0.1 -p ${ISO_PG_PORT} -k '${PG_SOCK_DIR}' -c max_connections=20 -c shared_buffers=64MB -c statement_timeout=15000 -c lock_timeout=5000\" start" \
+      || { echo "[ERROR] Isolated PostgreSQL startup (root) failed." >&2; cat "${ISO_PG_DIR}/pg.log" >&2 || true; exit 2; }
     CREATED_PG_STARTED=1
   else
     chmod 700 "${ISO_PG_DIR}/data"
-    "${INITDB_BIN}" -D "${ISO_PG_DIR}/data" -U "${ISO_PG_USER}" --pwfile="${PW_FILE}" --auth=scram-sha-256 --encoding=UTF8 -q
-    "${PG_CTL_BIN}" -D "${ISO_PG_DIR}/data" -l "${ISO_PG_DIR}/pg.log" -o "-h 127.0.0.1 -p ${ISO_PG_PORT} -k '${PG_SOCK_DIR}' -c max_connections=20 -c shared_buffers=64MB -c statement_timeout=15000 -c lock_timeout=5000" start
+    "${INITDB_BIN}" -D "${ISO_PG_DIR}/data" -U "${ISO_PG_USER}" --pwfile="${PW_FILE}" --auth=scram-sha-256 --encoding=UTF8 >/dev/null \
+      || { echo "[ERROR] Isolated PostgreSQL initdb failed." >&2; exit 2; }
+    "${PG_CTL_BIN}" -D "${ISO_PG_DIR}/data" -l "${ISO_PG_DIR}/pg.log" -o "-h 127.0.0.1 -p ${ISO_PG_PORT} -k '${PG_SOCK_DIR}' -c max_connections=20 -c shared_buffers=64MB -c statement_timeout=15000 -c lock_timeout=5000" start \
+      || { echo "[ERROR] Isolated PostgreSQL startup failed." >&2; cat "${ISO_PG_DIR}/pg.log" >&2 || true; exit 2; }
     CREATED_PG_STARTED=1
   fi
   rm -f "${PW_FILE}"
-  PGPASSWORD="${ISO_PG_PASS}" "${PSQL_BIN}" -h 127.0.0.1 -p "${ISO_PG_PORT}" -U "${ISO_PG_USER}" -d postgres -c "CREATE DATABASE \"${ISO_PG_DB}\";" >/dev/null
+  PGPASSWORD="${ISO_PG_PASS}" "${PSQL_BIN}" -h 127.0.0.1 -p "${ISO_PG_PORT}" -U "${ISO_PG_USER}" -d postgres -c "CREATE DATABASE \"${ISO_PG_DB}\";" >/dev/null \
+    || { echo "[ERROR] Failed to create isolated PostgreSQL database '${ISO_PG_DB}'." >&2; exit 2; }
 elif [[ "${HAS_DOCKER}" -eq 1 ]]; then
   PG_MODE="docker"
   docker run -d --name "${ISO_PG_CONTAINER}" --rm \
@@ -241,6 +246,11 @@ if [[ -n "${REDIS_BIN}" ]] && [[ -x "${REDIS_BIN}" ]]; then
     --requirepass "${ISO_REDIS_PASS}" \
     --loglevel warning >/dev/null 2>&1 &
   CREATED_REDIS_PID=$!
+  sleep 0.3
+  if ! kill -0 "${CREATED_REDIS_PID}" 2>/dev/null; then
+    echo "[ERROR] Isolated Redis server failed to start on 127.0.0.1:${ISO_REDIS_PORT}." >&2
+    exit 2
+  fi
 elif [[ "${HAS_DOCKER}" -eq 1 ]]; then
   REDIS_MODE="docker"
   docker run -d --name "${ISO_REDIS_CONTAINER}" --rm \

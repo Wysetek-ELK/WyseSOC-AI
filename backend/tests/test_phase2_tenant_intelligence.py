@@ -704,3 +704,62 @@ async def test_phase2_four_agent_integration_compact_prompt_and_workload_reconci
                 assert AuditService.verify_record(a) is True
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_phase2a_concurrency_cas_duplicate_rollback_and_cache_consistency():
+    import asyncio as _asyncio
+
+    engine, sf = await _make_session()
+    try:
+        async with sf() as db:
+            rec = await OrganizationalContextService.create_context_record(
+                db,
+                customer="Tenant-CAS",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="CAS Scanner",
+                match_pattern="10.88.1.5",
+                metadata_json={"supporting_evidence": "CHG-CAS-1", "allowed_rules": ["PH_RULE_SCAN"]},
+                created_by="creator_cas",
+                auto_approve=False,
+            )
+            # Duplicate prevention
+            with pytest.raises(ValueError, match="Duplicate"):
+                await OrganizationalContextService.create_context_record(
+                    db,
+                    customer="Tenant-CAS",
+                    context_type="AUTHORIZED_SCANNER",
+                    context_value="CAS Scanner",
+                    match_pattern="10.88.1.5",
+                    created_by="creator_cas",
+                )
+
+            # Concurrent conflicting decisions on expected_record_version=1
+            async def _run_decision(act: str):
+                async with sf() as sx:
+                    return await OrganizationalContextService.approve_or_revoke_record(
+                        sx,
+                        record_id=rec.id,
+                        action=act,
+                        actor_username="admin_cas",
+                        is_admin=True,
+                        reason="CHG-CAS-1",
+                        expected_record_version=1,
+                        attestation_confirmed=True,
+                    )
+
+            outcomes = await _asyncio.gather(_run_decision("APPROVE"), _run_decision("REVOKE"), return_exceptions=True)
+            assert len([o for o in outcomes if not isinstance(o, Exception)]) == 1
+            assert len([o for o in outcomes if isinstance(o, ValueError)]) == 1
+
+            # Cache consistency reflects winning state cleanly
+            await db.refresh(rec)
+            ctx = await OrganizationalContextService.resolve_relevant_context(
+                db,
+                customer="Tenant-CAS",
+                allowed_context_types=["AUTHORIZED_SCANNER"],
+                observed_entities={"ips": ["10.88.1.5"], "rule_id": "PH_RULE_SCAN"},
+            )
+            assert ctx["authorizes_activity"] is (rec.approval_status == "APPROVED")
+    finally:
+        await engine.dispose()

@@ -195,6 +195,36 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             assert len(successes) == 1
             assert len(conflicts) == 1
 
+            # Concurrent conflicting decisions (APPROVE vs REVOKE on same version=1) must also fail one safely
+            r_conflict = await OrganizationalContextService.create_context_record(
+                s1,
+                customer="PG-Tenant-A",
+                context_type="AUTHORIZED_SCANNER",
+                context_value="PG Conflict Scanner",
+                match_pattern="172.26.30.12",
+                metadata_json={"supporting_evidence": "CHG-PG-CONF"},
+                created_by="creator_pg",
+                auto_approve=False,
+            )
+
+            async def _decide_conflict(action_name: str):
+                async with sess_factory() as sx:
+                    await sx.execute(text(f'SET search_path TO "{schema_name}"'))
+                    return await OrganizationalContextService.approve_or_revoke_record(
+                        sx,
+                        record_id=r_conflict.id,
+                        action=action_name,
+                        actor_username="admin_pg",
+                        is_admin=True,
+                        reason="CHG-PG-CONF",
+                        expected_record_version=1,
+                        attestation_confirmed=True,
+                    )
+
+            conf_outcomes = await asyncio.gather(_decide_conflict("APPROVE"), _decide_conflict("REVOKE"), return_exceptions=True)
+            assert len([o for o in conf_outcomes if not isinstance(o, Exception)]) == 1
+            assert len([o for o in conf_outcomes if isinstance(o, ValueError)]) == 1
+
             # Tenant isolation on PostgreSQL JSONB query
             res_other = await OrganizationalContextService.resolve_relevant_context(
                 s1,
@@ -300,11 +330,10 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
                 context_value="PG Single Scanner",
                 match_pattern=seven_ips[0],
                 metadata_json={"supporting_evidence": "CHG-PG-7IP-1", "allowed_rules": ["PH_RULE_HEAVY_TCP_HOST_SCAN"]},
-                created_by="creator_pg",
+                created_by="admin_pg",
                 auto_approve=True,
+                is_admin=True,
                 attestation_confirmed=True,
-                actor_is_admin=True,
-                actor_username="admin_pg",
             )
             assert one_ok.approval_status == "APPROVED"
             await ManualActionCenterService.reconcile_actions(s1, actor_username="admin_pg", persist=True)

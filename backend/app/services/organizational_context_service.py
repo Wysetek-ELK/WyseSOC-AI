@@ -23,7 +23,7 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, desc, or_, select
+from sqlalchemy import and_, desc, or_, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -1084,7 +1084,10 @@ class OrganizationalContextService:
     ) -> OrganizationalContextRecord:
         rec = (
             await db.execute(
-                select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == record_id)
+                select(OrganizationalContextRecord)
+                .where(OrganizationalContextRecord.id == record_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
             )
         ).scalar_one_or_none()
         if not rec:
@@ -1097,7 +1100,8 @@ class OrganizationalContextService:
             target_customer=rec.customer,
             action_label="organizational context modification",
         )
-        if expected_record_version is not None and int(rec.record_version) != int(expected_record_version):
+        initial_version = int(rec.record_version)
+        if expected_record_version is not None and initial_version != int(expected_record_version):
             raise ValueError(
                 f"Concurrent modification conflict on record '{record_id}': expected version {expected_record_version}, found {rec.record_version}."
             )
@@ -1107,9 +1111,15 @@ class OrganizationalContextService:
         prev_snapshot = {
             "approval_status": rec.approval_status,
             "verification_status": rec.verification_status,
-            "record_version": rec.record_version,
+            "record_version": initial_version,
         }
         now_utc = utc_now()
+        next_version = initial_version + 1
+        next_approval = rec.approval_status
+        next_verification = rec.verification_status
+        next_approved_by = rec.approved_by
+        next_approved_at = rec.approved_at
+
         if act == "APPROVE":
             if str(rec.approval_status or "").upper() in ("REVOKED", "REJECTED"):
                 raise ValueError(
@@ -1162,43 +1172,56 @@ class OrganizationalContextService:
                 now_utc=now_utc,
                 method_a_detail=m_a_detail,
             )
-            rec.metadata_json = meta_cur
-            rec.approval_status = "APPROVED"
-            rec.verification_status = "VERIFIED"
-            rec.approved_by = actor_username
-            rec.approved_at = now_utc
-            rec.record_version += 1
+            next_approval = "APPROVED"
+            next_verification = "VERIFIED"
+            next_approved_by = actor_username
+            next_approved_at = now_utc
         elif act in ("REJECT", "REVOKE"):
-            rec.approval_status = "REVOKED" if act == "REVOKE" else "REJECTED"
-            rec.verification_status = "REVOKED" if act == "REVOKE" else "REJECTED"
-            rec.approved_by = actor_username
-            rec.approved_at = now_utc
-            rec.record_version += 1
+            next_approval = "REVOKED" if act == "REVOKE" else "REJECTED"
+            next_verification = "REVOKED" if act == "REVOKE" else "REJECTED"
+            next_approved_by = actor_username
+            next_approved_at = now_utc
         elif act in ("UNKNOWN", "MARK_UNKNOWN"):
-            rec.approval_status = "UNKNOWN"
-            rec.verification_status = "UNKNOWN"
-            rec.approved_by = actor_username
-            rec.approved_at = now_utc
-            rec.record_version += 1
+            next_approval = "UNKNOWN"
+            next_verification = "UNKNOWN"
+            next_approved_by = actor_username
+            next_approved_at = now_utc
         elif act == "REQUEST_EVIDENCE":
             if not str(reason or "").strip():
                 raise ValueError("Specify what missing supporting evidence is required when requesting evidence.")
-            rec.approval_status = "PENDING"
-            rec.verification_status = "NEEDS_EVIDENCE"
+            next_approval = "PENDING"
+            next_verification = "NEEDS_EVIDENCE"
             meta_cur["evidence_requested_by"] = actor_username
             meta_cur["evidence_requested_at"] = now_utc.isoformat()
             meta_cur["evidence_requested_reason"] = str(reason).strip()
-            rec.metadata_json = meta_cur
-            rec.record_version += 1
         else:
             raise ValueError(f"Unsupported approval action '{action}'.")
 
         if reason:
-            meta = dict(rec.metadata_json or {})
-            meta["verification_reason"] = str(reason).strip()
-            rec.metadata_json = meta
+            meta_cur["verification_reason"] = str(reason).strip()
 
-        db.add(rec)
+        cas_res = await db.execute(
+            sa_update(OrganizationalContextRecord)
+            .where(
+                OrganizationalContextRecord.id == rec.id,
+                OrganizationalContextRecord.record_version == initial_version,
+            )
+            .values(
+                metadata_json=meta_cur,
+                approval_status=next_approval,
+                verification_status=next_verification,
+                approved_by=next_approved_by,
+                approved_at=next_approved_at,
+                record_version=next_version,
+                updated_at=now_utc,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if (cas_res.rowcount or 0) != 1:
+            raise ValueError(
+                f"Concurrent modification conflict on record '{record_id}': record version changed concurrently from {initial_version}."
+            )
+
         db.add(
             cls._build_signed_audit_log(
                 username=actor_username,
@@ -1208,16 +1231,16 @@ class OrganizationalContextService:
                     "customer": rec.customer,
                     "context_type": rec.context_type,
                     "context_value": rec.context_value,
-                    "record_version": rec.record_version,
+                    "record_version": next_version,
                     "reason": reason,
                     "before": prev_snapshot,
                     "after": {
-                        "approval_status": rec.approval_status,
-                        "verification_status": rec.verification_status,
-                        "record_version": rec.record_version,
+                        "approval_status": next_approval,
+                        "verification_status": next_verification,
+                        "record_version": next_version,
                     },
-                    "approval_status": rec.approval_status,
-                    "verification_status": rec.verification_status,
+                    "approval_status": next_approval,
+                    "verification_status": next_verification,
                 },
             )
         )
@@ -1227,6 +1250,7 @@ class OrganizationalContextService:
             cls.invalidate_tenant_cache(rec.customer)
         else:
             await db.flush()
+            await db.refresh(rec)
         return rec
 
     @classmethod
@@ -1252,7 +1276,10 @@ class OrganizationalContextService:
         """
         rec = (
             await db.execute(
-                select(OrganizationalContextRecord).where(OrganizationalContextRecord.id == record_id)
+                select(OrganizationalContextRecord)
+                .where(OrganizationalContextRecord.id == record_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
             )
         ).scalar_one_or_none()
         if not rec:
@@ -1265,6 +1292,7 @@ class OrganizationalContextService:
             target_customer=rec.customer,
             action_label="organizational context modification",
         )
+        initial_version = int(rec.record_version)
 
         if match_pattern is not None and match_pattern.strip():
             rec.match_pattern = match_pattern.strip()
@@ -1314,7 +1342,21 @@ class OrganizationalContextService:
                 prov_copy["verification_status"] = "REVALIDATION_REQUIRED"
                 rev_meta["evidence_provenance"] = prov_copy
                 rec.metadata_json = rev_meta
-        rec.record_version += 1
+        next_version = initial_version + 1
+        cas_upd = await db.execute(
+            sa_update(OrganizationalContextRecord)
+            .where(
+                OrganizationalContextRecord.id == rec.id,
+                OrganizationalContextRecord.record_version == initial_version,
+            )
+            .values(record_version=next_version)
+            .execution_options(synchronize_session=False)
+        )
+        if (cas_upd.rowcount or 0) != 1:
+            raise ValueError(
+                f"Concurrent modification conflict on record '{record_id}': version changed concurrently from {initial_version}."
+            )
+        rec.record_version = next_version
 
         db.add(rec)
         db.add(
@@ -2669,7 +2711,12 @@ class OrganizationalContextService:
         if not clean_ids:
             raise ValueError("record_ids must not be empty.")
         rows = (
-            await db.execute(select(OrganizationalContextRecord).where(OrganizationalContextRecord.id.in_(clean_ids)))
+            await db.execute(
+                select(OrganizationalContextRecord)
+                .where(OrganizationalContextRecord.id.in_(clean_ids))
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
         ).scalars().all()
         if len(rows) != len(clean_ids):
             found = {r.id for r in rows}
@@ -2701,9 +2748,6 @@ class OrganizationalContextService:
                         raise ValueError(
                             f"Record '{rec.context_value}' ({rec.context_type}) requires supporting_evidence before batch approval."
                         )
-                    if ev_text and not meta.get("supporting_evidence"):
-                        meta["supporting_evidence"] = ev_text
-                        rec.metadata_json = meta
                 updated_rec = await cls.approve_or_revoke_record(
                     db,
                     record_id=rec.id,
@@ -2716,7 +2760,7 @@ class OrganizationalContextService:
                     attestation_confirmed=attestation_confirmed,
                     evidence_type=evidence_type,
                     authoritative_source=authoritative_source,
-                    evidence_reference=evidence_reference,
+                    evidence_reference=evidence_reference or ev_text or None,
                 )
                 updated.append({
                     "id": updated_rec.id,
