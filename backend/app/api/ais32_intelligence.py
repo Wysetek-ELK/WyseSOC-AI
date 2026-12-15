@@ -156,6 +156,38 @@ class ManualActionResolveRequest(BaseModel):
 
     resolution_status: str = Field("RESOLVED", pattern="^(RESOLVED|DISMISSED)$")
     notes: str = Field(..., min_length=3, max_length=1000)
+    deployment_approval_confirmed: bool = False
+
+
+class DuplicateConsolidateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_ids: Optional[List[str]] = None
+    customer: Optional[str] = Field(None, max_length=128)
+    notes: str = Field("", max_length=1000)
+    dry_run: bool = True
+
+
+class ManualActionBatchApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_ids: List[str] = Field(..., min_length=1)
+    reason: str = Field(..., min_length=5, max_length=1000)
+    attestation_confirmed: bool = False
+    evidence_type: Optional[str] = Field(None, max_length=64)
+    authoritative_source: Optional[str] = Field(None, max_length=128)
+    evidence_reference: Optional[str] = Field(None, max_length=512)
+    valid_from: Optional[datetime] = None
+    valid_until: Optional[datetime] = None
+    idempotency_key: Optional[str] = Field(None, max_length=128)
+
+
+class ActionReEvaluateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider_type: str = Field("OPENAI_COMPATIBLE", pattern="^(OPENAI_COMPATIBLE|SIMULATED)$")
+    max_incidents: int = Field(25, ge=1, le=100)
+    dry_run: bool = False
 
 
 class TenantProfileUpsertRequest(BaseModel):
@@ -207,6 +239,7 @@ class AssistedOnboardingDecisionRequest(BaseModel):
     allowed_targets: Optional[List[str]] = None
     allowed_ports: Optional[List[str]] = None
     allowed_rules: Optional[List[str]] = None
+    historical_period_verified: bool = False
 
 
 class HistoricalGapReopenRequest(BaseModel):
@@ -220,6 +253,8 @@ class TargetedRecoveryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     customer: Optional[str] = None
+    action_ids: Optional[List[str]] = None
+    allow_live_siem_query: bool = False
     dry_run: bool = True
 
 
@@ -1068,7 +1103,7 @@ async def decide_org_context(
             )
         except Exception:
             pass
-        CacheService.invalidate_rule_intelligence_caches()
+        CacheService.invalidate_tenant_caches(getattr(rec, "customer", None))
         return {
             "id": rec.id,
             "approval_status": rec.approval_status,
@@ -1105,7 +1140,7 @@ async def update_org_context(
             metadata_json=req.metadata_json,
             clear_validity=req.clear_validity,
         )
-        CacheService.invalidate_rule_intelligence_caches()
+        CacheService.invalidate_tenant_caches(getattr(rec, "customer", None))
         return {
             "id": rec.id,
             "approval_status": rec.approval_status,
@@ -1951,6 +1986,7 @@ async def resolve_centralized_manual_action(
             current_user=current_user,
             resolution_status=req.resolution_status,
             notes=req.notes,
+            deployment_approval_confirmed=req.deployment_approval_confirmed,
         )
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
@@ -2019,7 +2055,7 @@ async def upsert_tenant_profile(
             actor_customer=getattr(current_user, "customer", None),
             is_admin=is_platform_admin(current_user),
         )
-        CacheService.invalidate_rule_intelligence_caches()
+        CacheService.invalidate_tenant_caches(customer)
         return res
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
@@ -2048,7 +2084,7 @@ async def discover_tenant_environment_profile(
             persist=req.persist,
             actor_username=current_user.username,
         )
-        CacheService.invalidate_rule_intelligence_caches()
+        CacheService.invalidate_tenant_caches(customer)
         return res
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
@@ -2082,8 +2118,9 @@ async def decide_assisted_onboarding_endpoint(
             allowed_targets=req.allowed_targets,
             allowed_ports=req.allowed_ports,
             allowed_rules=req.allowed_rules,
+            historical_period_verified=req.historical_period_verified,
         )
-        CacheService.invalidate_rule_intelligence_caches()
+        CacheService.invalidate_tenant_caches(res.get("tenant") or getattr(current_user, "customer", None))
         return res
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
@@ -2117,10 +2154,103 @@ async def run_manual_actions_safe_recovery(
     from app.services.manual_action_center_service import ManualActionCenterService
     try:
         return await ManualActionCenterService.execute_safe_targeted_recovery(
-            db, current_user=current_user, customer=req.customer, dry_run=req.dry_run
+            db,
+            current_user=current_user,
+            customer=req.customer,
+            action_ids=req.action_ids,
+            allow_live_siem_query=req.allow_live_siem_query,
+            dry_run=req.dry_run,
         )
     except PermissionError as pe:
         raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.get("/manual-actions/duplicates")
+async def inspect_manual_action_duplicates(
+    customer: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.inspect_duplicate_candidates(
+            db, current_user=current_user, customer=customer
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+
+
+@router.post("/manual-actions/duplicates/consolidate")
+async def consolidate_manual_action_duplicates(
+    req: DuplicateConsolidateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.consolidate_verified_duplicates(
+            db,
+            current_user=current_user,
+            action_ids=req.action_ids,
+            customer=req.customer,
+            notes=req.notes,
+            dry_run=req.dry_run,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/manual-actions/batch-approve")
+async def batch_approve_manual_actions(
+    req: ManualActionBatchApproveRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    try:
+        return await ManualActionCenterService.safe_batch_approve_actions(
+            db,
+            current_user=current_user,
+            action_ids=req.action_ids,
+            reason=req.reason,
+            attestation_confirmed=req.attestation_confirmed,
+            evidence_type=req.evidence_type,
+            authoritative_source=req.authoritative_source,
+            evidence_reference=req.evidence_reference,
+            valid_from=req.valid_from,
+            valid_until=req.valid_until,
+            idempotency_key=req.idempotency_key,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/manual-actions/{action_id}/re-evaluate")
+async def re_evaluate_manual_action_incidents(
+    action_id: str,
+    req: Optional[ActionReEvaluateRequest] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_analyst),
+):
+    from app.services.manual_action_center_service import ManualActionCenterService
+    body = req or ActionReEvaluateRequest()
+    try:
+        return await ManualActionCenterService.re_evaluate_affected_incidents(
+            db,
+            current_user=current_user,
+            action_id=action_id,
+            provider_type=body.provider_type,
+            max_incidents=body.max_incidents,
+            dry_run=body.dry_run,
+        )
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
 
 @router.get("/manual-actions/historical-org-gaps")

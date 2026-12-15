@@ -24,10 +24,12 @@ import hashlib
 import ipaddress
 import uuid
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.ais32_intelligence import (
     ManualActionItem,
@@ -41,14 +43,15 @@ from app.models.analyst_feedback import (
     BenchmarkCohortItem,
 )
 from app.models.audit import AuditLog
-from app.models.four_agent import EvidencePreservationSnapshot
+from app.models.four_agent import EvidencePreservationSnapshot, FourAgentInvestigationTrace
 from app.models.incident import Incident
 from app.models.pilot import PilotConfiguration
 from app.models.rule import Rule
 from app.models.rule_versioning import RuleDependency
+from app.services.cache_service import CacheService
 from app.services.organizational_context_service import OrganizationalContextService
 from app.services.tenant_scope import effective_tenant_scope, enforce_customer_access, is_platform_admin
-from app.utils.datetime_utils import utc_now
+from app.utils.datetime_utils import to_naive_utc, utc_now
 
 
 ACTION_CATEGORIES = (
@@ -60,6 +63,9 @@ ACTION_CATEGORIES = (
     "MISSING_AUTHORITATIVE_EVIDENCE",
     "DEPLOYMENT_APPROVAL",
 )
+
+_UNAVAILABLE_SOURCE_COOLDOWN: Dict[str, Dict[str, Any]] = {}
+_SOURCE_COOLDOWN_SECONDS = 900
 
 
 def _bound_dedup_key(dedup_key: str) -> str:
@@ -74,6 +80,106 @@ def _short_action_id(prefix: str, customer: str, dedup_key: str) -> str:
     bounded = _bound_dedup_key(dedup_key)
     h = hashlib.sha256(f"{customer}|{bounded}".encode("utf-8")).hexdigest()[:8].upper()
     return f"MA-{prefix}-{h}"
+
+
+def _last_reopen_timestamp(audit_history: Optional[List[Dict[str, Any]]]) -> Optional[datetime]:
+    """Returns latest admin-reopen timestamp if the item was explicitly reopened."""
+    latest: Optional[datetime] = None
+    for ev in audit_history or []:
+        if not isinstance(ev, dict):
+            continue
+        if str(ev.get("event") or "").upper() == "REOPENED_APPROVED_BY_ADMIN":
+            ts = ev.get("timestamp")
+            if ts:
+                try:
+                    dt = to_naive_utc(datetime.fromisoformat(str(ts).replace("Z", "+00:00")))
+                    if dt and (latest is None or dt > latest):
+                        latest = dt
+                except ValueError:
+                    continue
+    return latest
+
+
+def _action_permission_profile(category: str, meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Separates deployment & security approvals from operational intelligence actions."""
+    cat_u = str(category or "").upper().strip()
+    m = meta if isinstance(meta, dict) else {}
+    if cat_u == "DEPLOYMENT_APPROVAL":
+        return {
+            "approval_domain": "DEPLOYMENT_AND_SECURITY",
+            "separate_permission_required": True,
+            "required_role": "Administrator / SuperAdmin",
+            "batch_eligible": False,
+            "requires_explicit_confirmation": True,
+        }
+    batch_ok = False
+    if cat_u == "RULE_CONTRACT_CERTIFICATION":
+        batch_ok = bool(m.get("batch_eligible"))
+    elif cat_u == "ORGANIZATIONAL_AUTHORIZATION":
+        batch_ok = bool(m.get("record_ids")) or bool(m.get("observed_entities"))
+    return {
+        "approval_domain": "OPERATIONAL_INTELLIGENCE",
+        "separate_permission_required": False,
+        "required_role": "Administrator / SOC Lead",
+        "batch_eligible": batch_ok,
+        "requires_explicit_confirmation": cat_u == "ORGANIZATIONAL_AUTHORIZATION",
+    }
+
+
+def _build_guided_org_workflow(
+    row: ManualActionItem,
+    meta: Dict[str, Any],
+    *,
+    inventory_count: int = 0,
+) -> Dict[str, Any]:
+    """Builds guided Administrator resolution details for ORGANIZATIONAL_AUTHORIZATION items."""
+    ctype = str(meta.get("context_type") or "CUSTOMER_EXCEPTION").upper().strip()
+    obs_entities = [str(e).strip() for e in (meta.get("observed_entities") or []) if str(e).strip()]
+    ent_status = dict(meta.get("observed_entities_status") or {})
+    aff_rules = [str(r).strip() for r in (row.affected_rules_json or []) if str(r).strip()]
+    aff_incs = [str(i).strip() for i in (row.affected_incidents_json or []) if str(i).strip()]
+    scope_str = str(meta.get("activity_scope") or (",".join(aff_rules) if aff_rules else "TENANT_WIDE"))
+    has_pending_recs = bool(meta.get("record_ids"))
+    return {
+        "missing_authorization_evidence": (
+            f"Pending {ctype} record(s) require authoritative evidence verification and UTC validity confirmation."
+            if has_pending_recs
+            else f"No provenance-verified EXPLICIT_AUTHORIZATION covers {ctype} for tenant '{row.customer}' ({len(obs_entities)} observed entity(ies))."
+        ),
+        "target_entity_activity_tenant": {
+            "tenant": row.customer,
+            "context_type": ctype,
+            "activity_scope": scope_str,
+            "observed_entities": obs_entities,
+            "observed_entities_status": ent_status,
+        },
+        "required_authoritative_evidence": {
+            "accepted_evidence_types": [
+                "ITSM_CHANGE_TICKET",
+                "SCANNER_REGISTER",
+                "CMDB_OWNER_RECORD",
+                "SIGNED_POLICY_EXCEPTION",
+            ],
+            "requires_attestation": True,
+            "requires_validity_period": True,
+            "auto_authorization_blocked": True,
+            "inventory_records_present": int(meta.get("reconciled_inventory_count") or inventory_count),
+            "inventory_grants_authorization": False,
+        },
+        "related_incidents": aff_incs,
+        "related_rules": aff_rules,
+        "recommended_next_action": (
+            "Review pending authorization record(s), verify ITSM/scanner/CMDB proof, set UTC validity, and confirm attestation."
+            if has_pending_recs
+            else "Run read-only Automated Evidence Recovery first, then verify entity authorization with ITSM/CMDB evidence or request evidence."
+        ),
+        "authorization_scope": {
+            "allowed_rules": aff_rules,
+            "allowed_targets": list(meta.get("allowed_targets") or []),
+            "allowed_ports": list(meta.get("allowed_ports") or []),
+            "valid_until_required": True,
+        },
+    }
 
 
 class ManualActionCenterService:
@@ -809,6 +915,7 @@ class ManualActionCenterService:
         def _is_authoritatively_verified_resolved(item: ManualActionItem) -> bool:
             cat_u = str(item.category or "").upper().strip()
             meta_i = item.metadata_json if isinstance(item.metadata_json, dict) else {}
+            reopened_at = _last_reopen_timestamp(item.audit_history_json)
             if cat_u == "RULE_CONTRACT_CERTIFICATION":
                 aff = [str(x) for x in (item.affected_rules_json or []) if str(x).strip()]
                 return bool(aff) and all(contract_state_by_rule.get(rk) in ("CERTIFIED", "APPROVED") for rk in aff)
@@ -834,7 +941,33 @@ class ManualActionCenterService:
                         and r.verification_status == "VERIFIED"
                         and not (r.valid_until and r.valid_until < now)
                         and OrganizationalContextService.has_verified_structured_provenance(r)[0]
+                        and (
+                            reopened_at is None
+                            or (
+                                to_naive_utc(r.approved_at or r.updated_at or r.created_at) is not None
+                                and to_naive_utc(r.approved_at or r.updated_at or r.created_at) > reopened_at
+                            )
+                        )
                         for r in recs
+                    )
+                if reopened_at is not None:
+                    ctype_i = str(meta_i.get("context_type") or "").upper().strip()
+                    obs_ents = {str(x).strip() for x in (meta_i.get("observed_entities") or []) if str(x).strip()}
+                    rules_i = {str(x).strip() for x in (item.affected_rules_json or []) if str(x).strip()}
+                    if not ctype_i or not obs_ents:
+                        return False
+                    newer_auth = [
+                        r for r in approved_explicit_auth
+                        if r.customer == item.customer
+                        and str(r.context_type or "").upper() == ctype_i
+                        and _record_matches_rules(r, rules_i)
+                        and (
+                            to_naive_utc(r.approved_at or r.updated_at or r.created_at) is not None
+                            and to_naive_utc(r.approved_at or r.updated_at or r.created_at) > reopened_at
+                        )
+                    ]
+                    return bool(newer_auth) and all(
+                        any(_entity_covered_by_record(ent, rec) for rec in newer_auth) for ent in obs_ents
                     )
                 ctype_i = str(meta_i.get("context_type") or "").upper().strip()
                 obs_ents = {str(x).strip() for x in (meta_i.get("observed_entities") or []) if str(x).strip()}
@@ -908,11 +1041,16 @@ class ManualActionCenterService:
             stmt = stmt.where(ManualActionItem.customer == customer)
 
         rows = (await db.execute(stmt)).scalars().all()
+        norm_category = str(category or "").upper().strip()
+        if norm_category == "HUMAN_VERDICT_REVIEW":
+            norm_category = "GROUND_TRUTH_CONFLICT"
+
         summary = {
             "total": len(rows),
             "open": 0,
             "auto_resolved": 0,
             "resolved": 0,
+            "available_tenants": sorted({str(r.customer) for r in rows if r.customer}),
             "by_category": defaultdict(int),
             "by_priority": defaultdict(int),
             "by_workflow_bucket": {
@@ -974,13 +1112,20 @@ class ManualActionCenterService:
 
             if status_filter and status_filter.upper() != "ALL" and r.status != status_filter.upper().strip():
                 continue
-            if category and category.upper() != "ALL" and r.category != category.upper().strip():
+            if norm_category and norm_category != "ALL" and r.category != norm_category:
                 continue
             if priority and priority.upper() != "ALL" and r.priority != priority.upper().strip():
                 continue
+
+            w_info = cls.classify_workload_item(r)
+            guided = _build_guided_org_workflow(r, meta) if r.category == "ORGANIZATIONAL_AUTHORIZATION" else None
+            perm_profile = _action_permission_profile(r.category, meta)
+            measured = meta.get("measured_impact") if isinstance(meta.get("measured_impact"), dict) else None
+            rec_prov = meta.get("recovery_provenance") if isinstance(meta.get("recovery_provenance"), dict) else None
             filtered.append({
                 "action_id": r.action_id,
                 "category": r.category,
+                "workflow_domain": "HUMAN_VERDICT_REVIEW" if r.category == "GROUND_TRUTH_CONFLICT" else r.category,
                 "priority": r.priority,
                 "workflow_bucket": bucket,
                 "completion_criteria": comp_criteria,
@@ -994,6 +1139,18 @@ class ManualActionCenterService:
                 "affected_rules": r.affected_rules_json or [],
                 "affected_incidents": r.affected_incidents_json or [],
                 "incident_coverage_impact": r.incident_coverage_impact,
+                "estimated_benefiting_incidents": w_info["estimated_benefiting_incidents"],
+                "impact_basis": "ESTIMATE_FROM_SCOPE",
+                "measured_improvement": measured,
+                "priority_score": w_info["priority_score"],
+                "score_breakdown": w_info["score_breakdown"],
+                "why_important": w_info["why_important"],
+                "workload_classification": w_info["workload_classification"],
+                "equivalence_group": w_info["equivalence_group"],
+                "grouping_dimensions": w_info["grouping_dimensions"],
+                "guided_workflow": guided,
+                "recovery_provenance": rec_prov,
+                "permission_control": perm_profile,
                 "metadata": meta,
                 "status": r.status,
                 "resolved_by": r.resolved_by,
@@ -1003,6 +1160,8 @@ class ManualActionCenterService:
                 "updated_at": r.updated_at.isoformat() if r.updated_at else None,
             })
 
+        filtered.sort(key=lambda item: (-float(item.get("priority_score") or 0.0), str(item.get("action_id") or "")))
+
         return {
             "total": len(filtered),
             "summary": {
@@ -1010,6 +1169,7 @@ class ManualActionCenterService:
                 "open": summary["open"],
                 "auto_resolved": summary["auto_resolved"],
                 "resolved": summary["resolved"],
+                "available_tenants": summary["available_tenants"],
                 "by_category": dict(summary["by_category"]),
                 "by_priority": dict(summary["by_priority"]),
                 "by_workflow_bucket": summary["by_workflow_bucket"],
@@ -1026,6 +1186,7 @@ class ManualActionCenterService:
         current_user: Any,
         resolution_status: str = "RESOLVED",
         notes: str = "",
+        deployment_approval_confirmed: bool = False,
     ) -> Dict[str, Any]:
         row = (
             await db.execute(select(ManualActionItem).where(ManualActionItem.action_id == action_id))
@@ -1039,6 +1200,13 @@ class ManualActionCenterService:
             raise ValueError("resolution_status must be 'RESOLVED' or 'DISMISSED'.")
         if not str(notes or "").strip():
             raise ValueError("Explicit human resolution notes / supporting evidence reference required.")
+        if row.category == "DEPLOYMENT_APPROVAL":
+            if not is_platform_admin(current_user):
+                raise PermissionError("Deployment and security approvals require Administrator/SuperAdmin privileges.")
+            if st_u == "RESOLVED" and not deployment_approval_confirmed:
+                raise ValueError(
+                    "Deployment and security approvals require explicit deployment_approval_confirmed=True and separate gate verification."
+                )
         if row.category == "RULE_CONTRACT_CERTIFICATION" and st_u == "RESOLVED":
             aff_rules = [str(r) for r in (row.affected_rules_json or []) if str(r).strip()]
             if aff_rules:
@@ -1123,10 +1291,20 @@ class ManualActionCenterService:
         row.audit_history_json = hist[-30:]
         db.add(row)
         from app.services.audit_service import AuditService, compute_audit_signature
-        audit_details = {"category": row.category, "customer": row.customer, "notes": notes.strip()}
+        audit_action = (
+            f"DEPLOYMENT_APPROVAL_{st_u}"
+            if row.category == "DEPLOYMENT_APPROVAL"
+            else f"MANUAL_ACTION_{st_u}"
+        )
+        audit_details = {
+            "category": row.category,
+            "customer": row.customer,
+            "notes": notes.strip(),
+            "approval_domain": "DEPLOYMENT_AND_SECURITY" if row.category == "DEPLOYMENT_APPROVAL" else "OPERATIONAL_INTELLIGENCE",
+        }
         audit_sig = compute_audit_signature(
             user_id=getattr(current_user, "id", None),
-            action=f"MANUAL_ACTION_{st_u}",
+            action=audit_action,
             resource_type="MANUAL_ACTION",
             resource_id=row.action_id,
             created_at=now,
@@ -1136,7 +1314,7 @@ class ManualActionCenterService:
             AuditLog(
                 user_id=getattr(current_user, "id", None),
                 username=current_user.username,
-                action=f"MANUAL_ACTION_{st_u}",
+                action=audit_action,
                 resource_type="MANUAL_ACTION",
                 resource_id=row.action_id,
                 details=audit_details,
@@ -1146,19 +1324,24 @@ class ManualActionCenterService:
             )
         )
         await db.commit()
-        return {"action_id": row.action_id, "status": row.status, "resolved_by": row.resolved_by}
+        CacheService.invalidate_tenant_caches(row.customer)
+        return {
+            "action_id": row.action_id,
+            "status": row.status,
+            "resolved_by": row.resolved_by,
+            "approval_domain": audit_details["approval_domain"],
+        }
 
     @staticmethod
     def classify_workload_item(row: ManualActionItem) -> Dict[str, Any]:
         """
-        Classifies an open ManualActionItem into:
-        - AUTOMATICALLY_VERIFIABLE
-        - AUTOMATICALLY_RECOVERABLE
-        - DUPLICATE_OR_SUPERSEDED
-        - REQUIRES_AUTHORITATIVE_EVIDENCE
-        - REQUIRES_ADMINISTRATOR_DECISION
-        - REQUIRES_ENGINEERING_CORRECTION
-        plus equivalence group key and deterministic priority score.
+        Deterministic, explainable workload prioritization and grouping across:
+        - security risk
+        - incident impact
+        - verdict accuracy impact
+        - definitive verdict coverage improvement
+        - incident recurrence
+        - evidence availability
         """
         cat = str(row.category or "").upper().strip()
         prio = str(row.priority or "P3").upper().strip()
@@ -1166,71 +1349,139 @@ class ManualActionCenterService:
         inc_impact = int(row.incident_coverage_impact or 0)
         aff_rules = [str(r) for r in (row.affected_rules_json or []) if str(r).strip()]
         aff_incs = [str(i) for i in (row.affected_incidents_json or []) if str(i).strip()]
+        estimated_benefiting = max(inc_impact, len(aff_incs))
 
-        prio_base = {"P0": 100.0, "P1": 65.0, "P2": 35.0, "P3": 15.0}.get(prio, 10.0)
-        recoverability_bonus = 0.0
+        cat_security_weight = {
+            "DEPLOYMENT_APPROVAL": 10.0,
+            "ORGANIZATIONAL_AUTHORIZATION": 8.0,
+            "FORTISIEM_DEPENDENCY_GAP": 8.0,
+            "RULE_CONTRACT_CERTIFICATION": 6.0,
+            "MISSING_AUTHORITATIVE_EVIDENCE": 6.0,
+            "UNSUPPORTED_RULE_SEMANTICS": 5.0,
+            "GROUND_TRUTH_CONFLICT": 5.0,
+        }.get(cat, 4.0)
+        security_risk_score = {"P0": 40.0, "P1": 26.0, "P2": 14.0, "P3": 6.0}.get(prio, 4.0) + cat_security_weight
+        incident_impact_score = round(min(estimated_benefiting * 2.5, 45.0), 2)
+        verdict_accuracy_impact_score = {
+            "RULE_CONTRACT_CERTIFICATION": 18.0,
+            "UNSUPPORTED_RULE_SEMANTICS": 16.0,
+            "MISSING_AUTHORITATIVE_EVIDENCE": 16.0,
+            "FORTISIEM_DEPENDENCY_GAP": 15.0,
+            "ORGANIZATIONAL_AUTHORIZATION": 14.0,
+            "GROUND_TRUTH_CONFLICT": 12.0,
+            "DEPLOYMENT_APPROVAL": 8.0,
+        }.get(cat, 10.0)
+        definitive_coverage_impact_score = (
+            round(min(estimated_benefiting * 1.5, 30.0), 2)
+            if cat in (
+                "MISSING_AUTHORITATIVE_EVIDENCE",
+                "FORTISIEM_DEPENDENCY_GAP",
+                "ORGANIZATIONAL_AUTHORIZATION",
+                "RULE_CONTRACT_CERTIFICATION",
+                "UNSUPPORTED_RULE_SEMANTICS",
+            )
+            else 4.0
+        )
+        recurrence = max(1, len(aff_incs), len(aff_rules))
+        incident_recurrence_score = round(min(recurrence * 1.5, 25.0), 2)
+
+        rule_scope = ",".join(sorted(aff_rules)[:3]) or "ALL_RULES"
+        entity_scope = "NONE"
+        auth_scope = str(meta.get("activity_scope") or "N/A")
+        evidence_req = str(row.required_evidence or "")[:80]
 
         if cat == "RULE_CONTRACT_CERTIFICATION":
             eq_key = str(meta.get("equivalence_group_key") or (aff_rules[0] if aff_rules else row.dedup_key))
             group_key = f"{row.customer}|CERT|{eq_key}"
+            auth_scope = eq_key
             if meta.get("batch_eligible"):
                 w_cls = "REQUIRES_ADMINISTRATOR_DECISION"
-                recoverability_bonus = 18.0
+                evidence_availability_score = 16.0
             elif "UNVERIFIED" in str(row.blocking_reason or "").upper() or "MACHINE" in str(row.blocking_reason or "").upper():
                 w_cls = "AUTOMATICALLY_VERIFIABLE"
-                recoverability_bonus = 25.0
+                evidence_availability_score = 20.0
             else:
                 w_cls = "REQUIRES_ADMINISTRATOR_DECISION"
-                recoverability_bonus = 10.0
+                evidence_availability_score = 10.0
         elif cat == "FORTISIEM_DEPENDENCY_GAP":
             dep_id = str(meta.get("dependency_identifier") or row.dedup_key)
             group_key = f"{row.customer}|DEP|{dep_id}"
+            entity_scope = dep_id
             dep_type = str(meta.get("dependency_type") or "").upper()
             if dep_type in ("NETWORK_GROUP", "REFERENCE_LIST", "EVENT_GROUP"):
                 w_cls = "AUTOMATICALLY_RECOVERABLE"
-                recoverability_bonus = 20.0
+                evidence_availability_score = 18.0
             else:
                 w_cls = "REQUIRES_AUTHORITATIVE_EVIDENCE"
-                recoverability_bonus = 8.0
+                evidence_availability_score = 8.0
         elif cat == "MISSING_AUTHORITATIVE_EVIDENCE":
-            group_key = f"{row.customer}|EVID|{'|'.join(sorted(aff_rules)[:3]) or 'TENANT'}"
+            group_key = f"{row.customer}|EVID|{rule_scope}"
             w_cls = "AUTOMATICALLY_RECOVERABLE" if int(meta.get("snapshot_count") or 0) > 0 else "REQUIRES_AUTHORITATIVE_EVIDENCE"
-            recoverability_bonus = 20.0
+            evidence_availability_score = 18.0 if int(meta.get("snapshot_count") or 0) > 0 else 6.0
         elif cat == "ORGANIZATIONAL_AUTHORIZATION":
             ctype = str(meta.get("context_type") or "CUSTOMER_EXCEPTION")
             ents = sorted(str(e) for e in (meta.get("observed_entities") or []) if str(e).strip())
-            group_key = f"{row.customer}|ORG|{ctype}|{'|'.join(ents[:3]) or 'TENANT_WIDE'}"
+            entity_scope = "|".join(ents[:3]) or "TENANT_WIDE"
+            auth_scope = f"{ctype}:{str(meta.get('activity_scope') or rule_scope)}"
+            group_key = f"{row.customer}|ORG|{ctype}|{entity_scope}"
             if meta.get("record_ids"):
                 w_cls = "REQUIRES_ADMINISTRATOR_DECISION"
-                recoverability_bonus = 15.0
+                evidence_availability_score = 14.0
             else:
                 w_cls = "REQUIRES_AUTHORITATIVE_EVIDENCE"
-                recoverability_bonus = 10.0
+                evidence_availability_score = 6.0 if not meta.get("reconciled_inventory_count") else 10.0
         elif cat == "UNSUPPORTED_RULE_SEMANTICS":
             bkey = str(meta.get("blocker_key") or row.dedup_key)
             group_key = f"{row.customer}|UNSUP|{bkey}"
             w_cls = "REQUIRES_ENGINEERING_CORRECTION"
+            evidence_availability_score = 6.0
         elif cat == "GROUND_TRUTH_CONFLICT":
             group_key = f"{row.customer}|GT_CONFLICT"
             w_cls = "REQUIRES_ENGINEERING_CORRECTION"
+            evidence_availability_score = 10.0
         else:
             group_key = f"{row.customer}|{cat}|{row.dedup_key}"
             w_cls = "REQUIRES_ADMINISTRATOR_DECISION"
+            evidence_availability_score = 12.0
 
-        recurrence = max(1, len(aff_incs), len(aff_rules))
         score = round(
-            prio_base
-            + min(inc_impact * 2.5, 100.0)
-            + min(recurrence * 1.5, 40.0)
-            + recoverability_bonus,
+            security_risk_score
+            + incident_impact_score
+            + verdict_accuracy_impact_score
+            + definitive_coverage_impact_score
+            + incident_recurrence_score
+            + evidence_availability_score,
             2,
+        )
+        score_breakdown = {
+            "security_risk_score": security_risk_score,
+            "incident_impact_score": incident_impact_score,
+            "verdict_accuracy_impact_score": verdict_accuracy_impact_score,
+            "definitive_coverage_impact_score": definitive_coverage_impact_score,
+            "incident_recurrence_score": incident_recurrence_score,
+            "evidence_availability_score": evidence_availability_score,
+        }
+        why_important = (
+            f"{prio} {cat.replace('_', ' ').lower()} affecting {estimated_benefiting} estimated incident(s) "
+            f"across {len(aff_rules) or 1} rule(s) (recurrence={recurrence}); resolving improves "
+            "evidence sufficiency, definitive verdict coverage, and grounding accuracy."
         )
         return {
             "workload_classification": w_cls,
             "equivalence_group": group_key,
             "priority_score": score,
+            "score_breakdown": score_breakdown,
+            "why_important": why_important,
             "incident_impact": inc_impact,
+            "estimated_benefiting_incidents": estimated_benefiting,
             "recurrence_frequency": recurrence,
+            "grouping_dimensions": {
+                "tenant": row.customer,
+                "rule_scope": rule_scope,
+                "entity_scope": entity_scope,
+                "authorization_scope": auth_scope,
+                "evidence_requirements": evidence_req,
+            },
         }
 
     @classmethod
@@ -1242,9 +1493,9 @@ class ManualActionCenterService:
         customer: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Calculates actual open baseline, workload classifications, equivalence grouping,
-        and priority ranking, explicitly reporting actual workload reduction separately
-        from action grouping and duplicate identification.
+        Calculates actual open baseline, deterministic workload classifications, grouping by
+        tenant/rule/entity/authorization scope/evidence requirements, and priority ranking,
+        strictly separating estimates from measured improvements.
         """
         scope = effective_tenant_scope(current_user)
         stmt = select(ManualActionItem)
@@ -1278,6 +1529,7 @@ class ManualActionCenterService:
                 eff_cls = w_cls
             by_classification[eff_cls] += 1
 
+            gdim = info["grouping_dimensions"]
             grp = groups.setdefault(
                 eq_grp,
                 {
@@ -1288,16 +1540,28 @@ class ManualActionCenterService:
                     "action_ids": [],
                     "action_count": 0,
                     "max_priority_score": info["priority_score"],
+                    "score_breakdown": info["score_breakdown"],
+                    "why_important": info["why_important"],
                     "total_incident_impact": 0,
+                    "estimated_benefiting_incidents": 0,
+                    "impact_basis": "ESTIMATE_FROM_SCOPE",
+                    "rule_scope": gdim["rule_scope"],
+                    "entity_scope": gdim["entity_scope"],
+                    "authorization_scope": gdim["authorization_scope"],
+                    "evidence_requirements": gdim["evidence_requirements"],
                     "workload_classification": w_cls,
                     "title": r.title,
                 },
             )
             grp["action_ids"].append(r.action_id)
             grp["action_count"] += 1
-            grp["max_priority_score"] = max(grp["max_priority_score"], info["priority_score"])
+            if info["priority_score"] > grp["max_priority_score"]:
+                grp["max_priority_score"] = info["priority_score"]
+                grp["score_breakdown"] = info["score_breakdown"]
             grp["total_incident_impact"] += int(r.incident_coverage_impact or 0)
+            grp["estimated_benefiting_incidents"] += int(info["estimated_benefiting_incidents"])
 
+            meta_r = r.metadata_json if isinstance(r.metadata_json, dict) else {}
             prioritized_items.append({
                 "action_id": r.action_id,
                 "customer": r.customer,
@@ -1307,7 +1571,12 @@ class ManualActionCenterService:
                 "workload_classification": eff_cls,
                 "equivalence_group": eq_grp,
                 "priority_score": info["priority_score"],
+                "score_breakdown": info["score_breakdown"],
+                "why_important": info["why_important"],
                 "incident_coverage_impact": int(r.incident_coverage_impact or 0),
+                "estimated_benefiting_incidents": info["estimated_benefiting_incidents"],
+                "impact_basis": "ESTIMATE_FROM_SCOPE",
+                "measured_improvement": meta_r.get("measured_impact"),
                 "affected_rules_count": len(r.affected_rules_json or []),
             })
 
@@ -1317,7 +1586,16 @@ class ManualActionCenterService:
             key=lambda g: (-g["max_priority_score"], -g["action_count"], g["equivalence_group"]),
         )
 
-        # Report actual workload reduction SEPARATELY from grouping/deduplication
+        measured_re_eval_incidents = 0
+        measured_sufficiency_gain = 0
+        measured_definitive_gain = 0
+        for r in rows:
+            mi = (r.metadata_json or {}).get("measured_impact") if isinstance(r.metadata_json, dict) else None
+            if isinstance(mi, dict):
+                measured_re_eval_incidents += int(mi.get("re_evaluated_count") or 0)
+                measured_sufficiency_gain += int(mi.get("evidence_sufficiency_delta") or 0)
+                measured_definitive_gain += int(mi.get("definitive_verdict_coverage_delta") or 0)
+
         return {
             "baseline_counts": {
                 "total_actions": len(rows),
@@ -1332,15 +1610,27 @@ class ManualActionCenterService:
                 "verified_human_resolved_count": len(resolved_rows),
                 "note": "Actual workload reduction reflects only authoritatively verified resolutions; unresolved items are never auto-closed on discovery absence.",
             },
+            "measured_verdict_impact": {
+                "re_evaluated_incidents": measured_re_eval_incidents,
+                "evidence_sufficiency_delta": measured_sufficiency_gain,
+                "definitive_verdict_coverage_delta": measured_definitive_gain,
+                "impact_basis": "MEASURED_POST_RESOLUTION",
+            },
             "grouping_and_deduplication": {
                 "raw_open_actions": len(open_rows),
                 "grouped_equivalent_clusters": len(grouped_clusters),
                 "duplicate_or_equivalent_actions_identified": duplicate_identified_count,
                 "effective_admin_review_units": len(grouped_clusters),
+                "estimated_total_benefiting_incidents": sum(g["estimated_benefiting_incidents"] for g in grouped_clusters),
+                "impact_basis": "ESTIMATE_FROM_SCOPE",
             },
             "grouped_clusters": grouped_clusters[:50],
             "top_prioritized_actions": prioritized_items[:50],
         }
+
+    @staticmethod
+    def reset_source_cooldown() -> None:
+        _UNAVAILABLE_SOURCE_COOLDOWN.clear()
 
     @classmethod
     async def execute_safe_targeted_recovery(
@@ -1349,33 +1639,56 @@ class ManualActionCenterService:
         *,
         current_user: Any,
         customer: Optional[str] = None,
+        action_ids: Optional[List[str]] = None,
+        allow_live_siem_query: bool = False,
         dry_run: bool = True,
     ) -> Dict[str, Any]:
         """
-        Safely resolves/recovers ONLY items whose authoritative DB evidence already
-        satisfies completion (e.g., RuleDependency already RESOLVED with memberships,
-        or EvidencePreservationSnapshot already holds raw events).
-        NEVER bulk-certifies unsupported rule contracts and NEVER auto-authorizes org gaps.
+        Attempts safe read-only recovery across existing FortiSIEM connectors (bounded by
+        unavailable-source cooldown), imported rule XML/dependencies, organizational context
+        records, asset/network inventories, incident telemetry, and preserved snapshots.
+        Records provenance and recovery results; escalates only genuinely unresolved items.
+        NEVER fabricates evidence, NEVER repeatedly queries unavailable sources, and NEVER
+        auto-resolves reopened org authorization gaps without newer explicit authorization.
         """
         if not is_platform_admin(current_user):
             raise PermissionError("Only Administrators may run targeted action recovery.")
         now = utc_now()
         now_iso = now.isoformat()
+        now_naive = to_naive_utc(now) or now
 
         stmt = select(ManualActionItem).where(ManualActionItem.status == "OPEN")
         if customer and customer != "ALL":
             stmt = stmt.where(ManualActionItem.customer == customer)
+        if action_ids:
+            clean_aids = [str(a).strip() for a in action_ids if str(a).strip()]
+            if clean_aids:
+                stmt = stmt.where(ManualActionItem.action_id.in_(clean_aids))
         open_items = (await db.execute(stmt)).scalars().all()
 
         recovered_actions: List[Dict[str, Any]] = []
+        enriched_actions: List[Dict[str, Any]] = []
+        escalated_actions: List[Dict[str, Any]] = []
         skipped_protected: List[Dict[str, Any]] = []
+        skipped_unavailable_sources: List[Dict[str, Any]] = []
 
         all_deps = {
             f"DEP:{d.siem_instance_id}:{d.dependency_identifier}": d
             for d in (await db.execute(select(RuleDependency))).scalars().all()
         }
+        contract_rows = (
+            await db.execute(
+                select(Rule, RuleContractRecord).join(
+                    RuleContractRecord,
+                    (RuleContractRecord.rule_db_id == Rule.id) & (RuleContractRecord.is_active.is_(True)),
+                )
+            )
+        ).all()
+        contract_by_rule: Dict[str, Tuple[Rule, RuleContractRecord]] = {
+            str(r.rule_id): (r, rec) for r, rec in contract_rows if r.rule_id
+        }
         present_snaps = {
-            (str(s.customer or "DEFAULT"), str(s.fortisiem_incident_id))
+            (str(s.customer or "DEFAULT"), str(s.fortisiem_incident_id)): s
             for s in (
                 await db.execute(
                     select(EvidencePreservationSnapshot).where(
@@ -1384,29 +1697,206 @@ class ManualActionCenterService:
                 )
             ).scalars().all()
         }
+        org_rows = list((await db.execute(select(OrganizationalContextRecord))).scalars().all())
+        inventory_by_cust: Dict[str, List[OrganizationalContextRecord]] = defaultdict(list)
+        explicit_auth_by_cust: Dict[str, List[OrganizationalContextRecord]] = defaultdict(list)
+        for o in org_rows:
+            if o.approval_status != "APPROVED":
+                continue
+            if o.valid_until and o.valid_until < now:
+                continue
+            if OrganizationalContextService.classify_authorization_classification(o.context_type, o.metadata_json) == "VERIFIED_INVENTORY":
+                inventory_by_cust[o.customer].append(o)
+            elif o.verification_status == "VERIFIED" and OrganizationalContextService.has_verified_structured_provenance(o)[0]:
+                explicit_auth_by_cust[o.customer].append(o)
 
         for row in open_items:
-            if row.category == "UNSUPPORTED_RULE_SEMANTICS":
-                skipped_protected.append({"action_id": row.action_id, "reason": "Unsupported rule semantics cannot be bulk-certified."})
-                continue
-            if row.category == "ORGANIZATIONAL_AUTHORIZATION":
-                skipped_protected.append({"action_id": row.action_id, "reason": "Organizational authorization requires explicit human attestation/evidence."})
+            meta = dict(row.metadata_json or {})
+            sources_checked: List[str] = []
+            sources_succeeded: List[str] = []
+            recovered_refs: List[str] = []
+            unresolved_reqs: List[str] = []
+            local_skipped_sources: List[str] = []
+
+            if row.category == "DEPLOYMENT_APPROVAL":
+                skipped_protected.append({"action_id": row.action_id, "reason": "Deployment and security approvals require separate explicit authorization."})
                 continue
 
-            can_recover = False
-            recovery_reason = ""
-            if row.category == "FORTISIEM_DEPENDENCY_GAP":
+            if row.category == "UNSUPPORTED_RULE_SEMANTICS":
+                sources_checked.extend(["IMPORTED_RULE_XML", "RULE_CONTRACT_STORE"])
+                aff_rules = [str(x).strip() for x in (row.affected_rules_json or []) if str(x).strip()]
+                verified_rules = []
+                for rk in aff_rules:
+                    pair = contract_by_rule.get(rk)
+                    if pair and (pair[0].raw_rule_text or pair[0].pattern_logic):
+                        sources_succeeded.append("IMPORTED_RULE_XML")
+                        if str(pair[1].approval_state or "").upper() in ("CERTIFIED", "APPROVED"):
+                            verified_rules.append(rk)
+                if aff_rules and len(verified_rules) == len(aff_rules):
+                    can_recover = True
+                    recovery_reason = f"Rule contracts verified certified for all {len(aff_rules)} rule(s)."
+                else:
+                    can_recover = False
+                    recovery_reason = ""
+                    unresolved_reqs.append("Authoritative FortiSIEM XML or semantic operator mapping still required.")
+                    skipped_protected.append({"action_id": row.action_id, "reason": "Unsupported rule semantics cannot be bulk-certified."})
+            elif row.category == "ORGANIZATIONAL_AUTHORIZATION":
+                sources_checked.extend(["EXISTING_ORG_CONTEXT", "ASSET_AND_NETWORK_INVENTORY", "INCIDENT_TELEMETRY"])
+                inv_recs = inventory_by_cust.get(row.customer, [])
+                obs_ents = [str(e).strip() for e in (meta.get("observed_entities") or []) if str(e).strip()]
+                inv_matches = [
+                    {"id": ir.id, "type": ir.context_type, "value": ir.context_value, "pattern": ir.match_pattern}
+                    for ir in inv_recs
+                    if any(
+                        e.lower() in {str(ir.match_pattern or "").lower(), str(ir.context_value or "").lower()}
+                        for e in obs_ents
+                    )
+                ]
+                if inv_matches:
+                    sources_succeeded.append("ASSET_AND_NETWORK_INVENTORY")
+                    recovered_refs.extend([f"INV:{m['id']}" for m in inv_matches[:10]])
+
+                # Reopened gaps MUST NOT auto-resolve unless newer post-reopen EXPLICIT_AUTHORIZATION exists
+                reopened_at = _last_reopen_timestamp(row.audit_history_json)
+                ctype_i = str(meta.get("context_type") or "").upper().strip()
+                auth_candidates = [
+                    ar for ar in explicit_auth_by_cust.get(row.customer, [])
+                    if (not ctype_i or str(ar.context_type or "").upper() == ctype_i)
+                    and (
+                        reopened_at is None
+                        or (
+                            to_naive_utc(ar.approved_at or ar.updated_at or ar.created_at) is not None
+                            and to_naive_utc(ar.approved_at or ar.updated_at or ar.created_at) > reopened_at
+                        )
+                    )
+                ]
+                covered_by_auth = False
+                if obs_ents and auth_candidates:
+                    covered_by_auth = all(
+                        any(
+                            ent.lower() in {
+                                str(ar.match_pattern or "").lower(),
+                                str(ar.context_value or "").lower(),
+                                *[str(x).lower() for x in ((ar.metadata_json or {}).get("allowed_ips") or [])],
+                            }
+                            for ar in auth_candidates
+                        )
+                        for ent in obs_ents
+                    )
+                if covered_by_auth and reopened_at is None:
+                    can_recover = True
+                    sources_succeeded.append("EXISTING_ORG_CONTEXT")
+                    recovery_reason = f"Verified EXPLICIT_AUTHORIZATION record covers all {len(obs_ents)} entity(ies)."
+                else:
+                    can_recover = False
+                    recovery_reason = ""
+                    unresolved_reqs.append(
+                        "Explicit human attestation and ITSM/scanner authorization evidence required (inventory is non-authorizing)."
+                    )
+                    skipped_protected.append({
+                        "action_id": row.action_id,
+                        "reason": "Organizational authorization requires explicit human attestation/evidence.",
+                    })
+                    if inv_matches:
+                        enriched_actions.append({
+                            "action_id": row.action_id,
+                            "customer": row.customer,
+                            "known_inventory_matches": len(inv_matches),
+                            "inventory_grants_authorization": False,
+                        })
+            elif row.category == "RULE_CONTRACT_CERTIFICATION":
+                sources_checked.extend(["IMPORTED_RULE_XML", "RULE_CONTRACT_STORE", "VERIFIED_RULE_DEPENDENCIES"])
+                aff_rules = [str(x).strip() for x in (row.affected_rules_json or []) if str(x).strip()]
+                if aff_rules and all(
+                    rk in contract_by_rule and str(contract_by_rule[rk][1].approval_state or "").upper() in ("CERTIFIED", "APPROVED")
+                    for rk in aff_rules
+                ):
+                    can_recover = True
+                    sources_succeeded.append("RULE_CONTRACT_STORE")
+                    recovery_reason = f"All {len(aff_rules)} rule contract(s) verified CERTIFIED."
+                else:
+                    can_recover = False
+                    recovery_reason = ""
+                    unresolved_reqs.append("Human contract certification signoff required.")
+            elif row.category == "FORTISIEM_DEPENDENCY_GAP":
+                sources_checked.extend(["VERIFIED_RULE_DEPENDENCIES", "IMPORTED_RULE_XML"])
                 dep = all_deps.get(str(row.dedup_key or ""))
                 if dep is not None and dep.resolution_status == "RESOLVED" and (
                     dep.membership_available or str((dep.metadata_json or {}).get("verification_status") or "").upper() == "VERIFIED_EMPTY"
                 ):
                     can_recover = True
+                    sources_succeeded.append("VERIFIED_RULE_DEPENDENCIES")
+                    recovered_refs.append(f"DEP:{dep.dependency_identifier}")
                     recovery_reason = f"Dependency '{dep.dependency_identifier}' verified RESOLVED in RuleDependency store."
+                else:
+                    can_recover = False
+                    recovery_reason = ""
+                    unresolved_reqs.append(f"FortiSIEM CMDB/watchlist export required for {meta.get('dependency_identifier') or row.dedup_key}.")
             elif row.category == "MISSING_AUTHORITATIVE_EVIDENCE":
+                sources_checked.extend(["EVIDENCE_PRESERVATION_SNAPSHOTS", "INCIDENT_TELEMETRY"])
                 aff_incs = [str(x) for x in (row.affected_incidents_json or []) if str(x).strip()]
                 if aff_incs and all((row.customer, fid) in present_snaps for fid in aff_incs):
                     can_recover = True
+                    sources_succeeded.append("EVIDENCE_PRESERVATION_SNAPSHOTS")
+                    recovered_refs.extend([f"SNAP:{fid}" for fid in aff_incs[:10]])
                     recovery_reason = f"Preserved raw event snapshots verified present for all {len(aff_incs)} affected incident(s)."
+                else:
+                    # Attempt read-only local/connector recovery once (respecting cooldown on unavailable sources)
+                    src_key = f"FORTISIEM_CONNECTOR:{row.customer}"
+                    cool = _UNAVAILABLE_SOURCE_COOLDOWN.get(src_key)
+                    if cool and (now_naive - cool["failed_at"]).total_seconds() < _SOURCE_COOLDOWN_SECONDS:
+                        local_skipped_sources.append(src_key)
+                        skipped_unavailable_sources.append({"action_id": row.action_id, "source": src_key, "reason": cool["reason"]})
+                        can_recover = False
+                        recovery_reason = ""
+                        unresolved_reqs.append(f"Skipped unavailable source '{src_key}' within cooldown ({cool['reason']}).")
+                    else:
+                        from app.services.agents.agent_investigate import EvidencePreservationService
+
+                        sources_checked.append("FORTISIEM_CONNECTOR")
+                        rec_res = await EvidencePreservationService.recover_cohort_evidence(
+                            db,
+                            incident_ids=aff_incs[:50],
+                            allow_live_siem_query=allow_live_siem_query,
+                            max_incidents=50,
+                        )
+                        sub_bd = rec_res.get("subclassification_breakdown") or {}
+                        if allow_live_siem_query and (sub_bd.get("CONNECTOR_OR_QUERY_FAILURE") or sub_bd.get("PERMISSION_DENIED")):
+                            _UNAVAILABLE_SOURCE_COOLDOWN[src_key] = {
+                                "failed_at": now_naive,
+                                "reason": "Connector or permission failure during read-only query",
+                            }
+                        if aff_incs and all(
+                            item.get("recovery_subclassification") == "EVIDENCE_RECOVERED"
+                            for item in (rec_res.get("items") or [])
+                        ) and len(rec_res.get("items") or []) >= len(aff_incs):
+                            can_recover = True
+                            sources_succeeded.append("INCIDENT_TELEMETRY")
+                            recovered_refs.extend([f"INC:{fid}" for fid in aff_incs[:10]])
+                            recovery_reason = f"Read-only telemetry recovery succeeded for all {len(aff_incs)} incident(s)."
+                        else:
+                            can_recover = False
+                            recovery_reason = ""
+                            unresolved_reqs.append(f"Raw events remain unavailable ({dict(sub_bd)}).")
+            else:
+                can_recover = False
+                recovery_reason = ""
+                unresolved_reqs.append("Requires human adjudication or review.")
+
+            provenance_entry = {
+                "last_recovery_at": now_iso,
+                "sources_checked": sorted(set(sources_checked)),
+                "sources_succeeded": sorted(set(sources_succeeded)),
+                "sources_unavailable_skipped": local_skipped_sources,
+                "recovered_evidence_refs": recovered_refs[:20],
+                "unresolved_requirements": unresolved_reqs,
+                "escalated_to_human": not can_recover,
+                "outcome": (
+                    "RECOVERED"
+                    if can_recover
+                    else ("SKIPPED_UNAVAILABLE_SOURCE" if local_skipped_sources else "ESCALATED_TO_HUMAN")
+                ),
+            }
 
             if can_recover:
                 recovered_actions.append({
@@ -1414,12 +1904,15 @@ class ManualActionCenterService:
                     "category": row.category,
                     "customer": row.customer,
                     "reason": recovery_reason,
+                    "provenance": provenance_entry,
                 })
                 if not dry_run:
                     row.status = "AUTO_RESOLVED"
                     row.resolved_by = getattr(current_user, "username", "system_recovery")
                     row.resolved_at = now
                     row.resolution_notes = recovery_reason
+                    meta["recovery_provenance"] = provenance_entry
+                    row.metadata_json = meta
                     hist = list(row.audit_history_json or [])
                     hist.append({
                         "timestamp": now_iso,
@@ -1430,14 +1923,30 @@ class ManualActionCenterService:
                     })
                     row.audit_history_json = hist[-30:]
                     db.add(row)
+            else:
+                escalated_actions.append({
+                    "action_id": row.action_id,
+                    "category": row.category,
+                    "customer": row.customer,
+                    "unresolved_requirements": unresolved_reqs,
+                })
+                if not dry_run:
+                    meta["recovery_provenance"] = provenance_entry
+                    row.metadata_json = meta
+                    db.add(row)
 
-        if not dry_run and recovered_actions:
+        if not dry_run and (recovered_actions or escalated_actions):
             await db.commit()
 
         return {
             "dry_run": dry_run,
             "recovered_count": len(recovered_actions),
             "recovered_actions": recovered_actions,
+            "enriched_count": len(enriched_actions),
+            "enriched_actions": enriched_actions,
+            "escalated_count": len(escalated_actions),
+            "escalated_actions": escalated_actions[:50],
+            "skipped_unavailable_sources": skipped_unavailable_sources,
             "protected_skipped_count": len(skipped_protected),
         }
 
@@ -1445,35 +1954,61 @@ class ManualActionCenterService:
     def _is_complete_duplicate_coverage(candidate: Any, open_gap: Any) -> bool:
         """
         Validates whether an active OPEN ManualActionItem completely supersedes a
-        historical gap across tenant, context_type, activity_scope, rules, entities,
-        and incidents. Returns False on any partial or uncertain coverage.
+        candidate across tenant, category, context_type, activity_scope, rules,
+        entities, and incidents. Returns False on any partial or uncertain coverage.
         """
         c_cust = str(getattr(candidate, "customer", "") or "").strip()
         o_cust = str(getattr(open_gap, "customer", "") or "").strip()
         if not c_cust or c_cust != o_cust or getattr(candidate, "action_id", None) == getattr(open_gap, "action_id", None):
             return False
+
+        c_cat = str(getattr(candidate, "category", "") or "ORGANIZATIONAL_AUTHORIZATION").upper().strip()
+        o_cat = str(getattr(open_gap, "category", "") or "ORGANIZATIONAL_AUTHORIZATION").upper().strip()
+        if c_cat != o_cat or c_cat == "DEPLOYMENT_APPROVAL":
+            return False
+
         c_meta = getattr(candidate, "metadata_json", None) if isinstance(getattr(candidate, "metadata_json", None), dict) else {}
         o_meta = getattr(open_gap, "metadata_json", None) if isinstance(getattr(open_gap, "metadata_json", None), dict) else {}
-        c_ctype = str(c_meta.get("context_type") or "").upper().strip()
-        o_ctype = str(o_meta.get("context_type") or "").upper().strip()
-        if not c_ctype or c_ctype != o_ctype:
-            return False
-        c_scope = str(c_meta.get("activity_scope") or "").strip()
-        o_scope = str(o_meta.get("activity_scope") or "").strip()
-        if c_scope and o_scope and c_scope != o_scope and o_scope != "TENANT_WIDE":
-            c_scope_set = {x.strip() for x in c_scope.split(",") if x.strip()}
-            o_scope_set = {x.strip() for x in o_scope.split(",") if x.strip()}
-            if not c_scope_set.issubset(o_scope_set):
-                return False
         c_rules = {str(x).strip() for x in (getattr(candidate, "affected_rules_json", None) or []) if str(x).strip()}
         o_rules = {str(x).strip() for x in (getattr(open_gap, "affected_rules_json", None) or []) if str(x).strip()}
         c_ents = {str(x).strip() for x in (c_meta.get("observed_entities") or []) if str(x).strip()}
         o_ents = {str(x).strip() for x in (o_meta.get("observed_entities") or []) if str(x).strip()}
         c_incs = {str(x).strip() for x in (getattr(candidate, "affected_incidents_json", None) or []) if str(x).strip()}
         o_incs = {str(x).strip() for x in (getattr(open_gap, "affected_incidents_json", None) or []) if str(x).strip()}
+
         if not (c_rules or c_ents or c_incs):
             return False
+
+        if c_cat == "ORGANIZATIONAL_AUTHORIZATION":
+            c_ctype = str(c_meta.get("context_type") or "").upper().strip()
+            o_ctype = str(o_meta.get("context_type") or "").upper().strip()
+            if not c_ctype or c_ctype != o_ctype:
+                return False
+            c_scope = str(c_meta.get("activity_scope") or "").strip()
+            o_scope = str(o_meta.get("activity_scope") or "").strip()
+            if c_scope == "TENANT_WIDE" and o_scope != "TENANT_WIDE":
+                return False
+            if c_scope and not o_scope:
+                if not (c_rules and c_rules.issubset(o_rules)):
+                    return False
+            elif c_scope and o_scope and c_scope != o_scope and o_scope != "TENANT_WIDE":
+                c_scope_set = {x.strip() for x in c_scope.split(",") if x.strip()}
+                o_scope_set = {x.strip() for x in o_scope.split(",") if x.strip()}
+                if not c_scope_set.issubset(o_scope_set):
+                    return False
+            # If superseding gap tracks specific entities and candidate has none, keep candidate open as uncertain
+            if o_ents and not c_ents:
+                return False
+        else:
+            for sub_key in ("equivalence_group_key", "dependency_identifier", "blocker_key"):
+                cv = str(c_meta.get(sub_key) or "").strip()
+                ov = str(o_meta.get(sub_key) or "").strip()
+                if (cv or ov) and cv != ov:
+                    return False
+
         if c_rules and not c_rules.issubset(o_rules):
+            return False
+        if not c_rules and o_rules and not (c_ents and c_incs):
             return False
         if c_ents and not c_ents.issubset(o_ents):
             return False
@@ -1798,4 +2333,711 @@ class ManualActionCenterService:
             "reopened_count": len(reopened),
             "reopened_action_ids": reopened,
             "approved_by": current_user.username,
+        }
+
+    @classmethod
+    async def inspect_duplicate_candidates(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        customer: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Inspects OPEN backlog items (including reopened historical duplicate candidates)
+        and identifies ONLY verified complete-coverage duplicates. Partial overlaps and
+        uncertain records are explicitly marked to KEEP OPEN.
+        """
+        scope = effective_tenant_scope(current_user)
+        stmt = select(ManualActionItem).where(ManualActionItem.status == "OPEN")
+        if scope is not None:
+            if customer and customer != scope:
+                raise PermissionError("Cross-tenant duplicate inspection denied.")
+            stmt = stmt.where(ManualActionItem.customer == scope)
+        elif customer and customer != "ALL":
+            stmt = stmt.where(ManualActionItem.customer == customer)
+
+        open_rows = list((await db.execute(stmt)).scalars().all())
+        open_rows.sort(
+            key=lambda r: (
+                1 if _last_reopen_timestamp(r.audit_history_json) is not None else 0,
+                -int(r.incident_coverage_impact or 0),
+                to_naive_utc(r.created_at) or datetime.max,
+                str(r.action_id),
+            )
+        )
+        rank_by_id = {r.action_id: idx for idx, r in enumerate(open_rows)}
+
+        verified_duplicates: List[Dict[str, Any]] = []
+        partial_overlaps: List[Dict[str, Any]] = []
+        uncertain_open: List[Dict[str, Any]] = []
+
+        for cand in open_rows:
+            c_meta = cand.metadata_json if isinstance(cand.metadata_json, dict) else {}
+            if c_meta.get("consolidation_status") == "CONSOLIDATED_DUPLICATE":
+                continue
+            is_reopened = _last_reopen_timestamp(cand.audit_history_json) is not None
+            c_rules = {str(x).strip() for x in (cand.affected_rules_json or []) if str(x).strip()}
+            c_ents = {str(x).strip() for x in (c_meta.get("observed_entities") or []) if str(x).strip()}
+            c_incs = {str(x).strip() for x in (cand.affected_incidents_json or []) if str(x).strip()}
+
+            superseding_target: Optional[ManualActionItem] = None
+            partial_peer_ids: List[str] = []
+
+            for other in open_rows:
+                if other.action_id == cand.action_id or other.customer != cand.customer or other.category != cand.category:
+                    continue
+                if cls._is_complete_duplicate_coverage(cand, other):
+                    # If other also completely covers cand symmetrically, keep the lower-ranked (primary) item open
+                    if cls._is_complete_duplicate_coverage(other, cand) and rank_by_id[other.action_id] > rank_by_id[cand.action_id]:
+                        continue
+                    superseding_target = other
+                    break
+                o_meta = other.metadata_json if isinstance(other.metadata_json, dict) else {}
+                o_rules = {str(x).strip() for x in (other.affected_rules_json or []) if str(x).strip()}
+                o_ents = {str(x).strip() for x in (o_meta.get("observed_entities") or []) if str(x).strip()}
+                o_incs = {str(x).strip() for x in (other.affected_incidents_json or []) if str(x).strip()}
+                if (c_rules & o_rules) or (c_ents & o_ents) or (c_incs & o_incs):
+                    partial_peer_ids.append(other.action_id)
+
+            if superseding_target is not None:
+                s_meta = superseding_target.metadata_json if isinstance(superseding_target.metadata_json, dict) else {}
+                verified_duplicates.append({
+                    "action_id": cand.action_id,
+                    "customer": cand.customer,
+                    "category": cand.category,
+                    "title": cand.title,
+                    "is_reopened_historical": is_reopened,
+                    "status_classification": "VERIFIED_COMPLETE_DUPLICATE",
+                    "superseding_action_id": superseding_target.action_id,
+                    "superseding_title": superseding_target.title,
+                    "coverage_verification": {
+                        "tenant_match": True,
+                        "category_match": True,
+                        "context_type_match": c_meta.get("context_type") == s_meta.get("context_type"),
+                        "entity_count_covered": len(c_ents),
+                        "rule_count_covered": len(c_rules),
+                        "incident_count_covered": len(c_incs),
+                    },
+                })
+            elif is_reopened and ((cand.category == "ORGANIZATIONAL_AUTHORIZATION" and not c_ents) or not (c_rules or c_ents or c_incs)):
+                uncertain_open.append({
+                    "action_id": cand.action_id,
+                    "customer": cand.customer,
+                    "category": cand.category,
+                    "title": cand.title,
+                    "is_reopened_historical": True,
+                    "status_classification": "UNCERTAIN_KEEP_OPEN",
+                    "reason": "Missing entity or scope metadata makes duplicate coverage uncertain; kept OPEN.",
+                })
+            elif partial_peer_ids:
+                partial_overlaps.append({
+                    "action_id": cand.action_id,
+                    "customer": cand.customer,
+                    "category": cand.category,
+                    "title": cand.title,
+                    "is_reopened_historical": is_reopened,
+                    "status_classification": "PARTIAL_OVERLAP_KEEP_OPEN",
+                    "partial_peer_action_ids": partial_peer_ids[:5],
+                    "reason": "Only partial rule/entity/incident overlap exists; kept OPEN to prevent silent coverage loss.",
+                })
+            elif is_reopened:
+                uncertain_open.append({
+                    "action_id": cand.action_id,
+                    "customer": cand.customer,
+                    "category": cand.category,
+                    "title": cand.title,
+                    "is_reopened_historical": True,
+                    "status_classification": "UNCERTAIN_KEEP_OPEN",
+                    "reason": "No active OPEN item provides verified 100% tenant/context/scope/entity/rule/incident coverage.",
+                })
+
+        return {
+            "total_open_inspected": len(open_rows),
+            "verified_complete_duplicates_count": len(verified_duplicates),
+            "partial_overlap_kept_open_count": len(partial_overlaps),
+            "uncertain_kept_open_count": len(uncertain_open),
+            "verified_duplicates": verified_duplicates,
+            "partial_overlaps": partial_overlaps,
+            "uncertain_records": uncertain_open,
+        }
+
+    @classmethod
+    async def consolidate_verified_duplicates(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        action_ids: Optional[List[str]] = None,
+        customer: Optional[str] = None,
+        notes: str = "",
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Consolidates ONLY verified complete-coverage duplicates into their superseding
+        OPEN action while preserving individual evidence, references, and audit history.
+        Never resolves partial overlaps or uncertain records.
+        """
+        if not is_platform_admin(current_user):
+            raise PermissionError("Only Administrators may consolidate duplicate manual actions.")
+        clean_notes = str(notes or "").strip()
+        if not dry_run and len(clean_notes) < 5:
+            raise ValueError("Mandatory review notes (>= 5 characters) required to consolidate duplicates.")
+
+        inspection = await cls.inspect_duplicate_candidates(db, current_user=current_user, customer=customer)
+        verified_map = {d["action_id"]: d for d in inspection["verified_duplicates"]}
+        requested_ids = [str(a).strip() for a in (action_ids or []) if str(a).strip()]
+
+        if requested_ids:
+            non_verified = [aid for aid in requested_ids if aid not in verified_map]
+            if non_verified:
+                existing_rows = (
+                    await db.execute(select(ManualActionItem).where(ManualActionItem.action_id.in_(non_verified)))
+                ).scalars().all()
+                already = [
+                    r.action_id for r in existing_rows
+                    if r.status == "RESOLVED" and (r.metadata_json or {}).get("consolidation_status") == "CONSOLIDATED_DUPLICATE"
+                ]
+                blocked = [aid for aid in non_verified if aid not in already]
+                if blocked:
+                    raise ValueError(
+                        f"Cannot consolidate unverified or partial-overlap action(s): {', '.join(blocked[:5])}. Uncertain records remain OPEN."
+                    )
+            target_entries = [verified_map[aid] for aid in requested_ids if aid in verified_map]
+        else:
+            target_entries = list(verified_map.values())
+
+        if dry_run or not target_entries:
+            return {
+                "dry_run": dry_run,
+                "consolidated_count": len(target_entries),
+                "consolidated_actions": target_entries,
+                "kept_open_partial_count": inspection["partial_overlap_kept_open_count"],
+                "kept_open_uncertain_count": inspection["uncertain_kept_open_count"],
+            }
+
+        now = utc_now()
+        now_iso = now.isoformat()
+        all_needed_ids = {e["action_id"] for e in target_entries} | {e["superseding_action_id"] for e in target_entries}
+        rows_by_id = {
+            r.action_id: r
+            for r in (await db.execute(select(ManualActionItem).where(ManualActionItem.action_id.in_(list(all_needed_ids))))).scalars().all()
+        }
+
+        from app.services.audit_service import AuditService, compute_audit_signature
+
+        consolidated_out: List[Dict[str, Any]] = []
+        for entry in target_entries:
+            cand = rows_by_id.get(entry["action_id"])
+            sup = rows_by_id.get(entry["superseding_action_id"])
+            if cand is None or sup is None or sup.status != "OPEN":
+                continue
+            if cand.status == "RESOLVED" and (cand.metadata_json or {}).get("consolidation_status") == "CONSOLIDATED_DUPLICATE":
+                continue
+
+            c_meta = dict(cand.metadata_json or {})
+            s_meta = dict(sup.metadata_json or {})
+
+            # Preserve all individual evidence, references, rules, entities, incidents & audit history on superseding item
+            sup.affected_rules_json = sorted(set(sup.affected_rules_json or []) | set(cand.affected_rules_json or []))
+            sup.affected_incidents_json = sorted(set(sup.affected_incidents_json or []) | set(cand.affected_incidents_json or []))
+            sup_ents = sorted(set(s_meta.get("observed_entities") or []) | set(c_meta.get("observed_entities") or []))
+            if sup_ents:
+                s_meta["observed_entities"] = sup_ents
+
+            preserved_list = list(s_meta.get("consolidated_duplicates") or [])
+            if not any(p.get("action_id") == cand.action_id for p in preserved_list if isinstance(p, dict)):
+                preserved_list.append({
+                    "action_id": cand.action_id,
+                    "dedup_key": cand.dedup_key,
+                    "title": cand.title,
+                    "consolidated_at": now_iso,
+                    "consolidated_by": current_user.username,
+                    "notes": clean_notes,
+                    "preserved_rules": list(cand.affected_rules_json or []),
+                    "preserved_incidents": list(cand.affected_incidents_json or []),
+                    "preserved_entities": list(c_meta.get("observed_entities") or []),
+                    "preserved_resolution_notes": cand.resolution_notes,
+                    "preserved_audit_history": list(cand.audit_history_json or []),
+                })
+            s_meta["consolidated_duplicates"] = preserved_list
+            sup.metadata_json = s_meta
+            s_hist = list(sup.audit_history_json or [])
+            s_hist.append({
+                "timestamp": now_iso,
+                "actor": current_user.username,
+                "event": "CONSOLIDATED_DUPLICATE_ABSORBED",
+                "source_action_id": cand.action_id,
+                "notes": clean_notes,
+            })
+            sup.audit_history_json = s_hist[-30:]
+
+            c_meta["consolidation_status"] = "CONSOLIDATED_DUPLICATE"
+            c_meta["consolidated_into_action_id"] = sup.action_id
+            cand.metadata_json = c_meta
+            cand.status = "RESOLVED"
+            cand.resolved_by = current_user.username
+            cand.resolved_at = now
+            cand.resolution_notes = f"Consolidated verified duplicate into {sup.action_id}: {clean_notes}"
+            c_hist = list(cand.audit_history_json or [])
+            c_hist.append({
+                "timestamp": now_iso,
+                "actor": current_user.username,
+                "event": "CONSOLIDATED_INTO_SUPERSEDING",
+                "superseding_action_id": sup.action_id,
+                "notes": clean_notes,
+            })
+            cand.audit_history_json = c_hist[-30:]
+
+            db.add(sup)
+            db.add(cand)
+            audit_details = {
+                "customer": cand.customer,
+                "superseding_action_id": sup.action_id,
+                "notes": clean_notes,
+                "preserved_entities": list(c_meta.get("observed_entities") or []),
+            }
+            db.add(
+                AuditLog(
+                    user_id=getattr(current_user, "id", None),
+                    username=current_user.username,
+                    action="MANUAL_ACTION_DUPLICATE_CONSOLIDATED",
+                    resource_type="MANUAL_ACTION",
+                    resource_id=cand.action_id,
+                    details=audit_details,
+                    created_at=now,
+                    signature=compute_audit_signature(
+                        user_id=getattr(current_user, "id", None),
+                        action="MANUAL_ACTION_DUPLICATE_CONSOLIDATED",
+                        resource_type="MANUAL_ACTION",
+                        resource_id=cand.action_id,
+                        created_at=now,
+                        details=audit_details,
+                    ),
+                    key_id=AuditService.KEY_ID,
+                )
+            )
+            consolidated_out.append({
+                "action_id": cand.action_id,
+                "superseding_action_id": sup.action_id,
+                "customer": cand.customer,
+            })
+
+        await db.commit()
+        return {
+            "dry_run": False,
+            "consolidated_count": len(consolidated_out),
+            "consolidated_actions": consolidated_out,
+            "kept_open_partial_count": inspection["partial_overlap_kept_open_count"],
+            "kept_open_uncertain_count": inspection["uncertain_kept_open_count"],
+        }
+
+    @classmethod
+    async def safe_batch_approve_actions(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        action_ids: List[str],
+        reason: str,
+        attestation_confirmed: bool = False,
+        evidence_type: Optional[str] = None,
+        authoritative_source: Optional[str] = None,
+        evidence_reference: Optional[str] = None,
+        valid_from: Optional[datetime] = None,
+        valid_until: Optional[datetime] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Safely batch-approves ONLY independently verified equivalent records within a single
+        tenant and equivalence group. Strictly rejects DEPLOYMENT_APPROVAL, mixed tenants,
+        mixed categories, incident-observation-only sources, or unattested org approvals.
+        """
+        if not is_platform_admin(current_user):
+            raise PermissionError("Only Administrators may execute batch approvals.")
+        clean_ids = list(dict.fromkeys(str(x).strip() for x in (action_ids or []) if str(x).strip()))
+        if not clean_ids:
+            raise ValueError("action_ids must not be empty.")
+        clean_reason = str(reason or "").strip()
+        if len(clean_reason) < 5:
+            raise ValueError("Mandatory review reason (>= 5 characters) required for batch approval.")
+
+        clean_idem = str(idempotency_key or "").strip()
+        if clean_idem:
+            prior_logs = (
+                await db.execute(
+                    select(AuditLog)
+                    .where(AuditLog.action == "MANUAL_ACTION_BATCH_APPROVED")
+                    .order_by(desc(AuditLog.created_at))
+                    .limit(50)
+                )
+            ).scalars().all()
+            for pl in prior_logs:
+                det = pl.details if isinstance(pl.details, dict) else {}
+                if det.get("idempotency_key") == clean_idem:
+                    return {
+                        "idempotent_replay": True,
+                        "idempotency_key": clean_idem,
+                        "approved_count": len(det.get("action_ids") or []),
+                        "action_ids": list(det.get("action_ids") or []),
+                        "customer": det.get("customer"),
+                    }
+
+        rows = list(
+            (await db.execute(select(ManualActionItem).where(ManualActionItem.action_id.in_(clean_ids)))).scalars().all()
+        )
+        if len(rows) != len(clean_ids):
+            found = {r.action_id for r in rows}
+            missing = [aid for aid in clean_ids if aid not in found]
+            raise ValueError(f"Manual action(s) not found: {', '.join(missing[:5])}")
+
+        if any(r.status != "OPEN" for r in rows):
+            raise ValueError("All actions in a batch approval must currently be OPEN.")
+
+        customers = {r.customer for r in rows}
+        categories = {r.category for r in rows}
+        if len(customers) != 1 or len(categories) != 1:
+            raise ValueError("Batch approval requires identical tenant and category across all selected actions.")
+
+        customer = next(iter(customers))
+        category = next(iter(categories))
+        if category == "DEPLOYMENT_APPROVAL":
+            raise PermissionError("Deployment and security approvals cannot be batch-approved.")
+
+        now = utc_now()
+        approved_results: List[Dict[str, Any]] = []
+
+        if category == "ORGANIZATIONAL_AUTHORIZATION":
+            if not attestation_confirmed:
+                raise ValueError("Explicit human attestation_confirmed=True is required for organizational authorization batch approval.")
+            ev_type_u = str(evidence_type or "").upper().strip()
+            auth_src = str(authoritative_source or "").strip()
+            ev_ref = str(evidence_reference or "").strip()
+            if not ev_type_u or not auth_src or not ev_ref:
+                raise ValueError("Authoritative evidence_type, authoritative_source, and evidence_reference are required.")
+            if auth_src.upper() in ("AUTO_DISCOVERY_PROPOSAL", "INCIDENT_OBSERVATION", "OBSERVED_ACTIVITY"):
+                raise ValueError("Incident observations alone cannot establish organizational authorization.")
+            if valid_until is not None and to_naive_utc(valid_until) <= to_naive_utc(now):
+                raise ValueError("valid_until must be in the future.")
+
+            ctypes = {str((r.metadata_json or {}).get("context_type") or "").upper().strip() for r in rows}
+            scopes = {str((r.metadata_json or {}).get("activity_scope") or "").strip() for r in rows}
+            if len(ctypes) != 1 or "" in ctypes or len(scopes) > 1:
+                raise ValueError("Batch organizational approval requires matching context_type and activity_scope.")
+
+            for r in rows:
+                rmeta = r.metadata_json if isinstance(r.metadata_json, dict) else {}
+                rec_ids = [str(x).strip() for x in (rmeta.get("record_ids") or []) if str(x).strip()]
+                if rec_ids:
+                    for rid in rec_ids:
+                        res = await OrganizationalContextService.decide_assisted_onboarding_proposal(
+                            db,
+                            decision="YES_AUTHORIZED",
+                            actor_username=current_user.username,
+                            actor_customer=getattr(current_user, "customer", None),
+                            is_admin=True,
+                            record_id=rid,
+                            reason=clean_reason,
+                            attestation_confirmed=True,
+                            evidence_type=ev_type_u,
+                            authoritative_source=auth_src,
+                            evidence_reference=ev_ref,
+                            valid_from=valid_from,
+                            valid_until=valid_until,
+                        )
+                        approved_results.append(res)
+                    r.status = "RESOLVED"
+                    r.resolved_by = current_user.username
+                    r.resolved_at = now
+                    r.resolution_notes = f"Batch approved ({ev_ref}): {clean_reason}"
+                    db.add(r)
+                else:
+                    res = await OrganizationalContextService.decide_assisted_onboarding_proposal(
+                        db,
+                        decision="YES_AUTHORIZED",
+                        actor_username=current_user.username,
+                        actor_customer=getattr(current_user, "customer", None),
+                        is_admin=True,
+                        action_id=r.action_id,
+                        reason=clean_reason,
+                        attestation_confirmed=True,
+                        evidence_type=ev_type_u,
+                        authoritative_source=auth_src,
+                        evidence_reference=ev_ref,
+                        valid_from=valid_from,
+                        valid_until=valid_until,
+                    )
+                    approved_results.append(res)
+        elif category == "RULE_CONTRACT_CERTIFICATION":
+            eq_keys = {str((r.metadata_json or {}).get("equivalence_group_key") or "").strip() for r in rows}
+            if len(eq_keys) != 1 or "" in eq_keys or not all((r.metadata_json or {}).get("batch_eligible") for r in rows):
+                raise ValueError("Batch contract certification requires batch_eligible=True and matching equivalence_group_key.")
+            from app.services.rule_contract_intelligence_service import RuleContractIntelligenceService
+
+            all_rule_ids = sorted({str(rid).strip() for r in rows for rid in (r.affected_rules_json or []) if str(rid).strip()})
+            cert_res = await RuleContractIntelligenceService.execute_batch_action(
+                db,
+                rule_ids=all_rule_ids,
+                action="CERTIFY",
+                actor_username=current_user.username,
+                review_notes=clean_reason,
+                equivalence_group_key=next(iter(eq_keys)),
+            )
+            for r in rows:
+                r.status = "RESOLVED"
+                r.resolved_by = current_user.username
+                r.resolved_at = now
+                r.resolution_notes = f"Batch certified: {clean_reason}"
+                db.add(r)
+            approved_results.append(cert_res)
+        else:
+            raise ValueError(f"Category '{category}' does not support verified equivalent batch approval.")
+
+        from app.services.audit_service import AuditService, compute_audit_signature
+
+        audit_details = {
+            "customer": customer,
+            "category": category,
+            "action_ids": clean_ids,
+            "reason": clean_reason,
+            "evidence_reference": evidence_reference,
+            "idempotency_key": clean_idem or None,
+        }
+        db.add(
+            AuditLog(
+                user_id=getattr(current_user, "id", None),
+                username=current_user.username,
+                action="MANUAL_ACTION_BATCH_APPROVED",
+                resource_type="MANUAL_ACTION_BATCH",
+                resource_id=clean_idem or clean_ids[0],
+                details=audit_details,
+                created_at=now,
+                signature=compute_audit_signature(
+                    user_id=getattr(current_user, "id", None),
+                    action="MANUAL_ACTION_BATCH_APPROVED",
+                    resource_type="MANUAL_ACTION_BATCH",
+                    resource_id=clean_idem or clean_ids[0],
+                    created_at=now,
+                    details=audit_details,
+                ),
+                key_id=AuditService.KEY_ID,
+            )
+        )
+        await db.commit()
+        cache_info = CacheService.invalidate_tenant_caches(customer)
+        return {
+            "idempotent_replay": False,
+            "customer": customer,
+            "category": category,
+            "approved_count": len(clean_ids),
+            "action_ids": clean_ids,
+            "results": approved_results,
+            "cache_invalidation": cache_info,
+        }
+
+    @classmethod
+    async def re_evaluate_affected_incidents(
+        cls,
+        db: AsyncSession,
+        *,
+        current_user: Any,
+        action_id: str,
+        provider_type: str = "OPENAI_COMPATIBLE",
+        provider_instance: Optional[Any] = None,
+        max_incidents: int = 25,
+        dry_run: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Verdict Impact Integration (Task 7):
+        1. Invalidates ONLY relevant tenant-scoped caches.
+        2. Identifies affected incidents strictly in tenant scope, excluding protected holdouts.
+        3. Captures prior sufficiency & verdict metrics from FourAgentInvestigationTrace.
+        4. Re-evaluates eligible incidents via FourAgentOrchestrator while preserving prior
+           verdicts, evidence, and audit history.
+        5. Measures actual changes in evidence sufficiency & definitive verdict coverage.
+        NEVER publishes unsupported verdicts, NEVER closes FortiSIEM incidents, NEVER modifies holdouts.
+        """
+        from app.services.agents.orchestrator import FourAgentOrchestrator
+        from app.services.tenant_discovery_service import TenantDiscoveryService
+
+        row = (
+            await db.execute(select(ManualActionItem).where(ManualActionItem.action_id == action_id))
+        ).scalar_one_or_none()
+        if row is None:
+            raise ValueError(f"Manual action '{action_id}' not found.")
+        if row.customer not in ("GLOBAL", "DEFAULT", ""):
+            enforce_customer_access(current_user, row.customer, resource_label="manual action re-evaluation")
+
+        cache_invalidation = CacheService.invalidate_tenant_caches(row.customer)
+        protected_ids = await TenantDiscoveryService._protected_incident_db_ids(db)
+
+        aff_inc_ids = [str(x).strip() for x in (row.affected_incidents_json or []) if str(x).strip()]
+        aff_rule_ids = [str(x).strip() for x in (row.affected_rules_json or []) if str(x).strip()]
+
+        inc_stmt = select(Incident).options(selectinload(Incident.events), selectinload(Incident.rule))
+        if row.customer not in ("GLOBAL", "DEFAULT", ""):
+            inc_stmt = inc_stmt.where(Incident.customer == row.customer)
+        if aff_inc_ids:
+            inc_stmt = inc_stmt.where(Incident.incident_id.in_(aff_inc_ids))
+        elif aff_rule_ids:
+            inc_stmt = inc_stmt.where(Incident.event_type.in_(aff_rule_ids))
+        else:
+            inc_stmt = inc_stmt.where(Incident.id == "__NONE__")
+
+        candidate_incidents = list((await db.execute(inc_stmt.limit(max(1, min(int(max_incidents), 100))))).scalars().all())
+        eligible_incidents: List[Incident] = []
+        protected_skipped = 0
+        for inc in candidate_incidents:
+            if str(inc.id) in protected_ids:
+                protected_skipped += 1
+                continue
+            eligible_incidents.append(inc)
+
+        before_sufficient = 0
+        after_sufficient = 0
+        before_definitive = 0
+        after_definitive = 0
+        incident_outcomes: List[Dict[str, Any]] = []
+
+        for inc in eligible_incidents:
+            prior_trace = (
+                await db.execute(
+                    select(FourAgentInvestigationTrace)
+                    .where(
+                        FourAgentInvestigationTrace.fortisiem_incident_id == inc.incident_id,
+                        FourAgentInvestigationTrace.customer == inc.customer,
+                    )
+                    .order_by(desc(FourAgentInvestigationTrace.created_at))
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            b_verdict = str(prior_trace.final_verdict if prior_trace else (inc.ai_verdict or "NOT_EVALUATED"))
+            b_ctx = prior_trace.verify_context_json if (prior_trace and isinstance(prior_trace.verify_context_json, dict)) else {}
+            b_suff_state = str(b_ctx.get("sufficiency_state") or "UNKNOWN")
+            b_is_suff = bool(b_ctx.get("supports_definitive_verdict")) or b_suff_state == "SUFFICIENT"
+            b_is_def = b_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+            if b_is_suff:
+                before_sufficient += 1
+            if b_is_def:
+                before_definitive += 1
+
+            if dry_run:
+                incident_outcomes.append({
+                    "incident_id": inc.incident_id,
+                    "customer": inc.customer,
+                    "before_trace_id": prior_trace.trace_id if prior_trace else None,
+                    "before_verdict": b_verdict,
+                    "before_sufficiency_state": b_suff_state,
+                    "eligible_for_reevaluation": True,
+                })
+                continue
+
+            wf_res = await FourAgentOrchestrator.execute(
+                db,
+                incident=inc,
+                rule=inc.rule,
+                mode="MODE_C",
+                candidate_profile="AIS42C-CANDIDATE",
+                provider_type=provider_type,
+                provider_instance=provider_instance,
+                allow_live_siem_query=False,
+                verify_remote_tokenize=False,
+                enforce_approved_contract=False,
+                persist_trace=True,
+            )
+            a_verdict = str(wf_res.final_verdict or "ANALYST_REVIEW")
+            a_suff_state = str(wf_res.verified_context.sufficiency_state if wf_res.verified_context else "UNKNOWN")
+            a_is_suff = bool(wf_res.verified_context and wf_res.verified_context.supports_definitive_verdict)
+            a_is_def = a_verdict in ("TRUE_POSITIVE", "FALSE_POSITIVE")
+            if a_is_suff:
+                after_sufficient += 1
+            if a_is_def:
+                after_definitive += 1
+
+            incident_outcomes.append({
+                "incident_id": inc.incident_id,
+                "customer": inc.customer,
+                "before_trace_id": prior_trace.trace_id if prior_trace else None,
+                "after_trace_id": wf_res.trace_id,
+                "before_verdict": b_verdict,
+                "after_verdict": a_verdict,
+                "before_sufficiency_state": b_suff_state,
+                "after_sufficiency_state": a_suff_state,
+                "operational_publication_enabled": wf_res.operational_publication_enabled,
+                "auto_closure_enabled": bool((wf_res.closure_eligibility or {}).get("auto_closure_enabled", False)),
+            })
+
+        now = utc_now()
+        measured_summary = {
+            "impact_basis": "MEASURED_POST_RESOLUTION" if not dry_run else "DRY_RUN_ELIGIBILITY_CHECK",
+            "measured_at_utc": now.isoformat(),
+            "incidents_identified": len(candidate_incidents),
+            "incidents_eligible": len(eligible_incidents),
+            "protected_holdout_skipped": protected_skipped,
+            "re_evaluated_count": 0 if dry_run else len(incident_outcomes),
+            "before_sufficient_count": before_sufficient,
+            "after_sufficient_count": after_sufficient if not dry_run else None,
+            "evidence_sufficiency_delta": (after_sufficient - before_sufficient) if not dry_run else 0,
+            "before_definitive_count": before_definitive,
+            "after_definitive_count": after_definitive if not dry_run else None,
+            "definitive_verdict_coverage_delta": (after_definitive - before_definitive) if not dry_run else 0,
+            "operational_publication_enabled": False,
+            "auto_closure_enabled": False,
+        }
+
+        if not dry_run:
+            meta = dict(row.metadata_json or {})
+            meta["measured_impact"] = measured_summary
+            row.metadata_json = meta
+            hist = list(row.audit_history_json or [])
+            hist.append({
+                "timestamp": now.isoformat(),
+                "actor": current_user.username,
+                "event": "AFFECTED_INCIDENTS_REEVALUATED",
+                "re_evaluated_count": len(incident_outcomes),
+                "evidence_sufficiency_delta": measured_summary["evidence_sufficiency_delta"],
+                "definitive_verdict_coverage_delta": measured_summary["definitive_verdict_coverage_delta"],
+            })
+            row.audit_history_json = hist[-30:]
+            db.add(row)
+
+            from app.services.audit_service import AuditService, compute_audit_signature
+
+            audit_details = {
+                "action_id": row.action_id,
+                "customer": row.customer,
+                "re_evaluated_count": len(incident_outcomes),
+                "protected_holdout_skipped": protected_skipped,
+                "evidence_sufficiency_delta": measured_summary["evidence_sufficiency_delta"],
+                "definitive_verdict_coverage_delta": measured_summary["definitive_verdict_coverage_delta"],
+            }
+            db.add(
+                AuditLog(
+                    user_id=getattr(current_user, "id", None),
+                    username=current_user.username,
+                    action="MANUAL_ACTION_INCIDENT_REEVALUATION",
+                    resource_type="MANUAL_ACTION",
+                    resource_id=row.action_id,
+                    details=audit_details,
+                    created_at=now,
+                    signature=compute_audit_signature(
+                        user_id=getattr(current_user, "id", None),
+                        action="MANUAL_ACTION_INCIDENT_REEVALUATION",
+                        resource_type="MANUAL_ACTION",
+                        resource_id=row.action_id,
+                        created_at=now,
+                        details=audit_details,
+                    ),
+                    key_id=AuditService.KEY_ID,
+                )
+            )
+            await db.commit()
+
+        return {
+            "action_id": row.action_id,
+            "customer": row.customer,
+            "dry_run": dry_run,
+            "cache_invalidation": cache_invalidation,
+            "measured_impact": measured_summary,
+            "incidents": incident_outcomes,
         }

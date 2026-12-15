@@ -91,6 +91,28 @@ class CacheService:
         cls.invalidate_prefix(cls.NS_AIS32_OVERVIEW)
 
     @classmethod
+    def invalidate_tenant_caches(cls, customer: Optional[str]) -> Dict[str, Any]:
+        """
+        Invalidates ONLY the specified tenant's Redis JSON cache keys and bumps
+        ONLY that tenant's OrganizationalContextService cache version.
+        Other tenants' cached entries remain intact.
+        """
+        from app.services.organizational_context_service import OrganizationalContextService
+
+        raw_customer = str(customer or "GLOBAL").strip() or "GLOBAL"
+        norm_cust = raw_customer.replace(" ", "_")
+        removed = 0
+        for ns in (cls.NS_DASHBOARD, cls.NS_RULES_STATS, cls.NS_AIS32_OVERVIEW):
+            removed += cls.invalidate_prefix(f"{ns}:{norm_cust}")
+        org_ver = OrganizationalContextService.invalidate_tenant_cache(raw_customer)
+        return {
+            "tenant": raw_customer,
+            "redis_keys_invalidated": removed,
+            "org_context_cache_version": org_ver,
+            "other_tenants_preserved": True,
+        }
+
+    @classmethod
     def invalidate_incident_caches(cls) -> None:
         cls.invalidate_prefix(cls.NS_DASHBOARD)
         cls.invalidate_prefix(cls.NS_RULES_STATS)

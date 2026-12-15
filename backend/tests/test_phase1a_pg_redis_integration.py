@@ -375,6 +375,20 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             assert pending_row is not None and pending_row[0] == "OPEN"
             assert "172.26.30.99" in (pending_row[1].get("observed_entities") or [])
             assert exp_rec.id in (pending_row[1].get("record_ids") or [])
+
+            # Phase 3: verified duplicate inspection + tenant-scoped cache invalidation
+            from types import SimpleNamespace
+            from app.services.cache_service import CacheService
+
+            admin_pg = SimpleNamespace(username="admin_pg", role="Administrator", customer="DEFAULT")
+            dup_insp = await ManualActionCenterService.inspect_duplicate_candidates(
+                s1, current_user=admin_pg, customer="PG-Tenant-A"
+            )
+            assert "verified_complete_duplicates_count" in dup_insp
+            v_b_before = OrganizationalContextService.get_tenant_cache_version("PG-Tenant-B")
+            inv_info = CacheService.invalidate_tenant_caches("PG-Tenant-A")
+            assert inv_info["other_tenants_preserved"] is True
+            assert OrganizationalContextService.get_tenant_cache_version("PG-Tenant-B") == v_b_before
     finally:
         settings.REDIS_URL = prev_redis_url
         async with engine.begin() as conn:

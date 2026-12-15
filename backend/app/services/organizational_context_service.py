@@ -2890,6 +2890,7 @@ class OrganizationalContextService:
         allowed_targets: Optional[List[str]] = None,
         allowed_ports: Optional[List[str]] = None,
         allowed_rules: Optional[List[str]] = None,
+        historical_period_verified: bool = False,
     ) -> Dict[str, Any]:
         """
         Consolidated Assisted Authorization Onboarding decision handler.
@@ -2953,6 +2954,10 @@ class OrganizationalContextService:
                     p_meta = dict(rec_meta)
                     p_meta["observed_entities"] = [ent]
                     p_meta["allowed_ips"] = [ent]
+                    if historical_period_verified and ev_ref:
+                        p_meta["historical_applicability"] = True
+                        p_meta["historical_period_verified"] = True
+                        p_meta["historical_evidence_reference"] = ev_ref
                     if allowed_targets is not None:
                         p_meta["allowed_targets"] = list(allowed_targets)
                     if allowed_ports is not None:
@@ -2991,6 +2996,7 @@ class OrganizationalContextService:
                 return {
                     "decision": dec_u,
                     "partial_decision": True,
+                    "tenant": rec.customer,
                     "approved_entities": clean_selected,
                     "remaining_entities": remaining,
                     "created_records": created_partial,
@@ -3064,6 +3070,7 @@ class OrganizationalContextService:
                 if not target_ents:
                     raise ValueError("At least one entity must be specified to approve an authorization gap.")
                 created_recs: List[Dict[str, Any]] = []
+                any_pending_dual = False
                 for ent in target_ents:
                     rec_meta = {
                         "observed_entities": [ent],
@@ -3074,6 +3081,19 @@ class OrganizationalContextService:
                         "affected_incidents": list(ma.affected_incidents_json or []),
                         "from_manual_action_id": ma.action_id,
                     }
+                    if historical_period_verified and ev_ref:
+                        rec_meta["historical_applicability"] = True
+                        rec_meta["historical_period_verified"] = True
+                        rec_meta["historical_evidence_reference"] = ev_ref
+                    needs_dual, _ = cls.evaluate_dual_signoff_requirement(
+                        context_type=ctype,
+                        match_pattern=ent,
+                        metadata_json=rec_meta,
+                    )
+                    if needs_dual:
+                        any_pending_dual = True
+                        if ev_ref:
+                            rec_meta["supporting_evidence"] = ev_ref
                     new_rec = await cls.create_context_record(
                         db,
                         customer=ma.customer,
@@ -3086,7 +3106,7 @@ class OrganizationalContextService:
                         valid_until=valid_until,
                         metadata_json=rec_meta,
                         created_by=actor_username,
-                        auto_approve=True,
+                        auto_approve=not needs_dual,
                         is_admin=is_admin,
                         attestation_confirmed=attestation_confirmed,
                         evidence_type=evidence_type,
@@ -3095,32 +3115,47 @@ class OrganizationalContextService:
                     )
                     created_recs.append({"id": new_rec.id, "entity": ent, "approval_status": new_rec.approval_status})
 
-                remaining = [e for e in all_ents if e not in set(target_ents)]
                 ent_status = dict(ma_meta.get("observed_entities_status") or {})
-                for ent in target_ents:
-                    ent_status[ent] = "APPROVED"
-                ma_meta["observed_entities"] = remaining
-                ma_meta["observed_entities_status"] = ent_status
-                ma.metadata_json = ma_meta
                 hist = list(ma.audit_history_json or [])
-                if not remaining:
-                    ma.status = "RESOLVED"
-                    ma.resolved_by = actor_username
-                    ma.resolved_at = now
-                    ma.resolution_notes = ev_ref or f"Approved via assisted onboarding ({len(target_ents)} entity(ies))."
-                    hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_APPROVED", "entities": target_ents})
+                if any_pending_dual:
+                    existing_rids = [str(x) for x in (ma_meta.get("record_ids") or []) if str(x).strip()]
+                    for cr in created_recs:
+                        if cr["approval_status"] == "PENDING" and cr["id"] not in existing_rids:
+                            existing_rids.append(cr["id"])
+                    ma_meta["record_ids"] = existing_rids
+                    for ent in target_ents:
+                        ent_status[ent] = "PENDING_DUAL_SIGNOFF"
+                    ma_meta["observed_entities_status"] = ent_status
+                    ma.metadata_json = ma_meta
+                    hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_PENDING_DUAL_SIGNOFF", "entities": target_ents})
+                    remaining = all_ents
                 else:
-                    hist.append({"timestamp": now_iso, "actor": actor_username, "event": "PARTIAL_MULTI_ENTITY_APPROVED", "entities": target_ents, "remaining": remaining})
+                    remaining = [e for e in all_ents if e not in set(target_ents)]
+                    for ent in target_ents:
+                        ent_status[ent] = "APPROVED"
+                    ma_meta["observed_entities"] = remaining
+                    ma_meta["observed_entities_status"] = ent_status
+                    ma.metadata_json = ma_meta
+                    if not remaining:
+                        ma.status = "RESOLVED"
+                        ma.resolved_by = actor_username
+                        ma.resolved_at = now
+                        ma.resolution_notes = ev_ref or f"Approved via assisted onboarding ({len(target_ents)} entity(ies))."
+                        hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_APPROVED", "entities": target_ents})
+                    else:
+                        hist.append({"timestamp": now_iso, "actor": actor_username, "event": "PARTIAL_MULTI_ENTITY_APPROVED", "entities": target_ents, "remaining": remaining})
                 ma.audit_history_json = hist[-30:]
                 db.add(ma)
                 await db.commit()
                 cls.invalidate_tenant_cache(ma.customer)
                 return {
                     "decision": dec_u,
-                    "partial_decision": bool(remaining),
+                    "partial_decision": bool(remaining) and not any_pending_dual,
+                    "pending_dual_signoff": any_pending_dual,
+                    "tenant": ma.customer,
                     "action_id": ma.action_id,
                     "action_status": ma.status,
-                    "approved_entities": target_ents,
+                    "approved_entities": [] if any_pending_dual else target_ents,
                     "remaining_entities": remaining,
                     "created_records": created_recs,
                 }
@@ -3155,6 +3190,7 @@ class OrganizationalContextService:
                 return {
                     "decision": dec_u,
                     "partial_decision": bool(remaining),
+                    "tenant": ma.customer,
                     "action_id": ma.action_id,
                     "action_status": ma.status,
                     "denied_entities": target_ents,
@@ -3182,6 +3218,7 @@ class OrganizationalContextService:
             await db.commit()
             return {
                 "decision": dec_u,
+                "tenant": ma.customer,
                 "action_id": ma.action_id,
                 "action_status": ma.status,
                 "verification_status": "NEEDS_EVIDENCE",

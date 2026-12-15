@@ -421,7 +421,8 @@ function AgentIntelligenceStudioContent() {
       setLandingTab("contracts");
     } else if (
       tabParam === "manual_actions" ||
-      tabParam === "manual_action_center"
+      tabParam === "manual_action_center" ||
+      tabParam === "unified_action_center"
     ) {
       setViewMode("table");
       setLandingTab("manual_actions");
@@ -1583,7 +1584,7 @@ function AgentIntelligenceStudioContent() {
               }`}
             >
               <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
-              <span>Manual Action Center</span>
+              <span>Unified Action Center</span>
             </button>
             <button
               type="button"
@@ -1626,7 +1627,7 @@ function AgentIntelligenceStudioContent() {
               : landingTab === "contracts"
               ? "Automated rule contract lifecycle, deterministic verification & risk-based batch certification"
               : landingTab === "manual_actions"
-              ? "Centralized prioritized queue of unresolved human & dependency actions"
+              ? "Unified prioritized action center, assisted org intelligence, evidence recovery & impact re-evaluation"
               : "Rule-level policies, quality gates & contracts"}
           </span>
         </div>

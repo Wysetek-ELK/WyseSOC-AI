@@ -5484,7 +5484,7 @@ export const ais32Api = {
   },
   async resolveManualAction(
     actionId: string,
-    payload: { resolution_status: "RESOLVED" | "DISMISSED"; notes: string }
+    payload: { resolution_status: "RESOLVED" | "DISMISSED"; notes: string; deployment_approval_confirmed?: boolean }
   ): Promise<Record<string, any>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/${encodeURIComponent(actionId)}/resolve`, {
       method: "POST",
@@ -5554,7 +5554,12 @@ export const ais32Api = {
     evidence_type?: string;
     authoritative_source?: string;
     evidence_reference?: string;
+    valid_from?: string | null;
     valid_until?: string | null;
+    allowed_targets?: string[];
+    allowed_ports?: string[];
+    allowed_rules?: string[];
+    historical_period_verified?: boolean;
   }): Promise<Record<string, unknown>> {
     const res = await fetchWithAuth(`${API_BASE}/ais32/org-context/assisted-decision`, {
       method: "POST",
@@ -5568,6 +5573,71 @@ export const ais32Api = {
     const qs = customer && customer !== "ALL" ? `?customer=${encodeURIComponent(customer)}` : "";
     const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/workload-optimization${qs}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+  async runManualActionSafeRecovery(payload: {
+    customer?: string;
+    action_ids?: string[];
+    allow_live_siem_query?: boolean;
+    dry_run?: boolean;
+  } = {}): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/safe-recovery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dry_run: true, allow_live_siem_query: false, ...payload }),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async inspectManualActionDuplicates(customer?: string): Promise<Record<string, unknown>> {
+    const qs = customer && customer !== "ALL" ? `?customer=${encodeURIComponent(customer)}` : "";
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/duplicates${qs}`);
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async consolidateManualActionDuplicates(payload: {
+    action_ids?: string[];
+    customer?: string;
+    notes: string;
+    dry_run?: boolean;
+  }): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/duplicates/consolidate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async batchApproveManualActions(payload: {
+    action_ids: string[];
+    reason: string;
+    attestation_confirmed?: boolean;
+    evidence_type?: string;
+    authoritative_source?: string;
+    evidence_reference?: string;
+    valid_from?: string | null;
+    valid_until?: string | null;
+    idempotency_key?: string;
+  }): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/batch-approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    return res.json();
+  },
+  async reEvaluateManualActionIncidents(
+    actionId: string,
+    payload: { provider_type?: "OPENAI_COMPATIBLE" | "SIMULATED"; max_incidents?: number; dry_run?: boolean } = {}
+  ): Promise<Record<string, unknown>> {
+    const res = await fetchWithAuth(`${API_BASE}/ais32/manual-actions/${encodeURIComponent(actionId)}/re-evaluate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider_type: "OPENAI_COMPATIBLE", max_incidents: 25, dry_run: false, ...payload }),
+    });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   },
   async getHistoricalOrgGaps(customer?: string): Promise<Record<string, any>> {
