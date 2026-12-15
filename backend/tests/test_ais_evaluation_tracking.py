@@ -13,7 +13,9 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy import select, delete, or_
 
 from app.main import app
-from app.database import AsyncSessionLocal
+import app.database as app_db
+from app.core.db_guard import enforce_database_safety
+AsyncSessionLocal = app_db.AsyncSessionLocal
 from app.models.user import User
 from app.models.rule import Rule
 from app.models.prompt import RulePrompt, PromptVersion
@@ -113,6 +115,13 @@ _SAVED_RULE_PROMPT_STATE: Dict[str, Any] = {}
 @pytest_asyncio.fixture(autouse=True)
 async def setup_test_environment():
     """Seed test rule, prompt versions v7 and v8, test users, and clean test records."""
+    global AsyncSessionLocal
+    AsyncSessionLocal = app_db.AsyncSessionLocal
+    enforce_database_safety(str(app_db.async_engine.url), "testing")
+    if "sqlite" not in str(app_db.async_engine.url).lower():
+        raise RuntimeError(
+            f"REFUSED: test_ais_evaluation_tracking.py requires an isolated SQLite test DB, got {app_db.async_engine.url}"
+        )
     async with AsyncSessionLocal() as db:
         # Preserve existing active version binding if present
         rp_existing_res = await db.execute(select(RulePrompt).where(RulePrompt.rule_id == RULE_UUID))
@@ -141,6 +150,7 @@ async def setup_test_environment():
         ))
         await db.execute(delete(Incident).where(Incident.id.like("db-inc-%")))
         await db.execute(delete(PromptVersion).where(PromptVersion.id.in_([V7_VERSION_ID, V8_VERSION_ID])))
+        await db.execute(delete(User).where(User.id.in_([ADMIN_USER_ID, ANALYST_USER_ID, OTHER_TENANT_USER_ID])))
         await db.commit()
 
         # Seed Users
@@ -259,6 +269,7 @@ async def setup_test_environment():
             await db.flush()
 
         await db.execute(delete(PromptVersion).where(PromptVersion.id.in_([V7_VERSION_ID, V8_VERSION_ID])))
+        await db.execute(delete(User).where(User.id.in_([ADMIN_USER_ID, ANALYST_USER_ID, OTHER_TENANT_USER_ID])))
         await db.commit()
 
 

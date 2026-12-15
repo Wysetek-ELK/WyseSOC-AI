@@ -87,14 +87,20 @@ def _require_pg_url() -> str:
     elif url.startswith("postgresql+psycopg2://"):
         url = url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
     if not url or not url.startswith("postgresql+asyncpg://"):
-        pytest.skip("NOT EXECUTED: isolated PostgreSQL required (set TEST_PG_DATABASE_URL=postgresql+asyncpg://...)")
+        msg = "NOT EXECUTED: isolated PostgreSQL required (set TEST_PG_DATABASE_URL=postgresql+asyncpg://...)"
+        if os.getenv("REQUIRE_ISOLATED_PG_REDIS") == "1":
+            pytest.fail(msg)
+        pytest.skip(msg)
     return _assert_isolated_pg_target(url)
 
 
 def _require_redis_url() -> str:
     url = (os.getenv("TEST_REDIS_URL") or REDIS_URL or "").strip()
     if not url or not (url.startswith("redis://") or url.startswith("rediss://")):
-        pytest.skip("NOT EXECUTED: isolated Redis required (set TEST_REDIS_URL=redis://...)")
+        msg = "NOT EXECUTED: isolated Redis required (set TEST_REDIS_URL=redis://...)"
+        if os.getenv("REQUIRE_ISOLATED_PG_REDIS") == "1":
+            pytest.fail(msg)
+        pytest.skip(msg)
     return _assert_isolated_redis_target(url)
 
 
@@ -107,7 +113,13 @@ def test_refuses_live_ai_verdict_database_and_live_redis():
 
 @pytest.mark.asyncio
 async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
+    from app.config import settings
+
     pg_url = _require_pg_url()
+    # Force all app cache invalidation calls during PG tests onto isolated TEST_REDIS_URL when provided
+    r_url = _require_redis_url()
+    prev_redis_url = settings.REDIS_URL
+    settings.REDIS_URL = r_url
     schema_name = f"p1a_iso_{uuid.uuid4().hex[:10]}"
     engine = create_async_engine(pg_url, echo=False)
     try:
@@ -302,6 +314,7 @@ async def test_pg_transaction_rollback_concurrency_and_tenant_isolation():
             assert gap_row is not None and gap_row[0] == "OPEN"
             assert set(gap_row[1]["observed_entities"]) == set(seven_ips[1:])
     finally:
+        settings.REDIS_URL = prev_redis_url
         async with engine.begin() as conn:
             await conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE'))
         await engine.dispose()

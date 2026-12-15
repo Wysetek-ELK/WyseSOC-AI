@@ -21,12 +21,12 @@
 1. **User Reconciliation (`Item 1`):**
    | Account ID | Provenance / Purpose Found in Repo | Recommended Admin Action *(Do Not Auto-Apply)* |
    |---|---|---|
-   | `u-analyst-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L39,L149`)**: seeded via `AsyncSessionLocal` (`username=eval_analyst`, `role="SOC Analyst"`, `customer="DEFAULT"`, `is_active=True`, hardcoded password) with zero teardown cleanup. | **Deactivate (`is_active=False`) or Delete** from live Server 1 DB; isolate test fixture in future maintenance. |
-   | `u-other-tenant-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L40,L150`)**: seeded (`username=eval_other`, `role="SOC Analyst"`, `customer="OTHER_TENANT"`, `is_active=True`). Flagged because `OTHER_TENANT` is not an active production tenant. | **Deactivate (`is_active=False`) or Delete** from live Server 1 DB. |
-   | `u-admin-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L38,L148`)**: seeded with **`role="Administrator"`**, `customer="DEFAULT"`, hardcoded `Password123!`, `is_active=True`. **Critical RBAC risk on live server.** | **CRITICAL: Immediately Deactivate (`is_active=False`) or Delete** from live Server 1 DB. |
-   | `ea270284-a10c-493e-91cd-fd7377066dd0` | **Legitimate Operational Review Account (`analyst_c`)**: documented in [01_ROOT_CAUSE_ANALYSIS.md](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/AIS_4_1_CYCLE4E_1/01_ROOT_CAUSE_ANALYSIS.md#L7) and [04_DEPLOYED_UI_VERIFICATION.md](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/AIS_4_1_CYCLE4E_1/04_DEPLOYED_UI_VERIFICATION.md#L4) as independent 3rd reviewer (`SOC_Manager`). Blocked by `FND-02` if `customer` is `DEFAULT`/`NULL`. | **Assign explicit single tenant** (or temporarily deactivate between benchmark cycles if cross-tenant scope is unintended). |
-   | `295523f1-2dd2-4e2c-8f5e-c70595bdb193` | **Runtime UUID (Not in Static Repo)**: Flagged non-admin account likely from Cycle 4 dual-review seeding (`analyst_a`/`analyst_b`) or manual DB onboarding. Must inspect Server 1 `users` + `audit_logs` before deciding. | **Confirm username & last login** from Server 1; assign explicit tenant if active operational reviewer, otherwise deactivate. |
-   - **Global Privileges (`Administrator`/`SuperAdmin`):** Verified in `tenant_scope.py#L34` (`is_platform_admin` grants cross-tenant scope only to `Administrator`/`SuperAdmin`). Confirm via `[OBS-02b]` output that only intended operators (and zero `*-eval-test` accounts) remain active admins.
+   | `u-analyst-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L39,L149`)**: **`eval_analyst` DEACTIVATED by Admin via GUI**. Verified in [users.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/api/users.py#L137-L160) & [deps.py](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/backend/app/api/deps.py#L58-L75) that `PATCH /api/users/{id}` sets `is_active=False`, calls `TokenRevocationService.invalidate_user_sessions` (`token_invalid_before`), and logs `USER_UPDATE` in `AuditLog` preserving history. *(3 UPLA smoke tests verified `:memory:` SQLite only; `test_ais_evaluation_tracking.py` hardened.)* | **COMPLETED BY ADMIN.** Confirm session revocation & `AuditLog` entry in Server 1 read-only check. |
+   | `u-other-tenant-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L40,L150`)**: **`eval_other` DEACTIVATED by Admin via GUI** via `PATCH /api/users/{id}` (`TokenRevocationService.invalidate_user_sessions` + `AuditLog` preserved). | **COMPLETED BY ADMIN.** Confirm `USER_UPDATE` audit entry on Server 1. |
+   | `u-admin-eval-test` | **Test Fixture (`test_ais_evaluation_tracking.py#L38,L148`)**: **`eval_admin` DEACTIVATED by Admin via GUI** (`is_active=False`, sessions/JWTs revoked via `token_invalid_before`, `AuditLog` preserved). | **COMPLETED BY ADMIN.** Confirm `is_active=False` & `token_invalid_before` non-null on Server 1. |
+   | `ea270284-a10c-493e-91cd-fd7377066dd0` | **Legitimate Operational Review Account (`analyst_c`, `SOC_Manager`)**: adjudicated `10/20` `AIS_4_1_DEV20` blind conflicts ([01_FINAL_GT3_CERTIFICATION_RECONCILIATION.md](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/AIS_4_1_CYCLE4F/01_FINAL_GT3_CERTIFICATION_RECONCILIATION.md)). Retained active pending authorized tenant decision *(never assign solely by historical incident frequency)*. | **Retain account & GT-3 history; obtain explicit authorized tenant scope** (via `PATCH /api/users/{id}` + `AuditLog`, never unsigned SQL). |
+   | `295523f1-2dd2-4e2c-8f5e-c70595bdb193` | **Runtime Non-Admin Account (`tenant_b_user`)**: retained pending authorized tenant reconciliation on Server 1 (`PATCH /api/users/{id}` + `AuditLog`). | **Verify authorized customer assignment or deactivate via User Management API** with explicit admin approval. |
+   - **Global Privileges (`Administrator`/`SuperAdmin`):** Verified in `tenant_scope.py#L34` (`is_platform_admin` grants cross-tenant scope only to `Administrator`/`SuperAdmin`). User updates & deactivations MUST execute through User Management APIs (`PATCH /api/users/{id}`) + `AuditLog`/`AuditService`, never unsigned raw SQL.
 
 2. **Zero Explicit Authorizations Across `100` Live Context Rows (`Item 5`):**
    - Server 1 contains `63` `SECURITY_POLICY` (`DESCRIPTIVE_INTELLIGENCE`), `26` `ASSET_INVENTORY` (`VERIFIED_INVENTORY`), `11` `INTERNAL_IP_RANGE` (`VERIFIED_INVENTORY`), and `0` `EXPLICIT_AUTHORIZATION` rows.
@@ -34,15 +34,19 @@
 
 3. **Deterministic Reconciliation Plan for the `29` `AUTO_RESOLVED` Gaps (`Item 2` of Closeout):**
    - Reported mix: **`27` P0, `2` P1, `29` with `0` context references, `29` with `reconciliation_status=UNSET`, `10` with `0` recorded entities** (caused historically in `reconcile_actions` L434–L745 when prior `dedup_key`s disappeared from `seen_keys`).
-   - **Deterministic 4-Bucket Triage (Preserve `audit_history_json`; Require Admin Approval to Reopen):**
+   - **Deterministic 4-Bucket Triage (Preserve `audit_history_json`; Never Classify Missing Entities Alone as Obsolete; Require Admin Approval to Reopen):**
      - *Valid resolution:* Authoritative DB has active `APPROVED` + `VERIFIED` + `has_verified_structured_provenance`-valid explicit authorization covering all entities/rules (`0` currently qualify because Server 1 has `0` explicit authorizations).
-     - *Duplicate / obsolete:* Superseding active `MA-ORG` open gap already covers `(tenant, context_type, scope)` OR belongs to the `10` `0`-entity cohort/dedup artifacts (retain closed, tag `OBSOLETE_SUPERSEDED` upon approval).
-     - *Still unresolved:* Non-empty `observed_entities` without superseding open gap & zero explicit authorization -> **selective reopen** (`status="OPEN"`, append `REOPENED_NO_EXPLICIT_AUTHORIZATION` to `audit_history_json`).
-     - *Insufficient historical evidence:* Remainder of `0`-entity rows with stale/incomplete references -> keep quarantined from authorization grants and triage within Phase 2.
+     - *Duplicate / obsolete:* Verified via `[OBS-01c]` `audit_history_json`, rules, and scope that a superseding active `MA-ORG` open gap already tracks the same `(tenant, context_type, scope, rules)` or deprecated rule cohort (note: missing `observed_entities` alone on the `10` `0`-entity rows does **not** prove obsolescence without checking `affected_rules_json`, `affected_incidents_json`, and `audit_history_json`).
+     - *Still unresolved:* Non-duplicate gaps belonging to active cohorts/rules without superseding open gaps and zero explicit authorization -> **selective reopen** (`status="OPEN"`, preserve & append `REOPENED_NO_EXPLICIT_AUTHORIZATION` to `audit_history_json`) with admin approval.
+     - *Insufficient historical evidence:* Rows with incomplete rule/entity/evidence metadata requiring scoped re-discovery rather than blind closure -> quarantine from authorization grants (`authorizes_activity=False`) and include in Phase 2 (`1,437` open manual actions baseline).
 
-4. **Deployment File Verification & `backend/.env.bak.` Protection (`Item 3`):**
-   - `.gitignore` updated (`backend/.env.bak*`, `*.env.bak*`) so Server 1 `backend/.env.bak.` can never be staged/pushed via Git.
-   - Verifying all `7` dirty paths verbatim, confirming `chmod` permission-only diff on `.sh` (`git diff -p`), verifying provenance of untracked runtime artifacts, and running `chmod 600` / secure relocation off `/opt/wysesoc-ai` on `backend/.env.bak.` require verbatim Server 1 diagnostic output or operator approval (zero auto-delete/reset).
+4. **Deployment File Verification & `backend/.env.bak.` Ownership/Permissions (`Item 5`):**
+   - `.gitignore` excludes `backend/.env.bak*` & `*.env.bak*`, which alone is insufficient on disk. Operator must verify ownership & octal mode on Server 1 **without printing file contents**:
+     ```bash
+     ls -la /opt/wysesoc-ai/backend/.env.bak* 2>/dev/null
+     stat -c '%U:%G %a %n' /opt/wysesoc-ai/backend/.env.bak* 2>/dev/null
+     ```
+     Restrict permissions (`chmod 600 /opt/wysesoc-ai/backend/.env.bak.`) or securely relocate off `/opt/wysesoc-ai` with admin confirmation.
    - **Phase 2 Operational Workload Baseline:** **`1,437` total open `manual_action_items`** (plus `11` open org gaps) recorded as the Phase 2 baseline.
 
 ---
@@ -68,20 +72,21 @@
   # 2. Verify restrictive report permissions (0600) and inspect sanitized diagnostic output before sharing
   ls -l /tmp/phase1a_server1_diagnostics_*.txt
   ```
-- **Isolated Staging PostgreSQL & Redis Integration Execution (When Isolated Targets Are Available):**
+- **Operator-Executable Isolated Linux Test Script (`phase1a_isolated_integration_tests.sh`):**
+  - [phase1a_isolated_integration_tests.sh](file:///c:/Users/amits/OneDrive/Documents/SOC-AI-Agent/docs/phase-1a-governance-closeout/phase1a_isolated_integration_tests.sh) (`bash -n` exit `0`, `PYVERIFY_AST_OK`, `PYSETTINGS_AST_OK`) supports Rocky Linux (`/usr/pgsql-*/bin/`) and Debian (`/usr/lib/postgresql/*/bin/`) PG paths + Docker/Podman, allocates unique `mktemp -d /tmp/p1a_iso.XXXXXXXXXX` directories, enforces resource limits (`max_connections=20`, `shared_buffers=64MB`, `statement_timeout=15000`, `lock_timeout=5000`, `--maxmemory 128mb`, `--maxclients 64`, `--memory`/`--cpus`, `timeout 120s`), distinguishes native (`55432`/`16379`) vs container-mapped (`5432`->`55432` / `6379`->`16379`) port checks, forces `app.config.settings.REDIS_URL` & `DATABASE_URL` isolation, fails (`exit 3` / `pytest.fail`) if either required test skips, verifies ownership before cleanup, and removes ONLY script-created resources. Does not require application redeployment to transfer:
   ```bash
-  export TEST_PG_DATABASE_URL="postgresql+asyncpg://<isolated_user>:<pass>@<pg_host>:5432/<isolated_db>"
-  export TEST_REDIS_URL="redis://<redis_host>:6379/0"
-  ./backend/venv/bin/python -m pytest backend/tests/test_phase1a_pg_redis_integration.py -v
+  # Standalone transfer (without redeploying app): scp docs/phase-1a-governance-closeout/phase1a_isolated_integration_tests.sh root@172.26.41.240:/tmp/
+  chmod 700 /tmp/phase1a_isolated_integration_tests.sh
+  /tmp/phase1a_isolated_integration_tests.sh /opt/wysesoc-ai
+  cat /tmp/phase1a_isolated_integration_*.txt
   ```
-  *(Creates & drops an ephemeral `p1a_iso_*` PostgreSQL schema and ephemeral `ais32:org_ctx:p1a_iso_*` Redis keys without mutating production schemas.)*
 
 ---
 
 ## 5. Required Genuine Administrator Actions (Pending `OBS-01..03` Report)
 
-1. Run updated `phase1a_server1_readonly_diagnostics.sh` on Server 1 and share the sanitized output report to inspect the `7` dirty files (`[1b]`), `4` flagged non-admin accounts + Admin review (`[OBS-02]`/`[OBS-02b]`), and `29` `AUTO_RESOLVED` org gap details (`[OBS-01c]`).
-2. Explicitly approve tenant assignment, test-fixture quarantine, or deactivation for each of the `4` flagged non-admin accounts **without modifying live users automatically**.
-3. Review the `[OBS-01c]` reconciliation table to decide which of the `29` `AUTO_RESOLVED` org gaps require explicit reopening alongside the `11` currently open org gaps.
-4. Execute `test_phase1a_pg_redis_integration.py` (`6` scenarios) against an isolated PostgreSQL + Redis instance (never production DB).
+1. Copy standalone `phase1a_isolated_integration_tests.sh` to Server 1 (without redeploying app) and run it against `/opt/wysesoc-ai` to confirm both PG & Redis integration tests execute (`0 skipped`).
+2. Confirm `eval_admin`, `eval_analyst`, and `eval_other` session revocation (`token_invalid_before`) and `AuditLog` entries; apply authorized tenant scope via User Management API (`PATCH /api/users/{id}`) for `analyst_c` (`ea270284-...`) and `tenant_b_user` (`295523f1-...`).
+3. Verify `backend/.env.bak.` ownership/permissions without printing contents (`stat -c '%U:%G %a %n'`) and restrict to `chmod 600` or relocate securely.
+4. Provide `[OBS-01c]` rows for the `29` `AUTO_RESOLVED` org gaps to approve selective reopenings (`status="OPEN"`, `audit_history_json` preserved).
 5. Track the **`1,437` open manual actions** as the Phase 2 automation/prioritization workload baseline.
