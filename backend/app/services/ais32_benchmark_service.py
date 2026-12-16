@@ -827,12 +827,14 @@ class AIS32BenchmarkService:
                 continue
 
             # Dispatch inference (+ at most 1 bounded corrective retry if malformed/truncated or C3 evidence-format error)
+            from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
+            _bm_flags = resolve_candidate_profile_flags(candidate_profile)
             is_raw_ablation = candidate_profile == "AIS42-ABLATION-A-RAW"
-            use_c3 = bool(candidate_profile and not is_raw_ablation and (str(candidate_profile).startswith("AIS42") or str(candidate_profile).startswith("AIS41-C3-") or str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-", "AIS41-C4C-", "AIS41-C4D-", "AIS41-C4E-", "AIS41-C4F-"))))
+            use_c3 = bool(candidate_profile and not is_raw_ablation and _bm_flags["is_c3"])
             is_stage_c_legacy = candidate_profile == "AIS41-C4B-STAGEC"
             use_val_c1 = (
                 use_c3
-                or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+                or _bm_flags["is_c2"]
                 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
             )
             intel_pkg_for_facts = composed.get("intelligence_package")

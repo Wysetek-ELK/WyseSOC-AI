@@ -424,7 +424,10 @@ class AgentUnderstand:
                 ast_fields.append(mapped_a)
 
         contract_mand = list(dyn_contract.mandatory_evidence_fields) if dyn_contract is not None else []
-        mand_ev = list(dict.fromkeys(ast_fields + contract_mand)) or [
+        extra_mand: List[str] = []
+        if "cleartext" in str(rule_id_str or "").lower():
+            extra_mand.extend(["security.action", "network.bytes_out"])
+        mand_ev = list(dict.fromkeys(ast_fields + contract_mand + extra_mand)) or [
             "security.event_type", "network.source_ip", "endpoint.hostname"
         ]
         opt_ev = [f for f in (list(dyn_contract.optional_evidence_fields) if dyn_contract is not None else []) if f not in mand_ev]

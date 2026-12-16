@@ -9,7 +9,7 @@
     "docs/architecture/SECURITY_ARCHITECTURE.md",
     "docs/architecture/ARCHITECTURE_CHANGELOG.md"
   ],
-  "document_sha256": "498302f8d151d88d181c8fa3af824c2298f7ba463be2226a3b5cf0402e254c96",
+  "document_sha256": "2be9f8cb8586d4f267592a2e0bda0b3de9ed68b061bae75177146293e3dcf77a",
   "source_git_branch": "feat/vim-1.0-infrastructure-monitoring",
   "source_git_base_commit": "40b2c2b0",
   "last_verified_timestamp": "2026-12-16T03:15:00Z",

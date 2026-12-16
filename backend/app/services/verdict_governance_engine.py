@@ -425,8 +425,9 @@ class VerdictGovernanceEngine:
             )
 
         if package.input_conflicts or pop.status == PopulationStatus.CONFLICTING:
+            from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
             is_ais42c_gov = bool(
-                (candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-", "AIS42G-", "AIS42H-")))
+                resolve_candidate_profile_flags(candidate_profile)["is_ais42c"]
                 or "v4.2" in str(prompt_version or "").lower()
             )
             non_benign_conflicts = [

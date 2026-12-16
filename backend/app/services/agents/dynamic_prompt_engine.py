@@ -196,20 +196,20 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
     "NETWORK_RECONNAISSANCE": (
         "ARCHETYPE (NETWORK_RECONNAISSANCE): Never use distinct port or destination IP count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
         "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
-        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count); "
+        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`activity_characterization=BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count; describe as ordinary non-malicious browsing — never write 'authorized activity' in claim_text unless Section 5 grants_auth=True); "
         "(3) Multi-port probing targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900` — NEVER ports `53, 587, 3333` or random ephemeral ports) OR corroborated TI IOCs without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`; "
         "(4) Unanswered/timeout/rst scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "NETWORK_SCAN": (
         "ARCHETYPE (NETWORK_SCAN): Never use distinct port or destination IP count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
         "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
-        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count); "
+        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`activity_characterization=BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count; describe as ordinary non-malicious browsing — never write 'authorized activity' in claim_text unless Section 5 grants_auth=True); "
         "(3) Multi-port probing targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900`) OR corroborated TI IOCs without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`; "
         "(4) Unanswered/timeout/denied scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "WEB_FILTER_POLICY": (
         "ARCHETYPE (WEB_FILTER_POLICY): Web-filtering policy alert (`PH_RULE_WEB_POL_VIOLATION_*`), NOT a port scan or perimeter intrusion. "
-        "Blocked outbound requests (`security.action=blocked`/`denied`, STRICTLY `bytes_received_total=0`) ONLY to ordinary non-high-risk categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`; NEVER classify `FALSE_POSITIVE` when `bytes_received_total > 0` or claim traffic is 'allowed by policy' unless `Section 5` shows verified policy). "
+        "Blocked outbound requests (`security.action=blocked`/`denied`, STRICTLY `bytes_received_total=0`) ONLY to ordinary non-high-risk categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`, `Streaming Media and Download`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE` (`activity_characterization=BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`; never say 'authorized activity' in claim_text or classify `FALSE_POSITIVE` when `bytes_received_total > 0` unless `Section 5` shows verified policy). "
         "ONLY when `FACT-HIGH-RISK-WEB-CATEGORIES` or `webCategory` contains a high-risk/bypass category (`Proxy Avoidance`, `Anonymizer`, `Phishing`, `Malicious`, `Botnet`, `Hacking`, `Cryptomining`, `Dynamic DNS`), OR traffic is permitted (`allowed`/`pass`) to a high-risk category, OR corroborated TI IOC exists -> `TRUE_POSITIVE`. "
         "If `MISSING_CORE_FIELD:security.action` is flagged (e.g. `raw_events=0`), NEVER invent or claim 'Blocked request' -> output `REQUIRES_ATTENTION`."
     ),
@@ -389,21 +389,23 @@ class DynamicPromptEngine:
             f"gaps={','.join(non_ok_dims[:6]) or 'NONE'}"
         )
         diag_state = str((evidence_bundle.retrieval_metadata or {}).get("evidence_diagnostic_state") or evidence_bundle.evidence_availability_class.value)
-        corr_line = f"Correlation Logic: {requirements.correlation_summary[:260]}\n" if getattr(requirements, "correlation_summary", "") else ""
-        obj_line = f"Detection Objective: {requirements.detection_objective[:220]}\n" if getattr(requirements, "detection_objective", "") else ""
+        corr_line = f"Correlation Logic: {requirements.correlation_summary[:240]}\n" if getattr(requirements, "correlation_summary", "") else ""
+        obj_type = str((requirements.applicable_verdict_criteria or {}).get("detection_objective_type") or "SECURITY_ANALYSIS")
+        obj_line = f"Objective Type: {obj_type} | Rule: {requirements.rule_id} (pattern match != maliciousness or compromise)\n"
         baseline_line = (
             f"Historical Telemetry Baseline: {json.dumps(evidence_bundle.historical_baselines, separators=(',', ':'))}\n"
             if evidence_bundle.historical_baselines
             else ""
         )
         if is_42f:
-            # Avoid duplicating ARCHETYPE guidance and condition blocks already present in rule_instructions vs base_sys
+            # Place archetype rules FIRST so vendor rule wording never anchors LLM before ARCHETYPE semantics
             four_agent_header = (
                 f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
                 f"Tenant: {requirements.tenant_scope} | Category: {requirements.incident_category.value} | "
                 f"Availability: {diag_state} | Agent 3 Ledger: {ledger_summary}\n"
-                f"{obj_line}{corr_line}{baseline_line}"
-                f"{rule_instructions}\n\n"
+                f"{obj_line}"
+                f"{rule_instructions}\n"
+                f"{corr_line}{baseline_line}\n"
             )
             eff_budget = int(target_input_budget or 7424)
             sub_budget = max(2048, eff_budget - 220)

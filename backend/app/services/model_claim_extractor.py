@@ -86,6 +86,18 @@ def compare_evidence_values(field: str, asserted: Any, observed: Any) -> bool:
     if "category" in clean_field or clean_field == "webcategory":
         return (raw_assert.lower() == raw_obs.lower())
 
+    # 5b. Security Action Synonym Normalization (firewall/EDR deny<->blocked, accept<->allow)
+    if clean_field in ("security.action", "action", "firewall_action", "fw_action"):
+        _deny_syns = frozenset({"deny", "denied", "block", "blocked", "drop", "dropped", "reject", "rejected", "utm-blocked"})
+        _permit_syns = frozenset({"accept", "accepted", "allow", "allowed", "permit", "permitted", "pass", "passed"})
+        al, ol = raw_assert.lower(), raw_obs.lower()
+        if al == ol:
+            return True
+        if al in _deny_syns and ol in _deny_syns:
+            return True
+        if al in _permit_syns and ol in _permit_syns:
+            return True
+
     # 6. Timestamp Comparison (ISO-8601 vs epoch milliseconds tolerance)
     if "timestamp" in clean_field or "time" in clean_field:
         try:

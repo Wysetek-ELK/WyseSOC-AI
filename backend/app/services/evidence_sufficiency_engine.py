@@ -625,6 +625,32 @@ class EvidenceSufficiencyEngine:
             )
             and not ti_vals
         )
+        _cleartext_permitted = bool(
+            actions & {"accept", "accepted", "allow", "allowed", "permit", "permitted", "pass", "passed"}
+        ) or any("traffic-accept" in et or "permit" in et for et in event_types)
+        _explicit_cleartext_auth = any(
+            bool(r.get("grants_authorization") and r.get("in_scope", True))
+            for r in ((org_context or {}).get("matched_records") or [])
+            if isinstance(r, dict)
+        )
+        is_confirmed_cleartext_ftp_telnet = (
+            canon_arch == "AUTHENTICATION_SECURITY"
+            and "cleartext" in rid_l
+            and bool(dst_ports & {21, 23})
+            and _cleartext_permitted
+            and total_out > 0
+            and not _explicit_cleartext_auth
+        )
+        _hr_web_fact = facts_by_id.get("FACT-HIGH-RISK-WEB-CATEGORIES") or dist_sum_pkg.get("high_risk_web_categories") or {}
+        _has_hr_web = bool(_hr_web_fact) if isinstance(_hr_web_fact, dict) else bool(str(_hr_web_fact or "").strip() not in ("", "{}", "None"))
+        is_blocked_benign_web_filter = (
+            canon_arch == "WEB_FILTER_POLICY"
+            and non_timeout_deny > 0
+            and total_in == 0
+            and not _has_hr_web
+            and not ti_vals
+            and bool(web_cat_fact or by_field.get("webCategory") or by_field.get("website_category"))
+        )
         has_security_ctrl_disable = (
             canon_arch == "CONFIGURATION_MONITORING"
             and (
@@ -639,7 +665,7 @@ class EvidenceSufficiencyEngine:
         elif canon_arch == "OPERATIONAL_MONITORING":
             auth_material = is_log_stoppage_rule or not (is_info_op or has_active_eps)
         elif canon_arch == "AUTHENTICATION_SECURITY":
-            auth_material = not is_tunnel_vpn_mismatch
+            auth_material = not (is_tunnel_vpn_mismatch or is_confirmed_cleartext_ftp_telnet)
         elif canon_arch == "FIREWALL_SECURITY":
             auth_material = not (is_internal_denied_fw or is_bogon_unanswered or is_foreign_perimeter_probe or is_domestic_infra_noise)
         elif canon_arch == "NETWORK_RECONNAISSANCE":
@@ -784,6 +810,8 @@ class EvidenceSufficiencyEngine:
                 "perimeter_probe_profile": effective_probe_profile,
                 "is_bogon_unanswered": is_bogon_unanswered,
                 "is_tunnel_vpn_mismatch": is_tunnel_vpn_mismatch,
+                "is_confirmed_cleartext_ftp_telnet": is_confirmed_cleartext_ftp_telnet,
+                "is_blocked_benign_web_filter": is_blocked_benign_web_filter,
                 "has_security_ctrl_disable": has_security_ctrl_disable,
                 "total_out_bytes": total_out,
                 "total_in_bytes": total_in,

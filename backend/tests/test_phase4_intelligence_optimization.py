@@ -317,8 +317,8 @@ async def test_task4_and_task5_recon_high_fanout_browsing_fp_and_compact_prompt(
             )
             assert "Correlation Logic:" in composed["sys_prompt"]
             assert "<UNTRUSTED_INCIDENT_DATA>" in composed["user_content"]
-            # Redundant raw events wrapper is stripped when canonical_evidence + deterministic_event_summary exist
-            assert composed["budgeted_payload"].get("events") == []
+            # Compact 1 representative event is retained when canonical_evidence + deterministic_event_summary exist
+            assert len(composed["budgeted_payload"].get("events") or []) == 1
 
             provider = _ControlledMockProvider({
                 "proposed_verdict": "FALSE_POSITIVE",
@@ -551,3 +551,131 @@ async def test_task7_safety_hardening_idempotent_evidence_request_reopen_preserv
                 )
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_task6_error_driven_regression_fixes_grounding_action_synonyms_and_cleartext():
+    """Verify Task 6 fixes: blocked<->deny normalization, PHASE4 flags, cleartext sufficiency, and representative event preservation."""
+    from types import SimpleNamespace
+    from app.services.model_claim_extractor import ModelClaimExtractor, compare_evidence_values
+    from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
+    from app.services.universal_prompt_engine import UniversalPromptEngine
+    from app.services.rule_intelligence_engine import RuleIntelligenceEngine
+
+    # 1. Security action synonym comparison (22284 blocked vs deny)
+    assert compare_evidence_values("security.action", "blocked", "deny") is True
+    assert compare_evidence_values("security.action", "allow", "accept") is True
+    assert compare_evidence_values("security.action", "timeout", "deny") is False
+
+    # 2. Candidate grounding with FACT-DIST fallback (8562) works when resolve_candidate_profile_flags resolves PHASE4-
+    flags = resolve_candidate_profile_flags("PHASE4-CANDIDATE")
+    assert flags["is_c3"] is True and flags["is_ais42f"] is True and flags["is_four_agent"] is True
+    rec_scan = SimpleNamespace(
+        incident_id="8562",
+        evidence_id="EV-8562-SCAN_SUMMARY-scan_tcp_behavior_summary",
+        source_field="scan.tcp_behavior_summary",
+        observed_value="bidirectional_sessions=99, unanswered_probes=0, denied_flows=0",
+        evidence_type="NETWORK_CONNECTION",
+        source_event_id="SCAN_SUMMARY",
+    )
+    fact_ports = SimpleNamespace(fact_id="FACT-DIST-DEST-PORTS", fact_value={"443": 99, "53": 1}, fact_type="destination_port_distribution")
+    res_g = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="8562",
+        raw_verdict_output={
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.destination_port_distribution",
+                    "asserted_value": "443:99, 53:1",
+                    "claim_text": "Traffic uses standard web/DNS ports.",
+                    "evidence_ids": ["EV-8562-SCAN_SUMMARY-scan_tcp_behavior_summary"],
+                }
+            ]
+        },
+        normalization_result=SimpleNamespace(records=[rec_scan], evidence_by_field={"scan.tcp_behavior_summary": [rec_scan]}),
+        candidate_grounding=True,
+        deterministic_facts=[fact_ports],
+        resolve_canonical_fields=True,
+    )
+    assert res_g.grounding_ratio == 1.0
+
+    # 3. Cleartext FTP (5594) marks auth non-blocking, keeps 1 representative event, emits cleartext summary
+    rule5594 = SimpleNamespace(
+        id="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+        rule_id="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+        fortisiem_rule_id="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+        name="Outbound insecure protocol traffic from non guest network detected",
+        event_type="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+        severity="MEDIUM",
+        description="Detects outbound usage of clear text passwords",
+        enabled=True,
+        pattern_logic="IF destination_port IN 21,23",
+        raw_xml=None,
+        trigger_logic=None,
+        group_by_fields=["source_ip"],
+        time_window="10m",
+        aggregation_logic=None,
+        condition_ast=None,
+    )
+    evs5594 = [
+        {
+            "event_id": "3211488746799212148",
+            "source_ip": "172.26.41.163",
+            "destination_ip": "195.144.107.198",
+            "destination_port": "21",
+            "service": "FTP",
+            "action": "accept",
+            "bytes_in": 1000,
+            "bytes_out": 500,
+            "source_country": "India",
+            "destination_country": "France",
+            "event_type": "FortiGate-traffic-accept",
+        },
+        {
+            "event_id": "3211488746799212149",
+            "source_ip": "172.26.41.163",
+            "destination_ip": "195.144.107.198",
+            "destination_port": "21",
+            "service": "FTP",
+            "action": "accept",
+            "bytes_in": 800,
+            "bytes_out": 400,
+            "event_type": "FortiGate-traffic-accept",
+        },
+    ]
+    inc5594 = SimpleNamespace(
+        id="5594",
+        fortisiem_incident_id="5594",
+        customer="Demo-SOC",
+        event_type="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
+        title=rule5594.name,
+        description="",
+        detail="",
+        severity="5",
+        category="Security",
+        subcategory="",
+        source_ip="172.26.41.163",
+        destination_ip="195.144.107.198",
+        reporting_device="",
+        reporting_ip="172.26.41.1",
+        first_seen_epoch=None,
+        last_seen_epoch=None,
+        created_at_epoch=None,
+        raw_payload={"incidentTitle": rule5594.name, "incidentEvents": evs5594},
+        incident_events=evs5594,
+    )
+    contract5594 = RuleIntelligenceEngine.build_dynamic_contract(rule=rule5594)
+    composed = await UniversalPromptEngine.compose_prompt(
+        mode="MODE_B",
+        incident=inc5594,
+        rule=rule5594,
+        contract=contract5594,
+        fortisiem_incident_id="5594",
+        max_context_tokens=8192,
+        max_completion_tokens=768,
+        verify_remote_tokenize=False,
+        candidate_profile="PHASE4-CANDIDATE",
+    )
+    assert "Verified Outbound Cleartext Protocol Exposure" in composed["sys_prompt"]
+    assert "Material Gaps: None" in composed["sys_prompt"]
+    assert len(composed["budgeted_payload"].get("events") or []) == 1

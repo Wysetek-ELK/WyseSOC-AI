@@ -1310,6 +1310,38 @@ class UniversalPromptEngine:
                             else "Org authorization and count/sample caps are NON-BLOCKING."
                         )
                     )
+                elif is_ais42f:
+                    sig = pre_llm_suff.signals or {}
+                    if sig.get("is_bogon_unanswered"):
+                        browsing_profile_line = (
+                            "- Verified Unroutable Bogon Summary (bytes_in=0, timeout/unanswered action, zero TI): "
+                            "unroutable bogon zero-received telemetry without TI -> FALSE_POSITIVE "
+                            "(activity_characterization=BENIGN_AUTHORIZED, operational_impact=NOT_DETECTED, authorization_status=NOT_APPLICABLE)."
+                        )
+                    elif sig.get("is_tunnel_vpn_mismatch"):
+                        browsing_profile_line = (
+                            "- Verified IPSec Tunnel Mismatch Summary (FortiGate IPSec tunnel event firing user VPN logon rule, zero TI): "
+                            "rule condition mismatch -> FALSE_POSITIVE "
+                            "(activity_characterization=BENIGN_AUTHORIZED, detection_validity=NOT_CONFIRMED, operational_impact=NOT_DETECTED, authorization_status=NOT_APPLICABLE)."
+                        )
+                    elif sig.get("is_blocked_benign_web_filter"):
+                        browsing_profile_line = (
+                            "- Verified Blocked Ordinary Web-Filter Summary (security.action=deny/blocked, bytes_in=0, ordinary non-high-risk categories, zero TI): "
+                            "blocked benign-category request -> FALSE_POSITIVE "
+                            "(activity_characterization=BENIGN_AUTHORIZED, operational_impact=NOT_DETECTED, authorization_status=NOT_APPLICABLE)."
+                        )
+                    elif sig.get("is_confirmed_cleartext_ftp_telnet"):
+                        browsing_profile_line = (
+                            "- Verified Outbound Cleartext Protocol Exposure (port 21/23 FTP/Telnet, permitted action, bytes_out > 0, no approved exception): "
+                            "confirmed unencrypted outbound credential exposure -> TRUE_POSITIVE "
+                            "(activity_characterization=SUSPICIOUS, detection_validity=CONFIRMED, operational_impact=POSSIBLE)."
+                        )
+                    elif sig.get("has_active_eps") and "decreasing_eps" in str(contract.fortisiem_rule_id or "").lower():
+                        browsing_profile_line = (
+                            "- Verified Active Non-Zero Telemetry Summary (events_per_sec > 0, no log stoppage or crash): "
+                            "active telemetry variance without outage -> FALSE_POSITIVE "
+                            "(activity_characterization=BENIGN_AUTHORIZED, operational_impact=NOT_DETECTED, authorization_status=NOT_APPLICABLE)."
+                        )
                 bounds_note = ""
                 if (
                     use_prompt_c4e
@@ -1784,8 +1816,9 @@ class UniversalPromptEngine:
                 if len(high_sig) >= 4:
                     work_payload["canonical_evidence"] = high_sig
                 if is_ais42f and work_payload.get("canonical_evidence") and work_payload.get("deterministic_event_summary"):
-                    # Canonical records + deterministic summary already preserve all grounded facts without duplicating raw event wrappers
-                    work_payload["events"] = []
+                    # Keep 1 compacted representative event alongside canonical records & summary so raw action/bytes/msg stay visible
+                    if isinstance(work_payload.get("events"), list) and len(work_payload["events"]) > 1:
+                        work_payload["events"] = work_payload["events"][:1]
                     work_payload.pop("rule_pattern", None)
                 elif isinstance(work_payload.get("events"), list) and len(work_payload["events"]) > 1:
                     work_payload["events"] = work_payload["events"][:1]
