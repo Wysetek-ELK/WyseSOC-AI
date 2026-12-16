@@ -48,6 +48,128 @@ from app.services.verdict_semantics_engine import VerdictSemanticsEngine
 _OPERATIONAL_ARCHETYPES = frozenset({"OPERATIONAL_MONITORING"})
 _POLICY_ARCHETYPES = frozenset({"WEB_FILTER_POLICY", "CONFIGURATION_MONITORING"})
 
+_AST_ATTR_TO_CANONICAL: Dict[str, str] = {
+    "eventtype": "security.event_type",
+    "event_type": "security.event_type",
+    "normalized_event_type": "security.event_type",
+    "event type": "security.event_type",
+    "srcipaddr": "network.source_ip",
+    "source_ip": "network.source_ip",
+    "source ip": "network.source_ip",
+    "destipaddr": "network.destination_ip",
+    "destination_ip": "network.destination_ip",
+    "destination ip": "network.destination_ip",
+    "destipport": "network.destination_port",
+    "destination_port": "network.destination_port",
+    "destination tcp/udp port": "network.destination_port",
+    "srcipport": "network.source_port",
+    "source_port": "network.source_port",
+    "source tcp/udp port": "network.source_port",
+    "sentbytes64": "network.bytes_out",
+    "sent_bytes": "network.bytes_out",
+    "bytes_sent": "network.bytes_out",
+    "sent bytes": "network.bytes_out",
+    "sentbytes": "network.bytes_out",
+    "recvbytes64": "network.bytes_in",
+    "received_bytes": "network.bytes_in",
+    "bytes_received": "network.bytes_in",
+    "received bytes": "network.bytes_in",
+    "recvbytes": "network.bytes_in",
+    "action": "security.action",
+    "fw_action": "security.action",
+    "firewall_action": "security.action",
+    "firewall action": "security.action",
+    "webcategory": "webCategory",
+    "web_category": "webCategory",
+    "web category": "webCategory",
+    "user": "user.name",
+    "user_name": "user.name",
+    "username": "user.name",
+    "hostname": "endpoint.hostname",
+    "host_name": "endpoint.hostname",
+    "host name": "endpoint.hostname",
+    "reptdevname": "endpoint.hostname",
+    "reporting_device": "endpoint.hostname",
+    "reptdevipaddr": "endpoint.ip",
+    "reporting_ip": "endpoint.ip",
+    "eventspersec": "telemetry.events_per_sec",
+    "events_per_sec": "telemetry.events_per_sec",
+    "events per sec": "telemetry.events_per_sec",
+    "eventseveritycat": "telemetry.event_severity_category",
+    "event_severity_category": "telemetry.event_severity_category",
+    "event_severity": "telemetry.event_severity",
+    "event severity": "telemetry.event_severity",
+    "destname": "network.destination_domain",
+    "destination_domain": "network.destination_domain",
+    "domain": "network.destination_domain",
+    "appname": "network.service",
+    "service": "network.service",
+    "srccountry": "network.source_country",
+    "source_country": "network.source_country",
+    "destcountry": "network.destination_country",
+    "destination_country": "network.destination_country",
+    "cfgobj": "config.object_name",
+    "object_name": "config.object_name",
+    "objectpath": "config.object_path",
+    "object_path": "config.object_path",
+    "cfgattr": "config.change_attribute",
+    "change_attribute": "config.change_attribute",
+}
+
+
+def _classify_dependency_type(identifier: str) -> str:
+    ident_u = str(identifier or "").upper()
+    if ident_u.startswith("DEVICETOCMDBATTR:"):
+        return "CMDB_THRESHOLD_ATTR"
+    if "EVENT" in ident_u:
+        return "EVENT_GROUP"
+    if "DEVICE" in ident_u:
+        return "DEVICE_GROUP"
+    if "COUNTRY" in ident_u:
+        return "COUNTRY_GROUP"
+    if "NETWORK" in ident_u or "NET_" in ident_u or "BOGON" in ident_u:
+        return "NETWORK_GROUP"
+    return "REFERENCE_LIST"
+
+
+def _derive_rule_specific_org_requirements(
+    *,
+    rule_id: str,
+    archetype: str,
+    requires_auth_for_fp: bool,
+    raw_rule_text: str,
+) -> List[str]:
+    rid_l = str(rule_id or "").lower()
+    if archetype == "WEB_FILTER_POLICY" and not requires_auth_for_fp:
+        return ["SECURITY_POLICY", "CUSTOMER_EXCEPTION"]
+    if archetype == "OPERATIONAL_MONITORING":
+        if "decreasing_eps" in rid_l:
+            return ["MAINTENANCE_WINDOW", "ASSET_INVENTORY"]
+        return ["MAINTENANCE_WINDOW", "ASSET_INVENTORY", "SERVER_CLASSIFICATION"]
+    if archetype == "NETWORK_RECONNAISSANCE":
+        return ["AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]
+    if archetype == "DNS_SECURITY":
+        return ["AUTHORIZED_DNS_SERVER", "APPROVED_EXTERNAL_DESTINATION", "SECURITY_POLICY", "CUSTOMER_EXCEPTION"]
+    if archetype == "DATA_TRANSFER":
+        return ["AUTHORIZED_DATA_TRANSFER", "APPROVED_EXTERNAL_DESTINATION", "TRUSTED_INTEGRATION", "CUSTOMER_EXCEPTION"]
+    if archetype == "CONFIGURATION_MONITORING":
+        return ["APPROVED_CONFIG_CHANGE", "MAINTENANCE_WINDOW", "SERVICE_ACCOUNT", "CUSTOMER_EXCEPTION"]
+    if archetype == "AUTHENTICATION_SECURITY":
+        if "vpn" in rid_l or "outside_country" in rid_l:
+            return ["IDENTITY_INFO", "APPROVED_EXTERNAL_DESTINATION", "CUSTOMER_EXCEPTION", "MAINTENANCE_WINDOW"]
+        if "cleartext" in rid_l:
+            return ["SECURITY_POLICY", "SERVICE_ACCOUNT", "CUSTOMER_EXCEPTION", "MAINTENANCE_WINDOW"]
+        return ["IDENTITY_INFO", "SERVICE_ACCOUNT", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]
+    if archetype == "FIREWALL_SECURITY":
+        if "bogon" in rid_l:
+            return ["NETWORK_ZONE", "CUSTOMER_EXCEPTION"]
+        return ["SECURITY_POLICY", "INTERNAL_IP_RANGE", "APPROVED_EXTERNAL_DESTINATION", "CUSTOMER_EXCEPTION", "MAINTENANCE_WINDOW"]
+    if archetype == "IPS_IDS":
+        return ["AUTHORIZED_SCANNER", "SECURITY_ASSESSMENT_SYSTEM", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]
+    if archetype == "THREAT_INTELLIGENCE":
+        return ["THREAT_CONTEXT", "CUSTOMER_EXCEPTION"]
+    return list(ARCHETYPE_ORG_CONTEXT_MAP.get(archetype, ["ASSET_INVENTORY", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]))
+
 
 def _classify_incident_category(archetype: str, rule_id: str, rule_text: str) -> IncidentCategory:
     arch_u = str(archetype or "").upper().strip()
@@ -94,7 +216,9 @@ def _collect_clauses_from_ast(
                 out=items,
             )
         return items
-    pred = getattr(node, "predicate", None)
+    pred = getattr(node, "predicate", None) or (
+        node if (op_u == "PREDICATE" or getattr(node, "attribute", None)) else None
+    )
     if pred is not None:
         idx = len(items) + 1
         items.append(
@@ -281,12 +405,67 @@ class AgentUnderstand:
 
         dep_refs = extract_rule_dependencies(raw_rule_text)
         req_deps = sorted({d["identifier"] for d in dep_refs if d.get("identifier")})
+        dep_types = {dep_id: _classify_dependency_type(dep_id) for dep_id in req_deps}
 
-        mand_ev = list(dyn_contract.mandatory_evidence_fields) if dyn_contract is not None else [
+        # Derive rule-specific required evidence fields from parsed AST & contract (avoid generic fallback when AST/contract exists)
+        ast_fields: List[str] = []
+        for cond in mandatory_conds:
+            attr_norm = str(cond.attribute or "").strip().lower()
+            mapped_f = _AST_ATTR_TO_CANONICAL.get(attr_norm)
+            if mapped_f and mapped_f not in ast_fields:
+                ast_fields.append(mapped_f)
+        for grp in (ast.group_by or []):
+            mapped_g = _AST_ATTR_TO_CANONICAL.get(str(grp or "").strip().lower())
+            if mapped_g and mapped_g not in ast_fields:
+                ast_fields.append(mapped_g)
+        for agg in aggs:
+            mapped_a = _AST_ATTR_TO_CANONICAL.get(str(getattr(agg, "attribute", "") or "").strip().lower())
+            if mapped_a and mapped_a not in ast_fields:
+                ast_fields.append(mapped_a)
+
+        contract_mand = list(dyn_contract.mandatory_evidence_fields) if dyn_contract is not None else []
+        mand_ev = list(dict.fromkeys(ast_fields + contract_mand)) or [
             "security.event_type", "network.source_ip", "endpoint.hostname"
         ]
-        opt_ev = list(dyn_contract.optional_evidence_fields) if dyn_contract is not None else []
-        org_reqs = list(ARCHETYPE_ORG_CONTEXT_MAP.get(eff_archetype, ["ASSET_INVENTORY", "MAINTENANCE_WINDOW", "CUSTOMER_EXCEPTION"]))
+        opt_ev = [f for f in (list(dyn_contract.optional_evidence_fields) if dyn_contract is not None else []) if f not in mand_ev]
+        rule_specific_intel = bool(raw_rule_text.strip() and (all_conds or aggs or stats_list or ast.group_by or req_deps))
+        org_reqs = _derive_rule_specific_org_requirements(
+            rule_id=rule_id_str,
+            archetype=eff_archetype,
+            requires_auth_for_fp=bool(sem_rule.requires_authorization_for_fp),
+            raw_rule_text=raw_rule_text,
+        )
+
+        # Build concise deterministic correlation summary
+        corr_parts: List[str] = []
+        if mandatory_conds:
+            corr_parts.append(
+                "IF " + " AND ".join(
+                    f"{c.attribute} {c.operator} {','.join(c.expected_values[:3])}"
+                    for c in mandatory_conds[:5]
+                )
+            )
+        if aggs:
+            corr_parts.append(
+                "WHERE " + "; ".join(
+                    f"{getattr(a, 'func', '')}({'DISTINCT ' if getattr(a, 'distinct', False) else ''}{getattr(a, 'attribute', '')}) {getattr(a, 'operator', '')} {getattr(a, 'threshold', '')}"
+                    for a in aggs[:3]
+                )
+            )
+        if stats_list:
+            corr_parts.append(
+                "BASELINE " + "; ".join(
+                    f"{getattr(s, 'stat_func', '')}({getattr(s, 'stat_metric', '')}) {getattr(s, 'operator', '')} {getattr(s, 'threshold', '')}"
+                    for s in stats_list[:2]
+                )
+            )
+        if ast.group_by:
+            corr_parts.append(f"GROUP BY {', '.join(ast.group_by[:4])}")
+        if ast.time_window_seconds:
+            corr_parts.append(f"WINDOW {ast.time_window_seconds}s")
+        if ast.subpattern_operator and subpattern_names:
+            corr_parts.append(f"SUBPATTERN_OP {ast.subpattern_operator} ({','.join(subpattern_names[:3])})")
+        correlation_summary = " | ".join(corr_parts) if corr_parts else f"SIEM trigger rule {rule_id_str} ({eff_archetype})"
 
         # Determine applicable investigation tools deterministically (avoid async lazy-load)
         loaded_events = incident.__dict__.get("events")
@@ -297,12 +476,19 @@ class AgentUnderstand:
                     loaded_events = getattr(incident, "events", None)
             except Exception:
                 loaded_events = []
+        raw_p = getattr(incident, "raw_payload", None)
+        reported_cnt = 0
+        if isinstance(raw_p, dict):
+            try:
+                reported_cnt = int(raw_p.get("count") or raw_p.get("incidentCount") or 0)
+            except (TypeError, ValueError):
+                reported_cnt = 0
         tools: List[str] = [
             "incident_attribute_extractor",
             "local_event_store_reader",
             "evidence_preservation_store",
         ]
-        if not loaded_events:
+        if not loaded_events or (reported_cnt > len(loaded_events or []) and len(loaded_events or []) < 100):
             tools.append("fortisiem_paginated_event_connector")
         if req_deps:
             tools.append("fortisiem_dependency_resolver")
@@ -337,13 +523,26 @@ class AgentUnderstand:
         if threshold_reqs["statistical_baselines"]:
             uncertainties.append("STATISTICAL_BASELINE_REQUIRES_HISTORICAL_WINDOW")
 
-        detection_obj = (
+        rule_desc = str(getattr(rule, "description", "") or "").strip()
+        base_det_obj = (
             dyn_contract.detection_objective
             if (dyn_contract is not None and getattr(dyn_contract, "detection_objective", ""))
+            else ""
+        )
+        detection_obj = (
+            f"{rule_desc} ({base_det_obj})"
+            if (rule_desc and base_det_obj and rule_desc.lower() not in base_det_obj.lower())
             else (
-                getattr(rule, "description", "")
+                base_det_obj
+                or rule_desc
                 or f"Evaluate FortiSIEM rule {rule_id_str} ({eff_archetype}) under category {incident_category.value}."
             )
+        )
+        det_vs_auth_boundary = (
+            f"Rule '{rule_id_str}' ({eff_archetype}, objective={sem_rule.detection_objective_type}) "
+            f"triggers on pattern match ONLY; requires_authorization_for_fp={sem_rule.requires_authorization_for_fp}, "
+            f"blocked_traffic_can_still_be_tp={sem_rule.blocked_traffic_can_still_be_tp}. "
+            "Separate rule match from maliciousness, operational failure, and organizational authorization."
         )
 
         tenant_intel_req: Dict[str, Any] = {
@@ -352,6 +551,8 @@ class AgentUnderstand:
             "profile_configured": False,
             "investigation_ready": bool(tenant_ok),
             "optional_fields_blocking": False,
+            "candidate_profile": candidate_profile or "PHASE4-CANDIDATE",
+            "rule_specific_intelligence_available": rule_specific_intel,
         }
         if tenant_ok and db is not None:
             try:
@@ -402,4 +603,8 @@ class AgentUnderstand:
             tenant_intelligence_requirements=tenant_intel_req,
             contract_id=dyn_contract.contract_id if dyn_contract else None,
             contract_hash=dyn_contract.contract_hash if dyn_contract else None,
+            rule_specific_intelligence_available=rule_specific_intel,
+            correlation_summary=correlation_summary,
+            dependency_types=dep_types,
+            detection_vs_authorization_boundary=det_vs_auth_boundary,
         )

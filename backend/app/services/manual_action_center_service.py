@@ -82,8 +82,36 @@ def _short_action_id(prefix: str, customer: str, dedup_key: str) -> str:
     return f"MA-{prefix}-{h}"
 
 
-def _last_reopen_timestamp(audit_history: Optional[List[Dict[str, Any]]]) -> Optional[datetime]:
-    """Returns latest admin-reopen timestamp if the item was explicitly reopened."""
+def preserve_reopen_audit_history(
+    audit_history: Optional[List[Dict[str, Any]]],
+    limit: int = 30,
+) -> List[Dict[str, Any]]:
+    """
+    Truncates inline audit_history_json to `limit` recent entries while NEVER evicting
+    historical REOPENED_APPROVED_BY_ADMIN markers.
+    """
+    entries = [ev for ev in (audit_history or []) if isinstance(ev, dict)]
+    if len(entries) <= limit:
+        return entries
+    reopen_indices = [
+        idx for idx, ev in enumerate(entries)
+        if str(ev.get("event") or "").upper() == "REOPENED_APPROVED_BY_ADMIN"
+    ]
+    if not reopen_indices:
+        return entries[-limit:]
+    keep_set = set(reopen_indices)
+    tail_slots = max(0, limit - len(keep_set))
+    if tail_slots > 0:
+        non_reopen_indices = [idx for idx in range(len(entries)) if idx not in keep_set]
+        keep_set.update(non_reopen_indices[-tail_slots:])
+    return [entries[idx] for idx in sorted(keep_set)]
+
+
+def _last_reopen_timestamp(
+    audit_history: Optional[List[Dict[str, Any]]],
+    metadata: Optional[Dict[str, Any]] = None,
+) -> Optional[datetime]:
+    """Returns latest admin-reopen timestamp from audit history or durable metadata backup."""
     latest: Optional[datetime] = None
     for ev in audit_history or []:
         if not isinstance(ev, dict):
@@ -97,6 +125,15 @@ def _last_reopen_timestamp(audit_history: Optional[List[Dict[str, Any]]]) -> Opt
                         latest = dt
                 except ValueError:
                     continue
+    if isinstance(metadata, dict) and metadata.get("reopened_approved_by_admin_at"):
+        try:
+            dt_meta = to_naive_utc(
+                datetime.fromisoformat(str(metadata["reopened_approved_by_admin_at"]).replace("Z", "+00:00"))
+            )
+            if dt_meta and (latest is None or dt_meta > latest):
+                latest = dt_meta
+        except ValueError:
+            pass
     return latest
 
 
@@ -893,7 +930,7 @@ class ManualActionCenterService:
                 existing.affected_incidents_json = cand["affected_incidents"]
                 existing.incident_coverage_impact = int(cand["incident_coverage_impact"] or 0)
                 existing.metadata_json = cand["metadata"]
-                existing.audit_history_json = prev_hist[-30:]
+                existing.audit_history_json = preserve_reopen_audit_history(prev_hist)
                 db.add(existing)
                 updated += 1
 
@@ -915,7 +952,7 @@ class ManualActionCenterService:
         def _is_authoritatively_verified_resolved(item: ManualActionItem) -> bool:
             cat_u = str(item.category or "").upper().strip()
             meta_i = item.metadata_json if isinstance(item.metadata_json, dict) else {}
-            reopened_at = _last_reopen_timestamp(item.audit_history_json)
+            reopened_at = _last_reopen_timestamp(item.audit_history_json, meta_i)
             if cat_u == "RULE_CONTRACT_CERTIFICATION":
                 aff = [str(x) for x in (item.affected_rules_json or []) if str(x).strip()]
                 return bool(aff) and all(contract_state_by_rule.get(rk) in ("CERTIFIED", "APPROVED") for rk in aff)
@@ -998,7 +1035,7 @@ class ManualActionCenterService:
                         "event": "AUTO_RESOLVED",
                         "status": "AUTO_RESOLVED",
                     })
-                    existing.audit_history_json = hist[-30:]
+                    existing.audit_history_json = preserve_reopen_audit_history(hist)
                     db.add(existing)
                     auto_resolved += 1
                 else:
@@ -1288,7 +1325,7 @@ class ManualActionCenterService:
             "event": st_u,
             "notes": notes.strip(),
         })
-        row.audit_history_json = hist[-30:]
+        row.audit_history_json = preserve_reopen_audit_history(hist)
         db.add(row)
         from app.services.audit_service import AuditService, compute_audit_signature
         audit_action = (
@@ -1672,10 +1709,21 @@ class ManualActionCenterService:
         skipped_protected: List[Dict[str, Any]] = []
         skipped_unavailable_sources: List[Dict[str, Any]] = []
 
+        all_deps_raw = (await db.execute(select(RuleDependency))).scalars().all()
         all_deps = {
             f"DEP:{d.siem_instance_id}:{d.dependency_identifier}": d
-            for d in (await db.execute(select(RuleDependency))).scalars().all()
+            for d in all_deps_raw
         }
+        all_deps_ci = {
+            f"DEP:{d.siem_instance_id}:{d.dependency_identifier}".lower(): d
+            for d in all_deps_raw
+        }
+        escalation_by_category: Dict[str, int] = defaultdict(int)
+        escalation_by_priority: Dict[str, int] = defaultdict(int)
+        escalation_by_root_cause: Dict[str, int] = defaultdict(int)
+        from app.services.audit_service import AuditService, compute_audit_signature
+        actor_uname = getattr(current_user, "username", "system_recovery")
+        actor_uid = getattr(current_user, "id", None)
         contract_rows = (
             await db.execute(
                 select(Rule, RuleContractRecord).join(
@@ -1757,7 +1805,7 @@ class ManualActionCenterService:
                     recovered_refs.extend([f"INV:{m['id']}" for m in inv_matches[:10]])
 
                 # Reopened gaps MUST NOT auto-resolve unless newer post-reopen EXPLICIT_AUTHORIZATION exists
-                reopened_at = _last_reopen_timestamp(row.audit_history_json)
+                reopened_at = _last_reopen_timestamp(row.audit_history_json, meta)
                 ctype_i = str(meta.get("context_type") or "").upper().strip()
                 auth_candidates = [
                     ar for ar in explicit_auth_by_cust.get(row.customer, [])
@@ -1797,6 +1845,7 @@ class ManualActionCenterService:
                         "action_id": row.action_id,
                         "reason": "Organizational authorization requires explicit human attestation/evidence.",
                     })
+                    prev_enriched = int((meta.get("recovery_provenance") or {}).get("known_inventory_matches") or 0)
                     if inv_matches:
                         enriched_actions.append({
                             "action_id": row.action_id,
@@ -1804,6 +1853,34 @@ class ManualActionCenterService:
                             "known_inventory_matches": len(inv_matches),
                             "inventory_grants_authorization": False,
                         })
+                        if not dry_run and prev_enriched != len(inv_matches):
+                            enr_details = {
+                                "customer": row.customer,
+                                "category": row.category,
+                                "known_inventory_matches": len(inv_matches),
+                                "inventory_grants_authorization": False,
+                                "recovered_refs": recovered_refs[:10],
+                            }
+                            db.add(
+                                AuditLog(
+                                    user_id=actor_uid,
+                                    username=actor_uname,
+                                    action="MANUAL_ACTION_SAFE_RECOVERY_ENRICHED",
+                                    resource_type="MANUAL_ACTION",
+                                    resource_id=row.action_id,
+                                    details=enr_details,
+                                    created_at=now,
+                                    signature=compute_audit_signature(
+                                        user_id=actor_uid,
+                                        action="MANUAL_ACTION_SAFE_RECOVERY_ENRICHED",
+                                        resource_type="MANUAL_ACTION",
+                                        resource_id=row.action_id,
+                                        created_at=now,
+                                        details=enr_details,
+                                    ),
+                                    key_id=AuditService.KEY_ID,
+                                )
+                            )
             elif row.category == "RULE_CONTRACT_CERTIFICATION":
                 sources_checked.extend(["IMPORTED_RULE_XML", "RULE_CONTRACT_STORE", "VERIFIED_RULE_DEPENDENCIES"])
                 aff_rules = [str(x).strip() for x in (row.affected_rules_json or []) if str(x).strip()]
@@ -1820,7 +1897,8 @@ class ManualActionCenterService:
                     unresolved_reqs.append("Human contract certification signoff required.")
             elif row.category == "FORTISIEM_DEPENDENCY_GAP":
                 sources_checked.extend(["VERIFIED_RULE_DEPENDENCIES", "IMPORTED_RULE_XML"])
-                dep = all_deps.get(str(row.dedup_key or ""))
+                dk_str = str(row.dedup_key or "")
+                dep = all_deps.get(dk_str) or all_deps_ci.get(dk_str.lower())
                 if dep is not None and dep.resolution_status == "RESOLVED" and (
                     dep.membership_available or str((dep.metadata_json or {}).get("verification_status") or "").upper() == "VERIFIED_EMPTY"
                 ):
@@ -1908,7 +1986,7 @@ class ManualActionCenterService:
                 })
                 if not dry_run:
                     row.status = "AUTO_RESOLVED"
-                    row.resolved_by = getattr(current_user, "username", "system_recovery")
+                    row.resolved_by = actor_uname
                     row.resolved_at = now
                     row.resolution_notes = recovery_reason
                     meta["recovery_provenance"] = provenance_entry
@@ -1916,14 +1994,66 @@ class ManualActionCenterService:
                     hist = list(row.audit_history_json or [])
                     hist.append({
                         "timestamp": now_iso,
-                        "actor": getattr(current_user, "username", "system_recovery"),
+                        "actor": actor_uname,
                         "event": "SAFE_TARGETED_RECOVERY",
                         "status": "AUTO_RESOLVED",
                         "reason": recovery_reason,
                     })
-                    row.audit_history_json = hist[-30:]
+                    row.audit_history_json = preserve_reopen_audit_history(hist)
                     db.add(row)
+                    rec_details = {
+                        "customer": row.customer,
+                        "category": row.category,
+                        "previous_status": "OPEN",
+                        "new_status": "AUTO_RESOLVED",
+                        "reason": recovery_reason,
+                        "sources_succeeded": provenance_entry["sources_succeeded"],
+                        "recovered_evidence_refs": provenance_entry["recovered_evidence_refs"],
+                    }
+                    db.add(
+                        AuditLog(
+                            user_id=actor_uid,
+                            username=actor_uname,
+                            action="MANUAL_ACTION_SAFE_RECOVERY_RESOLVED",
+                            resource_type="MANUAL_ACTION",
+                            resource_id=row.action_id,
+                            details=rec_details,
+                            created_at=now,
+                            signature=compute_audit_signature(
+                                user_id=actor_uid,
+                                action="MANUAL_ACTION_SAFE_RECOVERY_RESOLVED",
+                                resource_type="MANUAL_ACTION",
+                                resource_id=row.action_id,
+                                created_at=now,
+                                details=rec_details,
+                            ),
+                            key_id=AuditService.KEY_ID,
+                        )
+                    )
             else:
+                escalation_by_category[str(row.category or "UNKNOWN")] += 1
+                escalation_by_priority[str(row.priority or "P3")] += 1
+                if row.category == "RULE_CONTRACT_CERTIFICATION":
+                    rc_key = (
+                        "DORMANT_P3_RULE_CONTRACT"
+                        if str(row.priority or "") == "P3" and int(row.incident_coverage_impact or 0) == 0
+                        else "ACTIVE_RULE_CONTRACT_CERTIFICATION"
+                    )
+                elif row.category == "FORTISIEM_DEPENDENCY_GAP":
+                    rc_key = "SIEM_REST_GROUP_EXPORT_REQUIRED"
+                elif row.category == "ORGANIZATIONAL_AUTHORIZATION":
+                    rc_key = "MISSING_HUMAN_ORG_AUTHORIZATION"
+                elif row.category == "UNSUPPORTED_RULE_SEMANTICS":
+                    rc_key = "UNSUPPORTED_OPERATOR"
+                elif row.category == "MISSING_AUTHORITATIVE_EVIDENCE":
+                    rc_key = "SIEM_EVENT_PERMISSION_OR_RETENTION"
+                else:
+                    rc_key = f"OTHER_{row.category}"
+                escalation_by_root_cause[rc_key] += 1
+
+                if row.category == "ORGANIZATIONAL_AUTHORIZATION" and inv_matches:
+                    provenance_entry["known_inventory_matches"] = len(inv_matches)
+
                 escalated_actions.append({
                     "action_id": row.action_id,
                     "category": row.category,
@@ -1935,7 +2065,40 @@ class ManualActionCenterService:
                     row.metadata_json = meta
                     db.add(row)
 
-        if not dry_run and (recovered_actions or escalated_actions):
+        if not dry_run and (recovered_actions or escalated_actions or enriched_actions):
+            batch_details = {
+                "customer": customer or "ALL",
+                "allow_live_siem_query": bool(allow_live_siem_query),
+                "recovered_count": len(recovered_actions),
+                "enriched_count": len(enriched_actions),
+                "escalated_count": len(escalated_actions),
+                "protected_skipped_count": len(skipped_protected),
+                "escalation_breakdown": {
+                    "by_category": dict(escalation_by_category),
+                    "by_priority": dict(escalation_by_priority),
+                    "by_root_cause": dict(escalation_by_root_cause),
+                },
+            }
+            db.add(
+                AuditLog(
+                    user_id=actor_uid,
+                    username=actor_uname,
+                    action="MANUAL_ACTION_SAFE_RECOVERY_EXECUTED",
+                    resource_type="MANUAL_ACTION_BATCH",
+                    resource_id=customer or "ALL",
+                    details=batch_details,
+                    created_at=now,
+                    signature=compute_audit_signature(
+                        user_id=actor_uid,
+                        action="MANUAL_ACTION_SAFE_RECOVERY_EXECUTED",
+                        resource_type="MANUAL_ACTION_BATCH",
+                        resource_id=customer or "ALL",
+                        created_at=now,
+                        details=batch_details,
+                    ),
+                    key_id=AuditService.KEY_ID,
+                )
+            )
             await db.commit()
 
         return {
@@ -1946,6 +2109,11 @@ class ManualActionCenterService:
             "enriched_actions": enriched_actions,
             "escalated_count": len(escalated_actions),
             "escalated_actions": escalated_actions[:50],
+            "escalation_breakdown": {
+                "by_category": dict(escalation_by_category),
+                "by_priority": dict(escalation_by_priority),
+                "by_root_cause": dict(escalation_by_root_cause),
+            },
             "skipped_unavailable_sources": skipped_unavailable_sources,
             "protected_skipped_count": len(skipped_protected),
         }
@@ -2303,7 +2471,10 @@ class ManualActionCenterService:
                 "status": "OPEN",
                 "reason": clean_reason,
             })
-            row.audit_history_json = hist[-30:]
+            row_meta = dict(row.metadata_json or {})
+            row_meta["reopened_approved_by_admin_at"] = now_iso
+            row.metadata_json = row_meta
+            row.audit_history_json = preserve_reopen_audit_history(hist)
             db.add(row)
             audit_details = {"previous_status": prev_status, "reason": clean_reason, "customer": row.customer}
             db.add(
@@ -2570,7 +2741,7 @@ class ManualActionCenterService:
                 "source_action_id": cand.action_id,
                 "notes": clean_notes,
             })
-            sup.audit_history_json = s_hist[-30:]
+            sup.audit_history_json = preserve_reopen_audit_history(s_hist)
 
             c_meta["consolidation_status"] = "CONSOLIDATED_DUPLICATE"
             c_meta["consolidated_into_action_id"] = sup.action_id
@@ -2587,7 +2758,7 @@ class ManualActionCenterService:
                 "superseding_action_id": sup.action_id,
                 "notes": clean_notes,
             })
-            cand.audit_history_json = c_hist[-30:]
+            cand.audit_history_json = preserve_reopen_audit_history(c_hist)
 
             db.add(sup)
             db.add(cand)
@@ -2998,7 +3169,7 @@ class ManualActionCenterService:
                 "evidence_sufficiency_delta": measured_summary["evidence_sufficiency_delta"],
                 "definitive_verdict_coverage_delta": measured_summary["definitive_verdict_coverage_delta"],
             })
-            row.audit_history_json = hist[-30:]
+            row.audit_history_json = preserve_reopen_audit_history(hist)
             db.add(row)
 
             from app.services.audit_service import AuditService, compute_audit_signature

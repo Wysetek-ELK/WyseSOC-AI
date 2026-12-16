@@ -127,6 +127,10 @@ class InvestigationRequirementsContract(BaseModel):
     tenant_intelligence_requirements: Dict[str, Any] = Field(default_factory=dict)
     contract_id: Optional[str] = None
     contract_hash: Optional[str] = None
+    rule_specific_intelligence_available: bool = False
+    correlation_summary: str = ""
+    dependency_types: Dict[str, str] = Field(default_factory=dict)
+    detection_vs_authorization_boundary: str = ""
 
 
 class EvidenceProvenanceRecord(BaseModel):

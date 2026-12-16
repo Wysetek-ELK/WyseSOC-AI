@@ -46,6 +46,49 @@ from app.utils.datetime_utils import utc_now
 
 logger = logging.getLogger("ai_verdict.agent_investigate")
 
+_SIEM_UNAVAILABLE_SOURCE_COOLDOWN: Dict[str, Dict[str, Any]] = {}
+_SIEM_COOLDOWN_SECONDS = 900
+
+
+def classify_evidence_diagnostic_state(
+    *,
+    availability_class: EvidenceAvailabilityClass,
+    raw_event_count: int,
+    http_status: Optional[int] = None,
+    error_text: Optional[str] = None,
+    authorization_required: bool = False,
+    authorization_state: str = "NOT_APPLICABLE",
+) -> str:
+    """
+    Task 3 7-state diagnostic taxonomy:
+      EVIDENCE_AVAILABLE | EVIDENCE_NOT_RETRIEVED | API_CAPABILITY_LIMITATION |
+      PERMISSION_FAILURE | EXPIRED_RETENTION | MISSING_ORGANIZATIONAL_AUTHORIZATION |
+      GENUINE_ABSENCE_OF_EVIDENCE
+    """
+    err_l = str(error_text or "").lower()
+    if availability_class == EvidenceAvailabilityClass.EVIDENCE_PRESENT or raw_event_count > 0:
+        if authorization_required and str(authorization_state or "").upper() == "UNKNOWN":
+            return "MISSING_ORGANIZATIONAL_AUTHORIZATION"
+        return "EVIDENCE_AVAILABLE"
+    if availability_class == EvidenceAvailabilityClass.CONFIRMED_RETENTION_EXPIRY or (
+        http_status == 400 and ("invalid incident id" in err_l or "could not find this incident" in err_l)
+    ):
+        return "EXPIRED_RETENTION"
+    if http_status in (401, 403):
+        return "PERMISSION_FAILURE"
+    if http_status in (404, 405, 406, 415) or availability_class == EvidenceAvailabilityClass.INCORRECT_QUERY_SCOPE:
+        return "API_CAPABILITY_LIMITATION"
+    if availability_class == EvidenceAvailabilityClass.CONNECTOR_OR_PERMISSION_FAILURE:
+        if any(tok in err_l for tok in ("401", "403", "forbidden", "unauthorized", "permission")):
+            return "PERMISSION_FAILURE"
+        return "API_CAPABILITY_LIMITATION"
+    if availability_class in (
+        EvidenceAvailabilityClass.GENUINE_ZERO_OBSERVED_EVENTS,
+        EvidenceAvailabilityClass.CONFIRMED_NON_OCCURRENCE,
+    ):
+        return "GENUINE_ABSENCE_OF_EVIDENCE"
+    return "EVIDENCE_NOT_RETRIEVED"
+
 
 def classify_recovery_subclassification(
     *,
@@ -505,81 +548,152 @@ class AgentInvestigate:
                 pass
 
         # 1. Extract incident attributes & local raw events (reusing canonical extraction)
-        raw_events, extracted_summary = UniversalPromptEngine.extract_sanitized_events_and_summary(incident)
-        local_db_event_count = len(incident.__dict__.get("events") or [])
-        tools_invoked.append("local_event_store_reader")
-        queries_executed += 1
+        requested_targets = {
+            str(getattr(r, "target_type", "") or "").upper()
+            for r in (targeted_requests or [])
+        }
+        is_targeted_retry = existing_bundle is not None and bool(requested_targets)
 
-        siem_probe: Optional[Dict[str, Any]] = None
-        siem_recovered_cnt = 0
-        if local_db_event_count == 0:
-            pres_row = (
-                await db.execute(
-                    select(EvidencePreservationSnapshot)
-                    .where(
-                        EvidencePreservationSnapshot.customer == tenant,
-                        EvidencePreservationSnapshot.fortisiem_incident_id == requirements.incident_id,
-                        EvidencePreservationSnapshot.raw_event_count > 0,
-                    )
-                    .order_by(desc(EvidencePreservationSnapshot.created_at))
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if pres_row is not None and isinstance(pres_row.raw_events_json, list) and pres_row.raw_events_json:
-                raw_events = list(pres_row.raw_events_json)
-                siem_recovered_cnt = int(pres_row.raw_event_count or len(raw_events))
-                tools_invoked.append("evidence_preservation_store_cache")
-        if (
-            allow_live_siem_query
-            and siem_recovered_cnt == 0
-            and (
-                local_db_event_count == 0
-                or any(r.target_type == "RAW_EVENTS" for r in (targeted_requests or []))
+        if is_targeted_retry and "RAW_EVENTS" not in requested_targets:
+            raw_events = list(existing_bundle.raw_events)
+            extracted_summary = dict((existing_bundle.incident_attributes or {}).get("extracted_summary") or {})
+            local_db_event_count = len(incident.__dict__.get("events") or [])
+            siem_probe = (
+                dict(existing_bundle.historical_query_results[-1])
+                if existing_bundle.historical_query_results
+                else None
             )
-        ):
-            try:
-                from app.services.fortisiem_service import FortiSIEMService
-                fsi = FortiSIEMService(db)
-                snap_res = await fsi.acquire_complete_incident_events_snapshot(
-                    requirements.incident_id,
-                    include_events=True,
-                )
-                tools_invoked.append("fortisiem_paginated_event_connector")
+            siem_recovered_cnt = int((existing_bundle.retrieval_metadata or {}).get("siem_recovered_count") or 0)
+            avail_class = existing_bundle.evidence_availability_class
+            avail_detail = existing_bundle.availability_detail
+        else:
+            raw_events, extracted_summary = UniversalPromptEngine.extract_sanitized_events_and_summary(incident)
+            local_db_event_count = len(incident.__dict__.get("events") or [])
+            if "local_event_store_reader" not in tools_invoked:
+                tools_invoked.append("local_event_store_reader")
                 queries_executed += 1
-                siem_probe = {
-                    "siem_reachable": snap_res.get("siem_reachable", False),
-                    "http_status": snap_res.get("http_status"),
-                    "error": snap_res.get("error"),
-                    "source_reported_count": snap_res.get("source_reported_count"),
-                    "event_query_succeeded": bool((snap_res.get("event_query_status") or {}).get("event_query_succeeded")),
-                    "retention_horizon_confirmed": bool(snap_res.get("retention_horizon_confirmed")),
-                    "invalid_query_scope": bool((snap_res.get("event_query_status") or {}).get("invalid_query_scope") or snap_res.get("invalid_query_scope")),
-                }
-                if snap_res.get("events"):
-                    raw_events = list(snap_res["events"])
-                    siem_recovered_cnt = len(raw_events)
-            except Exception as exc:
-                siem_probe = {"siem_reachable": False, "error": str(exc)[:240]}
-                limitations.append(f"LIVE_SIEM_ACQUISITION_ERROR:{str(exc)[:160]}")
+
+            siem_probe = None
+            siem_recovered_cnt = 0
+            prior_unavail_snap: Optional[EvidencePreservationSnapshot] = None
+            if local_db_event_count == 0:
+                pres_row = (
+                    await db.execute(
+                        select(EvidencePreservationSnapshot)
+                        .where(
+                            EvidencePreservationSnapshot.customer == tenant,
+                            EvidencePreservationSnapshot.fortisiem_incident_id == requirements.incident_id,
+                            EvidencePreservationSnapshot.raw_event_count > 0,
+                        )
+                        .order_by(desc(EvidencePreservationSnapshot.created_at))
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if pres_row is not None and isinstance(pres_row.raw_events_json, list) and pres_row.raw_events_json:
+                    raw_events = list(pres_row.raw_events_json)
+                    siem_recovered_cnt = int(pres_row.raw_event_count or len(raw_events))
+                    if "evidence_preservation_store_cache" not in tools_invoked:
+                        tools_invoked.append("evidence_preservation_store_cache")
+                elif allow_live_siem_query:
+                    prior_unavail_snap = (
+                        await db.execute(
+                            select(EvidencePreservationSnapshot)
+                            .where(
+                                EvidencePreservationSnapshot.customer == tenant,
+                                EvidencePreservationSnapshot.fortisiem_incident_id == requirements.incident_id,
+                                EvidencePreservationSnapshot.evidence_availability_status.in_(
+                                    (
+                                        EvidenceAvailabilityClass.CONFIRMED_RETENTION_EXPIRY.value,
+                                        EvidenceAvailabilityClass.CONNECTOR_OR_PERMISSION_FAILURE.value,
+                                    )
+                                ),
+                            )
+                            .order_by(desc(EvidencePreservationSnapshot.created_at))
+                            .limit(1)
+                        )
+                    ).scalar_one_or_none()
+
+            src_cooldown_key = f"SIEM_EVENT_CONNECTOR:{tenant}"
+            cool_entry = _SIEM_UNAVAILABLE_SOURCE_COOLDOWN.get(src_cooldown_key)
+            now_dt = utc_now()
+            in_cooldown = bool(
+                cool_entry
+                and (now_dt - cool_entry["failed_at"]).total_seconds() < _SIEM_COOLDOWN_SECONDS
+            )
+
+            if (
+                allow_live_siem_query
+                and siem_recovered_cnt == 0
+                and (local_db_event_count == 0 or "RAW_EVENTS" in requested_targets)
+            ):
+                if prior_unavail_snap is not None and prior_unavail_snap.evidence_availability_status == EvidenceAvailabilityClass.CONFIRMED_RETENTION_EXPIRY.value:
+                    siem_probe = dict((prior_unavail_snap.provenance_json or {}).get("siem_probe") or {"siem_reachable": True, "retention_horizon_confirmed": True, "event_query_succeeded": True})
+                    limitations.append("SKIPPED_REDUNDANT_QUERY:EXPIRED_RETENTION_PRESERVED")
+                elif in_cooldown:
+                    siem_probe = {"siem_reachable": False, "http_status": cool_entry.get("http_status"), "error": cool_entry.get("reason")}
+                    limitations.append(f"SKIPPED_UNAVAILABLE_SOURCE_COOLDOWN:{src_cooldown_key}")
+                else:
+                    try:
+                        from app.services.fortisiem_service import FortiSIEMService
+                        fsi = FortiSIEMService(db)
+                        snap_res = await fsi.acquire_complete_incident_events_snapshot(
+                            requirements.incident_id,
+                            include_events=True,
+                        )
+                        tools_invoked.append("fortisiem_paginated_event_connector")
+                        queries_executed += 1
+                        http_st = snap_res.get("http_status")
+                        err_txt = str(snap_res.get("error") or "")
+                        err_l = err_txt.lower()
+                        is_purged_400 = (http_st == 400 and ("invalid incident id" in err_l or "could not find this incident" in err_l))
+                        siem_probe = {
+                            "siem_reachable": snap_res.get("siem_reachable", False),
+                            "http_status": http_st,
+                            "error": err_txt or None,
+                            "source_reported_count": snap_res.get("source_reported_count"),
+                            "event_query_succeeded": bool((snap_res.get("event_query_status") or {}).get("event_query_succeeded")) or is_purged_400,
+                            "retention_horizon_confirmed": bool(snap_res.get("retention_horizon_confirmed")) or is_purged_400,
+                            "invalid_query_scope": bool((snap_res.get("event_query_status") or {}).get("invalid_query_scope") or snap_res.get("invalid_query_scope")),
+                        }
+                        if snap_res.get("events"):
+                            raw_events = list(snap_res["events"])
+                            siem_recovered_cnt = len(raw_events)
+                        elif http_st in (401, 403, 502, 503) or snap_res.get("siem_reachable") is False:
+                            _SIEM_UNAVAILABLE_SOURCE_COOLDOWN[src_cooldown_key] = {
+                                "failed_at": now_dt,
+                                "http_status": http_st,
+                                "reason": err_txt or f"HTTP {http_st}",
+                            }
+                    except Exception as exc:
+                        siem_probe = {"siem_reachable": False, "error": str(exc)[:240]}
+                        limitations.append(f"LIVE_SIEM_ACQUISITION_ERROR:{str(exc)[:160]}")
+
+            genuine_ev_cnt = local_db_event_count + siem_recovered_cnt
+            avail_class, avail_detail = classify_historical_evidence_availability(
+                raw_event_count=genuine_ev_cnt,
+                local_db_event_count=local_db_event_count,
+                siem_probe_result=siem_probe,
+                incident_timestamp_utc=requirements.incident_timestamp_utc,
+            )
 
         genuine_ev_cnt = local_db_event_count + siem_recovered_cnt
-        avail_class, avail_detail = classify_historical_evidence_availability(
-            raw_event_count=genuine_ev_cnt,
-            local_db_event_count=local_db_event_count,
-            siem_probe_result=siem_probe,
-            incident_timestamp_utc=requirements.incident_timestamp_utc,
-        )
 
         # 2. Load FSI Rule Context & Tenant-Scoped Dependencies (strict tenant isolation)
-        resolved_deps, hist_ver_status, rule_provenance = await IntelligencePackageBuilder.load_fsi_rule_context(
-            db, incident, rule
-        )
-        tools_invoked.append("fortisiem_dependency_resolver")
-        queries_executed += 1
+        if is_targeted_retry and "DEPENDENCIES" not in requested_targets:
+            resolved_deps = dict(existing_bundle.resolved_dependencies)
+            hist_ver_status = existing_bundle.historical_version_status or requirements.historical_version_status
+            rule_provenance = dict(existing_bundle.rule_provenance)
+        else:
+            resolved_deps, hist_ver_status, rule_provenance = await IntelligencePackageBuilder.load_fsi_rule_context(
+                db, incident, rule
+            )
+            if "fortisiem_dependency_resolver" not in tools_invoked:
+                tools_invoked.append("fortisiem_dependency_resolver")
+                queries_executed += 1
 
         dep_conflicts = dict(rule_provenance.get("dependency_conflicts") or {})
         unresolved_deps = [d for d in requirements.required_dependencies if d not in resolved_deps]
-        if requirements.required_dependencies:
+        if requirements.required_dependencies and not any(p.evidence_item_id == f"PROV-DEPS-{requirements.incident_id}" for p in provenance_records):
             provenance_records.append(
                 EvidenceProvenanceRecord(
                     evidence_item_id=f"PROV-DEPS-{requirements.incident_id}",
@@ -673,6 +787,7 @@ class AgentInvestigate:
             if str(r.get("context_type") or "").upper() in ("THREAT_CONTEXT", "PROHIBITED_SOFTWARE")
         ]
 
+        provenance_records = [p for p in provenance_records if p.evidence_item_id != f"PROV-ORG-{requirements.incident_id}"]
         provenance_records.append(
             EvidenceProvenanceRecord(
                 evidence_item_id=f"PROV-ORG-{requirements.incident_id}",
@@ -689,50 +804,79 @@ class AgentInvestigate:
             )
         )
 
-        # 4. Tenant-scoped related incidents & Verified Semantic RAG precedents
-        related_incidents: List[Dict[str, Any]] = []
-        rag_block = ""
-        if requirements.tenant_valid:
-            try:
-                rel_q = (
-                    select(Incident)
-                    .where(
-                        Incident.customer == tenant,
-                        Incident.incident_id != requirements.incident_id,
-                        Incident.event_type == getattr(incident, "event_type", ""),
-                    )
-                    .order_by(desc(Incident.created_at))
-                    .limit(5)
-                )
-                rel_rows = (await db.execute(rel_q)).scalars().all()
-                related_incidents = [
-                    {
-                        "incident_id": r.incident_id,
-                        "event_type": r.event_type,
-                        "severity": r.severity,
-                        "source_ip": r.source_ip,
-                        "reporting_ip": r.reporting_ip,
-                    }
-                    for r in rel_rows
-                ]
-                tools_invoked.append("related_incident_correlator")
-                queries_executed += 1
-            except Exception:
-                pass
-
-            if rule is not None and getattr(rule, "id", None):
+        # 4. Tenant-scoped related incidents, historical telemetry baselines & Verified Semantic RAG precedents
+        if is_targeted_retry:
+            related_incidents = list(existing_bundle.related_incidents)
+            rag_block = existing_bundle.rag_precedents_block
+            historical_baselines = dict(existing_bundle.historical_baselines)
+        else:
+            related_incidents = []
+            rag_block = ""
+            historical_baselines = {}
+            if requirements.tenant_valid:
                 try:
-                    rag_res = await VerifiedSemanticRetrievalService.retrieve_verified_precedents(
-                        db=db,
-                        incident=incident,
-                        rule_id=rule.id,
-                        max_precedents=2,
+                    rel_q = (
+                        select(Incident)
+                        .where(
+                            Incident.customer == tenant,
+                            Incident.incident_id != requirements.incident_id,
+                            Incident.event_type == getattr(incident, "event_type", ""),
+                        )
+                        .order_by(desc(Incident.created_at))
+                        .limit(5)
                     )
-                    rag_block = rag_res.formatted_rag_block or ""
-                    tools_invoked.append("threat_intel_and_rag_retriever")
+                    rel_rows = (await db.execute(rel_q)).scalars().all()
+                    related_incidents = [
+                        {
+                            "incident_id": r.incident_id,
+                            "event_type": r.event_type,
+                            "severity": r.severity,
+                            "source_ip": r.source_ip,
+                            "reporting_ip": r.reporting_ip,
+                        }
+                        for r in rel_rows
+                    ]
+                    tools_invoked.append("related_incident_correlator")
                     queries_executed += 1
+
+                    # Populate safe tenant-scoped historical telemetry baseline (strictly non-GT) for statistical rules
+                    if (requirements.threshold_requirements or {}).get("statistical_baselines") and rel_rows:
+                        hist_counts: List[int] = []
+                        for rr in rel_rows:
+                            rp = getattr(rr, "raw_payload", None)
+                            if isinstance(rp, dict):
+                                try:
+                                    cnt_v = int(rp.get("count") or rp.get("incidentCount") or 0)
+                                    if cnt_v > 0:
+                                        hist_counts.append(cnt_v)
+                                except (TypeError, ValueError):
+                                    pass
+                        historical_baselines = {
+                            "same_rule_recent_incidents": len(rel_rows),
+                            "observed_counts": hist_counts[:5],
+                            "avg_incident_count": round(sum(hist_counts) / len(hist_counts), 2) if hist_counts else None,
+                            "ground_truth_excluded": True,
+                        }
+                        tools_invoked.append("historical_baseline_lookup")
                 except Exception:
                     pass
+
+                if rule is not None and getattr(rule, "id", None) and requirements.incident_category in (
+                    requirements.incident_category.SECURITY,
+                    requirements.incident_category.POLICY,
+                ):
+                    try:
+                        rag_res = await VerifiedSemanticRetrievalService.retrieve_verified_precedents(
+                            db=db,
+                            incident=incident,
+                            rule_id=rule.id,
+                            max_precedents=2,
+                        )
+                        rag_block = rag_res.formatted_rag_block or ""
+                        tools_invoked.append("threat_intel_and_rag_retriever")
+                        queries_executed += 1
+                    except Exception:
+                        pass
 
         # 5. Immediate Evidence Preservation snapshot (deduplicated & immutable)
         pres_snap = await EvidencePreservationService.preserve_incident_evidence(
@@ -761,8 +905,10 @@ class AgentInvestigate:
             genuine_event_count=genuine_ev_cnt,
             commit=False,
         )
-        tools_invoked.append("evidence_preservation_store")
+        if "evidence_preservation_store" not in tools_invoked:
+            tools_invoked.append("evidence_preservation_store")
 
+        provenance_records = [p for p in provenance_records if p.evidence_item_id != f"PROV-RAW-{requirements.incident_id}"]
         provenance_records.append(
             EvidenceProvenanceRecord(
                 evidence_item_id=f"PROV-RAW-{requirements.incident_id}",
@@ -778,10 +924,21 @@ class AgentInvestigate:
         )
 
         # Build retrieval metadata cleanly without false pagination conflict when incidentDetail recovered
+        auth_req_flag = bool((requirements.applicable_verdict_criteria or {}).get("requires_authorization_for_fp", True))
+        diag_state = classify_evidence_diagnostic_state(
+            availability_class=avail_class,
+            raw_event_count=len(raw_events),
+            http_status=siem_probe.get("http_status") if siem_probe else None,
+            error_text=siem_probe.get("error") if siem_probe else None,
+            authorization_required=auth_req_flag,
+            authorization_state=str(org_context.get("authorization_state") or "UNKNOWN"),
+        )
         retrieval_meta: Dict[str, Any] = {
             "retrieved_event_count": len(raw_events),
             "local_db_event_count": local_db_event_count,
+            "siem_recovered_count": siem_recovered_cnt,
             "evidence_availability_class": avail_class.value,
+            "evidence_diagnostic_state": diag_state,
             "upstream_retention_expired": avail_class == EvidenceAvailabilityClass.CONFIRMED_RETENTION_EXPIRY,
             "completeness_status": (
                 "COMPLETE"
@@ -825,7 +982,7 @@ class AgentInvestigate:
             security_policies=sec_policies,
             change_tickets_and_maintenance=chg_maint,
             threat_intelligence=threat_intel_org,
-            historical_baselines={},
+            historical_baselines=historical_baselines,
             rule_provenance=rule_provenance,
             historical_version_status=hist_ver_status or requirements.historical_version_status,
             rag_precedents_block=rag_block,

@@ -444,10 +444,11 @@ async def run_shared_verdict_pipeline(
     Execute the complete AIS 2.1 / AIS 4.2c policy compilation, evidence validation, inference,
     claim grounding, and trustworthiness pipeline identically for Live Triage and Simulation.
     """
+    from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
     is_four_agent = (
         bool(use_four_agent)
         if use_four_agent is not None
-        else bool(candidate_profile and str(candidate_profile).startswith(("AIS42C-", "AIS42D-", "AIS42E-", "AIS42F-")))
+        else resolve_candidate_profile_flags(candidate_profile)["is_four_agent"]
     )
     if is_four_agent and db is not None:
         from app.services.agents.orchestrator import FourAgentOrchestrator

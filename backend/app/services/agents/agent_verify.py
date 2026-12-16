@@ -209,6 +209,7 @@ class AgentVerify:
             material_gaps.append("PRIMARY_ENTITY_IDENTITY_MISSING")
 
         # 6. Evidence completeness (using 6-state Phase D availability + sufficiency engine)
+        eff_profile = str((requirements.tenant_intelligence_requirements or {}).get("candidate_profile") or "") or None
         pre_suff = EvidenceSufficiencyEngine.assess_pre_llm_sufficiency(
             archetype=requirements.archetype,
             rule_id=requirements.rule_id,
@@ -217,6 +218,7 @@ class AgentVerify:
             intel_package=intel_pkg,
             org_context=bundle.organizational_context,
             contract=contract,
+            candidate_profile=eff_profile,
         )
         avail = bundle.evidence_availability_class
         if avail == EvidenceAvailabilityClass.EVIDENCE_PRESENT and intel_pkg.population_completeness.status == PopulationStatus.COMPLETE:
@@ -235,10 +237,14 @@ class AgentVerify:
                 dimension="EVIDENCE_COMPLETENESS",
                 state=comp_state,
                 material=not pre_suff.supports_definitive_verdict,
-                detail=f"availability={avail.value}, population={intel_pkg.population_completeness.status.value}, sufficiency={pre_suff.sufficiency_state.value}.",
+                detail=(
+                    f"availability={avail.value}, population={intel_pkg.population_completeness.status.value}, "
+                    f"sufficiency={pre_suff.sufficiency_state.value}, supports_definitive={pre_suff.supports_definitive_verdict}."
+                ),
             )
         )
-        if avail == EvidenceAvailabilityClass.EVIDENCE_NOT_RETRIEVED and allow_reinvestigation_request:
+        already_skipped_unavail = any("SKIPPED_" in str(lim) for lim in (bundle.limitations or []))
+        if avail == EvidenceAvailabilityClass.EVIDENCE_NOT_RETRIEVED and allow_reinvestigation_request and not already_skipped_unavail:
             targeted_requests.append(
                 EvidenceAcquisitionRequest(
                     request_id=f"REQ-RAW-{uuid.uuid4().hex[:8]}",

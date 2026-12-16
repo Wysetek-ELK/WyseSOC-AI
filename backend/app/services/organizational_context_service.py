@@ -2452,6 +2452,7 @@ class OrganizationalContextService:
         2. Consolidated unresolved tenant authorization gaps (excluding protected AIS_3_3_PILOT_COHORT).
         """
         from app.models.ais32_intelligence import ManualActionItem
+        from app.services.manual_action_center_service import preserve_reopen_audit_history
 
         stmt = select(OrganizationalContextRecord).order_by(desc(OrganizationalContextRecord.updated_at))
         if customer and customer != "ALL":
@@ -2901,6 +2902,7 @@ class OrganizationalContextService:
         Supports individual and partial multi-entity decisions via `selected_entities`.
         """
         from app.models.ais32_intelligence import ManualActionItem
+        from app.services.manual_action_center_service import preserve_reopen_audit_history
 
         if not is_admin:
             raise PermissionError("Only Administrators may decide assisted authorization proposals.")
@@ -3144,7 +3146,7 @@ class OrganizationalContextService:
                         hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_APPROVED", "entities": target_ents})
                     else:
                         hist.append({"timestamp": now_iso, "actor": actor_username, "event": "PARTIAL_MULTI_ENTITY_APPROVED", "entities": target_ents, "remaining": remaining})
-                ma.audit_history_json = hist[-30:]
+                ma.audit_history_json = preserve_reopen_audit_history(hist)
                 db.add(ma)
                 await db.commit()
                 cls.invalidate_tenant_cache(ma.customer)
@@ -3176,7 +3178,7 @@ class OrganizationalContextService:
                     ma.resolved_at = now
                     ma.resolution_notes = reason or "Explicitly marked NOT AUTHORIZED via assisted onboarding."
                 hist.append({"timestamp": now_iso, "actor": actor_username, "event": "ASSISTED_ONBOARDING_DENIED", "entities": target_ents, "reason": reason})
-                ma.audit_history_json = hist[-30:]
+                ma.audit_history_json = preserve_reopen_audit_history(hist)
                 db.add(ma)
                 db.add(
                     cls._build_signed_audit_log(
@@ -3197,22 +3199,43 @@ class OrganizationalContextService:
                     "remaining_entities": remaining,
                 }
 
-            # UNKNOWN_REQUEST_EVIDENCE: preserve OPEN, never force TP/FP/Insufficient Data
+            # UNKNOWN_REQUEST_EVIDENCE: preserve OPEN, deduplicate identical repeated requests
+            eff_reason = reason or "Authoritative supporting evidence requested."
+            prev_ents = sorted(str(e).strip() for e in (ma_meta.get("evidence_requested_entities") or all_ents) if str(e).strip())
+            curr_ents = sorted(str(e).strip() for e in target_ents if str(e).strip())
+            is_duplicate_req = (
+                bool(ma_meta.get("evidence_requested"))
+                and str(ma_meta.get("evidence_requested_reason") or "").strip() == eff_reason
+                and prev_ents == curr_ents
+            )
+            if is_duplicate_req:
+                return {
+                    "decision": dec_u,
+                    "tenant": ma.customer,
+                    "action_id": ma.action_id,
+                    "action_status": ma.status,
+                    "verification_status": "NEEDS_EVIDENCE",
+                    "remaining_entities": all_ents,
+                    "idempotent_noop": True,
+                    "deduplicated": True,
+                }
+
             ma_meta["evidence_requested"] = True
-            ma_meta["evidence_requested_reason"] = reason or "Authoritative supporting evidence requested."
+            ma_meta["evidence_requested_reason"] = eff_reason
+            ma_meta["evidence_requested_entities"] = target_ents
             ma_meta["evidence_requested_by"] = actor_username
             ma_meta["evidence_requested_at"] = now_iso
             ma.metadata_json = ma_meta
             hist = list(ma.audit_history_json or [])
-            hist.append({"timestamp": now_iso, "actor": actor_username, "event": "EVIDENCE_REQUESTED", "entities": target_ents, "reason": reason})
-            ma.audit_history_json = hist[-30:]
+            hist.append({"timestamp": now_iso, "actor": actor_username, "event": "EVIDENCE_REQUESTED", "entities": target_ents, "reason": eff_reason})
+            ma.audit_history_json = preserve_reopen_audit_history(hist)
             db.add(ma)
             db.add(
                 cls._build_signed_audit_log(
                     username=actor_username,
                     action="ASSISTED_ONBOARDING_EVIDENCE_REQUESTED",
                     resource_id=ma.action_id,
-                    details={"customer": ma.customer, "entities": target_ents, "reason": reason},
+                    details={"customer": ma.customer, "entities": target_ents, "reason": eff_reason},
                 )
             )
             await db.commit()
@@ -3223,6 +3246,7 @@ class OrganizationalContextService:
                 "action_status": ma.status,
                 "verification_status": "NEEDS_EVIDENCE",
                 "remaining_entities": all_ents,
+                "idempotent_noop": False,
             }
 
         raise ValueError("Either record_id or action_id must be provided.")

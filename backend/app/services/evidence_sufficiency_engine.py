@@ -469,7 +469,7 @@ class EvidenceSufficiencyEngine:
         # Archetype-specific mandatory evidence and material authorization determination
         mandatory_map: Dict[str, List[str]] = {
             "OPERATIONAL_MONITORING": ["security.event_type", "endpoint.hostname|endpoint.ip"],
-            "WEB_FILTER_POLICY": ["network.source_ip", "webCategory|http.url", "security.action"],
+            "WEB_FILTER_POLICY": ["network.source_ip", "webCategory|website_category|http.url|network.destination_domain", "security.action"],
             "AUTHENTICATION_SECURITY": ["security.event_type", "network.source_ip|user.name"],
             "FIREWALL_SECURITY": ["network.source_ip", "network.destination_ip", "security.action"],
             "NETWORK_RECONNAISSANCE": ["network.source_ip", "network.destination_port", "network.destination_ip"],
@@ -487,9 +487,12 @@ class EvidenceSufficiencyEngine:
         missing_non_material: List[str] = []
         contradictory: List[str] = []
 
+        web_cat_fact = facts_by_id.get("FACT-DIST-WEB-CATEGORIES") or facts_by_type.get("website_category_distribution")
         for req_group in mandatory_spec:
             opts = req_group.split("|")
             present = any(bool(by_field.get(o)) for o in opts)
+            if not present and "webCategory" in opts and isinstance(web_cat_fact, dict) and bool(web_cat_fact):
+                present = True
             mandatory_evidence.append(req_group)
             if not present:
                 missing_material.append(f"MISSING_CORE_FIELD:{req_group}")
@@ -535,10 +538,10 @@ class EvidenceSufficiencyEngine:
                     svc_counts[str(sk).strip().lower()] = c_int
 
         _RESTRICTED_PORTS = frozenset({21, 22, 23, 25, 110, 111, 135, 137, 139, 143, 445, 1433, 3306, 3389, 5900})
-        _WEB_SVC_TOKENS = ("browsing", "browser", "https", "http", "ssl", "dns")
+        _WEB_SVC_TOKENS = ("browsing", "browser", "https", "http", "ssl", "tls", "web", "dns")
         total_port_obs = sum(dst_port_counts.values())
-        web_port_obs = sum(c for p, c in dst_port_counts.items() if p in (80, 443, 53))
-        web_port_pct = (web_port_obs / max(1, total_port_obs)) if total_port_obs > 0 else (1.0 if dst_ports and dst_ports.issubset({80, 443, 53}) else 0.0)
+        web_port_obs = sum(c for p, c in dst_port_counts.items() if p in (80, 443, 53, 8080, 8443))
+        web_port_pct = (web_port_obs / max(1, total_port_obs)) if total_port_obs > 0 else (1.0 if dst_ports and dst_ports.issubset({80, 443, 53, 8080, 8443}) else 0.0)
         total_svc_obs = sum(svc_counts.values())
         web_svc_obs = sum(c for s, c in svc_counts.items() if any(tok in s for tok in _WEB_SVC_TOKENS))
         web_svc_present = (
@@ -586,7 +589,8 @@ class EvidenceSufficiencyEngine:
             (getattr(getattr(intel_package, "correlation_execution", None), "deterministic_summary", None) or {}).get("multi_event_distribution_summary")
             or {}
         )
-        is_ais42f = bool(candidate_profile and str(candidate_profile).startswith("AIS42F-"))
+        from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
+        is_ais42f = resolve_candidate_profile_flags(candidate_profile)["is_ais42f"]
         perimeter_probe_profile = str(dist_sum_pkg.get("perimeter_probe_profile") or "STANDARD")
         is_foreign_perimeter_probe = (
             canon_arch == "FIREWALL_SECURITY"
@@ -614,7 +618,11 @@ class EvidenceSufficiencyEngine:
         is_tunnel_vpn_mismatch = (
             canon_arch == "AUTHENTICATION_SECURITY"
             and "outside_country" in rid_l
-            and any(("ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et) for et in event_types)
+            and (
+                any(("ipsec-tunnel" in et or "tunnel-up" in et or "tunnel-down" in et) for et in event_types)
+                or "ipsec connection status" in log_descs
+                or "ipsec-tunnel" in log_descs
+            )
             and not ti_vals
         )
         has_security_ctrl_disable = (
@@ -670,8 +678,17 @@ class EvidenceSufficiencyEngine:
                 else:
                     missing_non_material.append(f"{unk} (historical baseline unavailable; rely on observed flow behavior)")
             elif any(tok in unk_u for tok in ("SAMPLE_CAPPED", "POPULATION_INCOMPLETE", "100_EVENT", "PARTIAL_SAMPLE", "EVENT_CAP")):
-                if is_browsing_fp or is_internal_denied_fw or canon_arch == "ENDPOINT_SECURITY":
+                if is_browsing_fp or is_internal_denied_fw or canon_arch in ("ENDPOINT_SECURITY", "WEB_FILTER_POLICY"):
                     missing_non_material.append(f"{unk} (observed event sample pattern unambiguous)")
+                else:
+                    missing_non_material.append(unk)
+            elif "UNRESOLVED_DEPENDENCY" in unk_u or "GROUP@" in unk_u:
+                if (
+                    is_info_op or has_active_eps or is_internal_denied_fw or is_public_dns_only
+                    or is_bogon_unanswered or is_foreign_perimeter_probe or is_domestic_infra_noise
+                    or is_tunnel_vpn_mismatch or is_browsing_fp or canon_arch == "WEB_FILTER_POLICY"
+                ):
+                    missing_non_material.append(f"{unk} (behavioral telemetry independently sufficient)")
                 else:
                     missing_non_material.append(unk)
             elif "ORG_CONTEXT" in unk_u or "AUTHORIZATION" in unk_u:

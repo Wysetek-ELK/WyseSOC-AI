@@ -194,21 +194,22 @@ _ARCHETYPE_GUIDANCE_AIS42F: Dict[str, str] = {
         "Confirmed unblocked/inbound exploit payload or corroborated external malicious TI without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`."
     ),
     "NETWORK_RECONNAISSANCE": (
-        "ARCHETYPE (NETWORK_RECONNAISSANCE): Never use distinct port count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
+        "ARCHETYPE (NETWORK_RECONNAISSANCE): Never use distinct port or destination IP count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
         "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
-        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with <= 25 distinct destinations, bidirectional bytes, and zero TI/policy prohibition -> `FALSE_POSITIVE` (normal web/DNS traffic; large `> 25` destination fan-outs require `REQUIRES_ATTENTION`); "
+        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count); "
         "(3) Multi-port probing targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900` — NEVER ports `53, 587, 3333` or random ephemeral ports) OR corroborated TI IOCs without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`; "
         "(4) Unanswered/timeout/rst scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "NETWORK_SCAN": (
-        "ARCHETYPE (NETWORK_SCAN): Never use distinct port count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
+        "ARCHETYPE (NETWORK_SCAN): Never use distinct port or destination IP count alone to justify `TRUE_POSITIVE` or assume benignity without telemetry proof. "
         "(1) Verified `AUTHORIZED_SCANNER` / `MAINTENANCE_WINDOW` (`grants_auth=True, in_scope=True`) -> `FALSE_POSITIVE`; "
-        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with <= 25 distinct destinations, bidirectional bytes, and zero TI/policy prohibition -> `FALSE_POSITIVE` (normal web/DNS traffic; large `> 25` destination fan-outs require `REQUIRES_ATTENTION`); "
+        "(2) Strictly standard web/DNS ports (`53, 80, 443, 8080, 8443`, `0` restricted ports) with dominant web/DNS services (`>=90%`), `0` denied flows (`teardown <= 20%`), bidirectional `bytes_received_total > 0`, and zero TI/policy prohibition -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`, regardless of CDN/web destination IP count); "
         "(3) Multi-port probing targeting restricted admin service ports (`21,22,23,135,139,445,1433,3306,3389,5900`) OR corroborated TI IOCs without `AUTHORIZED_SCANNER` -> `TRUE_POSITIVE`; "
         "(4) Unanswered/timeout/denied scans across non-restricted or ephemeral ports WITHOUT restricted admin ports, WITHOUT TI, and WITHOUT verified `AUTHORIZED_SCANNER` -> `REQUIRES_ATTENTION` (`authorization_status=UNKNOWN`)."
     ),
     "WEB_FILTER_POLICY": (
-        "ARCHETYPE (WEB_FILTER_POLICY): Blocked outbound requests (`security.action=blocked`/`denied`, STRICTLY `bytes_received_total=0`) ONLY to ordinary benign categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE` (NEVER classify `FALSE_POSITIVE` when `bytes_received_total > 0` or claim traffic is 'allowed by policy' unless `Section 5` shows verified policy). "
+        "ARCHETYPE (WEB_FILTER_POLICY): Web-filtering policy alert (`PH_RULE_WEB_POL_VIOLATION_*`), NOT a port scan or perimeter intrusion. "
+        "Blocked outbound requests (`security.action=blocked`/`denied`, STRICTLY `bytes_received_total=0`) ONLY to ordinary non-high-risk categories (`Advertising`, `Web Analytics`, `Shopping`, `Society/Lifestyles`, `Entertainment`, `Business`, `Streaming`, `Freeware`) WITHOUT high-risk/bypass categories and without TI/bypass -> `FALSE_POSITIVE` (`BENIGN_AUTHORIZED`, `operational_impact=NOT_DETECTED`, `authorization_status=NOT_APPLICABLE`; NEVER classify `FALSE_POSITIVE` when `bytes_received_total > 0` or claim traffic is 'allowed by policy' unless `Section 5` shows verified policy). "
         "ONLY when `FACT-HIGH-RISK-WEB-CATEGORIES` or `webCategory` contains a high-risk/bypass category (`Proxy Avoidance`, `Anonymizer`, `Phishing`, `Malicious`, `Botnet`, `Hacking`, `Cryptomining`, `Dynamic DNS`), OR traffic is permitted (`allowed`/`pass`) to a high-risk category, OR corroborated TI IOC exists -> `TRUE_POSITIVE`. "
         "If `MISSING_CORE_FIELD:security.action` is flagged (e.g. `raw_events=0`), NEVER invent or claim 'Blocked request' -> output `REQUIRES_ATTENTION`."
     ),
@@ -352,8 +353,10 @@ class DynamicPromptEngine:
         Reuses UniversalPromptEngine for canonical payload preparation, remote /tokenize parity,
         and deterministic multi-step compaction.
         """
-        is_42f = str(candidate_profile or "").startswith(("AIS42F-", "AIS42G-", "AIS42H-"))
-        is_42e = is_42f or str(candidate_profile or "").startswith("AIS42E-")
+        from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
+        _pflags = resolve_candidate_profile_flags(candidate_profile)
+        is_42f = _pflags["is_ais42f"]
+        is_42e = _pflags["is_ais42e"]
         is_42d = str(candidate_profile or "").startswith("AIS42D-")
         eff_prompt_ver = (
             DYNAMIC_PROMPT_ENGINE_VERSION_42F
@@ -369,7 +372,7 @@ class DynamicPromptEngine:
             prompt_version=eff_prompt_ver,
         )
 
-        # Build reusable rule instructions + lightweight Four-Agent header without duplicating archetype text
+        # Build compact, non-redundant Four-Agent context integrating Agent 1-3 outputs
         from app.config import settings
         from app.services.tokenizer_service import ModelTokenizerService
 
@@ -385,16 +388,35 @@ class DynamicPromptEngine:
             f"verified={ver_counts.get('VERIFIED', 0)}, na={ver_counts.get('NOT_APPLICABLE', 0)}, "
             f"gaps={','.join(non_ok_dims[:6]) or 'NONE'}"
         )
-        four_agent_header = (
-            f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
-            f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
-            f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
-            f"Agent 3 Ledger: {ledger_summary}\n"
-            f"{rule_instructions}\n\n"
+        diag_state = str((evidence_bundle.retrieval_metadata or {}).get("evidence_diagnostic_state") or evidence_bundle.evidence_availability_class.value)
+        corr_line = f"Correlation Logic: {requirements.correlation_summary[:260]}\n" if getattr(requirements, "correlation_summary", "") else ""
+        obj_line = f"Detection Objective: {requirements.detection_objective[:220]}\n" if getattr(requirements, "detection_objective", "") else ""
+        baseline_line = (
+            f"Historical Telemetry Baseline: {json.dumps(evidence_bundle.historical_baselines, separators=(',', ':'))}\n"
+            if evidence_bundle.historical_baselines
+            else ""
         )
-        eff_budget = int(target_input_budget or 7424)
-        # Account only for net header overhead beyond the stripped legacy ARCHETYPE/Prohibited blocks
-        sub_budget = max(2048, eff_budget - 150) if is_42e else target_input_budget
+        if is_42f:
+            # Avoid duplicating ARCHETYPE guidance and condition blocks already present in rule_instructions vs base_sys
+            four_agent_header = (
+                f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
+                f"Tenant: {requirements.tenant_scope} | Category: {requirements.incident_category.value} | "
+                f"Availability: {diag_state} | Agent 3 Ledger: {ledger_summary}\n"
+                f"{obj_line}{corr_line}{baseline_line}"
+                f"{rule_instructions}\n\n"
+            )
+            eff_budget = int(target_input_budget or 7424)
+            sub_budget = max(2048, eff_budget - 220)
+        else:
+            four_agent_header = (
+                f"# DYNAMIC PROMPT ENGINE ({eff_prompt_ver}) | rule_cache_key={cache_key}\n"
+                f"Tenant: {requirements.tenant_scope} | IncidentCategory: {requirements.incident_category.value} | "
+                f"EvidenceAvailability: {evidence_bundle.evidence_availability_class.value}\n"
+                f"Agent 3 Ledger: {ledger_summary}\n"
+                f"{rule_instructions}\n\n"
+            )
+            eff_budget = int(target_input_budget or 7424)
+            sub_budget = max(2048, eff_budget - 150) if is_42e else target_input_budget
 
         composed = await UniversalPromptEngine.compose_prompt(
             mode="MODE_B",
@@ -438,7 +460,8 @@ class DynamicPromptEngine:
             arch_only = guide_map.get(requirements.archetype, guide_map["FIREWALL_SECURITY"])
             compact_hdr = (
                 f"# DYNAMIC PROMPT ({eff_prompt_ver}) | rule_cache={cache_key} | "
-                f"tenant={requirements.tenant_scope} | avail={evidence_bundle.evidence_availability_class.value}\n"
+                f"tenant={requirements.tenant_scope} | avail={diag_state if is_42f else evidence_bundle.evidence_availability_class.value}\n"
+                f"{obj_line if is_42f else ''}"
                 f"{arch_only}\n\n"
             )
             composed_sys = compact_hdr + dedup_base_sys
@@ -446,7 +469,7 @@ class DynamicPromptEngine:
             if tok_count > eff_budget:
                 minimal_hdr = (
                     f"# DYNAMIC PROMPT ({eff_prompt_ver}) | rule_cache={cache_key} | "
-                    f"tenant={requirements.tenant_scope} | avail={evidence_bundle.evidence_availability_class.value}\n"
+                    f"tenant={requirements.tenant_scope} | avail={diag_state if is_42f else evidence_bundle.evidence_availability_class.value}\n"
                 )
                 composed_sys = minimal_hdr + base_sys
                 tok_count = ModelTokenizerService.count_wire_prompt_tokens(composed_sys, user_msg, model_name_cfg)

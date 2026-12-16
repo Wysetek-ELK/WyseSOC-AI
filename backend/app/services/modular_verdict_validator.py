@@ -220,18 +220,20 @@ class ModularVerdictValidator:
         """
         mo = model_output or {}
         rule_id_l = (dynamic_contract.fortisiem_rule_id or "").lower()
-        use_ais42f = bool(candidate_profile and str(candidate_profile).startswith(("AIS42F-", "AIS42G-", "AIS42H-")))
-        use_ais42e = use_ais42f or bool(candidate_profile and str(candidate_profile).startswith("AIS42E-"))
-        use_ais42d = use_ais42e or bool(candidate_profile and str(candidate_profile).startswith("AIS42D-"))
-        use_ais42c = use_ais42d or bool(candidate_profile and str(candidate_profile).startswith("AIS42C-"))
-        use_ais42b = use_ais42c or bool(candidate_profile and str(candidate_profile).startswith("AIS42B-"))
-        use_ais42 = use_ais42b or bool(candidate_profile and str(candidate_profile).startswith(("AIS42-", "AIS42A-")))
-        use_c4f = use_ais42 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4F-"))
-        use_c4d = use_c4f or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4D-", "AIS41-C4E-")))
-        use_c4c = use_c4d or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C4C-"))
-        use_c4 = use_c4c or bool(candidate_profile and str(candidate_profile).startswith(("AIS41-C4-", "AIS41-C4A-", "AIS41-C4B-")))
-        use_c3 = use_c4 or bool(candidate_profile and str(candidate_profile).startswith("AIS41-C3-"))
-        use_c2 = bool(candidate_profile and str(candidate_profile).startswith("AIS41-C2-"))
+        from app.services.verdict_semantics_engine import resolve_candidate_profile_flags
+        flags = resolve_candidate_profile_flags(candidate_profile)
+        use_ais42f = flags["is_ais42f"]
+        use_ais42e = flags["is_ais42e"]
+        use_ais42d = flags["is_ais42d"]
+        use_ais42c = flags["is_ais42c"]
+        use_ais42b = flags["is_ais42b"]
+        use_ais42 = flags["is_ais42"]
+        use_c4f = flags["is_c4f"]
+        use_c4d = flags["is_c4d"]
+        use_c4c = flags["is_c4c"]
+        use_c4 = flags["is_c4"]
+        use_c3 = flags["is_c3"]
+        use_c2 = flags["is_c2"]
         use_sem_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP1-PROMPT", "AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
         use_val_c1 = use_c3 or use_c2 or candidate_profile in ("AIS41-C1-EXP3-VALIDATOR", "AIS41-C1-CANDIDATE")
         sem_mapping = VerdictSemanticsEngine.get_mapping_rule(
@@ -1696,16 +1698,18 @@ class ModularVerdictValidator:
                                         "service_distribution", "network.service",
                                         "scan.policy_and_service", "scan.tcp_behavior_summary",
                                         "bytes_received_total", "network.bytes_in_total",
+                                        "network.bytes_in", "bytes_received",
+                                        "firewall_action_distribution", "security.action",
+                                        "destination_ip_distribution", "network.destination_ip",
                                     )
                                     for c in grounded_claims
                                 )
-                                dst_ip_cnt_recon = facts_map.get("FACT-DIST-DEST-IPS")
-                                bounded_dst_fanout = (
-                                    not use_ais42f
-                                    or not isinstance(dst_ip_cnt_recon, (int, float))
-                                    or int(dst_ip_cnt_recon) <= 25
+                                has_recon_ti_claim = any(
+                                    any(tok in str(c.field or "").lower() for tok in ("threat_intel", "ioc.", "reputation.", "malware"))
+                                    and not any(neg in str(c.claim_text or "").lower() for neg in ("no ", "not ", "without ", "zero "))
+                                    for c in grounded_claims
                                 )
-                                if web_ports_only and no_deny and browsing_svc and bounded_dst_fanout and isinstance(br_fact, (int, float)) and br_fact > 0 and has_web_scan_claim:
+                                if web_ports_only and no_deny and browsing_svc and not has_recon_ti_claim and isinstance(br_fact, (int, float)) and br_fact > 0 and has_web_scan_claim:
                                     has_specific_benign_evidence = True
                         else:
                             # Allow FP if grounded claims show specific benign web/policy/telemetry justification
