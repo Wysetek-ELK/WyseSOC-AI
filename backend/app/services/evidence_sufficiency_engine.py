@@ -637,8 +637,8 @@ class EvidenceSufficiencyEngine:
             canon_arch == "AUTHENTICATION_SECURITY"
             and "cleartext" in rid_l
             and bool(dst_ports & {21, 23})
-            and _cleartext_permitted
-            and total_out > 0
+            and not has_deny_action
+            and (_cleartext_permitted or total_out > 0)
             and not _explicit_cleartext_auth
         )
         _hr_web_fact = facts_by_id.get("FACT-HIGH-RISK-WEB-CATEGORIES") or dist_sum_pkg.get("high_risk_web_categories") or {}

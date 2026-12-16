@@ -599,7 +599,34 @@ async def test_task6_error_driven_regression_fixes_grounding_action_synonyms_and
     )
     assert res_g.grounding_ratio == 1.0
 
-    # 3. Cleartext FTP (5594) marks auth non-blocking, keeps 1 representative event, emits cleartext summary
+    # 2b. Uncited Case B aggregate claims (evidence_ids omitted) match FACT-DIST-* deterministically (8562)
+    fact_recv = SimpleNamespace(fact_id="FACT-DIST-BYTES-RECV", fact_value=18451401, fact_type="network.bytes_in_total")
+    res_case_b = ModelClaimExtractor.extract_and_ground_claims(
+        incident_id="8562",
+        raw_verdict_output={
+            "supporting_claims": [
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.destination_port_distribution",
+                    "asserted_value": "443:99, 53:1",
+                    "claim_text": "Standard web/DNS ports used.",
+                },
+                {
+                    "claim_type": "NETWORK_CONNECTION",
+                    "field": "network.bytes_in_total",
+                    "asserted_value": "18451401",
+                    "claim_text": "Bidirectional bytes received.",
+                },
+            ]
+        },
+        normalization_result=SimpleNamespace(records=[rec_scan], evidence_by_field={"scan.tcp_behavior_summary": [rec_scan]}),
+        candidate_grounding=True,
+        deterministic_facts=[fact_ports, fact_recv],
+        resolve_canonical_fields=True,
+    )
+    assert res_case_b.grounding_ratio == 1.0
+
+    # 3. Cleartext FTP (5594) marks auth non-blocking even when netflow lacks action=accept (bytes_out>0), keeps 1 representative event
     rule5594 = SimpleNamespace(
         id="PH_RULE_CLEARTEXT_PWD_OUTBOUND",
         rule_id="PH_RULE_CLEARTEXT_PWD_OUTBOUND",

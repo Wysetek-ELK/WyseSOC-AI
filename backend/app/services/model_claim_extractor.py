@@ -170,6 +170,72 @@ class ModelClaimExtractor:
     """
 
     @classmethod
+    def _match_candidate_aggregate_fact(
+        cls,
+        claim: ModelSupportingClaim,
+        facts_by_id: Dict[str, Any],
+    ) -> Optional[Tuple[str, str]]:
+        """Matches a claim asserting a deterministic_event_summary / FACT-DIST-* aggregate against verified facts."""
+        if not facts_by_id:
+            return None
+        dist_field_map = {
+            "distinct_source_ip_count": ("FACT-DIST-SRC-IPS",),
+            "source_ip_distribution": ("FACT-DIST-SRC-IP-TOP",),
+            "network_source_ip": ("FACT-DIST-SRC-IPS", "FACT-DIST-SRC-IP-TOP"),
+            "distinct_destination_ip_count": ("FACT-DIST-DEST-IPS",),
+            "destination_ip_distribution": ("FACT-DIST-DEST-IP-TOP", "FACT-DIST-DEST-IPS"),
+            "network_destination_ip_distribution": ("FACT-DIST-DEST-IP-TOP", "FACT-DIST-DEST-IPS"),
+            "network_destination_ip": ("FACT-DIST-DEST-IPS", "FACT-DIST-DEST-IP-TOP"),
+            "destination_port_distribution": ("FACT-DIST-DEST-PORTS",),
+            "network_destination_port": ("FACT-DIST-DEST-PORTS",),
+            "protocol_distribution": ("FACT-DIST-PROTOCOLS",),
+            "firewall_action_distribution": ("FACT-DIST-FW-ACTIONS",),
+            "traffic_scope_distribution": ("FACT-DIST-TRAFFIC-SCOPE",),
+            "network_traffic_scope": ("FACT-DIST-TRAFFIC-SCOPE",),
+            "event_type_distribution": ("FACT-DIST-EVENT-TYPES",),
+            "destination_hostname_distribution": ("FACT-DIST-DEST-DOMAINS",),
+            "website_category_distribution": ("FACT-DIST-WEB-CATEGORIES",),
+            "source_country_distribution": ("FACT-DIST-SRC-COUNTRIES",),
+            "destination_country_distribution": ("FACT-DIST-DEST-COUNTRIES",),
+            "destination_org_distribution": ("FACT-DIST-DEST-ORGS",),
+            "service_distribution": ("FACT-DIST-SERVICES",),
+            "policy_distribution": ("FACT-DIST-POLICIES",),
+            "event_severity_distribution": ("FACT-DIST-SEVERITIES",),
+            "events_per_sec_metrics": ("FACT-DIST-EPS",),
+            "telemetry_events_per_sec": ("FACT-DIST-EPS",),
+            "network_bytes_out": ("FACT-DIST-BYTES-SENT",),
+            "bytes_sent": ("FACT-DIST-BYTES-SENT",),
+            "bytes_sent_total": ("FACT-DIST-BYTES-SENT",),
+            "bytes_out_total": ("FACT-DIST-BYTES-SENT",),
+            "bytes_out": ("FACT-DIST-BYTES-SENT",),
+            "total_bytes_out": ("FACT-DIST-BYTES-SENT",),
+            "network_bytes_in": ("FACT-DIST-BYTES-RECV",),
+            "bytes_received": ("FACT-DIST-BYTES-RECV",),
+            "bytes_received_total": ("FACT-DIST-BYTES-RECV",),
+            "bytes_in_total": ("FACT-DIST-BYTES-RECV",),
+            "bytes_in": ("FACT-DIST-BYTES-RECV",),
+            "total_bytes_in": ("FACT-DIST-BYTES-RECV",),
+            "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
+        }
+        norm_cf = cls._norm_field_key(claim.field)
+        stripped_cf = re.sub(r"^(?:network|security|telemetry|endpoint|scan)_", "", norm_cf)
+        cand_fids = (
+            dist_field_map.get(norm_cf)
+            or dist_field_map.get(stripped_cf)
+            or dist_field_map.get(str(claim.field or "").lower())
+        )
+        if not cand_fids:
+            return None
+        for fid_c in cand_fids:
+            f_obj = facts_by_id.get(fid_c)
+            if f_obj is None:
+                continue
+            fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
+            if cls._match_deterministic_fact_value(claim.field, claim.asserted_value, fval):
+                return fid_c, str(fval)
+        return None
+
+    @classmethod
     def extract_and_ground_claims(
         cls,
         incident_id: str,
@@ -1001,72 +1067,16 @@ class ModelClaimExtractor:
                 # for a deterministic_event_summary field or aggregate summary value, verify against FACT-DIST-*.
                 inc_prefix = f"EV-{incident_id}-"
                 if candidate_grounding and facts_by_id and all(str(eid).startswith(inc_prefix) for eid in claim.evidence_ids):
-                    dist_field_map = {
-                        "distinct_source_ip_count": ("FACT-DIST-SRC-IPS",),
-                        "source_ip_distribution": ("FACT-DIST-SRC-IP-TOP",),
-                        "network_source_ip": ("FACT-DIST-SRC-IPS", "FACT-DIST-SRC-IP-TOP"),
-                        "distinct_destination_ip_count": ("FACT-DIST-DEST-IPS",),
-                        "destination_ip_distribution": ("FACT-DIST-DEST-IP-TOP", "FACT-DIST-DEST-IPS"),
-                        "network_destination_ip_distribution": ("FACT-DIST-DEST-IP-TOP", "FACT-DIST-DEST-IPS"),
-                        "network_destination_ip": ("FACT-DIST-DEST-IPS", "FACT-DIST-DEST-IP-TOP"),
-                        "destination_port_distribution": ("FACT-DIST-DEST-PORTS",),
-                        "network_destination_port": ("FACT-DIST-DEST-PORTS",),
-                        "protocol_distribution": ("FACT-DIST-PROTOCOLS",),
-                        "firewall_action_distribution": ("FACT-DIST-FW-ACTIONS",),
-                        "traffic_scope_distribution": ("FACT-DIST-TRAFFIC-SCOPE",),
-                        "network_traffic_scope": ("FACT-DIST-TRAFFIC-SCOPE",),
-                        "event_type_distribution": ("FACT-DIST-EVENT-TYPES",),
-                        "destination_hostname_distribution": ("FACT-DIST-DEST-DOMAINS",),
-                        "website_category_distribution": ("FACT-DIST-WEB-CATEGORIES",),
-                        "source_country_distribution": ("FACT-DIST-SRC-COUNTRIES",),
-                        "destination_country_distribution": ("FACT-DIST-DEST-COUNTRIES",),
-                        "destination_org_distribution": ("FACT-DIST-DEST-ORGS",),
-                        "service_distribution": ("FACT-DIST-SERVICES",),
-                        "policy_distribution": ("FACT-DIST-POLICIES",),
-                        "event_severity_distribution": ("FACT-DIST-SEVERITIES",),
-                        "events_per_sec_metrics": ("FACT-DIST-EPS",),
-                        "telemetry_events_per_sec": ("FACT-DIST-EPS",),
-                        "network_bytes_out": ("FACT-DIST-BYTES-SENT",),
-                        "bytes_sent": ("FACT-DIST-BYTES-SENT",),
-                        "bytes_sent_total": ("FACT-DIST-BYTES-SENT",),
-                        "bytes_out_total": ("FACT-DIST-BYTES-SENT",),
-                        "bytes_out": ("FACT-DIST-BYTES-SENT",),
-                        "total_bytes_out": ("FACT-DIST-BYTES-SENT",),
-                        "network_bytes_in": ("FACT-DIST-BYTES-RECV",),
-                        "bytes_received": ("FACT-DIST-BYTES-RECV",),
-                        "bytes_received_total": ("FACT-DIST-BYTES-RECV",),
-                        "bytes_in_total": ("FACT-DIST-BYTES-RECV",),
-                        "bytes_in": ("FACT-DIST-BYTES-RECV",),
-                        "total_bytes_in": ("FACT-DIST-BYTES-RECV",),
-                        "total_observed_events": ("FACT-DIST-OBSERVED-EVENTS",),
-                    }
-                    norm_cf = cls._norm_field_key(claim.field)
-                    stripped_cf = re.sub(r"^(?:network|security|telemetry|endpoint|scan)_", "", norm_cf)
-                    cand_fids = (
-                        dist_field_map.get(norm_cf)
-                        or dist_field_map.get(stripped_cf)
-                        or dist_field_map.get(str(claim.field or "").lower())
-                    )
-                    if cand_fids:
-                        matched_fact_id = None
-                        matched_fact_val = None
-                        for fid_c in cand_fids:
-                            f_obj = facts_by_id.get(fid_c)
-                            if f_obj is None:
-                                continue
-                            fval = getattr(f_obj, "fact_value", None) if not isinstance(f_obj, dict) else f_obj.get("fact_value")
-                            if cls._match_deterministic_fact_value(claim.field, claim.asserted_value, fval):
-                                matched_fact_id = fid_c
-                                matched_fact_val = str(fval)
-                                break
-                        if matched_fact_id:
-                            claim.is_grounded = True
-                            claim.grounding_status = "GROUNDED"
-                            claim.reason = f"Grounded via deterministic aggregate '{matched_fact_id}'."
-                            claim.matched_evidence_id = matched_fact_id
-                            claim.actual_observed_value = matched_fact_val
-                            grounded_count += 1
-                            continue
+                    agg_match = cls._match_candidate_aggregate_fact(claim, facts_by_id)
+                    if agg_match:
+                        matched_fact_id, matched_fact_val = agg_match
+                        claim.is_grounded = True
+                        claim.grounding_status = "GROUNDED"
+                        claim.reason = f"Grounded via deterministic aggregate '{matched_fact_id}'."
+                        claim.matched_evidence_id = matched_fact_id
+                        claim.actual_observed_value = matched_fact_val
+                        grounded_count += 1
+                        continue
 
                 all_ids_valid = True
                 any_eid_value_matched = False
@@ -1256,6 +1266,17 @@ class ModelClaimExtractor:
                             reason_diag = corrob["validation_reason"]
                             audit_entry = corrob
                             break
+
+                # Candidate aggregate/distribution fallback for uncited claims referencing FACT-DIST-* summaries
+                if not is_grounded and candidate_grounding and facts_by_id:
+                    agg_match = cls._match_candidate_aggregate_fact(claim, facts_by_id)
+                    if agg_match:
+                        matched_fact_id, matched_fact_val = agg_match
+                        is_grounded = True
+                        status = "GROUNDED"
+                        matched_id = matched_fact_id
+                        actual_val = matched_fact_val
+                        reason_diag = f"Grounded via deterministic aggregate '{matched_fact_id}'."
 
                 # If not found in target field, check if it was present anywhere in incident telemetry
                 if not is_grounded:

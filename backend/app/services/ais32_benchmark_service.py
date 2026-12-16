@@ -964,7 +964,7 @@ class AIS32BenchmarkService:
                     attempt_audit["final_attempt_valid"] = False
                     attempt_audit["final_finish_reason"] = err_type
                     is_transient_err = (
-                        err_type in ("ReadTimeout", "ConnectTimeout", "PoolTimeout", "RemoteProtocolError", "TimeoutException")
+                        err_type in ("ReadTimeout", "ConnectTimeout", "PoolTimeout", "RemoteProtocolError", "TimeoutException", "ReadError", "ConnectError", "WriteTimeout")
                         or http_st in (429, 502, 503, 504)
                     )
                     if attempt == 1 and allow_repair_retry and is_transient_err:
